@@ -1,0 +1,12 @@
+# Cache e importação do Godot
+.godot/
+*.import
+export_presets.cfg
+
+# Saídas geradas pelos testes
+captures/
+capture_log.txt
+import_log.txt
+
+# Configurações locais do Claude Code
+.claude/
