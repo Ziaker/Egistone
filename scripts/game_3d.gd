@@ -18,6 +18,7 @@ const MummyBandFx = preload("res://scripts/fx/mummy_band_fx.gd")
 const CardChoiceFx = preload("res://scripts/ui/card_choice_fx.gd")
 const RunState = preload("res://scripts/run_state.gd")
 const SoundMix = preload("res://scripts/sound_mix.gd")
+const ResultsAchievementsScript = preload("res://scripts/ui/results_achievements.gd")
 
 const PIECE_SHADER = preload("res://prototypes/egistone/stone_piece.gdshader")
 const GHOST_SHADER = preload("res://prototypes/egistone/stone_ghost.gdshader")
@@ -244,6 +245,9 @@ var hint_check := 0.0
 var _score_text_cached := ""    # 17. the score label is re-fitted only when its text changes
 var _ach_queue: Array = []      # 14. live achievement toasts (at most 2 on screen)
 var _ach_slots := [false, false]   # which of the two toast rows is taken
+var _ach_boxes: Array = []      # live toast cards (cleared when the summary opens)
+var run_achievements: Array = []   # achievements unlocked in this run: in-game toasts + results ribbons
+var _summary_pending := false   # free run ended: achievements go to the results ribbons, not to toasts
 var _ipc := {}
 
 # Aiming gesture state (4s slow-mo)
@@ -255,9 +259,19 @@ var sun_beam_col := 2
 var sun_drag_start := Vector2.ZERO
 var sun_dragging := false
 
+# Anubis spell flows (2026-12-19)
+var mummy_pick: Array = []        # cells picked during the Wandering Mummy aim
+var ankh_overlay: DrawBox        # Ankh of Return: destroyed-block picker + board target tap
+var ankh_rects: Array = []       # chip rects of the current Ankh offer (filled while drawing)
+var wrap_overlay: DrawBox        # Linen Bindings: bandages wrapping the top of the screen
+var _wrap_was_active := false
+var flames: ColorRect            # Duat Flames: dark blue-black flames layer behind the world
+var flames_mat: ShaderMaterial
+var flame_amt := 0.0
+
 
 func _init(p_god_id: String = "ra", is_daily: bool = false, resume: Dictionary = {}, stage_id: String = "") -> void:
-	god_id = "ra" if p_god_id == "" else "ra"
+	god_id = p_god_id if p_god_id in ["ra", "anubis"] else "ra"
 	daily = is_daily
 	pending_run = resume
 	stage = Journey.stage(stage_id) if stage_id != "" else {}
@@ -266,7 +280,7 @@ func _init(p_god_id: String = "ra", is_daily: bool = false, resume: Dictionary =
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	spells = SpellCtrl.new()
+	spells = SpellCtrl.new(god_id)
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	board_seed = int(Data.daily_run().seed) if daily else rng.randi()
@@ -320,7 +334,7 @@ func _notification(what: int) -> void:
 
 
 func _save_run() -> void:
-	if probe_lock or game_over or finalized or not stage.is_empty():
+	if probe_lock or game_over or finalized or not stage.is_empty() or spells.ankh_phase != "":
 		return
 	Save.save_run(RunState.serialize(self))
 
@@ -471,6 +485,16 @@ func _build_world() -> void:
 	nile_dusk.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	nile_dusk.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	back_layer.add_child(nile_dusk)
+	# Anubis Duat Flames: dark blue-black flames in the background, faded in while burned blocks remain
+	flames = ColorRect.new()
+	flames.position = Vector2.ZERO
+	flames.size = Vector2(720, 1280)
+	flames.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flames_mat = ShaderMaterial.new()
+	flames_mat.shader = preload("res://scripts/fx/duat_flames.gdshader")
+	flames_mat.set_shader_parameter("amount", 0.0)
+	flames.material = flames_mat
+	back_layer.add_child(flames)
 
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("8378b0")
@@ -515,6 +539,41 @@ func _build_world() -> void:
 		rg.shader = GHOST_RAW_SHADER
 		rg.set_shader_parameter("own_color", m.get_shader_parameter("own_color"))
 		raw_ghosts[n] = rg
+	# Anubis spell 4 (Duat Flames): charred blue-black copy of each symbol's material (material uniform burn=1)
+	for i in NAMES.size():
+		var bn: String = NAMES[i]
+		var bkey := "burn_" + bn
+		meshes[bkey] = meshes[bn]
+		var bmat := ShaderMaterial.new()
+		bmat.shader = PIECE_SHADER
+		for pnb in ["albedo_tex", "normal_tex", "fx_tex", "own_color", "noise_tex"]:
+			bmat.set_shader_parameter(pnb, mats[bn].get_shader_parameter(pnb))
+		bmat.set_shader_parameter("burn", 1.0)
+		bmat.next_pass = outline
+		mats[bkey] = bmat
+	# Anubis spell 1 (Wandering Mummy): the carved bandage cut recoloured to each symbol + white universal
+	var mummy_cut: Mesh = load("res://assets/art/stones/stone_mummy.obj")
+	for i in NAMES.size():
+		var wn: String = NAMES[i]
+		var wkey := "mummy_walk_" + wn
+		meshes[wkey] = mummy_cut
+		var wmat := ShaderMaterial.new()
+		wmat.shader = PIECE_SHADER
+		for pnw in ["albedo_tex", "normal_tex", "fx_tex", "noise_tex"]:
+			wmat.set_shader_parameter(pnw, mats["mummy"].get_shader_parameter(pnw))
+		wmat.set_shader_parameter("own_color", _sym_color(i))
+		wmat.set_shader_parameter("wrap", 1.0)
+		wmat.next_pass = outline
+		mats[wkey] = wmat
+	meshes["mummy_walk_white"] = mummy_cut
+	var wwmat := ShaderMaterial.new()
+	wwmat.shader = PIECE_SHADER
+	for pnww in ["albedo_tex", "normal_tex", "fx_tex", "noise_tex"]:
+		wwmat.set_shader_parameter(pnww, mats["mummy"].get_shader_parameter(pnww))
+	wwmat.set_shader_parameter("own_color", Color("f4ecd9"))
+	wwmat.set_shader_parameter("wrap", 1.0)
+	wwmat.next_pass = outline
+	mats["mummy_walk_white"] = wwmat
 	# coin block: one struck-gold cut, one cloisonné map set per symbol (tools/art/coin_stone_blender.py); it keeps
 	# its symbol's own_color so the match light, dissolve edge and ghosts read as that colour
 	var coin_mesh: Mesh = load("res://assets/art/stones/coin.obj")
@@ -950,9 +1009,27 @@ func _mat_key(b) -> String:
 		return "scale"
 	if b.sp == "mummy":
 		return "mummy"
+	var wk := int(b.get("walk", 0))
+	if wk == 2:
+		return "mummy_walk_white"
+	if wk == 1:
+		return "mummy_walk_" + NAMES[clampi(int(b.t), 0, NAMES.size() - 1)]
 	if b.sp == "coin":
 		return "coin_" + NAMES[clampi(int(b.t), 0, NAMES.size() - 1)]
-	return NAMES[clampi(int(b.t), 0, NAMES.size() - 1)]
+	var base: String = NAMES[clampi(int(b.t), 0, NAMES.size() - 1)]
+	if bool(b.get("burn", false)) and String(b.sp) == "":
+		return "burn_" + base
+	return base
+
+
+## Maps the Anubis visual material keys back to an existing chunk / ghost set (burn_* breaks as its symbol,
+## walking mummies break as the mummy cut).
+func _chunk_kind(kind: String) -> String:
+	if kind.begins_with("burn_"):
+		return kind.substr(5)
+	if kind.begins_with("mummy_walk_"):
+		return "mummy"
+	return kind
 
 
 func _cell_xy(cell: Vector2i) -> Vector2:
@@ -1110,6 +1187,9 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 	elif is_divine_lit and randf() < delta * 2.2:   # divine_motes: the lit stones breathe gold upward
 		_spark(P.pos + Vector3(randf_range(-0.35, 0.35), randf_range(-0.2, 0.3), 0.3), Color(1.0, 0.78, 0.32),
 			Vector3(randf_range(-0.15, 0.15), randf_range(0.7, 1.5), 0.2), randf_range(0.5, 0.9), 0.13)
+	elif bool(b.get("burn", false)) and randf() < delta * 3.2:   # Duat Flames: blue embers lift off the burned block
+		_spark(P.pos + Vector3(randf_range(-0.34, 0.34), randf_range(-0.34, 0.34), 0.3), Color(0.22, 0.5, 1.0),
+			Vector3(randf_range(-0.12, 0.12), randf_range(0.35, 0.85), 0.12), 0.5, 0.14)
 	elif b.sp == "coin":
 		if b.s == Board.S.CLEAR:
 			_ip(mi, "shine", fmod(time * 2.6, 1.0) + 0.001)
@@ -1269,6 +1349,11 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 	if b.sp == "mummy":
 		# ember eyes smoulder (fx.r mask) and flare restless in the warning half of the cycle
 		glow = maxf(glow, (0.20 + 0.10 * sin(time * 3.1 + P.phase)) * (2.1 if board.mummy_shake(b) else 1.0))
+	if int(b.get("walk", 0)) != 0:
+		# walking mummies: a gentle sway while the bandages walk their block across the grid
+		rot.z += sin(time * 3.4 + P.phase) * 0.05
+		pos.x += sin(time * 4.2 + P.phase) * 0.02
+		sc *= 1.0 + 0.012 * sin(time * 5.0 + P.phase)
 	if state == Board.S.CLEAR:
 		P.clear_t += delta
 		var ct: float = P.clear_t
@@ -1372,7 +1457,7 @@ func _piece_gone(P: Dictionary) -> void:
 	if String(P.key).begins_with("coin_"):
 		_coin_burst(mi.transform, P.key)   # the payout (ribbons, counter, ka-ching) comes from board.coins_cleared
 		return
-	_break_stone(mi.transform, P.key, int(plan.get("style", -1)), plan)
+	_break_stone(mi.transform, _chunk_kind(String(P.key)), int(plan.get("style", -1)), plan)
 	_sfx("shatter", randf_range(0.9, 1.15), -9.0, 0.05)
 
 
@@ -1961,7 +2046,7 @@ func _on_cells_destroyed(_count: int, symbol_counts: Dictionary, radiant_counts:
 	for sid in gained:
 		if float(gained[sid]) <= 0.0:
 			continue
-		var idx := SpellCtrl.SPELL_ORDER.find(sid)
+		var idx := spells.order.find(sid)
 		if idx < 0:
 			continue
 		var sym := int(Data.spell_def(sid).symbol)
@@ -2134,15 +2219,22 @@ func _open_upgrade_modal(eligible: Array) -> void:
 		var c := StoneUi.panel("lapis_plain", Vector2(x0 + i * (cw + gap), 400), Vector2(cw, 400))
 		layer.add_child(c)
 		panels.append(c)
-		var g := TextureRect.new()
-		g.texture = StoneUi.tex("glyph_" + ["sun", "pyramid", "scarab", "ankh", "eye", "lotus"][clampi(sym, 0, 5)])
-		g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		g.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		g.position = Vector2(cw * 0.5 - 58, 14)
-		g.size = Vector2(116, 116)
-		g.modulate = _sym_color(sym)
-		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		c.add_child(g)
+		var g: Control
+		if _is_anubis_spell(sid):
+			g = _emblem_box(sid, 116.0)
+			g.position = Vector2(cw * 0.5 - 58, 14)
+			c.add_child(g)
+		else:
+			var tex := TextureRect.new()
+			tex.texture = StoneUi.tex("glyph_" + ["sun", "pyramid", "scarab", "ankh", "eye", "lotus"][clampi(sym, 0, 5)])
+			tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tex.position = Vector2(cw * 0.5 - 58, 14)
+			tex.size = Vector2(116, 116)
+			tex.modulate = _sym_color(sym)
+			tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			c.add_child(tex)
+			g = tex
 		var nm := StoneUi.engraved(Data.spell_name(sid), 28, "head", true)
 		nm.position = Vector2(12, 138)
 		nm.size = Vector2(cw - 24, 92)
@@ -2422,7 +2514,7 @@ func _pick_relic(layer: Control, fx: CardChoiceFx, chosen_i: int, id: String) ->
 		Save.stat_max("relic_seen_" + id, 1)
 		var m: Dictionary = Data.relic(id).mods
 		if m.has("power_now"):
-			for sid in SpellCtrl.SPELL_ORDER:
+			for sid in spells.order:
 				spells.spells[sid].charge = minf(100.0, float(spells.spells[sid].charge) + float(m.power_now))
 		if m.has("free_retry"):
 			free_retries += int(m.free_retry)
@@ -2449,7 +2541,7 @@ func _roman(n: int) -> String:
 # ---------------- Left Pillar Spell Aiming (4s Slow-Mo + 10s Fail Cooldown) ----------------
 
 func _begin_spell_aim(spell_id: String) -> void:
-	if paused or game_over or choosing_upgrade:
+	if paused or game_over or choosing_upgrade or spells.ankh_phase != "":
 		return
 	if not spells.begin_aim(spell_id):
 		return
@@ -2458,6 +2550,7 @@ func _begin_spell_aim(spell_id: String) -> void:
 	aim_strokes.clear()
 	aim_drawing = false
 	_draw_cast_t = -1.0
+	mummy_pick.clear()
 	sun_beam_col = 2
 	sun_dragging = false
 	aim_overlay.visible = true
@@ -2476,6 +2569,7 @@ func _end_aim_ui() -> void:
 	aim_strokes.clear()
 	aim_drawing = false
 	_draw_cast_t = -1.0
+	mummy_pick.clear()
 	sun_dragging = false
 	if spell_fx != null:
 		spell_fx.sun_aim_hide()
@@ -2533,9 +2627,19 @@ func _on_aim_input(ev: InputEvent) -> void:
 					aim_strokes.append(aim_points.duplicate())
 				aim_points.clear()
 				_finish_line_cut()
+	elif sid == "mummy_path":
+		# Anubis spell 1: tap blocks to mark them (1 / 2 / 3 by level); the Nth tap casts. No drawing glyph.
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed:
+			var cell: Vector2i = board.pos_to_cell((ev.position as Vector2) - BOARD_POS)
+			if cell.x >= 0 and board.can_mummy_target(cell) and not (cell in mummy_pick):
+				mummy_pick.append(cell)
+				_sfx("land", 1.0 + 0.08 * float(mummy_pick.size()), -6.0)
+				if mummy_pick.size() >= spells.mummy_target_count():
+					_cast_mummy_path()
 	else:
-		# divine_light / light_burst: trace the stencil (triangle / X). A wrong or incomplete drawing still casts
-		# once the drawing reaches DRAW_CAST_MIN; the drawing is graded (NICE / GOOD / PERFECT) for bonus points.
+		# Drawing spells: Ra's divine_light (triangle) / light_burst (X) and Anubis's linen_wrap (3 loops),
+		# ankh_return (ankh) and duat_flames (scales). Wrong or incomplete drawings still cast once the gesture
+		# reaches DRAW_CAST_MIN; the drawing is graded (NICE / GOOD / PERFECT) for bonus points.
 		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
 			if ev.pressed:
 				aim_drawing = true
@@ -2609,8 +2713,8 @@ func _strokes_length(strokes: Array) -> float:
 	return total
 
 
-## Casts a drawing spell (divine_light / light_burst) and awards the drawing grade bonus (NICE 100, GOOD 500,
-## PERFECT 1000). The spell always comes out, no matter how the drawing looks.
+## Casts a drawing spell (Ra's divine_light / light_burst, Anubis's linen_wrap / ankh_return / duat_flames) and
+## awards the drawing grade bonus (NICE 100, GOOD 500, PERFECT 1000). The spell always comes out.
 func _cast_drawing_spell(sid: String) -> void:
 	if spells.aiming_spell != sid:
 		return
@@ -2624,11 +2728,25 @@ func _cast_drawing_spell(sid: String) -> void:
 		spell_fx.divine_cast()
 		matchable_refresh_t = 0.0
 		_sfx("divine_light", 1.0, -3.0, 0.08)   # Option A "Luz morna", chosen by the creator (2026-12-16)
-	else:
+	elif sid == "light_burst":
 		var lb: Dictionary = spells.cast_light_burst(board)
 		spell_fx.light_burst_mark(lb.marked)
 		_sfx("phase", 1.2, -3.0)
+	elif sid == "linen_wrap":
+		spells.cast_linen_wrap(board)
+		board.top_wrap = true
+		_wrap_was_active = true
+		if wrap_overlay != null:
+			wrap_overlay.visible = true
+		_impact(2, 0.26, Vector2(360, 118))
+		_sfx("land", 0.72, -3.0)
+	elif sid == "duat_flames":
+		var df: Dictionary = spells.cast_duat_flames(board)
+		_duat_mark_fx(df.get("marked", []))
+		_sfx("phase", 0.8, -4.0)
 	_end_aim_ui()
+	if sid == "ankh_return":
+		_begin_ankh_flow()
 	_award_drawing_grade(grade, mid)
 
 
@@ -2711,6 +2829,227 @@ func _fire_sun_beam(col: int) -> void:
 
 
 # =====================================================================================================
+# Anubis spell flows (creator, 2026-12-19)
+# =====================================================================================================
+
+func _is_anubis_spell(sid: String) -> bool:
+	return sid in ["mummy_path", "linen_wrap", "ankh_return", "duat_flames"]
+
+
+## Anubis spell 1: the picked cells become walking mummies. Lv.3 also turns up to 3 negatives into white
+## universal mummies (handled inside SpellController.cast_mummy_path).
+func _cast_mummy_path() -> void:
+	var picks: Array = mummy_pick.duplicate()
+	var res := spells.cast_mummy_path(board, picks)
+	_end_aim_ui()
+	if not bool(res.get("ok", false)):
+		return
+	for p in res.get("made", []):
+		var c: Vector2i = p
+		var col: Color = _sym_color(int(board.grid[c.y][c.x].t))
+		if int(board.grid[c.y][c.x].get("walk", 0)) == 2:
+			col = Color("f4ecd9")
+		_mummy_make_fx(c, col)
+	for p in res.get("white", []):
+		_mummy_make_fx(p, Color("f7f0df"))
+	_shake(0.16)
+	_sfx("phase", 1.05, -4.0)
+
+
+func _mummy_make_fx(cell: Vector2i, col: Color) -> void:
+	var xy := _cell_xy(cell)
+	var wp := Vector3(xy.x, xy.y, Z_PIECE + 0.12)
+	for k in 12:
+		var a := TAU * float(k) / 12.0 + randf() * 0.3
+		_spark(wp, col.lightened(0.25), Vector3(cos(a) * randf_range(0.7, 1.7), sin(a) * randf_range(0.7, 1.7), randf_range(0.1, 0.4)),
+			randf_range(0.32, 0.5), 0.16)
+
+
+func _duat_mark_fx(cells: Array) -> void:
+	for p in cells:
+		var c: Vector2i = p
+		var xy := _cell_xy(c)
+		var wp := Vector3(xy.x, xy.y, Z_PIECE + 0.12)
+		for k in 14:
+			var a := TAU * float(k) / 14.0 + randf() * 0.4
+			_spark(wp, Color(0.22, 0.48, 1.0) if k % 2 == 0 else Color(0.05, 0.12, 0.4),
+				Vector3(cos(a) * randf_range(0.5, 1.4), sin(a) * randf_range(0.6, 1.6), randf_range(0.1, 0.4)),
+				randf_range(0.35, 0.55), 0.16)
+	_shake(0.12)
+
+
+## Anubis spell 3: the glyph was drawn; open the 3-second offer of the last destroyed blocks.
+func _begin_ankh_flow() -> void:
+	var choices: Array = spells.begin_ankh_choose(board)
+	ankh_rects.clear()
+	if choices.is_empty():
+		_update_ankh_overlay()
+		_popup_text(tr("SPELL_ANKH_NONE"), BOARD_POS + Vector2(240, 460), 34, Color("fbe9d2"))
+		_sfx("shatter", 0.7, -6.0)
+		return
+	_sfx("cutin", 1.05, -6.0)
+	_update_ankh_overlay()
+
+
+func _update_ankh_overlay() -> void:
+	if ankh_overlay == null:
+		return
+	var show: bool = spells.ankh_phase != ""
+	ankh_overlay.visible = show
+	ankh_overlay.mouse_filter = Control.MOUSE_FILTER_STOP if show else Control.MOUSE_FILTER_IGNORE
+	if show:
+		ankh_overlay.queue_redraw()
+
+
+func _on_ankh_expired() -> void:
+	_update_ankh_overlay()
+	_sfx("shatter", 0.7, -6.0)
+	_popup_text(tr("SPELL_ANKH_LOST"), BOARD_POS + Vector2(240, 460), 36, Color("fbe9d2"))
+
+
+func _on_ankh_input(ev: InputEvent) -> void:
+	if not (ev is InputEventMouseButton) or ev.button_index != MOUSE_BUTTON_LEFT or not ev.pressed:
+		return
+	if spells.ankh_phase == "choose":
+		for i in ankh_rects.size():
+			if (ankh_rects[i] as Rect2).has_point(ev.position) and spells.ankh_pick_choice(i):
+				_sfx("land", 1.12, -5.0)
+				ankh_overlay.queue_redraw()
+				return
+	elif spells.ankh_phase == "place":
+		var cell: Vector2i = board.pos_to_cell(ev.position - BOARD_POS)
+		if cell.x >= 0 and spells.ankh_place(board, cell):
+			var xy := _cell_xy(cell)
+			var wp := Vector3(xy.x, xy.y, Z_PIECE + 0.12)
+			for k in 10:
+				var a := TAU * float(k) / 10.0
+				_spark(wp, Color(0.96, 0.86, 0.55), Vector3(cos(a) * randf_range(0.6, 1.5), sin(a) * randf_range(0.6, 1.5), 0.3),
+					randf_range(0.3, 0.5), 0.16)
+			_sfx("land", 0.86, -4.0)
+			_update_ankh_overlay()
+
+
+func _ankh_chip_rects(n: int) -> Array:
+	var chip := 92.0
+	var gap := 14.0
+	var total := float(n) * chip + float(maxi(0, n - 1)) * gap
+	var x0 := (720.0 - total) * 0.5
+	var y0 := 884.0
+	var out := []
+	for i in n:
+		out.append(Rect2(x0 + float(i) * (chip + gap), y0, chip, chip))
+	return out
+
+
+func _draw_ankh_overlay(ci: Control) -> void:
+	var phase: String = spells.ankh_phase
+	if phase == "":
+		return
+	ci.draw_rect(Rect2(0, 0, 720, 1280), Color(0.03, 0.02, 0.05, 0.32))
+	if phase == "choose":
+		var n: int = spells.ankh_choices.size()
+		ankh_rects = _ankh_chip_rects(n)
+		var panel := Rect2(62, 804, 596, 190)
+		ci.draw_rect(panel.grow(6), Color(0.045, 0.03, 0.06, 0.55))
+		ci.draw_rect(panel, Color("f4dcc0"))
+		ci.draw_rect(panel.grow(-5), Color(0.23, 0.11, 0.09, 1.0), false, 3.0)
+		ci.draw_string(Ui.font("head"), Vector2(panel.position.x, panel.position.y + 36.0), tr("SPELL_ANKH_PICK"),
+			HORIZONTAL_ALIGNMENT_CENTER, panel.size.x, 28, Color("3a1c18"))
+		var total := float(Data.spell_def("ankh_return").get("choose_time", 3.0))
+		var frac := clampf(spells.ankh_choose_left / maxf(0.1, total), 0.0, 1.0)
+		var bar := Rect2(panel.position.x + 46.0, panel.position.y + 48.0, panel.size.x - 92.0, 9.0)
+		ci.draw_rect(bar.grow(2), Color("3a1c18"))
+		ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * frac, bar.size.y)),
+			Color("aa3627") if frac < 0.34 else Color("3a1c18").lerp(Color("c8902e"), frac))
+		for i in n:
+			var r: Rect2 = ankh_rects[i]
+			var rec: Dictionary = spells.ankh_choices[i]
+			var t := int(rec.get("t", 0))
+			var sp := String(rec.get("sp", ""))
+			var col: Color = _sym_color(t)
+			ci.draw_rect(r.grow(4), Color("3a1c18"))
+			ci.draw_rect(r, col.darkened(0.12))
+			ci.draw_rect(r.grow(-7), col.lightened(0.1))
+			_draw_hudb_glyph(ci, r.get_center(), t, r.size.x * 0.62, Color("fbe9d2"), int(time / maxf(0.05, Engine.time_scale) * 8.0) % 3)
+			if sp != "":
+				ci.draw_arc(r.get_center(), r.size.x * 0.43, 0.0, TAU, 28, Color("f2b84a"), 4.0, true)
+				ci.draw_circle(r.position + Vector2(r.size.x - 12.0, 12.0), 8.0, Color("f2b84a"))
+	elif phase == "place":
+		ankh_rects.clear()
+		var panel2 := Rect2(86, 892, 548, 76)
+		ci.draw_rect(panel2.grow(5), Color(0.045, 0.03, 0.06, 0.5))
+		ci.draw_rect(panel2, Color("f4dcc0"))
+		ci.draw_rect(panel2.grow(-5), Color(0.23, 0.11, 0.09, 1.0), false, 3.0)
+		if spells.ankh_pick >= 0 and spells.ankh_pick < spells.ankh_choices.size():
+			var rec2: Dictionary = spells.ankh_choices[spells.ankh_pick]
+			var t2 := int(rec2.get("t", 0))
+			var cc := Vector2(panel2.position.x + 46.0, panel2.position.y + 38.0)
+			ci.draw_rect(Rect2(cc - Vector2(25, 25), Vector2(50, 50)), _sym_color(t2).darkened(0.12))
+			_draw_hudb_glyph(ci, cc, t2, 32.0, Color("fbe9d2"), int(time / maxf(0.05, Engine.time_scale) * 8.0) % 3)
+		ci.draw_string(Ui.font("head"), Vector2(panel2.position.x + 84.0, panel2.position.y + 48.0), tr("SPELL_ANKH_PLACE"),
+			HORIZONTAL_ALIGNMENT_CENTER, panel2.size.x - 100.0, 27, Color("3a1c18"))
+
+
+## Anubis spell 2: linen bandages wrapped across the top of the screen while the rise is locked there.
+func _draw_wrap_top(ci: Control) -> void:
+	if not spells.is_wrap_active():
+		return
+	var left := spells.wrap_left
+	var fade := clampf(left / 0.5, 0.0, 1.0)
+	var tt := time * 2.2
+	for k in 3:
+		ci.draw_rect(Rect2(0, 92.0 + k * 16.0, 720, 34), Color(0.05, 0.03, 0.06, 0.10 * fade))
+	var strips := [
+		{"y": 4.0, "h": 58.0, "ph": 0.0, "col": Color("d8c39a")},
+		{"y": 42.0, "h": 54.0, "ph": 1.7, "col": Color("ead7b0")},
+		{"y": 78.0, "h": 46.0, "ph": 3.1, "col": Color("d2ba8e")},
+	]
+	var n := 24
+	for s in strips:
+		var top: float = float(s.y)
+		var bot: float = top + float(s.h)
+		var ph: float = float(s.ph)
+		var pts := PackedVector2Array()
+		for i in n + 1:
+			var x := 720.0 * float(i) / float(n)
+			var wave := sin(x * 0.016 + tt * 0.9 + ph) * 5.0 + sin(x * 0.031 - tt * 0.6 + ph * 2.0) * 2.5
+			pts.append(Vector2(x, top + wave * 0.45))
+		var rim := PackedVector2Array()
+		for i in n + 1:
+			var x2 := 720.0 - 720.0 * float(i) / float(n)
+			var tatter := 4.0 * absf(sin(float(i) * 1.9 + ph)) + sin(x2 * 0.022 + tt + ph) * 3.0
+			pts.append(Vector2(x2, bot + tatter + sin(x2 * 0.016 + tt * 0.9 + ph) * 4.0))
+			rim.append(pts[pts.size() - 1])
+		ci.draw_colored_polygon(pts, Color(s.col, 0.97 * fade))
+		ci.draw_polyline(rim, Color(0.23, 0.11, 0.09, 0.75 * fade), 3.0, true)
+		for k in 3:
+			var ly := top + float(s.h) * (0.28 + 0.22 * float(k))
+			var line := PackedVector2Array()
+			for i in n / 2 + 1:
+				var lx := 720.0 * float(i) / float(n / 2)
+				line.append(Vector2(lx, ly + sin(lx * 0.02 + k * 1.3 + ph + tt * 0.4) * 2.2))
+			ci.draw_polyline(line, Color(0.45, 0.31, 0.18, 0.45 * fade), 2.0, true)
+	# crossed linen tabs at the two upper corners
+	for side in [0.0, 1.0]:
+		var cx := 46.0 if side < 0.5 else 674.0
+		ci.draw_colored_polygon(PackedVector2Array([Vector2(cx - 34, 0), Vector2(cx + 34, 0), Vector2(cx + 22, 54), Vector2(cx - 20, 62)]),
+			Color("efe0bc", fade))
+		ci.draw_polyline(PackedVector2Array([Vector2(cx - 34, 0), Vector2(cx - 20, 62), Vector2(cx + 22, 54), Vector2(cx + 34, 0)]),
+			Color(0.23, 0.11, 0.09, 0.8 * fade), 3.0, true)
+		for k in 2:
+			ci.draw_line(Vector2(cx - 26.0 + k * 16.0, 6.0), Vector2(cx - 14.0 + k * 16.0, 56.0), Color(0.45, 0.31, 0.18, 0.5 * fade), 2.0, true)
+	# seconds left: a row of beads centred at the foot of the wraps
+	var secs := int(ceil(left))
+	var maxs := int(round(maxf(1.0, spells.wrap_total)))
+	for i in maxs:
+		var bx := 360.0 - float(maxs - 1) * 8.0 + float(i) * 16.0
+		var on: bool = i < secs
+		ci.draw_circle(Vector2(bx, 138.0), 5.0, Color(0.23, 0.11, 0.09, 0.85 * fade) if on else Color(0.23, 0.11, 0.09, 0.28 * fade))
+		if on:
+			ci.draw_circle(Vector2(bx, 138.0), 2.4, Color(0.86, 0.27, 0.16, fade))
+
+
+# =====================================================================================================
 # Game Over & Pause
 # =====================================================================================================
 
@@ -2730,6 +3069,8 @@ func _on_topped_out() -> void:
 	game_over = true
 	Engine.time_scale = 1.0
 	_end_aim_ui()
+	spells.cancel_ankh()
+	_update_ankh_overlay()
 	board.running = false
 	Save.clear_run()
 	_impact(5, 0.9)
@@ -2739,6 +3080,7 @@ func _on_topped_out() -> void:
 		var P = pieces[uid]
 		P.vel = Vector3(randf_range(-2.5, 2.5), randf_range(1.0, 5.0), randf_range(1.0, 4.0))
 		P.spin = Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-6, 6))
+	_summary_pending = true
 	_finalize_run()
 	var tw := create_tween()
 	tw.tween_interval(1.2)
@@ -2803,6 +3145,17 @@ func _show_results() -> void:
 	sub.position = Vector2(16, 340)
 	sub.size = Vector2(576, 48)
 	big.add_child(sub)
+	# achievements earned in this run: gold ribbons right below the record line (first one + bouncing arrow
+	# that opens the scrollable list of all of them); any toast still in flight is cleared from the summary
+	_clear_ach_toasts()
+	if not run_achievements.is_empty():
+		sub.position.y = 286.0
+		var ach_shelf: ResultsAchievementsScript = ResultsAchievementsScript.new()
+		ach_shelf.position = Vector2.ZERO
+		ach_shelf.size = Vector2(608, 440)
+		big.add_child(ach_shelf)
+		ach_shelf.setup(run_achievements, results)
+		ach_shelf.appear(1.35)
 	StoneUi.drop(big, 0.1)
 	StoneUi.roll(num, score, 0.6, 1.4)
 	StoneUi.sheen(big, 2.0)
@@ -3094,7 +3447,7 @@ void fragment() {
 	left_pillar.mouse_filter = Control.MOUSE_FILTER_STOP
 	left_pillar.gui_input.connect(_on_left_pillar_input)
 	# the 4 spell cards are separate DrawBoxes (same positions as before) so an intro can bring each one in on its own
-	for i in SpellCtrl.SPELL_ORDER.size():
+	for i in spells.order.size():
 		var card := DrawBox.new(_draw_spell_card.bind(i), Vector2(116, SPELL_DY + 60))
 		card.position = Vector2(0, float(i) * SPELL_DY)
 		card.pivot_offset = Vector2(SPELL_X, SPELL_Y0)
@@ -3119,6 +3472,18 @@ void fragment() {
 	aim_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	aim_overlay.gui_input.connect(_on_aim_input)
 	hud.add_child(aim_overlay)
+
+	# Anubis: Ankh of Return picker / target overlay above the board, linen wraps across the top edge
+	ankh_overlay = DrawBox.new(_draw_ankh_overlay, Vector2(720, 1280))
+	ankh_overlay.visible = false
+	ankh_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ankh_overlay.gui_input.connect(_on_ankh_input)
+	hud.add_child(ankh_overlay)
+
+	wrap_overlay = DrawBox.new(_draw_wrap_top, Vector2(720, 250))
+	wrap_overlay.visible = false
+	wrap_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(wrap_overlay)
 
 	popups = Control.new()
 	popups.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3518,6 +3883,18 @@ func _hudb_glyph(sym: int) -> Dictionary:
 			for l in [[13, 13, 27, 10], [13, 19, 27, 16], [13, 25, 27, 22], [13, 31, 27, 28], [17, 12, 19, 12], [22, 12, 24, 12]]:
 				st.append(PackedVector2Array([Vector2(l[0], l[1]), Vector2(l[2], l[3])]))
 			return _bbox_of({"strokes": st, "dots": []})
+		13:  # three loops (Anubis Linen Bindings emblem)
+			return {"strokes": [_ring(Vector2(9, 20), 8.5, 8.5, 22), _ring(Vector2(20, 20), 8.5, 8.5, 22),
+				_ring(Vector2(31, 20), 8.5, 8.5, 22)], "dots": []}
+		14:  # ankh (Anubis Ankh of Return emblem)
+			return {"strokes": [_ring(Vector2(20, 13), 6.5, 9.5, 20), PackedVector2Array([Vector2(20, 22.5), Vector2(20, 36)]),
+				PackedVector2Array([Vector2(9, 25), Vector2(31, 25)])], "dots": []}
+		15:  # scales (Anubis Duat Flames emblem)
+			return {"strokes": [PackedVector2Array([Vector2(20, 7), Vector2(20, 34)]), PackedVector2Array([Vector2(11, 35), Vector2(29, 35)]),
+				PackedVector2Array([Vector2(5, 15), Vector2(35, 15)]), PackedVector2Array([Vector2(8, 15), Vector2(8, 22)]),
+				PackedVector2Array([Vector2(32, 15), Vector2(32, 22)]),
+				_qcurve(Vector2(2, 22), Vector2(8, 30), Vector2(14, 22), 8),
+				_qcurve(Vector2(26, 22), Vector2(32, 30), Vector2(38, 22), 8)], "dots": []}
 	return {}
 
 
@@ -3565,6 +3942,11 @@ func _draw_hudb_glyph(ci: Control, c: Vector2, sym: int, size: float, col: Color
 	if g.is_empty():
 		Ui.draw_symbol(ci, c, sym, size * 0.3, col, Color("3a1c18"))
 		return
+	_draw_glyph_strokes(ci, c, g, size, col, boil)
+
+
+## Draws one glyph dictionary (strokes + dots) centred on `c`, scaled so its 40-unit box is `size` px.
+func _draw_glyph_strokes(ci: Control, c: Vector2, g: Dictionary, size: float, col: Color, boil: int) -> void:
 	var k := size / 40.0
 	var bc: Vector2 = (_bbox_of(g).bbox as Rect2).get_center()
 	var w := 2.6 * k
@@ -3578,11 +3960,34 @@ func _draw_hudb_glyph(ci: Control, c: Vector2, sym: int, size: float, col: Color
 			ci.draw_circle(c + off + (Vector2(d.x, d.y) - bc) * k, d.z * k, pc, true, -1.0, true)
 
 
+## Anubis spells: the card / info emblem is the spell's own glyph (mummy, 3 loops, ankh, scales); Ra stays on
+## its charge-symbol glyphs.
+const SPELL_GLYPH_IDS := {"mummy_path": 11, "linen_wrap": 13, "ankh_return": 14, "duat_flames": 15}
+
+
+func _draw_spell_emblem(ci: Control, c: Vector2, sid: String, size: float, col: Color, boil: int) -> void:
+	var gid := int(SPELL_GLYPH_IDS.get(sid, -1))
+	if gid >= 0:
+		_draw_glyph_strokes(ci, c, _hudb_glyph(gid), size, col, boil)
+	else:
+		_draw_hudb_glyph(ci, c, int(Data.spell_def(sid).symbol), size, col, boil)
+
+
+## Small vector-emblem box used by the upgrade modal and the pause "Powers" list for Anubis spells.
+func _emblem_box(sid: String, sz: float) -> Control:
+	var db := DrawBox.new(func(ci: Control) -> void:
+		_draw_spell_emblem(ci, Vector2(sz * 0.5, sz * 0.5), sid, sz * 0.82,
+			_sym_color(int(Data.spell_def(sid).symbol)).lightened(0.08), int(time / maxf(0.05, Engine.time_scale) * 8.0) % 3),
+		Vector2(sz, sz))
+	db.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return db
+
+
 ## One spell card of the left pillar, drawn by its own child DrawBox inside `left_pillar` (local centre
 ## (SPELL_X, SPELL_Y0); the child is placed at y = i * SPELL_DY so the screen position is the same as before).
 func _draw_spell_card(ci: Control, i: int) -> void:
 	var boil := int(time / maxf(0.05, Engine.time_scale) * 8.0) % 3
-	var sid: String = SpellCtrl.SPELL_ORDER[i]
+	var sid: String = spells.order[i]
 	var sym := int(Data.spell_def(sid).symbol)
 	var c := Vector2(SPELL_X, SPELL_Y0)
 	var charge := spells.get_charge(sid)
@@ -3627,7 +4032,11 @@ func _draw_spell_card(ci: Control, i: int) -> void:
 		halo_col = Color(1.0, 0.92, 0.6, 0.75 + 0.25 * sin(time * 5.0))
 	ci.draw_texture_rect(_hudb("card_halo_%d_%d" % [i, boil]), dst, false, halo_col)
 	if cd <= 0.0:
-		_draw_hudb_glyph(ci, c, sym, 56.0 * sc, Color("fbe9d2") if (ready or charge > 0.0) else Color("fbe9d2", 0.85), boil)
+		var gcol: Color = Color("fbe9d2") if (ready or charge > 0.0) else Color("fbe9d2", 0.85)
+		if _is_anubis_spell(sid):
+			_draw_spell_emblem(ci, c, sid, 58.0 * sc, gcol, boil)
+		else:
+			_draw_hudb_glyph(ci, c, sym, 56.0 * sc, gcol, boil)
 	for p in lv:
 		var pc := c + Vector2(-12.0 + float(p) * 12.0, side * 0.5 + 12.0)
 		ci.draw_circle(pc + Vector2(1, 1), 4.5, Color("3a1c18"), true, -1.0, true)
@@ -3652,14 +4061,14 @@ func _on_left_pillar_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 		var best := -1
 		var best_d := 64.0
-		for i in SpellCtrl.SPELL_ORDER.size():
+		for i in spells.order.size():
 			var cy := SPELL_Y0 + float(i) * SPELL_DY
 			var d := absf(ev.position.y - cy)
 			if d < best_d:
 				best_d = d
 				best = i
 		if best >= 0:
-			_begin_spell_aim(SpellCtrl.SPELL_ORDER[best])
+			_begin_spell_aim(spells.order[best])
 
 
 ## Right pillar = the raise control (rework, creator 2026-12-18: "not just arrows, easier to understand"). It reads as
@@ -3856,10 +4265,32 @@ func _draw_aim_overlay(ci: Control) -> void:
 				ci.draw_polyline(PackedVector2Array(st), Color("ff6b2c"), 10.0, true)
 		if aim_points.size() >= 2:
 			ci.draw_polyline(PackedVector2Array(aim_points), Color("ffd678"), 10.0, true)
+	elif sid == "mummy_path":
+		# Anubis spell 1: picked blocks get a gold ring; the pips above the board show how many are still missing
+		var need := spells.mummy_target_count()
+		for i in mummy_pick.size():
+			var p: Vector2i = mummy_pick[i]
+			var rc := Rect2(BOARD_POS + Vector2(float(p.x) * Board.CELL, float(p.y) * Board.CELL), Vector2(Board.CELL, Board.CELL))
+			ci.draw_rect(rc.grow(-2.0), Color(1.0, 0.84, 0.45, 0.30))
+			ci.draw_rect(rc.grow(-2.0), Color(1.0, 0.9, 0.62, 0.95), false, 5.0)
+			ci.draw_arc(rc.get_center(), 25.0 + 3.0 * sin(time * 6.0 + float(i)), 0.0, TAU, 24, Color(1.0, 0.9, 0.62, 0.85), 3.0, true)
+		for i in need:
+			var px := BOARD_POS.x + float(Board.COLS) * Board.CELL * 0.5 - float(need - 1) * 14.0 + float(i) * 28.0
+			ci.draw_circle(Vector2(px, BOARD_POS.y - 18.0), 8.0,
+				Color(1.0, 0.86, 0.5) if i < mummy_pick.size() else Color(0.25, 0.16, 0.12, 0.85))
 	else:
-		# Stencil hint for divine_light (triangle) or light_burst (X): the same geometry the grader uses.
+		# Stencil hint for the drawing spells (Ra: triangle / X; Anubis: 3 loops / ankh / scales): the same
+		# geometry the grader uses.
 		var mid := BOARD_POS + Vector2(Board.COLS * Board.CELL * 0.5, Board.ROWS * Board.CELL * 0.5)
-		var stencil_col := Color(1.0, 0.85, 0.4, 0.55) if sid == "divine_light" else Color(0.45, 0.78, 1.0, 0.55)
+		var stencil_col := Color(1.0, 0.85, 0.4, 0.55)
+		if sid == "light_burst":
+			stencil_col = Color(0.45, 0.78, 1.0, 0.55)
+		elif sid == "linen_wrap":
+			stencil_col = Color(0.98, 0.92, 0.78, 0.62)
+		elif sid == "ankh_return":
+			stencil_col = Color(0.9, 0.76, 1.0, 0.62)
+		elif sid == "duat_flames":
+			stencil_col = Color(0.4, 0.66, 1.0, 0.64)
 		for seg in SpellCtrl.stencil_segments(sid):
 			ci.draw_line(mid + seg[0], mid + seg[1], stencil_col, 5.0, true)
 		for st in aim_strokes:
@@ -3889,7 +4320,7 @@ func _hud_col(frac: float, c: Color) -> Color:
 ## A ring of 32 Aten-ray ticks and a four-quarter gold arc drain clockwise from the top; the number of seconds left
 ## burns in the middle. It sits where the finger already is, so the eye never leaves the spell it is casting.
 func _draw_aim_seal(ci: Control, frac: float, symbol: int) -> void:
-	var idx := SpellCtrl.SPELL_ORDER.find(spells.aiming_spell)
+	var idx := spells.order.find(spells.aiming_spell)
 	var c := Vector2(SPELL_X, 220.0 + SPELL_Y0 + SPELL_DY * float(maxi(idx, 0)))
 	var last := frac < 0.25
 	var gold := _hud_col(frac, HUD_GOLD)
@@ -4017,7 +4448,7 @@ func _open_powers(parent: Control) -> void:
 	pad.add_child(vb)
 	var glyphs := ["sun", "pyramid", "scarab", "ankh", "eye", "lotus"]
 	var i := 0
-	for sid in SpellController.SPELL_ORDER:
+	for sid in spells.order:
 		var def := Data.spell_def(sid)
 		var sym := clampi(int(def.symbol), 0, 5)
 		var lv := spells.get_level(sid)
@@ -4027,13 +4458,20 @@ func _open_powers(parent: Control) -> void:
 		var hb := HBoxContainer.new()
 		hb.add_theme_constant_override("separation", 20)
 		card.add_child(hb)
-		var g := TextureRect.new()
-		g.texture = StoneUi.tex("glyph_" + glyphs[sym])
-		g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		g.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		g.custom_minimum_size = Vector2(76, 76)
-		g.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		g.modulate = _sym_color(sym).darkened(0.25)
+		var g: Control
+		if _is_anubis_spell(sid):
+			g = _emblem_box(sid, 76.0)
+			g.custom_minimum_size = Vector2(76, 76)
+			g.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		else:
+			var gtex := TextureRect.new()
+			gtex.texture = StoneUi.tex("glyph_" + glyphs[sym])
+			gtex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			gtex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			gtex.custom_minimum_size = Vector2(76, 76)
+			gtex.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			gtex.modulate = _sym_color(sym).darkened(0.25)
+			g = gtex
 		hb.add_child(g)
 		var col := VBoxContainer.new()
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -4058,7 +4496,8 @@ func _open_powers(parent: Control) -> void:
 	var rules := PanelContainer.new()
 	rules.add_theme_stylebox_override("panel", StoneUi.style("lapis", 22))
 	rules.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var rl := StoneUi.engraved(tr("SPELL_HOW_RULES") % [int(Data.SPELL_SLOWMO_TIME), int(Data.SPELL_FAIL_COOLDOWN), Achievements.group_digits(Data.SPELL_UPGRADE_SCORE_STEP)], 21, "body", true)
+	var rules_key: String = "SPELL_HOW_RULES_ANUBIS" if god_id == "anubis" else "SPELL_HOW_RULES"
+	var rl := StoneUi.engraved(tr(rules_key) % [int(Data.SPELL_SLOWMO_TIME), int(Data.SPELL_FAIL_COOLDOWN), Achievements.group_digits(Data.SPELL_UPGRADE_SCORE_STEP)], 21, "body", true)
 	rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rules.add_child(rl)
@@ -4252,11 +4691,25 @@ func _toggle_pause() -> void:
 					closing.queue_free())
 
 
-## 14. Achievements unlocked mid-run: a gold card slides in from the right edge, holds 2.2 s and leaves;
-## at most two at once, the rest wait in a queue.
+## 14. Achievements unlocked during the run: recorded for the results ribbons; while playing, a gold card
+## slides in from the right edge, holds 2.2 s and leaves (at most two at once, the rest wait in a queue).
+## Unlocked when the run closes with a summary (free run): no toast over the results — the ribbons show them.
 func _on_achievement(d: Dictionary) -> void:
+	run_achievements.append(d)
+	if _summary_pending or results != null:
+		return
 	_ach_queue.append(d)
 	_next_ach_toast()
+
+
+## Removes every in-game toast still queued or on screen (called when the summary opens).
+func _clear_ach_toasts() -> void:
+	_ach_queue.clear()
+	for b in _ach_boxes:
+		if is_instance_valid(b):
+			(b as Control).queue_free()
+	_ach_boxes.clear()
+	_ach_slots = [false, false]
 
 
 func _next_ach_toast() -> void:
@@ -4279,6 +4732,7 @@ func _next_ach_toast() -> void:
 	StoneUi.fit(ttl, 324)
 	box.add_child(ttl)
 	hud.add_child(box)
+	_ach_boxes.append(box)
 	StoneUi.sheen(box, 0.18, 2.6)
 	var tw := box.create_tween().set_ignore_time_scale(true)
 	if Settings.reduce_motion():
@@ -4293,6 +4747,7 @@ func _next_ach_toast() -> void:
 		tw.tween_property(box, "position:x", 736.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func():
 		if is_instance_valid(box):
+			_ach_boxes.erase(box)
 			box.queue_free()
 		_ach_slots[slot] = false
 		_next_ach_toast())
@@ -4564,6 +5019,9 @@ func _process(delta: float) -> void:
 		if tick_res == "aim_failed":
 			_end_aim_ui()
 			_sfx("shatter", 0.7, -6.0)
+		elif tick_res == "ankh_expired":
+			_on_ankh_expired()
+		board.top_wrap = spells.is_wrap_active()
 		if spells.divine_light_left > 0.0:
 			matchable_refresh_t -= delta
 			if matchable_refresh_t <= 0.0:
@@ -4633,6 +5091,18 @@ func _process(delta: float) -> void:
 			run_time += delta
 	drag_marks.queue_redraw()
 	aim_overlay.queue_redraw()
+	if ankh_overlay != null and ankh_overlay.visible:
+		ankh_overlay.queue_redraw()
+	if wrap_overlay != null:
+		if spells.wrap_left > 0.0:
+			wrap_overlay.visible = true
+			wrap_overlay.queue_redraw()
+		elif wrap_overlay.visible:
+			wrap_overlay.visible = false
+	var want_flame := 1.0 if (board != null and board.burn_count() > 0) else 0.0
+	flame_amt = move_toward(flame_amt, want_flame, delta * 1.6)
+	if flames_mat != null:
+		flames_mat.set_shader_parameter("amount", flame_amt)
 	for card in hudb_left_cards:
 		(card as Control).queue_redraw()
 	right_pillar.queue_redraw()
@@ -4788,7 +5258,7 @@ func _real_wait(t: float) -> void:
 ## Spell sounds by state transition (never per frame): full charge once when a spell reaches 100%, ready once when
 ## its failure cooldown ends. The first call only records the state, so loading or resetting a run is silent.
 func _spell_audio_watch(silent := false) -> void:
-	for sid in SpellCtrl.SPELL_ORDER:
+	for sid in spells.order:
 		var full: bool = spells.get_charge(sid) >= 100.0
 		var cooling: bool = spells.get_cooldown(sid) > 0.0
 		if not silent and _spell_full.has(sid):
@@ -4804,7 +5274,7 @@ func _spell_audio_watch(silent := false) -> void:
 
 ## A spell becomes ready: its card pops with an elastic lean, a ring opens around it and sparks leave the pillar.
 func _trigger_spell_awake(sid: String) -> void:
-	var idx := SpellCtrl.SPELL_ORDER.find(sid)
+	var idx := spells.order.find(sid)
 	if idx < 0:
 		return
 	spell_pulse[idx] = 1.35
@@ -4843,6 +5313,9 @@ func demo_reset(seed_value := 7, height := 8) -> void:
 	spells.reset()
 	_spell_audio_watch(true)
 	hour = 0.0
+	run_achievements.clear()
+	_summary_pending = false
+	_clear_ach_toasts()
 
 
 func demo_line_cut(pts: Array, draw_time := 0.8, level := 1) -> void:
@@ -4978,7 +5451,7 @@ func demo_sun_beam_gesture(from_col: int, to_col: int, level: int) -> void:
 	spells.spells.sun_beam.charge = 100.0
 	spells.spells.sun_beam.level = level
 	_step_lbl.text = "TOQUE NA MAGIA"
-	var medal := left_pillar.position + Vector2(SPELL_X, SPELL_Y0 + SPELL_DY * SpellCtrl.SPELL_ORDER.find("sun_beam"))
+	var medal := left_pillar.position + Vector2(SPELL_X, SPELL_Y0 + SPELL_DY * spells.order.find("sun_beam"))
 	await _finger_move(medal, 0.45, false)
 	await _real_wait(0.15)
 	await _finger_press(true)
@@ -5538,7 +6011,7 @@ func probe_scenario(name: String, probe) -> void:
 			get_viewport().gui_disable_input = false
 		"aim_seal_all":
 			get_viewport().gui_disable_input = true   # recordings ignore the real mouse
-			for sid in SpellCtrl.SPELL_ORDER:
+			for sid in spells.order:
 				demo_reset(11, 8)
 				_showcase_caption("SELO: " + String(sid).to_upper())
 				await _real_wait(0.6)

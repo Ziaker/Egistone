@@ -21,8 +21,8 @@ func symbol_name(t: int) -> String:
 ## The eight gods. `accent` is the god's single UI signature color (docs/ui-motion-direction.md):
 ## hues of Egyptian pigments at full strength. Texts: GOD_<ID>_NAME/_TITLE, POWER_<ID>_NAME/_DESC, PASSIVE_<ID>.
 const GOD_IDS := ["ra", "isis", "anubis", "horus", "thoth", "sekhmet", "set", "bastet"]
-## Currently playable gods in the overhauled 3D mode (Ra-focused).
-const ACTIVE_GOD_IDS := ["ra"]
+## Currently playable gods in the overhauled 3D mode.
+const ACTIVE_GOD_IDS := ["ra", "anubis"]
 const SPELL_SLOWMO_TIME := 4.0
 const SPELL_FAIL_COOLDOWN := 10.0
 const SPELL_UPGRADE_SCORE_STEP := 5000   # creator, 2026-12-12: 15,000 took far too long
@@ -67,6 +67,47 @@ const RA_SPELLS := [
 		"max_level": 3,
 		"marks": [1, 2, 3],
 		"ring_neighbors": 8,
+	},
+]
+## Anubis's 4 spells (creator, 2026-12-19). Same charge/levels/upgrade rules as Ra; only the effects and the
+## casting interaction differ (no draw-to-destroy: the glyph drawings are the spell emblems and the cast gesture).
+## Symbols: scarab -> 1, lotus -> 2, ankh -> 3, eye -> 4; sun and pyramid charge every spell (universal).
+const ANUBIS_SPELL_ORDER := ["mummy_path", "linen_wrap", "ankh_return", "duat_flames"]
+const ANUBIS_SPELLS := [
+	{
+		"id": "mummy_path",   # 1: colored mummy that walks to a match (Lv.2: 2 targets, Lv.3: 3 + up to 3 negatives)
+		"symbol": 2, # scarab
+		"name_key": "SPELL_MUMMY_PATH_NAME",
+		"universal": false,
+		"max_level": 3,
+		"targets": [1, 2, 3],
+		"negatives": [0, 0, 3],
+	},
+	{
+		"id": "linen_wrap",   # 2: bandages wrap the top, locking the rise there for 5/10/15 s (no recharge while active)
+		"symbol": 5, # lotus
+		"name_key": "SPELL_LINEN_WRAP_NAME",
+		"universal": false,
+		"max_level": 3,
+		"duration": [5.0, 10.0, 15.0],
+	},
+	{
+		"id": "ankh_return",  # 3: pick one of the last 3/5/5 destroyed blocks (specials from Lv.3) within 3 s and place it
+		"symbol": 3, # ankh
+		"name_key": "SPELL_ANKH_RETURN_NAME",
+		"universal": false,
+		"max_level": 3,
+		"history": [3, 5, 5],
+		"specials": [false, false, true],
+		"choose_time": 3.0,
+	},
+	{
+		"id": "duat_flames",  # 4: dark flames; 1/2/3 bottom blocks burn; matching one detonates every block of that symbol
+		"symbol": 4, # eye
+		"name_key": "SPELL_DUAT_FLAMES_NAME",
+		"universal": false,
+		"max_level": 3,
+		"marks": [1, 2, 3],
 	},
 ]
 var GODS := [
@@ -385,8 +426,19 @@ func level_params(level: int) -> Dictionary:
 		"chamber": chamber_for_level(level)}
 
 
+static func spell_list(god_id: String) -> Array:
+	return ANUBIS_SPELLS if god_id == "anubis" else RA_SPELLS
+
+
+static func spell_order(god_id: String) -> Array:
+	return ANUBIS_SPELL_ORDER if god_id == "anubis" else ["line_cut", "sun_beam", "divine_light", "light_burst"]
+
+
 func spell_def(id: String) -> Dictionary:
 	for sp in RA_SPELLS:
+		if sp.id == id:
+			return sp
+	for sp in ANUBIS_SPELLS:
 		if sp.id == id:
 			return sp
 	return {}

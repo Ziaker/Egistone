@@ -52,6 +52,11 @@ const MUMMY_WARN := 2.0          # s: from here to MUMMY_CYCLE the mummy shakes 
 const MUMMY_THROW := 0.45        # s: last window before the self-swap in which it locks the partner
 ## Orthogonal neighbours only: a red mummy never moves diagonally.
 const MUMMY_DIRS := [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]
+## Anubis spell 1 (walking mummies): seconds between cell steps and the pause before a fresh mummy starts walking.
+const WALK_STEP := 0.16
+const WALK_PAUSE := 0.35
+## Anubis spell 3 (Ankh): how many destroyed blocks the history keeps.
+const HISTORY_MAX := 24
 
 enum S { IDLE, SWAP, FALL, CLEAR }
 
@@ -103,6 +108,10 @@ var next_coin_col := -1
 var coin_gap := -1
 var _sand_release := false
 var _styles := {}
+## Anubis spell 2 (linen wrap): while true the rise locks at the top and reaching it never tops out.
+var top_wrap := false
+## Anubis spell 3 (Ankh): recent destroyed blocks [{t, sp}], oldest first.
+var destroyed_history: Array = []
 
 
 
@@ -132,7 +141,8 @@ func new_block(t: int, seed_value: int = -1) -> Dictionary:
 		"fy": 0.0, "fall": 0.0, "sy": 0.0, "sy0": 0.0,
 		"seed": seed_value, "pop": 0.0, "sp": "",
 		"mode": "", "fx_t": 0.0, "fx_total": FX_TIME, "crack_t": 0.0, "hits": 0,
-		"mummy_t": 0.0, "mummy_cause": "", "mummy_target": Vector2i(-1, -1), "throw_armed": false}
+		"mummy_t": 0.0, "mummy_cause": "", "mummy_target": Vector2i(-1, -1), "throw_armed": false,
+		"walk": 0, "walk_t": 0.0, "burn": false}
 
 
 ## Starting stack with uneven heights, no ready-made matches and at least one possible move.
@@ -280,6 +290,7 @@ func step(delta: float) -> void:
 	# match makes every swap simulation look unsafe. It is called from step(), so paused boards (running=false
 	# skip step in _process, and _update_mummies also guards running) do not advance or move.
 	_update_mummies(delta)
+	_update_walk_mummies(delta)
 	_update_chain_flags()
 	_update_rise(delta)
 
@@ -332,6 +343,7 @@ func _update_clears(delta: float) -> void:
 	var mummies_out := {}
 	for p in removed:
 		var b = grid[p.y][p.x]
+		_remember_destroyed(b)
 		if b.sp == "mummy":
 			var cause := String(b.get("mummy_cause", ""))
 			if cause == "":
@@ -515,6 +527,19 @@ func _start_matches() -> void:
 	var mark := find_matches()
 	if mark.is_empty():
 		return
+	# Anubis spell 4 (Chamas do Duat): a burned block caught in a match detonates every normal block of the
+	# same symbol on the whole board (special blocks stay intact). The detonated blocks clear with the match.
+	var burn_types := {}
+	for p in mark:
+		var mb = grid[p.y][p.x]
+		if mb != null and bool(mb.get("burn", false)):
+			burn_types[int(mb.t)] = true
+	if not burn_types.is_empty():
+		for dr in ROWS:
+			for dc in COLS:
+				var db = grid[dr][dc]
+				if db != null and db.s == S.IDLE and db.fy >= 0.0 and String(db.sp) == "" and burn_types.has(int(db.t)):
+					mark[Vector2i(dc, dr)] = true
 	var is_chain := false
 	for p in mark:
 		if grid[p.y][p.x].chain:
@@ -714,6 +739,9 @@ func _update_rise(delta: float) -> void:
 	if any_clearing():
 		return
 	if row_occupied(0):
+		if top_wrap:
+			grace = 0.0   # Anubis's linen wrap: the rise stays locked at the top and never tops out while it lasts
+			return
 		grace += delta
 		if grace >= grace_time:
 			over = true
@@ -1412,6 +1440,280 @@ func _mark_mummy_clear(cells: Array, cause: String) -> void:
 		b.sy0 = 0.0
 		b.pop = POP_TIME
 		b.mummy_cause = cause
+
+
+# =====================================================================================================
+# Anubis spell mechanics (creator, 2026-12-19)
+# =====================================================================================================
+
+## Records a block that left the board (for Anubis spell 3, Ankh do Retorno).
+func _remember_destroyed(b) -> void:
+	if b == null:
+		return
+	destroyed_history.append({"t": int(b.t), "sp": String(b.sp)})
+	while destroyed_history.size() > HISTORY_MAX:
+		destroyed_history.pop_front()
+
+
+## Last `n` destroyed blocks, oldest -> newest. Special blocks (sp != "") only when `include_specials`.
+func recent_destroyed(n: int, include_specials: bool) -> Array:
+	var out := []
+	for i in range(destroyed_history.size() - 1, -1, -1):
+		var rec: Dictionary = destroyed_history[i]
+		if String(rec.get("sp", "")) != "" and not include_specials:
+			continue
+		out.append({"t": int(rec.get("t", 0)), "sp": String(rec.get("sp", ""))})
+		if out.size() >= n:
+			break
+	out.reverse()
+	return out
+
+
+## Replaces an idle settled block with a fresh block built from `rec` ({t, sp}) - Anubis spell 3 (Ankh).
+func replace_block_with(cell: Vector2i, rec: Dictionary) -> bool:
+	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS:
+		return false
+	var old = grid[cell.y][cell.x]
+	if old == null or old.s != S.IDLE or old.fy < 0.0:
+		return false
+	var nb = new_block(int(rec.get("t", 0)))
+	nb.sp = String(rec.get("sp", ""))
+	if nb.sp == "mummy":
+		nb.mummy_t = 0.0
+	nb.pop = POP_TIME
+	grid[cell.y][cell.x] = nb
+	return true
+
+
+# ---------------- Anubis spell 1: walking mummies ----------------
+
+## True while `cell` holds a block spell 1 (Múmia Viajante) can target: idle settled blocks except coins and
+## negative blocks (red mummies and Apep rocks). Wildcards, radiant, gold, sand etc. are allowed.
+func can_mummy_target(cell: Vector2i) -> bool:
+	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS:
+		return false
+	var b = grid[cell.y][cell.x]
+	if b == null or b.s != S.IDLE or b.fy < 0.0:
+		return false
+	if int(b.get("walk", 0)) != 0:
+		return false
+	return not (String(b.sp) in ["coin", "mummy", "scale"])
+
+
+## Idle negative blocks on the board (red mummies and Apep rocks), row-major, for Lv.3 conversion.
+func negative_cells() -> Array:
+	var out := []
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null and b.s == S.IDLE and b.fy >= 0.0 and (b.sp == "mummy" or b.sp == "scale"):
+				out.append(Vector2i(c, r))
+	return out
+
+
+## Turns a block into a walking mummy. Colored mummy: walks cell by cell to the nearest spot where its colour
+## closes a match (sp stays "" so it matches normally). White (`white` or a wildcard target): universal, its sp
+## becomes "wild" so the existing wildcard resolution closes any pair when it arrives.
+func make_walk_mummy(cell: Vector2i, white: bool = false) -> bool:
+	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS:
+		return false
+	var b = grid[cell.y][cell.x]
+	if b == null or b.s != S.IDLE or b.fy < 0.0:
+		return false
+	if white:
+		if not (b.sp == "mummy" or b.sp == "scale"):
+			return false
+		b.sp = "wild"
+		b.hits = 0
+		b.crack_t = 0.0
+		b.mummy_t = 0.0
+		b.throw_armed = false
+		b.mummy_target = Vector2i(-1, -1)
+		b.walk = 2
+	elif b.sp == "wild":
+		b.walk = 2
+	else:
+		if not can_mummy_target(cell):
+			return false
+		b.sp = ""
+		b.walk = 1
+	b.mode = ""
+	b.walk_t = WALK_PAUSE
+	b.pop = POP_TIME
+	return true
+
+
+func walk_count() -> int:
+	var n := 0
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null and int(b.get("walk", 0)) != 0:
+				n += 1
+	return n
+
+
+func _update_walk_mummies(delta: float) -> void:
+	if not running:
+		return
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b == null or int(b.get("walk", 0)) == 0:
+				continue
+			if b.s != S.IDLE or b.fy < 0.0:
+				continue
+			b.walk_t = float(b.get("walk_t", 0.0)) - delta
+			if b.walk_t > 0.0:
+				continue
+			var cell := Vector2i(c, r)
+			var nxt := walk_next_cell(cell, b)
+			if nxt.x < 0:
+				b.walk_t = 0.25   # no match reachable right now: retry shortly
+				continue
+			b.walk_t = WALK_STEP
+			_swap_blocks_animated(cell, nxt)
+
+
+## Next cell of the walking mummy's path to the nearest spot where it closes a match (BFS by path length;
+## the final grid of each candidate path is simulated through the wildcard resolution + line check).
+## Returns the first step, or (-1, -1) when no reachable block position matches.
+func walk_next_cell(cell: Vector2i, mummy) -> Vector2i:
+	var types := {}
+	var sps := {}
+	var idle := {}
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null:
+				var p := Vector2i(c, r)
+				types[p] = int(b.t)
+				sps[p] = String(b.sp)
+				idle[p] = b.s == S.IDLE and b.fy >= 0.0
+	var queue := [cell]
+	var paths := {cell: [cell]}
+	var head := 0
+	while head < queue.size():
+		var p2: Vector2i = queue[head]
+		head += 1
+		var path: Array = paths[p2]
+		if p2 != cell and _walk_path_matches(path, mummy, types, sps, idle):
+			return path[1]
+		for d in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
+			var q: Vector2i = p2 + d
+			if q.x < 0 or q.x >= COLS or q.y < 0 or q.y >= ROWS or paths.has(q):
+				continue
+			var nb = grid[q.y][q.x]
+			if nb == null or nb.s != S.IDLE or nb.fy < 0.0 or int(nb.get("walk", 0)) != 0:
+				continue
+			if nb.sp == "scale" or nb.sp == "mummy":
+				continue
+			paths[q] = path + [q]
+			queue.append(q)
+	return Vector2i(-1, -1)
+
+
+## Simulates walking `path` (swapping forward cell by cell) and reports whether the mummy's colour then forms
+## a line of 3+ at the destination once wildcards resolve.
+func _walk_path_matches(path: Array, mummy, types: Dictionary, sps: Dictionary, idle: Dictionary) -> bool:
+	var sim_types := types.duplicate()
+	var sim_sps := sps.duplicate()
+	var sim_idle := idle.duplicate()
+	for i in range(path.size() - 1):
+		var a: Vector2i = path[i]
+		var b: Vector2i = path[i + 1]
+		sim_types[a] = types[b]
+		sim_sps[a] = sps[b]
+		sim_idle[a] = idle[b]
+	var dst: Vector2i = path[path.size() - 1]
+	sim_types[dst] = int(mummy.t)
+	sim_sps[dst] = String(mummy.sp)
+	sim_idle[dst] = true
+	# mirror the board pipeline on the simulated grid: resolve wildcards, then look for a line of 3+ at dst
+	var changed := true
+	while changed:
+		changed = false
+		for p in sim_types.keys():
+			if not bool(sim_idle.get(p, false)) or String(sim_sps.get(p, "")) != "wild":
+				continue
+			for d in [Vector2i(1, 0), Vector2i(0, 1)]:
+				var pairs := [[p - d, p + d], [p - d, p - d * 2], [p + d, p + d * 2]]
+				for pair in pairs:
+					var p1: Vector2i = pair[0]
+					var p2: Vector2i = pair[1]
+					if not (sim_types.has(p1) and sim_types.has(p2)):
+						continue
+					if not (bool(sim_idle.get(p1, false)) and bool(sim_idle.get(p2, false))):
+						continue
+					if String(sim_sps.get(p1, "")) == "" and String(sim_sps.get(p2, "")) == "" and int(sim_types[p1]) == int(sim_types[p2]):
+						sim_types[p] = int(sim_types[p1])
+						sim_sps[p] = ""
+						changed = true
+						break
+				if String(sim_sps.get(p, "")) == "":
+					break
+	var dt: int = int(sim_types.get(dst, -1))
+	var run := 1
+	for step in [Vector2i(1, 0), Vector2i(-1, 0)]:
+		var q1: Vector2i = dst + step
+		while _walk_sim_type(q1, sim_types, sim_sps, sim_idle) == dt:
+			run += 1
+			q1 += step
+	if run >= 3:
+		return true
+	run = 1
+	for step in [Vector2i(0, 1), Vector2i(0, -1)]:
+		var q2: Vector2i = dst + step
+		while _walk_sim_type(q2, sim_types, sim_sps, sim_idle) == dt:
+			run += 1
+			q2 += step
+	return run >= 3
+
+
+func _walk_sim_type(p: Vector2i, sim_types: Dictionary, sim_sps: Dictionary, sim_idle: Dictionary) -> int:
+	if not sim_types.has(p) or not bool(sim_idle.get(p, false)):
+		return -1
+	var sp := String(sim_sps.get(p, ""))
+	if sp == "scale" or sp == "mummy":
+		return -1
+	return int(sim_types[p])
+
+
+# ---------------- Anubis spell 4: Duat flames ----------------
+
+## Marks up to `count` random bottom blocks (the lowest block of random columns) as burned. Returns the cells.
+func mark_duat_blocks(count: int) -> Array:
+	var bottoms := []
+	for c in COLS:
+		for r in range(ROWS - 1, -1, -1):
+			var b = grid[r][c]
+			if b != null:
+				if b.s == S.IDLE and b.fy >= 0.0 and String(b.sp) == "" and int(b.get("walk", 0)) == 0 and not bool(b.get("burn", false)):
+					bottoms.append(Vector2i(c, r))
+				break
+	for i in range(bottoms.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp: Vector2i = bottoms[i]
+		bottoms[i] = bottoms[j]
+		bottoms[j] = tmp
+	var out := []
+	for i in mini(count, bottoms.size()):
+		var p: Vector2i = bottoms[i]
+		var b2 = grid[p.y][p.x]
+		b2.burn = true
+		b2.pop = POP_TIME
+		out.append(p)
+	return out
+
+
+func burn_count() -> int:
+	var n := 0
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null and bool(b.get("burn", false)):
+				n += 1
+	return n
 
 
 ## Horus: clears the `n` tallest columns.

@@ -203,12 +203,12 @@ func _run_endless() -> void:
 	await _shot("07b_scale_cracking")
 	await _wait(0.8)
 	check(Save.stat("scales_cracked") >= 1, "cracked scales are counted")
-	# achievement toast (first-run style unlock)
-	Save.stat_max("combo_best_ra", 4)
+	# achievement toast (combo tier now starts at 6 tiles after the rebalance)
+	Save.stat_max("combo_best_ra", 6)
 	Achievements.check()
 	await _wait(0.5)
 	await _shot("08_achievement_toast")
-	check(Achievements.is_unlocked("combo_ra_4"), "combo achievement unlocked")
+	check(Achievements.is_unlocked("combo_ra_6"), "combo achievement unlocked")
 	# phase up -> relic choice
 	b.setup(9)
 	g.level_at = float(g.score) - 1.0

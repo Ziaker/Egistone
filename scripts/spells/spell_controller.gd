@@ -1,10 +1,13 @@
 class_name SpellController
 extends RefCounted
-## Core state machine for Ra's 4 spells: symbol-driven charging, radiant bonuses, 4s slow-mo aiming,
+## Core state machine for the gods' 4 spells: symbol-driven charging, radiant bonuses, 4s slow-mo aiming,
 ## 10s fail cooldown (preserving 100% charge), levels 1-3, and 5,000-point guaranteed upgrades.
+## Ra (default) and Anubis share this state machine; each god has its own spell list in data.gd.
 
 const DataScript = preload("res://scripts/data.gd")
-const SPELL_ORDER := ["line_cut", "sun_beam", "divine_light", "light_burst"]
+const SPELL_ORDER := ["line_cut", "sun_beam", "divine_light", "light_burst"]   # Ra (kept as the default order)
+const ANUBIS_SPELL_ORDER := ["mummy_path", "linen_wrap", "ankh_return", "duat_flames"]
+const ANKH_CHOOSE_TIME := 3.0
 const BASE_CHARGE_PER_BLOCK := 10.0
 const UNIVERSAL_SHARE := 0.4
 ## Radiant stones (creator, 2026-12-19): base charge 1.5x (was 3x). Shop card "Coração Radiante" stacks up to
@@ -30,6 +33,9 @@ const DRAW_STROKE_MIN := 24.0      # px: shorter strokes are taps and ignored
 const DRAW_CAST_MIN := 90.0        # px of drawing needed before a drawing spell casts (same threshold as before)
 const DRAW_PAUSE_CAST := 0.9       # s: after the first stroke of the 2-stroke X, wait this long for the second
 
+var god_id := "ra"
+var defs: Array = []
+var order: Array = []
 var spells := {}
 var aiming_spell := ""
 var aim_time_left := 0.0
@@ -42,9 +48,19 @@ var divine_light_left := 0.0
 var next_upgrade_score := DataScript.SPELL_UPGRADE_SCORE_STEP
 var charge_mult := 1.0   # run relics (Djed Pillar, Ankh Amulet, Double Crown)
 var radiant_heart_stacks := 0   # shop card "Coração Radiante": 0..3 extra +1x on the radiant multiplier
+# ---- Anubis spell state (2026-12-19) ----
+var wrap_left := 0.0          # linen_wrap: seconds the top stays locked; no recharge while > 0
+var wrap_total := 0.0
+var ankh_phase := ""          # "" | "choose" (3s pick of a destroyed block) | "place" (click a board block)
+var ankh_choose_left := 0.0
+var ankh_choices: Array = []  # [{t, sp}] oldest -> newest among the offered destroyed blocks
+var ankh_pick := -1
 
 
-func _init() -> void:
+func _init(p_god_id: String = "ra") -> void:
+	god_id = p_god_id if p_god_id in ["ra", "anubis"] else "ra"
+	defs = DataScript.spell_list(god_id)
+	order = DataScript.spell_order(god_id)
 	reset()
 
 
@@ -52,21 +68,68 @@ static func _spell_def(id: String) -> Dictionary:
 	for sp in DataScript.RA_SPELLS:
 		if sp.id == id:
 			return sp
+	for sp in DataScript.ANUBIS_SPELLS:
+		if sp.id == id:
+			return sp
 	return {}
 
 
+static func _ellipse_segments(center: Vector2, rx: float, ry: float, n: int = 16) -> Array:
+	var segs := []
+	var prev := center + Vector2(rx, 0.0)
+	for k in range(1, n + 1):
+		var a := TAU * float(k) / float(n)
+		var p := center + Vector2(cos(a) * rx, sin(a) * ry)
+		segs.append([prev, p])
+		prev = p
+	return segs
+
+
 ## Segments of the drawing stencil shown while aiming (relative to the board center). Empty for spells without one.
+## Ra: divine_light triangle, light_burst X. Anubis: linen_wrap 3 loops, ankh_return ankh, duat_flames scales.
 static func stencil_segments(spell_id: String) -> Array:
 	if spell_id == "divine_light":
 		return [[STENCIL_TRIANGLE[0], STENCIL_TRIANGLE[1]], [STENCIL_TRIANGLE[1], STENCIL_TRIANGLE[2]], [STENCIL_TRIANGLE[2], STENCIL_TRIANGLE[0]]]
 	if spell_id == "light_burst":
 		return [[STENCIL_X[0][0], STENCIL_X[0][1]], [STENCIL_X[1][0], STENCIL_X[1][1]]]
+	if spell_id == "linen_wrap":
+		# "3 laços juntos": three touching loops side by side
+		var segs := []
+		segs.append_array(_ellipse_segments(Vector2(-78, 0), 46, 46, 16))
+		segs.append_array(_ellipse_segments(Vector2(0, 0), 46, 46, 16))
+		segs.append_array(_ellipse_segments(Vector2(78, 0), 46, 46, 16))
+		return segs
+	if spell_id == "ankh_return":
+		# ankh: top loop, crossbar and stem
+		var segs := _ellipse_segments(Vector2(0, -70), 30, 46, 16)
+		segs.append([Vector2(-64, -6), Vector2(64, -6)])
+		segs.append([Vector2(0, -24), Vector2(0, 116)])
+		return segs
+	if spell_id == "duat_flames":
+		# scales: pole + base, beam, two chains and two pans
+		var segs := [[Vector2(0, -104), Vector2(0, 96)], [Vector2(-44, 96), Vector2(44, 96)],
+			[Vector2(-92, -76), Vector2(92, -76)], [Vector2(-86, -76), Vector2(-86, -28)],
+			[Vector2(86, -76), Vector2(86, -28)]]
+		for side in [-1.0, 1.0]:
+			var cx: float = side * 86.0
+			var prev := Vector2(cx - 42.0, -28.0)
+			for k in range(1, 9):
+				var a := PI * float(k) / 8.0
+				var p := Vector2(cx - cos(a) * 42.0, -28.0 + sin(a) * 34.0)
+				segs.append([prev, p])
+				prev = p
+		return segs
 	return []
 
 
 ## How many strokes the drawing takes: the triangle is one continuous outline, the X is two diagonals.
+## Anubis: 3 loops = 3 strokes, ankh = 2 (loop + body), scales = 3 (frame + two pans).
 static func stencil_strokes(spell_id: String) -> int:
-	return 2 if spell_id == "light_burst" else 1
+	if spell_id == "light_burst" or spell_id == "ankh_return":
+		return 2
+	if spell_id == "linen_wrap" or spell_id == "duat_flames":
+		return 3
+	return 1
 
 
 ## How correct a freehand drawing is (0..1): stencil coverage × stroke precision against the stencil
@@ -143,7 +206,7 @@ func set_radiant_heart_stacks(stacks: int) -> void:
 
 func reset() -> void:
 	spells.clear()
-	for sp in DataScript.RA_SPELLS:
+	for sp in defs:
 		spells[sp.id] = {
 			"id": sp.id,
 			"symbol": int(sp.symbol),
@@ -160,10 +223,16 @@ func reset() -> void:
 	divine_light_left = 0.0
 	next_upgrade_score = DataScript.SPELL_UPGRADE_SCORE_STEP
 	radiant_heart_stacks = 0
+	wrap_left = 0.0
+	wrap_total = 0.0
+	ankh_phase = ""
+	ankh_choose_left = 0.0
+	ankh_choices = []
+	ankh_pick = -1
 
 
 func spell_for_symbol(symbol: int) -> String:
-	for sp in DataScript.RA_SPELLS:
+	for sp in defs:
 		if int(sp.symbol) == symbol:
 			return String(sp.id)
 	return ""
@@ -173,7 +242,7 @@ func spell_targets_for_symbol(symbol: int) -> Array:
 	var direct := spell_for_symbol(symbol)
 	if direct != "":
 		return [direct]
-	return SPELL_ORDER.duplicate()
+	return order.duplicate()
 
 
 func is_ready(spell_id: String) -> bool:
@@ -223,6 +292,8 @@ func add_charge_from_clear(symbol_counts: Dictionary, radiant_counts: Dictionary
 		for sid in targets:
 			if not is_true_match and sid == source_spell:
 				continue
+			if sid == "linen_wrap" and wrap_left > 0.0:
+				continue   # the bandage spell only recharges after its effect ends (creator, 2026-12-19)
 			var st: Dictionary = spells[sid]
 			var before := float(st.charge)
 			st.charge = minf(100.0, before + raw_amount)
@@ -245,12 +316,21 @@ func begin_aim(spell_id: String) -> bool:
 
 
 func tick(real_delta: float, game_delta: float) -> String:
-	for sid in SPELL_ORDER:
+	for sid in order:
 		var st: Dictionary = spells[sid]
 		if float(st.cooldown) > 0.0:
 			st.cooldown = maxf(0.0, float(st.cooldown) - game_delta)
 	if divine_light_left > 0.0:
 		divine_light_left = maxf(0.0, divine_light_left - game_delta)
+	if wrap_left > 0.0:
+		wrap_left = maxf(0.0, wrap_left - game_delta)
+	if ankh_phase == "choose":
+		ankh_choose_left = maxf(0.0, ankh_choose_left - real_delta)
+		if ankh_choose_left <= 0.0:
+			ankh_phase = ""
+			ankh_choices = []
+			ankh_pick = -1
+			return "ankh_expired"
 	if aiming_spell != "":
 		aim_time_left -= real_delta
 		if aim_time_left <= 0.0:
@@ -347,10 +427,120 @@ func cast_light_burst(board) -> Dictionary:
 
 func eligible_upgrades() -> Array:
 	var out := []
-	for sid in SPELL_ORDER:
+	for sid in order:
 		if get_level(sid) < int(_spell_def(sid).max_level):
 			out.append(sid)
 	return out
+
+
+# =====================================================================================================
+# Anubis spells (creator, 2026-12-19)
+# =====================================================================================================
+
+## Spell 1 targets at the current level: 1 / 2 / 3 blocks.
+func mummy_target_count() -> int:
+	var def: Dictionary = _spell_def("mummy_path")
+	var lvl := clampi(get_level("mummy_path"), 1, int(def.max_level))
+	return int(def.targets[lvl - 1])
+
+
+## Spell 1 (Múmia Viajante): turns the chosen blocks into walking mummies of their own colour (a universal
+## wildcard becomes a white universal mummy). At Lv.3 it also converts up to 3 negative blocks on the board
+## (red mummies and Apep rocks) into white universal mummies.
+func cast_mummy_path(board, cells: Array) -> Dictionary:
+	var def: Dictionary = _spell_def("mummy_path")
+	var lvl := get_level("mummy_path")
+	if cells.is_empty():
+		var failed := fail_aim()
+		return {"ok": false, "failed": failed}
+	_consume("mummy_path")
+	var made := []
+	var white := []
+	var neg_made := 0
+	for p in cells:
+		var c: Vector2i = p
+		if board.make_walk_mummy(c):
+			made.append(c)
+			if int(board.grid[c.y][c.x].get("walk", 0)) == 2:
+				white.append(c)
+	var neg_limit := int(def.negatives[lvl - 1])
+	if neg_limit > 0:
+		for p in board.negative_cells():
+			if neg_made >= neg_limit:
+				break
+			var nc: Vector2i = p
+			if board.make_walk_mummy(nc, true):
+				white.append(nc)
+				neg_made += 1
+	return {"ok": true, "made": made, "white": white, "level": lvl}
+
+
+## Spell 2 (Amarras de Linho): locks the rise at the top for 5 / 10 / 15 s. While wrap_left > 0 the spell
+## does not recharge (see add_charge_from_clear).
+func cast_linen_wrap(board) -> Dictionary:
+	var def: Dictionary = _spell_def("linen_wrap")
+	var lvl := get_level("linen_wrap")
+	_consume("linen_wrap")
+	wrap_total = float(def.duration[lvl - 1])
+	wrap_left = wrap_total
+	return {"ok": true, "duration": wrap_left, "level": lvl}
+
+
+func is_wrap_active() -> bool:
+	return wrap_left > 0.0
+
+
+## Spell 4 (Chamas do Duat): burns 1 / 2 / 3 random bottom blocks; matching one detonates every block of its
+## symbol across the board.
+func cast_duat_flames(board) -> Dictionary:
+	var def: Dictionary = _spell_def("duat_flames")
+	var lvl := get_level("duat_flames")
+	_consume("duat_flames")
+	var marked: Array = board.mark_duat_blocks(int(def.marks[lvl - 1]))
+	return {"ok": true, "marked": marked, "level": lvl}
+
+
+## Spell 3 (Ankh do Retorno): after the glyph is drawn, offers the last 3 / 5 / 5 eligible destroyed blocks
+## (specials only from Lv.3) for 3 seconds. Picking one enters the "place" phase (click a board block to
+## replace it). If the 3 seconds run out the charge is lost.
+func begin_ankh_choose(board) -> Array:
+	var def: Dictionary = _spell_def("ankh_return")
+	var lvl := get_level("ankh_return")
+	_consume("ankh_return")
+	ankh_phase = "choose"
+	ankh_choose_left = float(def.get("choose_time", ANKH_CHOOSE_TIME))
+	ankh_choices = board.recent_destroyed(int(def.history[lvl - 1]), bool(def.specials[lvl - 1]))
+	ankh_pick = -1
+	if ankh_choices.is_empty():
+		ankh_phase = ""
+		ankh_choose_left = 0.0
+	return ankh_choices
+
+
+func ankh_pick_choice(i: int) -> bool:
+	if ankh_phase != "choose" or i < 0 or i >= ankh_choices.size():
+		return false
+	ankh_pick = i
+	ankh_phase = "place"
+	return true
+
+
+func ankh_place(board, cell: Vector2i) -> bool:
+	if ankh_phase != "place" or ankh_pick < 0 or ankh_pick >= ankh_choices.size():
+		return false
+	if not board.replace_block_with(cell, ankh_choices[ankh_pick]):
+		return false
+	ankh_phase = ""
+	ankh_choices = []
+	ankh_pick = -1
+	return true
+
+
+func cancel_ankh() -> void:
+	ankh_phase = ""
+	ankh_choices = []
+	ankh_pick = -1
+	ankh_choose_left = 0.0
 
 
 func check_upgrade_milestone(score: int) -> Array:
@@ -370,11 +560,14 @@ func upgrade_spell(spell_id: String) -> int:
 
 func to_dict() -> Dictionary:
 	return {
+		"god_id": god_id,
 		"spells": spells.duplicate(true),
 		"divine_light_left": divine_light_left,
 		"next_upgrade_score": next_upgrade_score,
 		"ink_bonus": ink_bonus,
 		"radiant_heart_stacks": radiant_heart_stacks,
+		"wrap_left": wrap_left,
+		"wrap_total": wrap_total,
 	}
 
 
@@ -383,7 +576,7 @@ func from_dict(d: Dictionary) -> void:
 		return
 	var sp = d.get("spells", {})
 	if sp is Dictionary:
-		for sid in SPELL_ORDER:
+		for sid in order:
 			if sp.has(sid):
 				spells[sid].charge = float(sp[sid].get("charge", 0.0))
 				spells[sid].level = int(sp[sid].get("level", 1))
@@ -392,3 +585,10 @@ func from_dict(d: Dictionary) -> void:
 	next_upgrade_score = int(d.get("next_upgrade_score", DataScript.SPELL_UPGRADE_SCORE_STEP))
 	ink_bonus = float(d.get("ink_bonus", 0.0))
 	set_radiant_heart_stacks(int(d.get("radiant_heart_stacks", 0)))
+	wrap_left = maxf(0.0, float(d.get("wrap_left", 0.0)))
+	wrap_total = maxf(wrap_left, float(d.get("wrap_total", wrap_left)))
+	# the ankh selection is a transient gesture, never restored mid-flight
+	ankh_phase = ""
+	ankh_choices = []
+	ankh_pick = -1
+	ankh_choose_left = 0.0

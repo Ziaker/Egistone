@@ -70,7 +70,7 @@ in Endless, from phase 4 on (periodic attacks, announced by a tremor and the ser
 |---|---|---|---|
 | **Ra** | Solar Fury — clears the most common symbol | +15% score | Sun Ray (column), Flaming Disk (row), Fire Rain (6 tiles at the top) |
 | **Isis** | Transmutation — the rarest symbol becomes the most common | chains charge +50% power | Tyet Knot (neighbors become the tapped symbol), Nile Water (top row), Wings of Isis (levels the stack) |
-| **Anubis** | *zeroed on 2026-12-19 — power, passive and sky items removed to be rebuilt from scratch* | — | — |
+| **Anubis** | 4 spells (same system as Ra: symbol charge, Lv.1-3, 5000-point upgrades, 4 s slow-mo): Wandering Mummy (walking mummy that seeks a match), Linen Bindings (locks the rise at the top for 5/10/15 s), Ankh of Return (revive one of the last destroyed blocks in 3 s), Duat Flames (burned bottom blocks detonate their symbol) | - (no passive: spells only) | - (no sky items: spells only) |
 | **Horus** | Falcon's Flight — clears the 2 tallest columns | items fall 25% more often | Falcon Feather (column), Wedjat Eye (cross), Talon (2×2 + neighbors) |
 | **Thoth** | Word of Thoth — freezes 10 s and cracks every scale | combos freeze +50% longer | Crescent Moon (freeze 6 s), Ibis (cracks scales), Scribe's Reed (tapped row) |
 | **Sekhmet** | Roar — clears 12 tiles in the upper half | 4+ combos score +50% | Flame (3×3), Spear (column), Hot Breath (top 2 rows) |
