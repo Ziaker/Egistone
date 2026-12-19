@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loja Feira do Nilo — FX, sons e halftone (o resto) — 2026-12-19</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 28px; background: #14110f; color: #f3e7d3; font: 15px/1.55 system-ui, sans-serif; }
+  h1 { margin: 0 0 4px; font-size: 24px; color: #ffd58a; }
+  h2 { margin: 34px 0 10px; font-size: 18px; color: #ffd58a; border-bottom: 1px solid #3a2c21; padding-bottom: 6px; }
+  h3 { margin: 18px 0 6px; font-size: 15px; color: #ffd58a; }
+  p { max-width: 960px; margin: 6px 0; }
+  .sub { color: #bfb09a; max-width: 1000px; }
+  code { background: #2a211b; padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  .video-wrap { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; margin-top: 16px; }
+  video { width: 380px; max-width: 100%; border: 1px solid #4b3a2c; border-radius: 10px; background: #000; display: block; }
+  .side { flex: 1 1 420px; max-width: 620px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; margin: 8px 0 4px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #2c221b; vertical-align: top; }
+  th { color: #ffd58a; font-weight: 600; }
+  td.t { white-space: nowrap; color: #f0c88a; font-variant-numeric: tabular-nums; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .card { background: #1d1713; border: 1px solid #35281f; border-radius: 8px; padding: 10px 12px; }
+  .card b { color: #ffd58a; }
+  .sounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin-top: 10px; }
+  .snd { background: #1d1713; border: 1px solid #35281f; border-radius: 8px; padding: 10px 12px; }
+  .snd .name { color: #ffd58a; font-weight: 600; }
+  .snd .ch { color: #c9a06a; font-size: 12.5px; }
+  .snd p { margin: 4px 0 8px; font-size: 13px; color: #d8c7ab; }
+  audio { width: 100%; height: 34px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  figure { margin: 0; background: #1f1915; border: 1px solid #3a2c21; border-radius: 8px; overflow: hidden; }
+  figure img { width: 100%; display: block; background: #000; }
+  figcaption { padding: 7px 9px; font-size: 12.5px; color: #d8c7ab; line-height: 1.4; }
+  .wide { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .tag { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 11.5px; font-weight: 600; margin-right: 4px; }
+  .t-ok { background: #1f3a2c; color: #a9e6c3; }
+  .t-fx { background: #3a2a1d; color: #ffd58a; }
+  .note { background: #1d1713; border-left: 3px solid #b64332; padding: 8px 12px; margin: 10px 0; max-width: 960px; font-size: 13.5px; }
+  pre { background: #1d1713; border: 1px solid #35281f; border-radius: 8px; padding: 10px 12px; overflow-x: auto; font-size: 13px; max-width: 900px; }
+  ul { margin: 6px 0; padding-left: 20px; }
+</style>
+</head>
+<body>
+  <h1>Loja — Feira do Nilo: o resto (animações, sons, escurecimento e halftone)</h1>
+  <p class="sub">Egistone · 2026-12-19 · direção B escolhida pelo criador (Feira do Nilo, <code>ShopUi</code> estilo 2). O outro agente cuida do layout/base em <code>scripts/ui/shop_ui.gd</code> (não editado aqui). Esta camada, <code>scripts/ui/shop_feira_fx.gd</code>, acrescenta o que faltava: entrada, sons, saída, escolha, compra, saldo insuficiente, escurecimento, halftone e animações de fundo — agora com uma <b>rodada 2 de 15 melhorias</b>. Só visual; nada integrado ao jogo nem commitado. <b>O visual e os sons aguardam o julgamento do criador.</b></p>
+
+  <h2>Vídeo (17,4 s, 30 fps, com som)</h2>
+  <div class="video-wrap">
+    <video id="review-video" controls playsinline preload="auto" poster="img/02_portao.jpg">
+      <source src="video/loja-feira-fx.mp4" type="video/mp4">
+    </video>
+    <div class="side">
+      <p>Trajeto real com cliques/arrasto de mouse: portão → ENTER → 3 ofertas → seleciona a 1ª → compra (155 → 65) → seleciona a 2ª → saldo insuficiente → re-sortear (65 → 25) → seleciona a 1ª nova → saldo insuficiente → re-sortear sem saldo → SAIR (cortina fecha, loja fecha sob ela, cortina abre no tabuleiro). O fundo tem animações próprias (céu e Nilo — ver seção <b>Animações no fundo</b>). O tabuleiro atrás da cortina é um frame real capturado por <code>tests/probe_nilo.gd</code> (<code>captures/loja_fx/board_bg.png</code>) usado como stand-in para mostrar a cortina chegando sobre a partida e voltando ao tabuleiro; ele não faz parte do FX.</p>
+      <p>O som do vídeo foi montado fora do Movie Maker (que grava só imagem aqui) a partir do log de cues do próprio probe: mesmos WAVs de <code>assets/audio/shop/</code>, mesmos ganhos base (<code>LEVEL_DB</code>) e pitch de cada disparo, no instante registrado. Para ouvir cada som isolado, use os players da seção <b>Sons</b>. Os tempos abaixo são os do log de cues (≈ 1 frame antes do quadro correspondente).</p>
+      <table>
+        <tr><th>t (s)</th><th>cue</th><th>pitch</th><th>o que acontece na tela</th></tr>
+        <tr><td class="t">0,00</td><td>open</td><td>1,00</td><td>cortina de halftone solidifica e recua imprimindo o portão (0–0,72 s)</td></tr>
+        <tr><td class="t">1,82</td><td>enter</td><td>1,00</td><td>clique em ENTRAR: cortina sólida sobre a troca de tela, recua em 0,46 s</td></tr>
+        <tr><td class="t">1,99 / 2,12 / 2,26</td><td>card ×3</td><td>1,00 / 1,50 / 2,00</td><td>as 3 ofertas aterram (D4–A4–D5) com explosão de pontos na cor da categoria</td></tr>
+        <tr><td class="t">3,46</td><td>select</td><td>1,00</td><td>carta 0 selecionada: véu de foco em halftone + moldura a pincel percorrendo a carta</td></tr>
+        <tr><td class="t">4,59</td><td>buy</td><td>1,00</td><td>clique na carta 0 (90 moedas): carimbo, explosão no selo COMPRADO, moedas saem do selo de preço</td></tr>
+        <tr><td class="t">5,16 → 5,42</td><td>tick ×5</td><td>1,00 → 1,30</td><td>cada moeda pousa no caixa; o recibo de papel rola 155 → 65</td></tr>
+        <tr><td class="t">6,42</td><td>select</td><td>1,00</td><td>carta 1 (Golpe do Ferreiro, 85) selecionada</td></tr>
+        <tr><td class="t">7,12</td><td>deny</td><td>1,00</td><td>saldo insuficiente (65 &lt; 85): selo de preço vermelho + anéis, recibo vermelho “65” tremendo, aviso do ShopUi</td></tr>
+        <tr><td class="t">9,06</td><td>reroll</td><td>1,00</td><td>re-sortear (65 ≥ 40): 2 moedas saem do custo 40 até o caixa; ofertas trocam</td></tr>
+        <tr><td class="t">9,59 / 9,66</td><td>tick ×2</td><td>1,00 / 1,075</td><td>recibo rola 65 → 25; novas ofertas: Tinta Viva 85, Arco-Íris 110, Eco de Ísis 105</td></tr>
+        <tr><td class="t">11,03</td><td>select</td><td>1,00</td><td>Tinta Viva selecionada</td></tr>
+        <tr><td class="t">11,79</td><td>deny</td><td>1,00</td><td>saldo insuficiente (25 &lt; 85) na Tinta Viva</td></tr>
+        <tr><td class="t">14,03</td><td>deny</td><td>1,00</td><td>re-sortear sem saldo (25 &lt; 40): anéis no custo 40, botão treme, recibo vermelho “25”</td></tr>
+        <tr><td class="t">15,99</td><td>exit</td><td>1,00</td><td>SAIR: cortina fecha em 0,28 s, loja fecha sob ela (<code>closed</code>), cortina abre no tabuleiro em 0,42 s</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <h2>Pedido → o que foi feito</h2>
+  <div class="cards">
+    <div class="card"><b>Entrada</b><br>Portão “imprime” através de uma cortina de halftone 45° (carmim + tinta, shader <code>halftone_dissolve</code> do projeto) em 0,72 s. Ao clicar ENTRAR, a cortina já está sólida no primeiro quadro (a troca de tela acontece atrás dela) e recua em 0,46 s; as ofertas aterram em cascata (0,44 / 0,58 / 0,72 s) com explosão de pontos na cor da categoria e notas D4–A4–D5.</div>
+    <div class="card"><b>Escurecimento</b><br>O foco na carta escolhida é um véu de halftone (shader novo <code>assets/shaders/ui/feira_focus.gdshader</code>): o ponto cresce com a distância da carta — pigmento da categoria perto, tinta escura longe. O caixa e o que está ao redor da carta continuam legíveis; as bordas da tela fecham em pontos escuros. Nas transições, a própria cortina de tinta escurece a tela.</div>
+    <div class="card"><b>Escolha / seleção</b><br>Ao passar sobre uma carta: tick curto de tinta (<code>shop_select</code>), véu de foco em halftone e uma moldura a pincel (linha dupla + 4 selos de canto em losango que estouram em sequência) que percorre o interior da carta em 0,26 s e continua oscilando de leve. Fica dentro da borda da carta, então não colide com o caixa nem com as cartas vizinhas.</div>
+    <div class="card"><b>Compra</b><br>Som de carimbo + moedas + acorde (<code>shop_buy</code>). Explosão de pontos e anel no selo “COMPRADO”; 3–6 moedas (conforme o preço) voam em arco do selo de preço até o caixa (262, 252) com rastro quente e giro; um recibo de papel com borda de tinta aparece sobre o saldo e rola o valor (155 → 65) enquanto as moedas pousam, com um tick subindo de tom por moeda.</div>
+    <div class="card"><b>Saldo insuficiente</b><br>Na carta: o selo de preço é repintado de carmim com anéis e pontos expansivos, o recibo do caixa fica vermelho e treme com anel vermelho, som de recusa (<code>shop_deny</code>: duas batidas surdas + terça menor descendo). No re-sortear sem saldo: anéis vermelhos no custo 40 do botão, botão tremendo (base) e o mesmo recibo/alerta.</div>
+    <div class="card"><b>Saída</b><br>Cliques em SAIR e “Continuar sem entrar” são interceptados (<code>_input</code> + <code>set_input_as_handled</code>) para a cortina fechar em 0,28 s antes de a loja fechar; nesse ponto o FX chama <code>shop._close_shop()</code> (o sinal <code>closed</code> sai exatamente uma vez, sob a cortina sólida) e a cortina recua em 0,42 s revelando o tabuleiro. Mouse fica bloqueado durante a saída.</div>
+    <div class="card"><b>Halftone / estética</b><br>Tudo em papiro, tinta e carmim da Feira do Nilo: cortina 45° carmim+tinta, véu de foco em pontos, explosões/estouros em pontos, losangos e traços de tinta, selos e recibo de papel com borda de tinta. O FX só age no estilo 2 (<code>shop.style == 2</code>).</div>
+    <div class="card"><b>Animações no fundo (novo)</b><br>Camada <code>_bg</code> própria, acima do fundo do ShopUi e abaixo do véu de foco/ink: no céu (faixa entre o toldo e o topo do papiro) o sol ganha halo de pontos em halftone piscando + raios curtos respirando, duas revoadas de pássaros atravessam em sentidos opostos, 7 bandeirinhas de papel oscilam entre os amuletos e sementes/pólen flutuam; no Nilo (faixa de baixo) ondas e brilhos rolam, um barco de vela latina navega com balanço, remos d’água e bandeirola, dois peixes pulam com respingo e anel, e juncos com flor de lótus balançam nos dois cantos. Tudo confinado às faixas livres: nunca cobre o papiro, o aviso fixo, o toast ou as cartas; para no estado <code>closed</code> (a cortina de saída revela o tabuleiro limpo).</div>
+    <div class="card"><b>Relação com o outro agente</b><br><code>shop_ui.gd</code> e <code>shop_catalog.gd</code> não foram editados. A integração é anexar o FX como filho do <code>ShopUi</code> (3 linhas na seção <i>Integração</i>). As âncoras de layout do estilo 2 (caixa, selo de preço, selo COMPRADO, botão re-sortear) foram sincronizadas com o <code>shop_ui.gd</code> de 17:13 e estão listadas em <code>docs/shop-feira-fx.md</code>.</div>
+  </div>
+
+  <h2>Animações no fundo (novo pedido: “mais animações no fundo”)</h2>
+  <p>O fundo da Feira do Nilo tem duas faixas livres em volta do papiro: o céu entre o toldo (borda em y=64) e o topo do papiro (~y=114), e o Nilo embaixo (y 1128..1280). A camada <code>_bg</code> do FX anima só essas faixas (e os cantos do rio), com tudo preso a elas — nada cruza o papiro, o aviso fixo, o toast ou as cartas; ao fechar a loja a camada para, então a cortina de saída revela o tabuleiro sem sobras da feira.</p>
+  <ul>
+    <li><b>Céu:</b> halo de pontos em halftone piscando no sol + 6 raios curtos respirando nos ombros do sol; duas revoadas de pássaros (3 + 2, em sentidos opostos, asas curvas batendo); 7 bandeirinhas de papel com continha penduradas entre os amuletos, oscilando e tremulando; 7 sementes/pólen flutuando de través.</li>
+    <li><b>Nilo:</b> 11 ondulações/brilhos rolando nas duas faixas sem texto (y 1160..1184 e 1244..1274) + 6 ondulações nas colunas laterais; 9 pontos de brilho piscando; 1 barco de vela latina (casco, vela creme com faixas carmim/teal, bandeirola) atravessando devagar com balanço, rastro e reflexo; 2 peixes pulando em arco com gotas e anel de respingo; 4 juncos com folhas e 1 flor de lótus em cada canto, balançando.</li>
+  </ul>
+  <figure style="max-width:1000px;margin-bottom:10px"><img src="img/12_fundo_topo.jpg" alt="Faixa do céu com sol, pássaros, bandeirinhas e amuletos"><figcaption>Faixa do céu (recorte ampliado de uma still): bandeirinhas entre os amuletos, revoada de pássaros, halo de pontos no sol e sementes.</figcaption></figure>
+  <figure style="max-width:1000px;margin-bottom:10px"><img src="img/13_fundo_nilo.jpg" alt="Faixa do Nilo com barco, juncos e lótus"><figcaption>Faixa do Nilo: barco de vela latina, ondulações/brilhos e juncos com lótus nos cantos.</figcaption></figure>
+  <figure style="max-width:1000px"><img src="img/14_fundo_nilo_com_aviso.jpg" alt="Nilo com toast de saldo insuficiente por cima, sem sobreposição"><figcaption>Com o toast “Faltam 20 moedas” visível: o barco e as ondulações passam por baixo da área do aviso sem encostar nele.</figcaption></figure>
+
+  <h2>Rodada 2 — 15 melhorias</h2>
+  <h3>No fundo (7 novas)</h3>
+  <ol>
+    <li><b>Nuvens de papel em halftone:</b> 3 nuvens recortadas (creme/pêssego, translúcidas) derivam no céu em velocidades diferentes, com sombra de pontos na base.</li>
+    <li><b>Lanternas penduradas:</b> 2 lanternas de vidro âmbar nas pontas do toldo, balançando, com chama oscilando, continha vermelha e halo quente pulsante.</li>
+    <li><b>Franja de contas no toldo:</b> ~40 miçangas (carmim, teal, creme, ouro) penduradas na borda y=64, balançando com o vento.</li>
+    <li><b>Libélulas:</b> 2 libélulas de asas translúcidas vibrando (44 Hz) e corpo teal, voando em zigue-zague no céu.</li>
+    <li><b>Reflexo do sol na água:</b> coluna de riscos dourados quebrados e cintilantes abaixo do sol, só nas faixas sem texto do Nilo.</li>
+    <li><b>Folhas de lótus:</b> 3 folhas redondas com entalhe, nervuras e brilho, boiando nos cantos e na faixa de baixo.</li>
+    <li><b>Lamparinas de papel flutuantes:</b> 2 lamparinas cor de creme com chama e halo quente derivando devagar no Nilo, com reflexo na água.</li>
+  </ol>
+  <h3>No FX (8 novas)</h3>
+  <ol start="8">
+    <li><b>Rolagem de papiro no re-sortear:</b> 3 rolos de papiro (com trama de pontos na cor da nova carta e barra enrolada nas pontas) sobem sobre os slots em 0,30–0,37 s, escondendo a troca instantânea do ShopUi e revelando as novas ofertas de baixo para cima.</li>
+    <li><b>Brilho na carta vendida + lascas de papel:</b> uma faixa de luz atravessa a carta recém-comprada (0,42 s) e o estouro do selo COMPRADO ganha 8 lascas de papel girando, além dos pontos e do anel.</li>
+    <li><b>Recibo pulsando + faíscas no caixa:</b> o recibo dá um “pop” a cada moeda que pousa e o caixa solta 5 faíscas douradas por tick.</li>
+    <li><b>Moldura de recusa no aviso:</b> no saldo insuficiente, uma moldura a pincel carmim (dupla, trêmula) se desenha em volta do toast do ShopUi e some junto com a recusa.</li>
+    <li><b>Véu de foco respirando e cintilando:</b> a intensidade do véu de halftone pulsa (0,86–1,00) e os pontos brilham levemente com o relógio do FX (shader <code>feira_focus</code>, uniform <code>phase</code>).</li>
+    <li><b>Estouro ao completar a moldura:</b> quando a linha a pincel fecha a volta (0,26 s), os 4 selos de canto estouram e 16 pontos/losangos na cor da categoria saltam para fora da moldura.</li>
+    <li><b>Selo dourado de assentamento:</b> ao terminar a rolagem, o recibo fica 0,16 s com borda e número em ouro antes de sumir e devolver o número real do ShopUi.</li>
+    <li><b>Estouro no selo de preço ao pagar:</b> no instante da compra, o selo de preço solta um anel na cor da carta + 8 pontos dourados enquanto as moedas saem.</li>
+  </ol>
+  <div class="grid wide" style="margin-top:10px">
+    <figure><img src="img/09c_rolos_ressortear.jpg" alt="Rolos de papiro cobrindo os três slots no re-sortear"><figcaption>Rolagem de papiro (9,13 s): os 3 rolos cobrem a troca; o recibo marca 53 e as moedas do custo 40 estão a caminho.</figcaption></figure>
+    <figure><img src="img/09d_rolo_papiro.jpg" alt="Detalhe do rolo de papiro com barra enrolada"><figcaption>Detalhe do rolo: trama de pontos na cor da nova carta e barra enrolada com pontas.</figcaption></figure>
+    <figure><img src="img/15_selo_dourado_recibo.jpg" alt="Selo dourado de assentamento no recibo 65"><figcaption>Selo dourado de assentamento (5,43 s): “65” em ouro com anel no caixa antes de voltar ao número real.</figcaption></figure>
+    <figure><img src="img/16_brilho_carta_vendida.jpg" alt="Brilho de luz atravessando a carta vendida com lascas de papel"><figcaption>Brilho na carta vendida (4,8 s) + lascas de papel e pontos no selo COMPRADO.</figcaption></figure>
+    <figure><img src="img/17_moldura_recusa_aviso.jpg" alt="Moldura carmim a pincel em volta do toast Faltam 20 moedas"><figcaption>Moldura de recusa a pincel em volta do toast “Faltam 20 moedas” (7,33 s), sobre a trama do véu de foco.</figcaption></figure>
+  </div>
+
+  <h2>Sons (9 cues, síntese própria)</h2>
+  <p>Gerados por <code>tools/audio/shop_feira_sfx.py</code> em <code>assets/audio/shop/*.wav</code> (44,1 kHz mono 16-bit): papiro (ruído em banda deslizante + estalos de fibra), tek, doum, pluck Karplus-Strong (oud), sinos aditivos, moeda metálica inarmônica e sopro de ney. Cada cue é um canal <code>shop_*</code> no grupo <b>Loja</b> de Configurações → Opções avançadas de som (9 sliders, padrão 100%, salvos em <code>snd_shop_*</code>), no bus SFX; Master / Música / Efeitos / Silenciar tudo e os sliders individuais valem por cima. No vídeo os ganhos base do jogo foram multiplicados por 0,8 × 0,8 (SFX e Master padrão) e o mix inteiro recebeu um ganho uniforme para pico em −3,1 dBFS (audição); o balanço relativo entre sons é o do jogo.</p>
+  <p><img src="img/00_sons_formas.png" alt="Formas de onda dos 9 sons da loja" style="width:100%;max-width:920px;border:1px solid #3a2c21;border-radius:8px"></p>
+  <div class="sounds">
+    <div class="snd"><div class="name">open — Abertura da loja</div><div class="ch">canal shop_open · shop_open.wav · 1,25 s</div><p>Papiro abrindo (ruído em banda + estalos), doum macio e sino aberto D–A. Toca quando o portão chega (início do intro).</p><audio controls preload="none" src="audio/shop_open.wav"></audio></div>
+    <div class="snd"><div class="name">enter — Entrar na loja</div><div class="ch">canal shop_enter · shop_enter.wav · 0,95 s</div><p>Whoosh de papiro subindo, doum e brilho D–A–D. Toca no ENTER.</p><audio controls preload="none" src="audio/shop_enter.wav"></audio></div>
+    <div class="snd"><div class="name">card — Revelar cartas</div><div class="ch">canal shop_card · shop_card.wav · 0,50 s</div><p>Flick de papel + tek + pluck curto de D4. No jogo toca em 1,0 / 1,5 / 2,0 = D4 / A4 / D5 nas três ofertas.</p><audio controls preload="none" src="audio/shop_card.wav"></audio></div>
+    <div class="snd"><div class="name">select — Seleção de carta</div><div class="ch">canal shop_select · shop_select.wav · 0,16 s</div><p>Tick curto de tinta/pincel no papiro; deliberadamente discreto para hover.</p><audio controls preload="none" src="audio/shop_select.wav"></audio></div>
+    <div class="snd"><div class="name">buy — Compra de carta</div><div class="ch">canal shop_buy · shop_buy.wav · 1,20 s</div><p>Batida de selo (doum + tapa), cascata de moedas metálicas e acorde D–A–D; fecha com papiro assentando.</p><audio controls preload="none" src="audio/shop_buy.wav"></audio></div>
+    <div class="snd"><div class="name">tick — Cliques do saldo</div><div class="ch">canal shop_tick · shop_tick.wav · 0,13 s</div><p>Moeda pousando no caixa; o jogo sobe o pitch a cada moeda (1,00 → 1,30 na compra de 5 moedas).</p><audio controls preload="none" src="audio/shop_tick.wav"></audio></div>
+    <div class="snd"><div class="name">reroll — Re-sortear ofertas</div><div class="ch">canal shop_reroll · shop_reroll.wav · 0,95 s</div><p>Dois redemoinhos de pincel cruzados + papiro + plucks A–D; sino curto no fim.</p><audio controls preload="none" src="audio/shop_reroll.wav"></audio></div>
+    <div class="snd"><div class="name">deny — Saldo insuficiente</div><div class="ch">canal shop_deny · shop_deny.wav · 0,55 s</div><p>Duas batidas surdas (tek filtrado + doum curto) e terça menor descendo em pluck abafado; sem agudos brilhantes.</p><audio controls preload="none" src="audio/shop_deny.wav"></audio></div>
+    <div class="snd"><div class="name">exit — Sair da loja</div><div class="ch">canal shop_exit · shop_exit.wav · 0,80 s</div><p>Papiro dobrando/deslizando para baixo, doum grave e ney soprado caindo.</p><audio controls preload="none" src="audio/shop_exit.wav"></audio></div>
+  </div>
+
+  <h3>Onde os sliders aparecem</h3>
+  <figure style="max-width:300px"><img src="img/01_settings_loja.jpg" alt="Configurações > Opções avançadas de som filtrado por loja"><figcaption>Configurações → Opções avançadas de som → busca “loja”: grupo <b>Loja</b> com os 9 canais novos (padrão 100%, o grupo tem 9 sliders roláveis). O teste <code>test_sound_mix</code> cobre o grupo e a busca (44 ok).</figcaption></figure>
+
+  <h2>Stills</h2>
+  <h3>Portão e entrada</h3>
+  <div class="grid wide">
+    <figure><img src="img/02_portao.jpg" alt="Portão da Feira do Nilo"><figcaption>Portão (Feira do Nilo, base do outro agente) — após a cortina de entrada.</figcaption></figure>
+    <figure><img src="img/05a_entrada_portao_halftone.jpg" alt="Portão imprimindo através da cortina de halftone"><figcaption>Entrada, 0,13 s: portão surgindo pelos pontos da cortina.</figcaption></figure>
+    <figure><img src="img/05b_entrada_loja_cortina.jpg" alt="Cortina de tinta recuando ao entrar na feira"><figcaption>ENTER, 1,90 s: cortina sólida recua e revela a feira; cartas começam a subir.</figcaption></figure>
+    <figure><img src="img/05c_cartas_revelando.jpg" alt="Cartas aterrando em cascata"><figcaption>2,10 s: 3ª oferta subindo; as anteriores já aterraram com estouro de pontos.</figcaption></figure>
+    <figure><img src="img/03_loja.jpg" alt="Loja aberta"><figcaption>Loja aberta (155 moedas).</figcaption></figure>
+    <figure><img src="img/05d_selecao_moldura_correndo.jpg" alt="Moldura da seleção percorrendo a carta"><figcaption>Seleção, 3,47 s: moldura a pincel percorrendo o interior da carta 0 enquanto o véu de foco entra.</figcaption></figure>
+    <figure><img src="img/04_selecao_carta0.jpg" alt="Carta 0 selecionada com véu de halftone"><figcaption>Seleção estável: véu de foco em halftone (verde perto da carta → tinta longe), moldura teal e selos de canto; caixa “155” legível.</figcaption></figure>
+    <figure><img src="img/06_selecao_centro.jpg" alt="Carta central selecionada"><figcaption>Carta central selecionada: moldura e selos dentro da carta; caixa e título seguem legíveis.</figcaption></figure>
+  </div>
+  <h3>Compra</h3>
+  <div class="grid wide">
+    <figure><img src="img/07a_compra_moedas.jpg" alt="Compra: moedas saindo e recibo rolando"><figcaption>4,67 s: recibo “129” (rolando 155 → 65), moedas saindo do selo de preço, estouro no selo COMPRADO.</figcaption></figure>
+    <figure><img src="img/07b_compra_rolando.jpg" alt="Compra: moedas chegando ao caixa"><figcaption>4,87 s: recibo “98”; moedas em arco para o caixa com ticks subindo.</figcaption></figure>
+    <figure><img src="img/07c_pos_compra.jpg" alt="Depois da compra"><figcaption>5,73 s: saldo 65, carta vendida com selo COMPRADO, aviso “Arco-Íris · −90 moedas”.</figcaption></figure>
+  </div>
+  <h3>Saldo insuficiente</h3>
+  <div class="grid wide">
+    <figure><img src="img/08_saldo_insuficiente_centro.jpg" alt="Saldo insuficiente na carta central"><figcaption>Saldo insuficiente (65 &lt; 85): selo “85” vermelho com anéis e pontos, recibo vermelho “65” com anel, moldura e véu de foco mantidos.</figcaption></figure>
+    <figure><img src="img/08b_saldo_insuficiente_carta.jpg" alt="Saldo insuficiente (filme, 7,23 s)"><figcaption>7,23 s no vídeo: mesma recusa com o aviso do ShopUi “Faltam 20 moedas”.</figcaption></figure>
+    <figure><img src="img/10_saldo_insuficiente_ressortear.jpg" alt="Re-sortear sem saldo"><figcaption>14,17 s: re-sortear sem saldo (25 &lt; 40) — anéis no custo 40, botão tremendo, recibo vermelho “25”, aviso “Faltam 15 moedas para re-sortear”.</figcaption></figure>
+  </div>
+  <h3>Re-sortear e saída</h3>
+  <div class="grid wide">
+    <figure><img src="img/09a_ressortear.jpg" alt="Re-sortear: recibo rolando e rolos de papiro subindo"><figcaption>9,33 s: re-sortear (65 ≥ 40) — 2 moedas saem do custo 40, recibo “34” (65 → 25) e os rolos de papiro sobem revelando as novas ofertas de baixo para cima.</figcaption></figure>
+    <figure><img src="img/09b_pos_ressortear.jpg" alt="Depois do re-sortear"><figcaption>10,07 s: saldo 25, novas ofertas (Tinta Viva 85, Arco-Íris 110, Eco de Ísis 105).</figcaption></figure>
+    <figure><img src="img/11a_saida_fechando.jpg" alt="Cortina de saída fechando"><figcaption>16,07 s: cortina fecha sobre a loja (0,28 s).</figcaption></figure>
+    <figure><img src="img/11b_saida_revelando.jpg" alt="Cortina abrindo no tabuleiro"><figcaption>16,33 s: loja já fechou sob a cortina; pontos recuam revelando o tabuleiro.</figcaption></figure>
+    <figure><img src="img/11c_tabuleiro.jpg" alt="Tabuleiro de volta"><figcaption>17,17 s: tabuleiro de volta (fundo stand-in do probe).</figcaption></figure>
+  </div>
+
+  <h2>Integração</h2>
+  <p>O <code>shop_ui.gd</code> não foi editado. Para ativar no protótipo/partida, anexar o FX depois do <code>ShopUi</code>:</p>
+  <pre>var fx := ShopFeiraFx.new()
+fx.shop = shop          # ShopUi com setup(2, ...)
+shop.add_child(fx)      # position (0,0), size 720x1280 em _ready</pre>
+  <ul>
+    <li>O FX tem 4 filhos em ordem: <code>_bg</code> (vida de fundo), <code>_focus</code> (shader de halftone), <code>_ink</code> (desenho vetorial), <code>_veil</code> (cortina). Mouse: <code>_input</code> intercepta só cliques em SAIR / Continuar sem entrar; o resto passa direto para o <code>ShopUi</code>.</li>
+    <li>Âncoras do estilo 2 sincronizadas com o <code>shop_ui.gd</code> de 17:13: caixa (262, 252) / número x=282, y=235, YoungSerif 25; selo de preço centro da carta + (0, 226), número BigShoulders 31 centralizado em caixa de 62 px; selo COMPRADO centro + (0, 56); moeda do re-sortear (462, 971). Se o layout mudar, ajustar as constantes no topo de <code>shop_feira_fx.gd</code>.</li>
+    <li>No re-sortear, o <code>_roll_offers()</code> do ShopUi recria as ofertas já assentadas (sem animação de subida); o FX detecta a troca de <code>reveal_epoch</code> e não dispara os 3 <code>shop_card</code> nesse caso (o <code>shop_reroll</code> cobre). Se o ShopUi passar a animar a revelação no re-sortear, os <code>shop_card</code> voltam sozinhos quando <code>reveal</code> subir de 0.</li>
+    <li>O cartão do meio, ao levantar 15 px no hover, encosta ~3 px no fundo do ícone do caixa no ShopUi base (a moldura do FX fica dentro da carta e não colide). Fica para o ajuste de layout do outro agente, se quiser.</li>
+    <li>O FX só age com <code>shop.style == 2</code>; estilos 1 e 3 são ignorados.</li>
+  </ul>
+
+  <h2>Arquivos e verificação</h2>
+  <ul>
+    <li><span class="tag t-fx">novo</span> <code>scripts/ui/shop_feira_fx.gd</code> (+ <code>.uid</code>) — camada de FX/sons/vida de fundo (~1.717 linhas).</li>
+    <li><span class="tag t-fx">novo</span> <code>assets/shaders/ui/feira_focus.gdshader</code> (+ <code>.uid</code>) — véu de foco em halftone.</li>
+    <li><span class="tag t-fx">novo</span> <code>assets/audio/shop/*.wav</code> (9) + <code>tools/audio/shop_feira_sfx.py</code>.</li>
+    <li><span class="tag t-fx">novo</span> <code>tests/test_shop_feira_fx.gd</code> (61 ok), <code>tests/probe_shop_feira_fx.gd</code>, <code>docs/shop-feira-fx.md</code>, esta página.</li>
+    <li><span class="tag t-ok">edits</span> <code>scripts/sound_mix.gd</code> (grupo Loja, 9 canais; total 44 canais / 8 grupos), <code>scripts/settings.gd</code> (<code>snd_shop_*</code> = 1,0), <code>locale/strings.csv</code> (rótulos EN/PT + <code>SET_SND_GROUP_SHOP</code>), <code>tests/test_sound_mix.gd</code> (8 grupos, busca “shop” = 9), <code>docs/settings-and-app-basics.md</code>.</li>
+  </ul>
+  <p>Testes (headless, <code>--fresh</code>): <code>test_shop_feira_fx</code> 67 ok · <code>test_shop_ui</code> 29 ok · <code>test_sound_mix</code> 44 ok · <code>test_meta</code> 62 ok — 0 falhas. O vídeo foi auditado em quadros ao longo de toda a sequência (intro, entrada, revelação, seleção + estouro da moldura, compra/rolagem/selo dourado, recusa de carta + moldura do aviso, re-sortear com rolagem de papiro, recusa de re-sortear, saída) e as stills acima foram conferidas uma a uma. Nada foi commitado.</p>
+  <div class="note">O que depende do criador: o julgamento do visual e dos sons. A base do ShopUi (layout, colisões, catálogo) segue com o outro agente; esta página cobre só a camada “o resto”. O fundo de tabuleiro no vídeo/stills é um frame real do jogo usado como stand-in para mostrar as transições sobre a partida.</div>
+</body>
+</html>

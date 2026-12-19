@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Egistone - prototipo da Loja: opcao B (Feira do Nilo) escolhida; C guardada</title>
+<style>
+  :root { --bg:#0d0b09; --panel:#1b1611; --line:#3a2d1e; --ink:#f0e6d2; --dim:#b7a78d; --gold:#ffc24a; --hot:#fff3d0; --red:#b64332; --teal:#1b5966; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:Georgia,'Times New Roman',serif; line-height:1.45; }
+  header { padding:26px 32px 16px; border-bottom:1px solid var(--line); background:linear-gradient(180deg,#1a130b,#0d0b09); }
+  h1 { margin:0 0 6px; font-size:28px; color:var(--gold); font-weight:normal; }
+  h1 em { color:var(--hot); }
+  h2 { margin:32px 0 10px; font-size:22px; color:var(--gold); font-weight:normal; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  h3 { margin:0 0 4px; font-size:20px; color:var(--hot); font-weight:normal; }
+  .wrap { padding:0 32px 60px; max-width:1400px; }
+  .sub { color:var(--dim); font-size:14px; }
+  .cap { color:var(--dim); font-size:12px; margin-top:3px; }
+  .note { background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--gold); padding:10px 14px; margin:12px 0; font-size:14px; }
+  .cols { display:grid; grid-template-columns:minmax(320px,420px) 1fr; gap:22px; align-items:start; }
+  .mainvideo { width:100%; display:block; background:#000; border:1px solid var(--line); border-radius:6px; }
+  .stills { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-top:8px; }
+  .stills img { width:100%; display:block; border:1px solid var(--line); border-radius:4px; }
+  .wide { max-width:1200px; width:100%; display:block; border:1px solid var(--line); border-radius:4px; }
+  .small { max-width:760px; width:100%; display:block; border:1px solid var(--line); border-radius:4px; }
+  ul { margin:4px 0 6px 18px; padding:0; }
+  li { margin:2px 0; }
+  code { background:#120e0a; border:1px solid var(--line); border-radius:3px; padding:1px 5px; font-family:Consolas,monospace; font-size:13px; color:#ffe0a0; }
+  table { border-collapse:collapse; width:100%; font-size:13.5px; margin:8px 0 12px; }
+  th, td { text-align:left; border-bottom:1px solid var(--line); padding:5px 7px; vertical-align:top; }
+  th { color:var(--gold); font-weight:normal; }
+  .pill { display:inline-block; padding:0 8px; border-radius:10px; font-family:Consolas,monospace; font-size:12px; color:#1a0d06; font-weight:bold; }
+  .orange { background:#e07a2f; } .green { background:#2f9f86; } .purple { background:#8d63d6; }
+  .ok { color:#9fe0b0; } .rec { color:#ffd27a; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Prot&oacute;tipo da Loja: <em>op&ccedil;&atilde;o B &mdash; Feira do Nilo</em> escolhida (padr&atilde;o)</h1>
+  <div class="sub">Egistone &middot; 2026-12-19 &middot; v&iacute;deo do jogo real em 720&times;1280 (Movie Maker 30 fps, 450&times;800) com cliques de mouse reais; textos desenhados pelo <code>TextGuard</code>; op&ccedil;&atilde;o C preservada para uso posterior.</div>
+</header>
+<div class="wrap">
+
+<div class="note"><b>Decis&otilde;es do criador:</b> op&ccedil;&atilde;o B (Feira do Nilo, papiro/tinta) &eacute; o visual da loja e agora &eacute; o padr&atilde;o (<code>ShopUi.style = 2</code>); o espa&ccedil;amento dos textos foi corrigido usando o m&oacute;dulo <code>scripts/ui/text_guard.gd</code>; a op&ccedil;&atilde;o C (Mercado do Ocaso) fica guardada para uso posterior atr&aacute;s de <code>--shop-style=3</code> / <code>ShopUi.setup(3)</code>. A op&ccedil;&atilde;o A (Templo de Pedra) tamb&eacute;m continua no arquivo, sem ser padr&atilde;o.</div>
+
+<h2>V&iacute;deo da op&ccedil;&atilde;o B (fluxo completo, cliques reais)</h2>
+<div class="cols">
+  <div>
+    <video class="mainvideo" src="videos/loja_b_feira_do_nilo.mp4" controls playsinline preload="metadata"></video>
+    <div class="cap">0,8 s: convite depois da 5&ordf; fase &rarr; ENTRAR NA FEIRA &rarr; 3 ofertas entram (pap&eacute;is com pigmento laranja/verde/roxo) &rarr; passear + comprar Arco-&Iacute;ris (90) &rarr; RE-SORTEAR (40) &rarr; comprar Arco-&Iacute;ris n&iacute;vel 2 (110) &rarr; SAIR. Saldo no v&iacute;deo: 380 &rarr; 290 &rarr; 250 &rarr; 140 moedas da loja.</div>
+    <div class="stills">
+      <img src="img/b_gate.jpg" alt="convite"><img src="img/b_aberta.jpg" alt="ofertas"><img src="img/b_comprada.jpg" alt="comprada"><img src="img/b_resorteada.jpg" alt="re-sorteada"><img src="img/b_comprada2.jpg" alt="segunda compra">
+    </div>
+  </div>
+  <div>
+    <h3>O que a op&ccedil;&atilde;o B tem</h3>
+    <ul>
+      <li><b>Convite de entrada:</b> tela de papiro com sol e c&eacute;u pintados, toldo listrado, amuletos pendurados e o Nilo em faixas animadas; &ldquo;FEIRA DO NILO&rdquo; com sublinhado de pincel; bot&atilde;o carimbo vermelho &ldquo;ENTRAR NA FEIRA&rdquo;, &ldquo;Continuar sem entrar&rdquo; e saldo em moedas da loja.</li>
+      <li><b>Folha de papiro com bordas rasgadas s&oacute; em cima/baixo</b> (sem os &ldquo;pilares&rdquo;/rolos laterais), moldura de tinta tr&ecirc;mula e marca-d&rsquo;&aacute;gua de ankh; cabe&ccedil;al &ldquo;FEIRA DO NILO&rdquo; + saldo &ldquo;380 moedas da loja&rdquo; (sem texto acima do t&iacute;tulo).</li>
+      <li><b>3 cartas por visita</b> em tiras de papiro com manchas de pigmento (laranja = FORJA, verde = NILO, roxo = ARCANO), &iacute;cone desenhado a tinta, t&iacute;tulo, descri&ccedil;&atilde;o sem lista de progress&atilde;o, pips de n&iacute;vel, legenda apenas com o valor do n&iacute;vel atual e selo de pre&ccedil;o colorido <b>sem &iacute;cone</b> com o valor centralizado.</li>
+      <li><b>Intera&ccedil;&atilde;o:</b> hover levanta a tira e acende o brilho; comprar carimba &ldquo;COMPRADO&rdquo; em tinta vermelha e some com descri&ccedil;&atilde;o/pre&ccedil;o; RE-SORTEAR custa 40 e traz 3 ofertas novas com anima&ccedil;&atilde;o; SAIR fecha.</li>
+      <li><b>Textos com TextGuard:</b> todo <code>draw_string</code> passa por <code>TextGuard.draw_string</code> com caixa de largura definida (o m&oacute;dulo encolhe a fonte se a linha n&atilde;o couber e registra a caixa para auditoria). O layout foi refeito sem transforma&ccedil;&otilde;es de canvas para a auditoria medir a posi&ccedil;&atilde;o real.</li>
+    </ul>
+    <div class="note ok"><b>Auditoria TextGuard (tests/test_shop_ui.gd, 28 ok / 0 falhas):</b> 0 viola&ccedil;&otilde;es em <b>convite</b>, <b>loja aberta</b>, <b>comprada + toast</b> e <b>re-sorteada</b> (sem overflow, clipped, overlap, off_screen ou panel_spill).</div>
+  </div>
+</div>
+
+<h2>Corre&ccedil;&otilde;es desta rodada (pedidos do criador)</h2>
+<ul>
+  <li><b>Sem &iacute;cone no selo de pre&ccedil;o:</b> o selo circular mostra s&oacute; o valor, <b>centralizado</b> horizontal e verticalmente (90 / 85 / 95 no v&iacute;deo).</li>
+  <li><b>S&oacute; o valor do n&iacute;vel atual:</b> as descri&ccedil;&otilde;es n&atilde;o listam mais &ldquo;10/8/6/4&rdquo; (&ldquo;Bloco de arco-&iacute;ris que sobe de tempos em tempos...&rdquo;); a legenda sob os pips diz apenas o valor do n&iacute;vel sendo oferecido (ex.: &ldquo;1 a cada 10 fileiras&rdquo;, &ldquo;+10 ouro&rdquo;, &ldquo;&minus;2 toques&rdquo;, &ldquo;+1 n&iacute;vel&rdquo;).</li>
+  <li><b>Sem pilares laterais:</b> removidos os rolos verticais de madeira e as bolhas de deckle das laterais; a folha de papiro ficou mais larga, com bordas rasgadas s&oacute; no topo e na base.</li>
+  <li><b>Sem a linha quebrada:</b> removidas as duas linhas de tinta onduladas que passavam atr&aacute;s do bot&atilde;o &ldquo;ENTRAR NA FEIRA&rdquo;.</li>
+  <li><b>Sem texto acima da feira:</b> removido o kicker &ldquo;FASE 5 &middot; A FEIRA ABRIU&rdquo; (tanto no convite quanto no cabe&ccedil;al da loja); o t&iacute;tulo &ldquo;FEIRA DO NILO&rdquo; agora abre o topo.</li>
+</ul>
+<h2>Espa&ccedil;amento dos textos (TextGuard)</h2>
+<ul>
+  <li>Linha de t&iacute;tulo das cartas: entrelinha 34 px (antes 27, &ldquo;Golpe do Ferreiro&rdquo; encostava na linha de baixo); descri&ccedil;&atilde;o com entrelinha 21 px (antes 18,5).</li>
+  <li>Pips/captions em faixa livre entre a descri&ccedil;&atilde;o e o selo de pre&ccedil;o (y = centro + 128; legenda +13; selo em +226), sem tocar o selo.</li>
+  <li>Cabe&ccedil;al: t&iacute;tulo 44 px em y=158, sublinhado em 218/224, saldo em y=235&ndash;252; cartas come&ccedil;am em y=286.</li>
+  <li>Rodap&eacute;: &ldquo;RE-SORTEAR&rdquo; 27 px em r.y+12, moeda em r.x+326, pre&ccedil;o 30 px em r.y+17, legenda 14 px em r.y+58 (box de 346 px) &mdash; sem sobreposi&ccedil;&atilde;o.</li>
+  <li>Bot&atilde;o &ldquo;ENTRAR NA FEIRA&rdquo;: 29 px dentro de uma caixa de 320 px (cabe no carimbo vermelho).</li>
+  <li>Cartas vendidas: o conte&uacute;do (descri&ccedil;&atilde;o, pips, pre&ccedil;o) sai de cena antes do carimbo &ldquo;COMPRADO&rdquo; (sem texto sobre texto).</li>
+</ul>
+
+<h2>Cat&aacute;logo da loja (11 cartas exclusivas, cores, n&iacute;veis e pre&ccedil;os recomendados)</h2>
+<div class="sub">Moeda: <b>moedas da loja</b> (<code>Save.shop_coins</code>). Pre&ccedil;os em n&iacute;veis (comprar de novo sobe o n&iacute;vel). Re-sorteio: <b>40</b>. Itens 6&ndash;10 s&atilde;o a recomenda&ccedil;&atilde;o pedida (8 e 9 refeitos a pedido do criador: sa&iacute;ram F&ocirc;lego do Escriba e M&atilde;o de Thoth); 11 &eacute; o n&iacute;vel de magia.</div>
+<table>
+  <tr><th>#</th><th>Cor</th><th>Carta</th><th>Efeito</th><th>Pre&ccedil;os por n&iacute;vel</th></tr>
+  <tr><td>1</td><td><span class="pill orange">FORJA</span></td><td>Cinzel de Obsidiana</td><td>Rochas e m&uacute;mias precisam de 2 toques a menos para quebrar (acumula 2&times;: &minus;2 / &minus;4 toques).</td><td>70 &middot; 105</td></tr>
+  <tr><td>2</td><td><span class="pill green">NILO</span></td><td>Arco-&Iacute;ris</td><td>A cada 10/8/6/4 fileiras sobe um bloco de arco-&iacute;ris: coringa universal que fecha qualquer match.</td><td>90 &middot; 110 &middot; 130 &middot; 150</td></tr>
+  <tr><td>3</td><td><span class="pill purple">ARCANO</span></td><td>Eclipse</td><td>A cada 15/13/10/8 fileiras sobe um bloco preto: ao casar com o s&iacute;mbolo dele, o tempo para por 3 s (inclusive combos).</td><td>100 &middot; 120 &middot; 140 &middot; 160</td></tr>
+  <tr><td>4</td><td><span class="pill purple">ARCANO</span></td><td>Vaso da Magia</td><td>A cada 13/10/7/5 fileiras sobe um bloco com o selo de uma magia: detone-o para restaur&aacute;-la por completo.</td><td>95 &middot; 115 &middot; 135 &middot; 155</td></tr>
+  <tr><td>5</td><td><span class="pill green">NILO</span></td><td>Tinta Viva</td><td>A cada 15/13/10/7/5 fileiras sobe um bloco de tinta: ao detonar, troca os s&iacute;mbolos abaixo com a coluna vizinha (toque no lado; na borda &eacute; autom&aacute;tico).</td><td>85 &middot; 100 &middot; 115 &middot; 130 &middot; 145</td></tr>
+  <tr><td>6</td><td><span class="pill green">NILO</span></td><td>Oferenda do Nilo <span class="rec">(rec.)</span></td><td>Blocos de moeda pagam +50% de moedas da loja (arredonda para cima).</td><td>80</td></tr>
+  <tr><td>7</td><td><span class="pill orange">FORJA</span></td><td>B&ecirc;n&ccedil;&atilde;o de R&aacute; <span class="rec">(rec.)</span></td><td>Pedras radiantes aparecem com o dobro da frequ&ecirc;ncia (16% por fileira).</td><td>90</td></tr>
+  <tr><td>8</td><td><span class="pill purple">ARCANO</span></td><td>Cora&ccedil;&atilde;o Radiante <span class="rec">(rec., refeita &middot; c&oacute;digo alterado)</span></td><td>Cada c&oacute;pia soma +1&times; &agrave; carga das pedras radiantes (base do jogo agora &eacute; 1,5&times;; m&aacute;x. 3 c&oacute;pias &rarr; 2,5&times; / 3,5&times; / 4,5&times;). Legenda do n&iacute;vel: &ldquo;carga 2,5&times;&rdquo;, &ldquo;carga 3,5&times;&rdquo;, &ldquo;carga 4,5&times;&rdquo;. Sinergia com a B&ecirc;n&ccedil;&atilde;o de R&aacute;.</td><td>95 &middot; 120 &middot; 145</td></tr>
+  <tr><td>9</td><td><span class="pill purple">ARCANO</span></td><td>Eco de &Iacute;sis <span class="rec">(rec., refeita)</span></td><td>Magias de desenho com nota PERFEITO devolvem 25% da carga.</td><td>105</td></tr>
+  <tr><td>10</td><td><span class="pill orange">FORJA</span></td><td>Golpe do Ferreiro <span class="rec">(rec.)</span></td><td>Rochas e m&uacute;mias destru&iacute;das d&atilde;o +10 de ouro e +250 pontos.</td><td>85</td></tr>
+  <tr><td>11</td><td><span class="pill purple">ARCANO</span></td><td>N&iacute;vel de Magia</td><td>Sobe 1 n&iacute;vel de uma magia ainda n&atilde;o maximizada.</td><td>115 (at&eacute; 8 compras)</td></tr>
+</table>
+<div class="cap">Recomenda&ccedil;&atilde;o de pre&ccedil;os: base 70&ndash;115 (baratas: Cinzel entrada 70, Oferenda 80, Golpe 85, Arco-&Iacute;ris 90, B&ecirc;n&ccedil;&atilde;o 90); cada n&iacute;vel seguinte custa +20 a +45; n&iacute;vel m&aacute;ximo de Arco-&Iacute;ris/Eclipse chega a 150/160. Re-sorteio 40 &eacute; ~metade de uma carta de entrada e ~1/4 do topo.</div>
+
+<h2>Op&ccedil;&atilde;o C &mdash; Mercado do Ocaso (guardada para uso posterior)</h2>
+<div class="cols">
+  <div>
+    <video class="mainvideo" src="videos/loja_c_mercado_do_ocaso_guardada.mp4" controls playsinline preload="metadata"></video>
+    <div class="cap">Refer&ecirc;ncia preservada: mesma intera&ccedil;&atilde;o (convite &rarr; 3 ofertas &rarr; compra &rarr; re-sorteio &rarr; 2&ordf; compra &rarr; sair). Continua acess&iacute;vel por <code>--shop-style=3</code> / <code>ShopUi.setup(3, ...)</code>; n&atilde;o &eacute; o padr&atilde;o.</div>
+  </div>
+  <div>
+    <p class="sub">Noite do mercado, lanterna e vitral: cartas em vidro luminoso (âmbar, esmeralda, ametista) com treli&ccedil;a escura, brasas e estrelas, roda de sol no re-sorteio e portal de luz no convite. C&oacute;digo e v&iacute;deo mantidos para quando for usada.</p>
+    <img class="small" src="img/contato_estilos.jpg" alt="Comparacao A, B, C: convite e loja aberta">
+    <div class="cap">Compara&ccedil;&atilde;o das tr&ecirc;s dire&ccedil;&otilde;es (convite &middot; loja aberta): A Templo de Pedra, B Feira do Nilo (escolhida), C Mercado do Ocaso (guardada).</div>
+  </div>
+</div>
+
+<h2>Escopo e arquivos</h2>
+<table>
+  <tr><th>Item</th><th>Estado</th></tr>
+  <tr><td>Escopo desta entrega</td><td>Prot&oacute;tipo visual + fluxo da loja (convite, 3 ofertas, compra, re-sorteio 40, saldo, sair) e cat&aacute;logo/pre&ccedil;os. <b>Os efeitos das cartas ainda n&atilde;o est&atilde;o ligados ao tabuleiro/partida</b> (pr&oacute;xima etapa: ligar compras ao estado da corrida, entrada a cada 5 fases depois da carta e blocos especiais). <b>Exce&ccedil;&atilde;o feita a pedido:</b> o Cora&ccedil;&atilde;o Radiante j&aacute; tem o c&oacute;digo do jogo alterado &mdash; base radiante 1,5&times; (era 3&times;) e cada c&oacute;pia soma +1&times; at&eacute; 3 ac&uacute;mulos (2,5&times; / 3,5&times; / 4,5&times;), salvo no save da corrida.</td></tr>
+  <tr><td>Testes</td><td><code>tests/test_shop_ui.gd</code>: 29 ok, 0 falhas (cat&aacute;logo, padr&atilde;o B, C preservada, TextGuard.audit 0 viola&ccedil;&otilde;es em 4 estados); <code>tests/test_spells.gd</code>: 73 ok, 0 falhas (base radiante 1,5&times;, 3 ac&uacute;mulos +1&times;, cap e round-trip do save); <code>tests/test_coin_block.gd</code>: 35 ok.</td></tr>
+  <tr><td>V&iacute;deo</td><td><code>tests/probe_shop_video.gd -- --style=2|3</code> (Movie Maker 30 fps, 421 quadros = 14,03 s; cliques via <code>Input.parse_input_event</code>).</td></tr>
+  <tr><td>Arquivos</td><td><code>scripts/ui/shop_ui.gd</code> (novo, 3 estilos; padr&atilde;o 2), <code>scripts/ui/shop_catalog.gd</code> (novo, 11 cartas/pre&ccedil;os), <code>scripts/ui/text_guard.gd</code> (uso dos textos), <code>scripts/spells/spell_controller.gd</code> (base radiante 1,5&times; + <code>radiant_heart_stacks</code> 0..3), <code>scripts/game_3d.gd</code> (<code>apply_shop_radiant_heart</code>), <code>scripts/board.gd</code> (coment&aacute;rio), <code>locale/strings.csv</code> (regra 1,5&times; em EN/PT), <code>tests/probe_shop_video.gd</code>, <code>tests/test_shop_ui.gd</code>, <code>tests/test_spells.gd</code>, <code>docs/art-previews/loja-2026-12-19/</code> (esta p&aacute;gina).</td></tr>
+  <tr><td>Git</td><td>nada commitado nem enviado</td></tr>
+</table>
+
+<div class="note">O julgamento visual &eacute; seu: a B escolhida foi ajustada para os textos via TextGuard; diga se o espa&ccedil;amento ficou bom e se o cat&aacute;logo/pre&ccedil;os recomendados podem seguir para a implementa&ccedil;&atilde;o das regras no jogo.</div>
+</div>
+</body>
+</html>

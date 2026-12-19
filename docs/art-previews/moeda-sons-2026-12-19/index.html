@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Egistone - som de coleta das moedas: 3 opcoes novas (A/B/C) + sparkles na moeda</title>
+<style>
+  :root { --bg:#0d0b09; --panel:#1b1611; --line:#3a2d1e; --ink:#f0e6d2; --dim:#b7a78d; --gold:#ffc24a; --hot:#fff3d0; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:Georgia,'Times New Roman',serif; line-height:1.45; }
+  header { padding:26px 32px 16px; border-bottom:1px solid var(--line); background:linear-gradient(180deg,#1a130b,#0d0b09); }
+  h1 { margin:0 0 6px; font-size:29px; color:var(--gold); font-weight:normal; }
+  h1 em { color:var(--hot); }
+  h2 { margin:32px 0 10px; font-size:22px; color:var(--gold); font-weight:normal; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  h3 { margin:0 0 4px; font-size:20px; color:var(--hot); font-weight:normal; }
+  p { margin:6px 0; }
+  .wrap { padding:0 32px 60px; max-width:1400px; }
+  .sub { color:var(--dim); font-size:14px; }
+  .note { background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--gold); padding:10px 14px; margin:12px 0; font-size:14px; }
+  .looks { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; margin-top:16px; }
+  .look { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px; }
+  .look video { width:100%; height:auto; display:block; background:#000; border:1px solid #000; border-radius:4px; }
+  .look audio { width:100%; margin-top:8px; }
+  .cap { color:var(--dim); font-size:12px; margin-top:3px; }
+  ul { margin:4px 0 6px 18px; padding:0; }
+  li { margin:2px 0; }
+  code { background:#120e0a; border:1px solid var(--line); border-radius:3px; padding:1px 5px; font-family:Consolas,monospace; font-size:13px; color:#ffe0a0; }
+  table { border-collapse:collapse; width:100%; font-size:14px; margin:8px 0 12px; }
+  th, td { text-align:left; border-bottom:1px solid var(--line); padding:6px 8px; vertical-align:top; }
+  th { color:var(--gold); font-weight:normal; }
+  .wide { max-width:1120px; width:100%; display:block; border:1px solid var(--line); border-radius:4px; }
+  .mid { max-width:740px; width:100%; display:block; border:1px solid var(--line); border-radius:4px; }
+  .audiorow { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; margin:8px 0; }
+  .audiorow audio { width:100%; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Coleta das moedas: <em>3 op&ccedil;&otilde;es novas de som (A/B/C)</em> + sparkles na pr&oacute;pria moeda</h1>
+  <div class="sub">Egistone &middot; 2026-12-19 &middot; v&iacute;deos do jogo real (Movie Maker: PNG + WAV, 30 fps, 450&times;800, 13,67 s) com &aacute;udio real misturado &agrave; m&uacute;sica + audi&ccedil;&otilde;es isoladas. Visual da moeda: op&ccedil;&atilde;o C (arcos aleat&oacute;rios) com os novos brilhos da moeda.</div>
+</header>
+<div class="wrap">
+
+<div class="note"><b>Escolha do criador: a op&ccedil;&atilde;o A original foi implementada como padr&atilde;o do jogo</b> &mdash; <code>coin_ching.wav</code> / <code>coin_clink_0..3.wav</code> agora t&ecirc;m os mesmos bytes de <code>coin_a_*</code>, ent&atilde;o sem flag j&aacute; toca A. B, C e A1&ndash;A3 continuam s&oacute; como audi&ecirc;ncias atr&aacute;s de <code>--coin-sfx=b|c|a1|a2|a3</code>. Os 3 primeiros sons foram rejeitados e refeitos do zero (s&iacute;ntese densa); A foi escolhida entre as op&ccedil;&otilde;es refeitas (Nenhuma das varia&ccedil;&otilde;es A1&ndash;A3 foi adotada).</div>
+
+<h2>O que acontece em cada v&iacute;deo (mesmo roteiro para A, B e C)</h2>
+<ul class="sub">
+  <li>0&ndash;3,3 s: a moeda redonda sobe na fileira de entrada, piscando;</li>
+  <li>3,3&ndash;7 s: moeda no tabuleiro, parada, com <b>estrelas/sparkles e o brilho varrendo o ouro</b> (novo);</li>
+  <li>7,0 s: troca real que completa a linha com a moeda;</li>
+  <li>~7,9 s: detona&ccedil;&atilde;o (flare + anel com eros&atilde;o + sparkles GPU) &mdash; toca o <b>ching</b> da op&ccedil;&atilde;o;</li>
+  <li>~8 a 10 s: uma fa&iacute;sca por moeda voa at&eacute; o contador; cada chegada soma 1 e toca um <b>clink</b>, subindo de tom (+3,5% por moeda).</li>
+</ul>
+
+<div class="looks">
+
+<div class="look">
+  <h3>A &middot; Ca&ccedil;a-n&iacute;quel: cascata (escolhida &middot; implementada como padr&atilde;o)</h3>
+  <p class="sub">Pagamento de slot machine f&iacute;sico: pancada de alavanca + sino FM brilhante (E6+B6, toque de E7) e <b>26 moedas caindo na bandeja de a&ccedil;o</b> ao longo de ~0,75 s (mais densas no in&iacute;cio, afinando at&eacute; 5 moedas pequenas pulando no fim). Clinks: uma moeda pesada na bandeja &mdash; anel inarm&ocirc;nico denso de placa (15 modos + batimentos) + tick de contato + baque + quique.</p>
+  <video src="videos/som_a.mp4" controls playsinline preload="metadata"></video>
+  <div class="cap">V&iacute;deo no jogo (com m&uacute;sica) &middot; clique no play com &aacute;udio</div>
+  <audio controls preload="none" src="audio/a_audition.wav"></audio>
+  <div class="cap">Audi&ccedil;&atilde;o isolada: ching em 0 s + 4 clinks subindo de tom.</div>
+  <ul class="cap">
+    <li>Ching: 1,53 s, RMS 0,114, centro 4,6 kHz; sino FM 1318/1976/2637 Hz + 26 impactos (f0 1,5&ndash;3,2 kHz)</li>
+    <li>Clink: 0,38 s, f0 1568&ndash;2217 Hz; centro 3,6&ndash;4,7 kHz; 2&deg; batida ~30&ndash;52 ms depois</li>
+  </ul>
+</div>
+
+<div class="look">
+  <h3>B &middot; Registradora de balc&atilde;o</h3>
+  <p class="sub">Campainha de lat&atilde;o de balc&atilde;o + gaveta de madeira: ling&uuml;eta &ldquo;clack&rdquo;, deslize da gaveta, baque grave de 152 Hz, <b>sino de lat&atilde;o tocado duas vezes</b> (D6 1175 Hz, 10 parciais + mordida de baqueta, cauda 0,5 s) e 10 moedas pesadas caindo em madeira/lat&atilde;o (f0 820&ndash;1520 Hz, corpo 170&ndash;300 Hz). Mais quente e redondo (centro 2,3 kHz). Clinks: moeda pesada em madeira + lat&atilde;o, com thunk de corpo.</p>
+  <video src="videos/som_b.mp4" controls playsinline preload="metadata"></video>
+  <div class="cap">V&iacute;deo no jogo (com m&uacute;sica)</div>
+  <audio controls preload="none" src="audio/b_audition.wav"></audio>
+  <div class="cap">Audi&ccedil;&atilde;o isolada: ching em 0 s + 4 clinks subindo de tom.</div>
+  <ul class="cap">
+    <li>Ching: 1,46 s, RMS 0,120, centro 2,3 kHz; sino 2 golpes + gaveta + 10 moedas</li>
+    <li>Clink: 0,41 s, f0 880&ndash;1245 Hz; centro 1,9&ndash;2,5 kHz; madeira (corpo 0,27&times;f0)</li>
+  </ul>
+</div>
+
+<div class="look">
+  <h3>C &middot; Arcade FM</h3>
+  <p class="sub">Moeda de fliperama 16-bit: <b>arpejo FM E5 G#5 B5 E6</b> com eco, pings B6/E7, <b>34 ticks r&aacute;pidos do contador</b> afinando (2,2&ndash;3,6 kHz) e um soco grave curto. Clinks: a cl&aacute;ssica moedinha de dois toques &mdash; nota base e um quinto acima em FM arredondado (E5&rarr;B5; variantes G5, A5, B5), 0,135 s; o jogo sobe +3,5% por moeda, virando uma cascata r&aacute;pida de &ldquo;blip-blip&rdquo;.</p>
+  <video src="videos/som_c.mp4" controls playsinline preload="metadata"></video>
+  <div class="cap">V&iacute;deo no jogo (com m&uacute;sica)</div>
+  <audio controls preload="none" src="audio/c_audition.wav"></audio>
+  <div class="cap">Audi&ccedil;&atilde;o isolada: ching em 0 s + 4 clinks subindo de tom.</div>
+  <ul class="cap">
+    <li>Ching: 1,16 s, RMS 0,121, centro 5,7 kHz; 4 notas FM + contador (34 ticks) + pings</li>
+    <li>Clink: 0,135 s, pico -5,5 dBFS, RMS 0,19; base 659&ndash;988 Hz &rarr; quinta (987&ndash;1480 Hz)</li>
+  </ul>
+</div>
+
+</div>
+
+<h2>Refer&ecirc;ncia hist&oacute;rica: som anterior (substitu&iacute;do pelo A)</h2>
+<audio controls preload="none" src="audio/atual_audition.wav" style="width:420px;max-width:100%"></audio>
+<div class="cap">Audi&ccedil;&atilde;o do som que estava no jogo antes desta escolha (sino de registro 2,1/2,6 kHz + clinks finos 2,4&ndash;2,7 kHz), no mesmo formato ching + 4 clinks.</div>
+<h2>Formas de onda das audi&ccedil;&otilde;es (mesma escala)</h2>
+<img class="wide" src="audio_waveforms.png" alt="Waveforms das audicoes atual, A, B, C">
+
+<h2>Sparkles da pr&oacute;pria moeda (novo, vale para A/B/C)</h2>
+<img class="mid" src="img/moeda_sparkle_zoom.jpg" alt="Zoom na moeda: estrela de brilho em repouso e na limpeza">
+<ul>
+  <li><b>Estrela de brilho (star glint):</b> uma estrela de 4 pontas (<code>vfx_flare</code>, aditiva) pisca sobre o ouro a cada ~0,70 s em repouso e a cada ~0,26 s durante a limpeza; em repouso usa o ouro quente (<code>gold_streak</code>), na limpeza usa o n&uacute;cleo branco-quente (<code>CORE</code>) e fica maior. Cada estrela cresce r&aacute;pido, pulsa e some em 0,36 s, com 1&ndash;2 pontinhos de brilho ao lado.</li>
+  <li><b>Brilho varrendo o metal:</b> a faixa diagonal do shader (<code>shine</code>) agora passa a cada ~1,7 s (era 2,8 s) e ficou ~1,8&times; mais forte no flanco de ouro.</li>
+  <li><b>Fa&iacute;scas de ouro:</b> motes pequenos sobem da moeda com mais frequ&ecirc;ncia (2,6/s parada, 4/s limpando) e um pouco maiores.</li>
+  <li><b>Moeda de entrada:</b> a moeda que sobe na fileira de baixo tamb&eacute;m solta estrelas enquanto aparece.</li>
+  <li><b>Reduzir movimento:</b> desliga as estrelas/sparkles (o resto do jogo j&aacute; respeita a op&ccedil;&atilde;o).</li>
+</ul>
+
+<h2>Contato dos v&iacute;deos (moeda &middot; detona&ccedil;&atilde;o &middot; fitas &middot; contador)</h2>
+<img class="wide" src="img/contato_abc.jpg" alt="Contato: linhas A, B, C; colunas f178, f228, f244, f290">
+
+<h2>Medi&ccedil;&otilde;es e estado</h2>
+<table>
+  <tr><th>Item</th><th>Resultado</th></tr>
+  <tr><td>Ching no v&iacute;deo (pico HF / mediana)</td><td>A: 20,4&times; &middot; B: 19,5&times; &middot; C: 26,3&times; (aud&iacute;vel sobre a m&uacute;sica nos tr&ecirc;s)</td></tr>
+  <tr><td>Pico da mixagem gravada</td><td>A: 0,431 &middot; B: 0,480 &middot; C: 0,484 (sem clipping; limitador do bus master ativo)</td></tr>
+  <tr><td>Testes</td><td><code>test_coin_block</code> 35 ok, 0 falhas; <code>test_board</code> 107; <code>test_wave1</code> 12; <code>test_relics_new</code> 20; <code>test_meta</code> 62; <code>test_sequence</code> 63; <code>test_pack_part2</code> 20; <code>test_mummy</code> 111; <code>test_resume</code> 11; <code>test_journey_3d</code> 810 &mdash; todos 0 falhas</td></tr>
+  <tr><td>Sons novos (WAV em <code>assets/audio/duat/</code>)</td><td><code>coin_{a,b,c}_ching.wav</code> + <code>coin_{a,b,c}_clink_0..3.wav</code>; gerador: <code>tools/audio/coin_sfx_options.py</code></td></tr>
+  <tr><td>Flag de audi&ccedil;&atilde;o</td><td><code>--coin-sfx=a|b|c</code> (sem flag = som atual enviado)</td></tr>
+  <tr><td>V&iacute;deos/audios</td><td>PNG+WAV brutos em <code>captures/coin_sfx/{A,B,C}/</code> (fora do repo); p&aacute;gina gerada por <code>tools/art/make_coin_sfx_review.py</code></td></tr>
+  <tr><td>Arquivos alterados</td><td><code>scripts/game_3d.gd</code> (sparkles na moeda + escolha do som), <code>scripts/fx/coin_fx.gd</code> (coin_twinkle), <code>prototypes/egistone/stone_common.gdshaderinc</code> (brilho do ouro), <code>tests/probe_coin_sfx_video.gd</code> (novo), <code>tools/audio/coin_sfx_options.py</code> (novo), <code>tools/art/make_coin_sfx_review.py</code> (novo)</td></tr>
+  <tr><td>Git</td><td>nada commitado nem enviado</td></tr>
+</table>
+
+<div class="note">O julgamento &eacute; seu: escolha o som A, B, C (ou mistura / pedido de ajuste) e diga se os sparkles da moeda est&atilde;o no ponto.</div>
+</div>
+</body>
+</html>

@@ -12,6 +12,7 @@ const REGION_DIR := "res://assets/art/regions/bg_%s.png"
 const DrawBox = preload("res://scripts/draw_box.gd")
 const Motion = preload("res://scripts/ui/ui_motion.gd")
 const Elastic = preload("res://scripts/ui/elastic_button.gd")
+const SoundMix = preload("res://scripts/sound_mix.gd")
 const W := 720.0
 const H := 1280.0
 
@@ -32,6 +33,9 @@ var altar_last := ""
 var altar_won_id := ""   # the relic just won at the Altar: its tablet greets the player once in the collection
 var title_shade: TextureRect     # Nilo title: the kit's dusk gradient under the menu ribbons
 var gods_view := ""              # Nilo gallery: the god shown (browsing never equips a god)
+var _snd_rows: Array = []         # advanced sound options: [{slab, hay}] for the search filter
+var _snd_groups: Array = []       # advanced sound options: [{rule, slabs}] group rules hidden when empty
+var _snd_empty: Label             # "No sounds found" line shown while a search matches nothing
 
 
 func _ready() -> void:
@@ -117,6 +121,8 @@ func _build(name: String) -> Control:
 			return _build_altar()
 		"settings":
 			return _build_settings()
+		"settings_sound":
+			return _build_settings_sound()
 		"credits":
 			return _build_credits()
 	return _build_title()
@@ -775,7 +781,7 @@ func _ach_filtered() -> Array:
 		return d.family in ACH_CATS.get(ach_filter, []))
 
 
-## Rows are created 40 at a time: 888 rows at once would be wasteful on a phone.
+## Rows are created 40 at a time: the whole achievement list at once would be wasteful on a phone.
 func _more_achievements() -> void:
 	if ach_more != null and is_instance_valid(ach_more):
 		ach_more.queue_free()
@@ -984,6 +990,7 @@ func _build_settings() -> Control:
 	_slider(vb, "SET_VOLUME_SFX", "volume_sfx")
 	_toggle(vb, "SET_MUTE", "mute")
 	_toggle(vb, "SET_KEEP_OTHER_MUSIC", "keep_other_music")
+	_action(vb, "SET_ADVANCED_SOUND", func(): open("settings_sound"))
 	_group(vb, "SET_GAMEPLAY")
 	_slider(vb, "SET_SHAKE", "shake")
 	_option(vb, "SET_REDUCE_MOTION", "reduce_motion", [["auto", "SET_FOLLOW_SYSTEM"], ["on", "SET_ON"], ["off", "SET_OFF"]])
@@ -1048,8 +1055,103 @@ func _build_settings() -> Control:
 	return r
 
 
-func _group(vb: VBoxContainer, key: String) -> void:
-	vb.add_child(Nilo.rule(tr(key), W - 84))   # Nilo: the kit's rule title (.rule)
+## Advanced sound options (creator, 2026-12-19): every sound heard during a run, grouped, each with its own volume
+## slider (0..100%, stored in Settings as "snd_<id>"), plus one slider per character voice (SoundMix.CHARACTER_VOICES),
+## and a search field that filters the rows by localized name or group. Master / Music / Effects and Mute all still
+## apply on top.
+func _build_settings_sound() -> Control:
+	if not _rebuilding:
+		UiSfx.play("settings")
+	var r := _root()
+	r.theme = StoneUi.theme()
+	_stone_header(r, tr("SET_ADVANCED_SOUND"))
+	# Search field pinned above the scroll list (stays visible while the list scrolls).
+	var search_box := PanelContainer.new()
+	search_box.add_theme_stylebox_override("panel", StoneUi.style("sand", 18))
+	search_box.position = Vector2(24, 146)
+	search_box.size = Vector2(W - 48, 70)
+	search_box.custom_minimum_size = Vector2(W - 48, 70)
+	r.add_child(search_box)
+	var search := LineEdit.new()
+	search.placeholder_text = tr("SET_SND_SEARCH")
+	search.clear_button_enabled = true
+	search.add_theme_font_override("font", Ui.font("body"))
+	search.add_theme_font_size_override("font_size", Ui.fs(26))
+	search.add_theme_color_override("font_color", StoneUi.ENGRAVE)
+	search.add_theme_color_override("font_placeholder_color", Color(StoneUi.ENGRAVE, 0.5))
+	search.add_theme_color_override("caret_color", StoneUi.ENGRAVE)
+	search.add_theme_color_override("selection_color", Color(Nilo.PETROL, 0.35))
+	for st_name in ["normal", "focus", "read_only"]:
+		search.add_theme_stylebox_override(st_name, StyleBoxEmpty.new())
+	search.text_changed.connect(_filter_sound_rows)
+	search_box.add_child(search)
+	var vb := _scroll(r, 268.0, false)
+	vb.add_theme_constant_override("separation", 48)
+	vb.custom_minimum_size.x = W - 84
+	r.ready.connect(func():
+		var i := 0
+		for c in vb.get_children():
+			if c is Control:
+				StoneUi.slide(c, 0.25 + mini(i, 12) * 0.06, StoneUi.FAST, -720.0 if i % 2 == 0 else 720.0)
+				i += 1, CONNECT_ONE_SHOT)
+	_note(vb, "SET_ADVANCED_SOUND_NOTE")
+	_snd_rows.clear()
+	_snd_groups.clear()
+	_snd_empty = null
+	for grp in SoundMix.groups():
+		var group_text := tr(String(grp["key"]))
+		var rule := _group(vb, String(grp["key"]))
+		var grp_slabs := []
+		for item in grp["items"]:
+			var label_text := tr(String(item[1]))
+			if item.size() >= 3:
+				label_text = label_text % Data.god_name(String(item[2]))
+			var slab := _slider_label(vb, label_text, SoundMix.setting(String(item[0])))
+			_snd_rows.append({"slab": slab, "hay": _sound_norm(label_text + " " + group_text)})
+			grp_slabs.append(slab)
+		_snd_groups.append({"rule": rule, "slabs": grp_slabs})
+	_snd_empty = _ink(tr("SET_SND_SEARCH_NONE"), 24, "body", Nilo.RULE)
+	_snd_empty.visible = false
+	vb.add_child(_snd_empty)
+	return r
+
+
+## Lowercase and strip accents so "musica" finds "Música".
+func _sound_norm(s: String) -> String:
+	var t := s.to_lower()
+	for pair in [["á", "a"], ["à", "a"], ["â", "a"], ["ã", "a"], ["ä", "a"], ["é", "e"], ["è", "e"], ["ê", "e"],
+		["ë", "e"], ["í", "i"], ["ì", "i"], ["î", "i"], ["ï", "i"], ["ó", "o"], ["ò", "o"], ["ô", "o"], ["õ", "o"],
+		["ö", "o"], ["ú", "u"], ["ù", "u"], ["û", "u"], ["ü", "u"], ["ç", "c"]]:
+		t = t.replace(pair[0], pair[1])
+	return t
+
+
+## Filters the advanced sound rows: keeps slabs whose label/group contains the query, hides empty group rules and
+## shows the "no sounds found" line when nothing matches.
+func _filter_sound_rows(q: String) -> void:
+	var needle := _sound_norm(q).strip_edges()
+	var visible_rows := 0
+	for rec in _snd_rows:
+		var slab: Control = rec["slab"]
+		var hit: bool = needle == "" or String(rec["hay"]).contains(needle)
+		slab.visible = hit
+		if hit:
+			visible_rows += 1
+	for rec in _snd_groups:
+		var any := false
+		for slab in rec["slabs"]:
+			if (slab as Control).visible:
+				any = true
+				break
+		(rec["rule"] as Control).visible = any
+	if _snd_empty != null:
+		_snd_empty.visible = visible_rows == 0 and needle != ""
+
+
+func _group(vb: VBoxContainer, key: String) -> Control:
+	var rule := Nilo.rule(tr(key), W - 84)   # Nilo: the kit's rule title (.rule)
+	vb.add_child(rule)
+	return rule
 
 
 ## The screen title on a carved slab that drops in (sandstone unless `kind` tints the screen), with a lapis back
@@ -1063,13 +1165,17 @@ func _stone_header(r: Control, title: String, sub := "", _kind := "sand", _sub_c
 
 ## One setting = one sandstone slab with its name cut into it and the control on the right.
 func _row(vb: VBoxContainer, key: String) -> HBoxContainer:
+	return _row_label(vb, tr(key))
+
+
+func _row_label(vb: VBoxContainer, label_text: String) -> HBoxContainer:
 	var slab := PanelContainer.new()
 	slab.add_theme_stylebox_override("panel", StoneUi.style("sand", 18))
 	slab.custom_minimum_size = Vector2(0, 92)
 	slab.material = StoneUi.sheen_material(Vector2(W - 84, 92))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
-	var l := StoneUi.engraved(tr(key), 26, "head")
+	var l := StoneUi.engraved(label_text, 26, "head")
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1080,7 +1186,12 @@ func _row(vb: VBoxContainer, key: String) -> HBoxContainer:
 
 
 func _slider(vb: VBoxContainer, key: String, setting: String) -> void:
-	var row := _row(vb, key)
+	_slider_label(vb, tr(key), setting)
+
+
+## Slider row with a pre-translated label; returns the slab (so the advanced sound search can hide it).
+func _slider_label(vb: VBoxContainer, label_text: String, setting: String) -> Control:
+	var row := _row_label(vb, label_text)
 	var s := HSlider.new()
 	s.min_value = 0.0
 	s.max_value = 1.0
@@ -1091,6 +1202,7 @@ func _slider(vb: VBoxContainer, key: String, setting: String) -> void:
 		UiSfx.control()   # user steps only: the initial value is assigned before this is connected
 		Settings.set_value(setting, v))
 	row.add_child(s)
+	return row.get_parent()
 
 
 func _toggle(vb: VBoxContainer, key: String, setting: String) -> void:

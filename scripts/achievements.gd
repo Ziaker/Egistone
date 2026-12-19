@@ -1,11 +1,11 @@
 extends Node
-## Exactly 888 achievements, generated from families × tiers (docs/settings-and-app-basics.md §5).
+## 870 achievements (was 888; Anubis zeroed on 2026-12-19 removed its item and power entries), generated from families × tiers (docs/settings-and-app-basics.md §5).
 ## Each one reads a lifetime stat from Save.stats; unlocking credits gold at once and emits `unlocked`.
 ## Texts: ACH_<FAMILY>_NAME / ACH_<FAMILY>_DESC with format args; an arg starting with "@" is a translation key.
 
 signal unlocked(def: Dictionary)
 
-const TOTAL := 888
+const TOTAL := 870
 const ROMAN := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV",
 	"XV", "XVI", "XVII", "XVIII", "XIX", "XX", "XXI", "XXII", "XXIII", "XXIV", "XXV", "XXVI", "XXVII",
 	"XXVIII", "XXIX", "XXX", "XXXI", "XXXII", "XXXIII"]
@@ -93,6 +93,8 @@ func _build() -> void:
 					["@ITEM_%s_NAME" % it.id.to_upper(), ROMAN[i]],
 					["@ITEM_%s_NAME" % it.id.to_upper(), ITEM_TIERS[i]], {"god": g})
 	for g in Data.GOD_IDS:
+		if not Data.has_power(g):
+			continue
 		for i in POWER_TIERS.size():
 			_add("power", "power_%s_%d" % [g, i + 1], "power_" + g, POWER_TIERS[i], i + 1,
 				[_god_arg(g), ROMAN[i]], [_god_arg(g), POWER_TIERS[i]], {"god": g})

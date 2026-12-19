@@ -701,9 +701,6 @@ func _use_power() -> void:
 				board.power_clear_most_common("flame")
 			"isis":
 				board.power_transmute()
-			"anubis":
-				board.power_clear_top(3, false, "arc")
-				board.rise_pause = maxf(board.rise_pause, 6.0)
 			"horus":
 				board.power_clear_tallest(2, "flame")
 			"thoth":
@@ -751,7 +748,9 @@ func _update_items(delta: float) -> void:
 	if item_timer <= 0.0:
 		var params := Data.level_params(level)
 		item_timer = rng_items.randf_range(params.item_min, params.item_max) / _item_rate()
-		spawn_item(Data.pick_item(god.id, level, rng_items))
+		var item_id := Data.pick_item(god.id, level, rng_items)
+		if item_id != "":
+			spawn_item(item_id)
 	var keep := []
 	for it in items:
 		if not is_instance_valid(it):
@@ -862,9 +861,7 @@ func _apply_rise() -> void:
 		var asc_mul: float = 1.0 + Data.ASCENSION_RISE * float(Save.ascension)
 		var room_mul: float = 1.0 + chamber_rise_bonus
 		var god_mul := 1.0
-		if god.id == "anubis":
-			god_mul = Data.PASSIVE.anubis_rise
-		elif god.id == "set":
+		if god.id == "set":
 			god_mul = Data.PASSIVE.set_rise
 		board.rise_mult = mods.rise_mult * god_mul * curse_mul * asc_mul * room_mul
 		board.freeze_mult = Data.PASSIVE.thoth_freeze if god.id == "thoth" else 1.0

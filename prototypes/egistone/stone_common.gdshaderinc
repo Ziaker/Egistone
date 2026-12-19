@@ -86,7 +86,7 @@ void fragment() {
 	if (shine > 0.0) {
 		float d = (obj_pos.x + obj_pos.y) * 0.7071 - (shine * 1.6 - 0.8);
 		float band = exp(-d * d * 90.0) * sin(shine * 3.14159);
-		e += vec3(1.0, 0.84, 0.5) * band * (0.35 + 1.4 * (1.0 - fx.g) * (1.0 - fx.r));
+		e += vec3(1.0, 0.86, 0.52) * band * (0.55 + 2.6 * (1.0 - fx.g) * (1.0 - fx.r));
 	}
 	EMISSION = e;
 	// crumbling: noise eats the stone from the arrises inward, ember edge

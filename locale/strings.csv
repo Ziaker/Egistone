@@ -25,8 +25,6 @@ POWER_RA_NAME,Solar Fury,Fúria Solar
 POWER_RA_DESC,Clears every tile of the most common symbol.,Destrói todos os blocos do símbolo mais comum.
 POWER_ISIS_NAME,Transmutation,Transmutação
 POWER_ISIS_DESC,The rarest symbol becomes the most common one.,O símbolo mais raro vira o mais comum.
-POWER_ANUBIS_NAME,Judgment,Julgamento
-POWER_ANUBIS_DESC,Clears the top 3 rows and freezes the rise for 6 s.,Destrói as 3 fileiras mais altas e congela a subida por 6 s.
 POWER_HORUS_NAME,Falcon's Flight,Voo do Falcão
 POWER_HORUS_DESC,Clears the two tallest columns.,Destrói as duas colunas mais altas.
 POWER_THOTH_NAME,Word of Thoth,Palavra de Thoth
@@ -39,7 +37,6 @@ POWER_BASTET_NAME,Nine Lives,Sete Vidas
 POWER_BASTET_DESC,Clears the top 2 rows. Bastet also saves you once per run.,Destrói as 2 fileiras do topo. Bastet também te salva uma vez por partida.
 PASSIVE_RA,+15% score.,+15% de pontos.
 PASSIVE_ISIS,Chains charge the power 50% more.,Chains carregam o poder 50% a mais.
-PASSIVE_ANUBIS,The stack rises 10% slower.,A pilha sobe 10% mais devagar.
 PASSIVE_HORUS,Sky items fall 25% more often.,Itens do céu caem 25% mais vezes.
 PASSIVE_THOTH,Combos freeze the rise 50% longer.,Combos congelam a subida 50% mais tempo.
 PASSIVE_SEKHMET,Combos of 4+ score 50% more.,Combos de 4+ valem 50% mais pontos.
@@ -128,12 +125,6 @@ ITEM_NILE_WATER_NAME,Nile Water,Água do Nilo
 ITEM_NILE_WATER_DESC,Removes the top row.,Remove a fileira de cima.
 ITEM_WINGS_OF_ISIS_NAME,Wings of Isis,Asas de Ísis
 ITEM_WINGS_OF_ISIS_DESC,Levels the stack.,Nivela a pilha.
-ITEM_FLAIL_NAME,Flail,Mangual
-ITEM_FLAIL_DESC,Clears 3×3 around the tapped tile.,Destrói 3×3 em volta do bloco tocado.
-ITEM_SCALE_OF_MAAT_NAME,Scale of Maat,Balança de Maat
-ITEM_SCALE_OF_MAAT_DESC,Clears the tallest column.,Destrói a coluna mais alta.
-ITEM_CANOPIC_JAR_NAME,Canopic Jar,Jarro Canópico
-ITEM_CANOPIC_JAR_DESC,Absorbs the most common symbol at the top.,Suga o símbolo mais comum do topo.
 ITEM_FALCON_FEATHER_NAME,Falcon Feather,Pena de Falcão
 ITEM_FALCON_FEATHER_DESC,Clears the tapped column.,Destrói a coluna tocada.
 ITEM_WEDJAT_EYE_NAME,Wedjat Eye,Olho Wedjat
@@ -500,8 +491,64 @@ SPELL_HOW_divine_light,"For 5 seconds, every stone that can make a match with on
 SPELL_HOW_light_burst,"Marks a stone near the bottom with light. When it breaks in a match, it also breaks all 8 stones around it.","Marca com luz uma pedra perto do fundo. Quando ela se quebra numa combinação, também quebra as 8 pedras ao redor dela."
 SPELL_HOW_NEXT,Next level: %s,Próximo nível: %s
 SPELL_HOW_MAX,Maximum level.,Nível máximo.
-SPELL_HOW_RULES,"Each spell charges when you match its symbol (shown on the left). Ankh and lotus charge all spells a little. Radiant stones charge 3x. When a spell is full, tap it: time slows for %d seconds so you can aim. If you miss, it keeps its charge but rests for %d seconds. Every %s points you pick one spell to raise a level.","Cada magia carrega quando você combina o símbolo dela (mostrado à esquerda). Ankh e lótus carregam um pouco todas as magias. Pedras radiantes carregam 3x. Quando a magia estiver cheia, toque nela: o tempo desacelera por %d segundos para você mirar. Se errar, ela mantém a carga mas descansa por %d segundos. A cada %s pontos você escolhe uma magia para subir de nível."
+SPELL_HOW_RULES,"Each spell charges when you match its symbol (shown on the left). Ankh and lotus charge all spells a little. Radiant stones charge 1.5x. When a spell is full, tap it: time slows for %d seconds so you can aim. If you miss, it keeps its charge but rests for %d seconds. Every %s points you pick one spell to raise a level.","Cada magia carrega quando você combina o símbolo dela (mostrado à esquerda). Ankh e lótus carregam um pouco todas as magias. Pedras radiantes carregam 1,5x. Quando a magia estiver cheia, toque nela: o tempo desacelera por %d segundos para você mirar. Se errar, ela mantém a carga mas descansa por %d segundos. A cada %s pontos você escolhe uma magia para subir de nível."
 RELIC_PICK_TITLE,Phase %s: a relic,Fase %s: uma relíquia
 RELIC_PICK_SUB,Pick one for this run,Escolha uma para esta partida
 GODS_PLAY_WITH,Play as %s,Jogar com %s
 GODS_LOCKED_SHORT,Locked,Bloqueado
+SET_ADVANCED_SOUND,Advanced sound options,Opções avançadas de som
+SET_ADVANCED_SOUND_NOTE,"Each slider changes only that sound. Master volume, Effects and Mute all still apply.","Cada controle muda só aquele som. Volume geral, Efeitos e Silenciar tudo continuam valendo."
+SET_SND_SEARCH,Search sounds,Buscar sons
+SET_SND_SEARCH_NONE,No sounds found.,Nenhum som encontrado.
+SET_SND_GROUP_BOARD,Board and matches,Tabuleiro e matches
+SET_SND_GROUP_COINS,Coins,Moedas
+SET_SND_GROUP_SPELLS,Spells and grades,Magias e avaliações
+SET_SND_GROUP_CHARACTERS,Character voices,Vozes dos personagens
+SET_SND_GROUP_UI,Game interface,Interface do jogo
+SET_SND_GROUP_SHOP,Shop,Loja
+SET_SND_GROUP_MUSIC,Music,Música
+SET_SND_GROUP_RESULT,End of run,Fim da partida
+SND_MATCH_NOTES,Match notes,Notas do match
+SND_SWAP,Stone swap,Troca de pedra
+SND_LAND,Stone landing,Queda de pedra
+SND_RAISE,Raise stack,Subir a pilha
+SND_IMPACT,Impact,Impacto
+SND_SHATTER,Shatter,Estilhaço
+SND_SLAM,Combo callouts,Anúncios de combo
+SND_HEART,Danger heartbeat,Batida de perigo
+SND_COIN_CHING,Coin payout,Pagamento de moedas
+SND_COIN_CLINK,Coin clinks,Moedas caindo
+SND_DIVINE_LIGHT,Divine Light,Luz Divina
+SND_PHASE,Phase up / Light Burst,Subida de fase / Explosão de Luz
+SND_SUN_FULL,Spell or relic card pick,Escolha de carta (magia ou relíquia)
+SND_SUN_DING,Sun ding,Toque do sol
+SND_CUTIN,Cut-in,Cut-in
+SND_SUN_BEAM_CHARGE,Sun Beam charge,Carga do Raio Solar
+SND_SUN_BEAM_FIRE,Sun Beam fire,Disparo do Raio Solar
+SND_SUN_BEAM_IMPACT,Sun Beam impact,Impacto do Raio Solar
+SND_GRADE_PERFECT,Grade: Perfect,Avaliação: Perfeito
+SND_GRADE_GOOD,Grade: Good,Avaliação: Bom
+SND_GRADE_NICE,Grade: Nice,Avaliação: Legal
+SND_GRADE_MISS,Grade: Miss,Avaliação: Errou
+SND_VOICE_FMT,Voice - %s,Voz - %s
+SND_UI_CHARGE,Spell full charge,Magia carregada
+SND_UI_STROKE,Drawing gesture,Traço do desenho
+SND_UI_READY,Spell ready,Magia pronta
+SND_UI_CHAIN_END,Chain finished,Fim da corrente
+SND_UI_CARDS,Cards,Cartas
+SND_UI_PAUSE,Pause,Pausa
+SND_UI_RESUME,Resume,Continuar
+SND_UI_SETTINGS,Pause settings,Ajustes da pausa
+SND_UI_CONTROL,Control tap,Toque de controle
+SND_SHOP_OPEN,Shop gate arrives,Abertura da loja
+SND_SHOP_ENTER,Entering the shop,Entrar na loja
+SND_SHOP_CARD,Card reveal,Revelar cartas
+SND_SHOP_SELECT,Card selection,Seleção de carta
+SND_SHOP_BUY,Card purchase,Compra de carta
+SND_SHOP_TICK,Tally ticks,Cliques do saldo
+SND_SHOP_REROLL,Reroll offers,Re-sortear ofertas
+SND_SHOP_DENY,Insufficient balance,Saldo insuficiente
+SND_SHOP_EXIT,Leaving the shop,Sair da loja
+SND_MUSIC_CALM,Calm music,Música calma
+SND_MUSIC_TENSION,Tension music,Música tensa
+SND_GAMEOVER,Game over,Fim de jogo

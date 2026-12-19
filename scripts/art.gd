@@ -186,8 +186,8 @@ static func draw_relic_icon(ci: CanvasItem, c: Vector2, s: float, id: String) ->
 ## Placeholder icons until the reference-based item art exists: new items borrow the closest old icon.
 const ITEM_ALIAS := {"falcon_feather": "sun_ray", "spear": "sun_ray", "sets_bolt": "sun_ray",
 	"scribes_reed": "flaming_disk", "yarn": "flaming_disk", "sistrum": "tyet_knot", "hot_breath": "nile_water",
-	"crescent_moon": "nile_water", "flame": "flail", "wedjat_eye": "flail", "talon": "flail", "ibis": "canopic_jar",
-	"feline_gaze": "canopic_jar", "whirlwind": "wings_of_isis", "red_sand": "fire_rain"}
+	"crescent_moon": "nile_water", "flame": "fire_rain", "wedjat_eye": "flaming_disk", "talon": "sun_ray",
+	"ibis": "wings_of_isis", "feline_gaze": "flaming_disk", "whirlwind": "wings_of_isis", "red_sand": "fire_rain"}
 const RELIC_ALIAS := {"menat_necklace": "lapis_collar", "lotus_cup": "oil_lamp", "khepresh_crown": "double_crown",
 	"ankh_amulet": "djed_pillar", "eye_of_ra_amulet": "golden_scarab", "book_of_the_dead": "papyrus_scroll",
 	"coil_of_apep": "red_crown_of_set", "ink_pot": "oil_lamp", "sun_lens": "golden_scarab",
@@ -241,24 +241,3 @@ static func draw_item_icon(ci: CanvasItem, c: Vector2, s: float, id: String) -> 
 					ci.draw_colored_polygon(Ui.ellipse(mid, s * len * 0.5, s * 0.13, dir.angle()),
 						Color("5ac8f0").lerp(CREAM, k * 0.22))
 			ci.draw_circle(c + Vector2(0, -0.1) * s, s * 0.2, gold)
-		"flail":
-			# Tilted handle and three bead strings hanging from its tip
-			var tip := c + Vector2(0.2, -0.75) * s
-			ci.draw_line(c + Vector2(-0.55, 0.95) * s, tip, gold, w * 1.3, true)
-			for k in 3:
-				var dx := 0.12 + k * 0.22
-				for j in 4:
-					var p := tip + Vector2(dx * (j + 1) * 0.35, 0.3 + j * 0.3) * s
-					ci.draw_circle(p, s * 0.11, Color("5a8af0") if j % 2 == 0 else gold)
-		"scale_of_maat":
-			ci.draw_line(c + Vector2(0, -0.8) * s, c + Vector2(0, 0.9) * s, gold, w, true)
-			ci.draw_line(c + Vector2(-0.8, -0.5) * s, c + Vector2(0.8, -0.5) * s, gold, w, true)
-			for side in [-1.0, 1.0]:
-				ci.draw_line(c + Vector2(side * 0.8, -0.5) * s, c + Vector2(side * 0.8, 0.1) * s, gold, w * 0.5, true)
-				ci.draw_arc(c + Vector2(side * 0.8, 0.1) * s, s * 0.3, 0, PI, 10, gold, w, true)
-			ci.draw_rect(Rect2(c + Vector2(-0.4, 0.8) * s, Vector2(0.8, 0.15) * s), gold)
-		"canopic_jar":
-			ci.draw_colored_polygon(Ui.ellipse(c + Vector2(0, 0.3) * s, s * 0.5, s * 0.62), Color("d6c39a"))
-			ci.draw_colored_polygon(_pts(c, s, [[-0.35, -0.3], [0.35, -0.3], [0.5, -0.55], [0.15, -0.6],
-				[0.05, -0.95], [-0.15, -0.65], [-0.4, -0.55]]), Color("17120e"))
-			ci.draw_line(c + Vector2(-0.3, 0.3) * s, c + Vector2(0.3, 0.3) * s, Color("2f5fc8"), w * 0.6, true)

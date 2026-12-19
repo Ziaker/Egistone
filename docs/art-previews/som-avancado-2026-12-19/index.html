@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Opções avançadas de som — 2026-12-19</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 28px; background: #14110f; color: #f3e7d3; font: 15px/1.5 system-ui, sans-serif; }
+  h1 { margin: 0 0 4px; font-size: 24px; color: #ffd58a; }
+  h2 { margin: 30px 0 10px; font-size: 17px; color: #ffd58a; }
+  p { max-width: 900px; margin: 6px 0; }
+  .sub { color: #bfb09a; }
+  .video-wrap { display: flex; gap: 22px; flex-wrap: wrap; align-items: flex-start; }
+  video { width: 360px; max-width: 100%; border: 1px solid #4b3a2c; border-radius: 10px; background: #000; }
+  .note { max-width: 440px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+  figure { margin: 0; background: #1f1915; border: 1px solid #3a2c21; border-radius: 8px; overflow: hidden; }
+  figure img { width: 100%; display: block; }
+  figcaption { padding: 8px 10px; font-size: 13px; color: #d8c7ab; }
+  code { background: #2a211b; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+  <h1>Opções avançadas de som — revisão 2</h1>
+  <p class="sub">Egistone · 2026-12-19 · pedidos: reduzir o som base do match em 30%; opções avançadas com todos os sons in-gameplay e volumes alteráveis; prever mais de um personagem; adicionar busca.</p>
+
+  <div class="video-wrap">
+    <video src="video/opcoes-som.mp4" controls autoplay muted loop playsinline></video>
+    <div class="note">
+      <h2 style="margin-top:0">Vídeo</h2>
+      <p>Trajeto real no jogo (Movie Maker 30 fps, 450×800): Ajustes → <strong>Opções avançadas de som</strong> → digita <code>coin</code> na busca (filtra para as 2 moedas) → digita <code>voice</code> (mostra <strong>Character voices / Voice - Ra</strong>) → limpa a busca → rola a lista inteira (7 grupos, 35 sons) → volta para Ajustes.</p>
+      <h2>O que mudou</h2>
+      <p><strong>Som base do match:</strong> as notas do match (<code>note_00…11</code>) caíram de −3,0 dB para <strong>−6,1 dB</strong> (×0,70 de amplitude = −30%, cerca de −3,1 dB).</p>
+      <p><strong>Busca:</strong> campo <em>Search sounds / Buscar sons</em> fixo acima da lista. Filtra pelo nome do som ou do grupo, sem diferenciar maiúsculas nem acentos (<code>musica</code> acha Música; <code>voz</code> acha Voz - Rá). Grupos sem resultado somem; quando nada casa aparece <em>No sounds found. / Nenhum som encontrado.</em></p>
+      <p><strong>Personagens (não só um):</strong> o grupo <strong>Character voices / Vozes dos personagens</strong> é gerado a partir de <code>SoundMix.CHARACTER_VOICES</code> (id do personagem → WAV): cada personagem ganha seu próprio canal <code>voice_&lt;id&gt;</code>, configuração <code>snd_voice_&lt;id&gt;</code> e slider rotulado com o nome localizado (<em>Voice - Ra / Voz - Rá</em> hoje). Novos personagens entram só adicionando o WAV nesse mapa; sem configuração ainda, o volume padrão é 100%.</p>
+      <p><strong>Volumes:</strong> 35 canais, cada um com slider 0–100% salvo em <code>Settings</code> como <code>snd_&lt;id&gt;</code>: tabuleiro e match (notas, troca, queda, subir pilha, impacto, estilhaço, anúncios de combo, batida de perigo), moedas (pagamento e cliques), magias e avaliações (Luz Divina, fase/Explosão de Luz, carta de magia/relíquia, toque do sol, cut-in, Raio Solar carga/disparo/impacto, Perfect/Good/Nice/Miss), vozes dos personagens, interface do jogo (carga, traço, magia pronta, fim de corrente, cartas, pausa, continuar, ajustes da pausa, toque de controle), música (calma e tensa) e fim de jogo.</p>
+      <p>Volume geral, Música, Efeitos e Silenciar tudo continuam valendo por cima. Nada foi commitado.</p>
+    </div>
+  </div>
+
+  <h2>Stills</h2>
+  <div class="grid">
+    <figure><img src="img/settings_en.png" alt="Ajustes com a linha Advanced sound options"><figcaption>Ajustes → Áudio → Opções avançadas de som</figcaption></figure>
+    <figure><img src="img/advanced_top_en.png" alt="Topo com o campo de busca em inglês"><figcaption>Topo (EN): busca + Board and matches</figcaption></figure>
+    <figure><img src="img/advanced_search_coin_en.png" alt="Busca coin filtrando as duas moedas"><figcaption>Busca “coin” → Coins (2 sliders)</figcaption></figure>
+    <figure><img src="img/advanced_search_character_en.png" alt="Busca character mostrando Character voices e Voice - Ra"><figcaption>Busca “character” → Character voices: Voice - Ra</figcaption></figure>
+    <figure><img src="img/advanced_mid_en.png" alt="Meio da lista em inglês"><figcaption>Meio (EN): Spells and grades</figcaption></figure>
+    <figure><img src="img/advanced_end_en.png" alt="Fim da lista em inglês"><figcaption>Fim (EN): interface, Music, End of run</figcaption></figure>
+    <figure><img src="img/advanced_top_pt.png" alt="Topo com a busca em português"><figcaption>Topo (PT-BR): Buscar sons</figcaption></figure>
+    <figure><img src="img/advanced_search_voz_pt.png" alt="Busca voz mostrando Vozes dos personagens e Voz - Rá"><figcaption>Busca “voz” (PT-BR) → Vozes dos personagens: Voz - Rá</figcaption></figure>
+    <figure><img src="img/advanced_mid_pt.png" alt="Meio da lista em português"><figcaption>Meio (PT-BR): rótulos longos quebram em 2 linhas sem cortar</figcaption></figure>
+    <figure><img src="img/advanced_end_pt.png" alt="Fim da lista em português"><figcaption>Fim (PT-BR): interface, Música, Fim da partida</figcaption></figure>
+    <figure><img src="img/advanced_none_pt.png" alt="Busca sem resultado mostrando Nenhum som encontrado"><figcaption>Busca “zzzz” → Nenhum som encontrado.</figcaption></figure>
+  </div>
+</body>
+</html>

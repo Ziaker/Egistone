@@ -7,6 +7,7 @@ extends RefCounted
 ## Static on purpose: the main menu and the 3D run both need these sounds and neither owns an audio system the
 ## other can reach.
 
+const SoundMix = preload("res://scripts/sound_mix.gd")
 const DIR := "res://assets/audio/ui/"
 const FILES := {
 	"charge": "Charge-B",         # spell reaches 100%
@@ -90,10 +91,14 @@ static func _stream(key: String) -> AudioStream:
 	return load(DIR + String(FILES[key]) + ".wav") as AudioStream
 
 
+static func _gain_db(key: String) -> float:
+	return SoundMix.db(SoundMix.ui_channel(key))
+
+
 static func _make_player(key: String) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.stream = _stream(key)
-	p.volume_db = LEVEL_DB
+	p.volume_db = LEVEL_DB + _gain_db(key)
 	if AudioServer.get_bus_index("SFX") >= 0:
 		p.bus = "SFX"
 	_host.add_child(p)
@@ -107,7 +112,7 @@ static func play(key: String) -> void:
 	if not _players.has(key):
 		_players[key] = _make_player(key)
 	var p: AudioStreamPlayer = _players[key]
-	p.volume_db = LEVEL_DB
+	p.volume_db = LEVEL_DB + _gain_db(key)
 	p.play()
 	plays[key] = int(plays.get(key, 0)) + 1
 
@@ -125,6 +130,7 @@ static func control() -> void:
 			_control.append(_make_player("control"))
 	var p: AudioStreamPlayer = _control[_control_i % CONTROL_VOICES]
 	_control_i += 1
+	p.volume_db = LEVEL_DB + _gain_db("control")
 	p.play()
 	plays["control"] = int(plays.get("control", 0)) + 1
 
@@ -153,7 +159,7 @@ static func cards(card_count: int) -> void:
 	tw.tween_property(p, "volume_db", -60.0, CARDS_CUT_FADE)
 	tw.tween_callback(func():
 		p.stop()
-		p.volume_db = LEVEL_DB)
+		p.volume_db = LEVEL_DB + _gain_db("cards"))
 
 
 # ------------------------------------------------------------------------------------------------------------
@@ -180,7 +186,7 @@ static func stroke_move() -> void:
 		_stroke_stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		_stroke.stream_paused = false
 		h.level = 1.0
-		_stroke.volume_db = LEVEL_DB + linear_to_db(STROKE_GAIN)
+		_stroke.volume_db = LEVEL_DB + _gain_db("stroke") + linear_to_db(STROKE_GAIN)
 		_stroke.play()
 		plays["stroke"] = int(plays.get("stroke", 0)) + 1
 		h.releasing = false
@@ -230,7 +236,7 @@ static func _stroke_tick(h: Host, now: int, dt: float) -> void:
 	if not h.active or _stroke == null:
 		return
 	if h.releasing:
-		_stroke.volume_db = LEVEL_DB + linear_to_db(STROKE_GAIN)
+		_stroke.volume_db = LEVEL_DB + _gain_db("stroke") + linear_to_db(STROKE_GAIN)
 		if not _stroke.playing:
 			h.active = false
 			h.releasing = false
@@ -240,7 +246,7 @@ static func _stroke_tick(h: Host, now: int, dt: float) -> void:
 		tgt = 0.0      # finger held still: duck out, resume on the next movement
 		h.fade_time = STROKE_FADE_OUT
 	h.level = move_toward(h.level, tgt, dt / maxf(0.001, h.fade_time))
-	_stroke.volume_db = LEVEL_DB + linear_to_db(maxf(h.level * STROKE_GAIN, 0.0001))
+	_stroke.volume_db = LEVEL_DB + _gain_db("stroke") + linear_to_db(maxf(h.level * STROKE_GAIN, 0.0001))
 	if h.level <= 0.001 and tgt <= 0.0:
 		if h.target <= 0.0:
 			_stroke.stop()          # interruption: done

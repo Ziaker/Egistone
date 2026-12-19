@@ -85,7 +85,7 @@ const GOD_UNLOCK := {"ra": 0, "isis": 2, "anubis": 3, "horus": 4, "thoth": 5, "s
 
 ## Passive numbers (one place, so balance edits stay local).
 const PASSIVE := {
-	"ra_score": 0.15, "isis_chain_power": 0.5, "anubis_rise": 0.9, "horus_item_rate": 1.25,
+	"ra_score": 0.15, "isis_chain_power": 0.5, "horus_item_rate": 1.25,
 	"thoth_freeze": 1.5, "sekhmet_combo4": 0.5, "set_score": 0.4, "set_rise": 1.15, "bastet_gold": 0.25,
 }
 
@@ -105,28 +105,47 @@ func god_title(id: String) -> String:
 	return tr("GOD_%s_TITLE" % id.to_upper())
 
 
+func has_power(id: String) -> bool:
+	var k := "POWER_%s_NAME" % id.to_upper()
+	return tr(k) != k
+
+
+func has_passive(id: String) -> bool:
+	var k := "PASSIVE_%s" % id.to_upper()
+	return tr(k) != k
+
+
 func power_name(id: String) -> String:
-	return tr("POWER_%s_NAME" % id.to_upper())
+	var k := "POWER_%s_NAME" % id.to_upper()
+	var s := tr(k)
+	return "" if s == k else s
 
 
 func power_desc(id: String) -> String:
-	return tr("POWER_%s_DESC" % id.to_upper())
+	var k := "POWER_%s_DESC" % id.to_upper()
+	var s := tr(k)
+	return "" if s == k else s
 
 
 func passive_desc(id: String) -> String:
-	return tr("PASSIVE_%s" % id.to_upper())
+	var k := "PASSIVE_%s" % id.to_upper()
+	var s := tr(k)
+	return "" if s == k else s
 
 
 ## The six cards of the left pillar explain ONLY the god in play: power, passive, three items, how to use the power.
+## Gods waiting for their kit (Anubis zeroed on 2026-12-19) simply list no cards.
 func symbol_info(god_id: String) -> Array:
 	var col: Color = god(god_id).accent
-	var out := [
-		{"title": "%s · %s" % [god_name(god_id), power_name(god_id)], "text": power_desc(god_id), "color": col},
-		{"title": tr("INFO_PASSIVE_TITLE") % god_name(god_id), "text": passive_desc(god_id), "color": col},
-	]
+	var out := []
+	if has_power(god_id):
+		out.append({"title": "%s · %s" % [god_name(god_id), power_name(god_id)], "text": power_desc(god_id), "color": col})
+	if has_passive(god_id):
+		out.append({"title": tr("INFO_PASSIVE_TITLE") % god_name(god_id), "text": passive_desc(god_id), "color": col})
 	for it in ITEMS[god_id]:
 		out.append({"title": item_name(it.id), "text": item_desc(it.id), "color": col})
-	out.append({"title": tr("INFO_POWER_HOWTO_TITLE"), "text": tr("INFO_POWER_HOWTO") % power_name(god_id), "color": col})
+	if has_power(god_id):
+		out.append({"title": tr("INFO_POWER_HOWTO_TITLE"), "text": tr("INFO_POWER_HOWTO") % power_name(god_id), "color": col})
 	return out
 
 
@@ -230,11 +249,7 @@ var ITEMS := {
 		{"id": "nile_water", "weight": 2, "min_level": 2},
 		{"id": "wings_of_isis", "weight": 1, "min_level": 3},
 	],
-	"anubis": [
-		{"id": "flail", "weight": 3, "min_level": 1},
-		{"id": "scale_of_maat", "weight": 2, "min_level": 2},
-		{"id": "canopic_jar", "weight": 1, "min_level": 3},
-	],
+	"anubis": [],   # zeroed 2026-12-19: to be rebuilt from scratch
 	"horus": [
 		{"id": "falcon_feather", "weight": 3, "min_level": 1},
 		{"id": "wedjat_eye", "weight": 2, "min_level": 2},
@@ -433,7 +448,7 @@ func pick_item(god_id: String, level: int, rng: RandomNumberGenerator) -> String
 		weights.append(w)
 		total += w
 	if pool.is_empty():
-		return ITEMS[god_id][0].id
+		return ITEMS[god_id][0].id if not ITEMS[god_id].is_empty() else ""
 	var x := rng.randf_range(0.0, total)
 	for i in pool.size():
 		x -= weights[i]

@@ -1,8 +1,7 @@
 extends SceneTree
 ## Pillar options video (creator, 2026-12-18): one run of the real game per pillar, recorded with Movie Maker.
 ## godot --path . --resolution 720x1280 --write-movie out.avi --fixed-fps 30 -s tests/probe_pillars_video.gd -- --fresh --pillar=NAME [--detail LOD]
-## Timeline: intro, idle (the raise handle nudges), a drag up the raise rail (two raises), a held press (rows keep
-## rising, the ring fills), release.
+## Timeline: intro, idle (the raise handle nudges), a drag up the raise rail (two raises), a second swipe up, release.
 
 var game
 var detail := ""
@@ -41,13 +40,14 @@ func _run() -> void:
 	g.right_pillar.set_meta("y0", -1.0)
 	g.rp_y = -1.0
 	await _frames(24)
-	# held press: rows keep rising at the hold rate (fixed 1/30 s per frame so Movie Maker shows real speed)
+	# second swipe up the rail: one more raise, then release
 	g.right_pillar.set_meta("y0", 470.0)
-	g.rp_y = 470.0
-	g.rp_hold_t = 0.0
-	for k in 45:
+	for k in 12:
+		g.rp_y = lerpf(470.0, 400.0, minf(1.0, k / 8.0))
+		if float(g.right_pillar.get_meta("y0")) - g.rp_y > 55.0:
+			g.right_pillar.set_meta("y0", g.rp_y)
+			g._pillar_raise()
 		await process_frame
-		g.rp_clock_us = Time.get_ticks_usec() - 33333
 	g.right_pillar.set_meta("y0", -1.0)
 	g.rp_y = -1.0
 	await _frames(36)
