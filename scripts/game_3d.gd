@@ -1,0 +1,6249 @@
+extends Control
+## Promoted 3D Egistone run (Ra-focused overhaul base).
+## Integrates: 3D stone well & pieces, unified single-pass clear into 3D chunks (Item 10),
+## 3-mode flash accessibility (Item 2), Chain x15 Ink & Papyrus filter (Item 3),
+## localized & centered banners (Item 6), top Ra nameplate (Item 8), Apep forecast without impact frame (Item 11),
+## colored soul orbs flying to 4 left-pillar spells (Items 5 & 12), 4s slow-mo gesture aiming + 10s fail cooldown,
+## and 5,000-point Mythic spell upgrades (Items 14-17).
+
+signal back_to_menu
+signal play_again(god_id: String, is_daily: bool)
+signal play_stage(stage_id: String, god_id: String)
+
+const StoneBoard = preload("res://scripts/stone_board.gd")
+const SpellCtrl = preload("res://scripts/spells/spell_controller.gd")
+const DrawBox = preload("res://scripts/draw_box.gd")
+const SpellFx = preload("res://scripts/fx/spell_fx.gd")
+const MummyBandFx = preload("res://scripts/fx/mummy_band_fx.gd")
+const CardChoiceFx = preload("res://scripts/ui/card_choice_fx.gd")
+const RunState = preload("res://scripts/run_state.gd")
+
+const PIECE_SHADER = preload("res://prototypes/egistone/stone_piece.gdshader")
+const GHOST_SHADER = preload("res://prototypes/egistone/stone_ghost.gdshader")
+const GHOST_RAW_SHADER = preload("res://prototypes/egistone/ghost_raw.gdshader")
+const STONE_NOISE = preload("res://assets/art/vfx/vfx_erosion.png")   # break / crack noise (no sin-hash)
+const OUTLINE_SHADER = preload("res://prototypes/egistone/ink_outline.gdshader")
+const ROCK_SHADER = preload("res://prototypes/egistone/well_rock.gdshader")
+const SAND_SHADER = preload("res://prototypes/egistone/well_sand.gdshader")
+const SAND_FRONT_SHADER = preload("res://prototypes/egistone/sand_front.gdshader")
+const SKY_SHADER = preload("res://prototypes/egistone/wash_sky.gdshader")
+const GLOW_SHADER = preload("res://prototypes/egistone/glow.gdshader")
+const SHARD_SHADER = preload("res://prototypes/egistone/shard.gdshader")
+const IMPACT_SHADER = preload("res://prototypes/egistone/impact.gdshader")
+const INK_FILTER_SHADER = preload("res://assets/shaders/ink_papyrus_filter.gdshader")
+
+const BOARD_POS := Vector2(120, 210)
+const PX := 80.0
+const Z_PIECE := 0.3
+const Z_MAP := 0.4
+const FOV_H := 34.0
+const NAMES := ["sun", "pyramid", "scarab", "ankh", "eye", "lotus"]
+const SYM_COLORS := [Color("e2603c"), Color("f2b04a"), Color("62b071"), Color("45c2b9"), Color("4f86e3"), Color("f3ead6")]
+## Colour-blind palette (Okabe-Ito based), used when Settings "colorblind" is on (_sym_color).
+const SYM_COLORS_CB := [Color("d55e00"), Color("f0e442"), Color("009e73"), Color("56b4e9"), Color("0072b2"), Color("f5f0e6")]
+const PHASE_POINTS := [0, 2500, 6500, 12000, 19000, 28000, 40000, 55000]
+const PIECE_SCALE := 0.9
+const SUN_ENERGY := 1.6
+const MAX_SHARDS := 384
+const MAX_GLOWS := 256
+const CAM_D := 30.0
+const EYE_Y := -1.6
+const LADDER := [0, 2, 4, 5, 7, 9, 10, 11]
+## Per-god signature vocalization (one entry per god; add the others here later).
+const GOD_VOICES := {"ra": "res://assets/audio/gods/ra/Ra-Ancestral-Falcon.wav"}
+const GOD_VOICE_MIN_CHAIN := 4   # creator: plays when the chain counter reaches 4 and on every level above
+const CHAIN_END_MIN_CHAIN := 2   # creator: the chain-finished sound plays for every real chain (2+)
+const GOD_VOICE_DB := 0.0        # unattenuated; relative level vs. stone notes (-3 dB) still awaits the creator
+const SEQ_WINDOW := 2.0          # seconds to make the next matching move and keep the sequence (creator, 2026-12-16)
+const RISE_SPR_P1 := 14.0        # seconds per row to rise at phase 1
+const RISE_SPR_P8 := 2.5         # seconds per row to rise at phase 8 and after
+const RISE_FAST_PHASE := 8
+## Coin block: about one coin every N incoming rows; each Nub Purse card moves one step (creator, 2026-12-19).
+const COIN_EVERY := [15, 12, 8, 5]
+const COIN_MIN := 2                # coins paid by one coin block, random in [COIN_MIN, COIN_MAX]
+const COIN_MAX := 15       # phase where the rise reaches its fastest rate
+const RAISE_HOLD_RATE := 3.0     # rows per second while the raise pillar is held
+
+var god_id := "ra"
+var daily := false
+var stage := {}
+var stage_symbols := 0
+var chains_made := 0
+var scales_run := 0
+var ad_continue_used := false
+var pending_run: Dictionary = {}
+
+var board
+var spells: SpellCtrl
+var world: Node3D
+var cam: Camera3D
+var env: Environment
+var sky_mat: ShaderMaterial
+var sun_light: DirectionalLight3D
+var well_mats: Array = []   # rock, back, sand (dusk uniform)
+var far_mats: Array = []
+var drift_mats: Array = []   # spindrift grains: tinted with the dusk so they never read as stars
+var sand_front_mat: ShaderMaterial
+var nile_dusk: ColorRect      # Nilo: multiplies the painted backdrop toward night (kit: rgba(13,13,68,day*.79))
+var spindrifts: Array = []
+var mats := {}
+var piece_mesh: Mesh
+var meshes := {}
+var pieces := {}
+var free_mis: Array = []
+var next_mis: Array = []
+
+# fx
+var shard_mm: MultiMesh
+var glow_mm: MultiMesh
+var shards: Array = []
+var glows: Array = []
+var souls: Array = []
+var chunk_src := {}
+var chunks: Array = []        # live breaking fragments (Item 1): {mi, style, t, dur, ...}
+var chunk_pool: Array = []
+var ghost_mats := {}           # transparent twins of the stone materials, fragments only
+var raw_ghosts := {}
+var last_break := -1
+var spell_fx                   # scripts/fx/spell_fx.gd
+var mummy_fx                   # scripts/fx/mummy_band_fx.gd: crimson bands thrown before a mummy swap
+var _frame_throws: Array = []  # throws handed to mummy_fx this frame
+var _throw_p := {}             # mummy cell -> p (0..1) inside its MUMMY_THROW window this frame
+var _throw_dir := {}           # mummy cell -> unit world direction toward the locked partner
+var _throw_to := {}            # target cell -> p of the throw lashing it this frame
+var break_plan := {}           # cell -> {style, delay, ...}: how a spell's stones break (set by spell_fx)
+var new_clears: Array = []     # cells that entered CLEAR this frame (Divine Light catches true matches)
+const BREAK_STYLES := ["chunks_burst", "split_cleave", "crumble_fall", "shader_sand", "shader_vaporize"]
+var raw_mat: StandardMaterial3D
+var impact_rect: ColorRect
+var impact_mat: ShaderMaterial
+var impact_frames := 0
+var filter_rect: ColorRect
+var filter_force := false      # probes: show the filter layer without touching the save
+var trauma := 0.0
+var noise := FastNoiseLite.new()
+var fov_kick := 0.0
+var cam_offset := Vector3.ZERO
+var hitstop_until := 0
+var hitstop_id := 0
+
+# run state
+var accent := Color("e07a2f")
+var score := 0
+var shown_score := 0.0
+var phase := 1
+var chain_peak := 1
+var max_combo := 0
+# Sequence (creator, 2026-12-16): consecutive player moves that each make a match double the points (x1, x2, x4, ...).
+var seq_level := 0               # 0 = no sequence; n = consecutive matching moves; multiplier = 2^(n-1)
+var seq_timer := 0.0             # seconds left to make the next matching move
+var seq_pop := 0.0               # HUD bump after each sequence step
+var danger := 0.0
+var time := 0.0
+var run_time := 0.0
+var frame := 0
+var intro := 1.0
+# Entrance of the run (creator's pick, 2026-12-18: "Vento do Nilo" with halftone, scripts/ui/intro_wind.gd): a
+# 2D/3D choreography that ends with the settled board and the HUD B in place; tap anywhere skips it and nothing
+# persists after it ends.
+var intro_active := false            # entrance playing: HUD/board input blocked, tap skips
+var intro_ctrl = null                # active entrance controller Node (scripts/ui/intro_wind.gd)
+var intro_blocker: Control           # full-screen tap catcher over the HUD while the entrance plays
+var intro_piece_hook := Callable()   # optional per-piece pose hook (unused by the current entrance)
+var hour := 0.0
+var game_over := false
+var paused := false
+var choosing_upgrade := false
+# Run relics (roguelite layer, ported from the 2D game on 2026-12-12: the 3D game never offered them).
+var relics: Array = []
+var relic_mods := {}
+var relic_offers_pending := 0
+var chain_gold := 0             # gold from "+1 gold per chain" relics
+var tile_gold := 0              # gold from cleared gold tiles (10 each)
+var run_coins := 0              # coins paid by coin blocks this run (free run: shop coins; journey: gold coins)
+var coin_shown := 0             # what the counter shows: climbs one coin per landed ribbon
+var coin_fx: CoinFx
+var coin_card: Control
+var coin_lbl: Label
+var coin_pop := 0.0
+var free_retries := 0
+const RELIC_RNG_SALT := 7919
+var rng_relics := RandomNumberGenerator.new()
+var finalized := false
+var probe_lock := false      # set by probe_scenario: recordings ignore OS back requests
+var run_gold := 0            # gold this run earned (shown on the results slab)
+var prev_best := 0           # best score before this run (results: "new record")
+var collapse := false
+var board_seed := 0
+
+# Apep forecast (Item 11)
+var apep_timer := 30.0
+var apep_interval := 32.0
+var apep_next_count := 2
+
+# Red mummy forecast and waves (values/curves documented in scripts/data.gd)
+var mummy_timer := 22.0
+var mummy_interval := 30.0
+var mummy_next_count := 1
+var run_save_timer := 0.0       # 16. free-run autosave every 3 s
+var _active_power_score_mult := 1.0   # 12. Line Cut level 3 bonus while its clear is scored
+
+# Divine Light & Light Burst cached highlights
+var matchable_set := {}
+var matchable_refresh_t := 0.0
+
+# audio
+var sfx := {}
+var sfx_players: Array = []
+var sfx_last := {}
+var god_voice_player: AudioStreamPlayer   # one dedicated player per run: the same vocalization never overlaps itself
+var god_voice_stream: AudioStream
+var _spell_full := {}          # spell id -> was at 100% last frame (full-charge sound fires on the transition only)
+var _spell_cooling := {}       # spell id -> was in its failure cooldown last frame (ready sound fires when it ends)
+var _chain_end_pending := false   # ChainEnd waits for Ra's falcon call to finish (creator's order)
+var _sfx_rr := 0                # 19. round-robin steal when every sfx voice is busy
+var heart_t := 0.0
+var beat := 0.0
+var music_players: Array = []
+var duck := 0.0
+
+# hud
+var hud: CanvasLayer
+var score_lbl: Label
+var score_cap: Label
+var gain_lbl: Label
+var gain_sum := 0
+var gain_t := 0.0
+var phase_lbl: Label
+var phase_cap: Label
+var phase_bar: Control
+var seq_widget: Control
+var apep_widget: Control
+var mummy_widget: Control
+var left_pillar: Control
+var right_pillar: Control
+var drag_marks: Control
+var aim_overlay: Control
+var popups: Control
+var callouts: Control
+var vignette: ColorRect
+var pause_layer: Control
+var upgrade_layer: Control
+var results: Control
+var pylon_glow := 0.0
+var spell_pulse := [0.0, 0.0, 0.0, 0.0]
+var spell_ready_burst := [0.0, 0.0, 0.0, 0.0]   # 1 → 0: the ring that opens when a spell becomes ready
+var spell_tilt := [0.0, 0.0, 0.0, 0.0]          # ±1 → 0: the elastic lean of the card at that moment
+var apep_recoil := 0.0                          # 1 → 0 after an Apep drop: the threat card jumps back
+var mummy_recoil := 0.0
+var last_move := 0.0
+var hint_cells: Array = []
+var hint_check := 0.0
+var _score_text_cached := ""    # 17. the score label is re-fitted only when its text changes
+var _ach_queue: Array = []      # 14. live achievement toasts (at most 2 on screen)
+var _ach_slots := [false, false]   # which of the two toast rows is taken
+var _ipc := {}
+
+# Aiming gesture state (4s slow-mo)
+var aim_points: Array = []
+var aim_strokes: Array = []
+var aim_drawing := false
+var _draw_cast_t := -1.0   # light_burst: pause after the first stroke of the X before casting with one stroke
+var sun_beam_col := 2
+var sun_drag_start := Vector2.ZERO
+var sun_dragging := false
+
+
+func _init(p_god_id: String = "ra", is_daily: bool = false, resume: Dictionary = {}, stage_id: String = "") -> void:
+	god_id = "ra" if p_god_id == "" else "ra"
+	daily = is_daily
+	pending_run = resume
+	stage = Journey.stage(stage_id) if stage_id != "" else {}
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spells = SpellCtrl.new()
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	board_seed = int(Data.daily_run().seed) if daily else rng.randi()
+	if not stage.is_empty():
+		board_seed = hash(stage.id) & 0x7fffffff
+		phase = maxi(1, int(stage.level))
+	noise.seed = 7
+	noise.frequency = 0.9
+	_build_audio()
+	_build_world()
+	_build_board()
+	_build_fx()
+	_build_hud()
+	if not stage.is_empty():
+		# Journey stages: only Apep trials/duat have Apep attacks; interval and count come from the stage data.
+		apep_widget.visible = stage.has("apep")
+		if stage.has("apep"):
+			apep_interval = float(stage.apep)
+			apep_timer = apep_interval
+			apep_next_count = clampi(1 + (int(stage.level) - Data.APEP_FIRST_LEVEL) / 2, 1, 4)
+	_place_camera()
+	_play_intro(1.8)
+	Settings.set_playing(true)
+	_apply_gfx("")
+	_apply_colorblind()
+	Settings.changed.connect(_apply_gfx)
+	Achievements.unlocked.connect(_on_achievement)
+	if not pending_run.is_empty():
+		RunState.restore(self, pending_run)
+		coin_shown = run_coins
+		pending_run = {}
+		if stage.is_empty():
+			board.types = 6 if phase >= 3 else 5   # 11. the lotus joins from phase III in free runs
+		_spell_audio_watch(true)   # restored charges stay silent
+		_apply_daylight(true)
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+	Settings.set_playing(false)
+	if Achievements.unlocked.is_connected(_on_achievement):
+		Achievements.unlocked.disconnect(_on_achievement)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if not game_over and not choosing_upgrade and not probe_lock:
+			_toggle_pause()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		_save_run()
+
+
+func _save_run() -> void:
+	if probe_lock or game_over or finalized or not stage.is_empty():
+		return
+	Save.save_run(RunState.serialize(self))
+
+
+# =====================================================================================================
+# Audio
+# =====================================================================================================
+
+func _build_audio() -> void:
+	var has_limiter := false
+	for i in AudioServer.get_bus_effect_count(0):
+		if AudioServer.get_bus_effect(0, i) is AudioEffectHardLimiter:
+			has_limiter = true
+	if not has_limiter:
+		var lim := AudioEffectHardLimiter.new()
+		lim.ceiling_db = -0.8
+		AudioServer.add_bus_effect(0, lim)
+	for f in DirAccess.get_files_at("res://assets/audio/duat"):
+		if f.ends_with(".wav"):
+			sfx[f.get_basename()] = load("res://assets/audio/duat/" + f)
+	for n in ["music_calm", "music_tension"]:
+		var st: AudioStreamWAV = sfx.get(n)
+		if st == null:
+			continue
+		st.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		st.loop_begin = 0
+		st.loop_end = int(round(st.get_length() * st.mix_rate))
+		var mp := AudioStreamPlayer.new()
+		mp.stream = st
+		if AudioServer.get_bus_index("Music") >= 0:
+			mp.bus = "Music"
+		mp.volume_db = -9.0 if n == "music_calm" else -60.0
+		add_child(mp)
+		music_players.append(mp)
+		mp.play()
+	for i in 12:
+		var p := AudioStreamPlayer.new()
+		if AudioServer.get_bus_index("SFX") >= 0:
+			p.bus = "SFX"
+		add_child(p)
+		sfx_players.append(p)
+	god_voice_stream = load(GOD_VOICES[god_id]) if GOD_VOICES.has(god_id) else null
+	god_voice_player = AudioStreamPlayer.new()
+	if AudioServer.get_bus_index("SFX") >= 0:
+		god_voice_player.bus = "SFX"
+	god_voice_player.volume_db = GOD_VOICE_DB
+	god_voice_player.stream = god_voice_stream
+	add_child(god_voice_player)
+
+
+## God signature vocalization on consecutive chains. Played unmodified (pitch 1.0, full length) on the SFX bus.
+## Does not play while its previous playback is still running (cooldown = the clip's own length).
+func _god_voice(chain_level: int) -> void:
+	if chain_level < GOD_VOICE_MIN_CHAIN or god_voice_stream == null or god_voice_player.playing:
+		return
+	god_voice_player.play()
+
+
+func _sfx(name: String, pitch := 1.0, db := 0.0, gap := 0.0) -> void:
+	if not sfx.has(name):
+		return
+	if gap > 0.0 and time - float(sfx_last.get(name, -10.0)) < gap:
+		return
+	sfx_last[name] = time
+	var best: AudioStreamPlayer = null
+	for p in sfx_players:
+		if not p.playing:
+			best = p
+			break
+	if best == null:
+		best = sfx_players[_sfx_rr % sfx_players.size()]
+		_sfx_rr += 1
+	best.stream = sfx[name]
+	best.pitch_scale = pitch
+	best.volume_db = db
+	best.play()
+
+
+# =====================================================================================================
+# World & Board
+# =====================================================================================================
+
+func _build_world() -> void:
+	world = Node3D.new()
+	add_child(world)
+	cam = Camera3D.new()
+	cam.keep_aspect = Camera3D.KEEP_WIDTH
+	cam.fov = FOV_H
+	cam.near = 0.3
+	cam.far = 600.0
+	world.add_child(cam)
+	cam.current = true
+
+	env = Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	sky_mat = ShaderMaterial.new()
+	sky_mat.shader = SKY_SHADER
+	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	env.sky = sky
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.glow_enabled = true
+	env.glow_intensity = 0.6
+	env.glow_strength = 1.0
+	env.glow_hdr_threshold = 0.95
+	env.glow_hdr_scale = 2.0
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	for i in 7:
+		env.set_glow_level(i, 1.0 if i in [1, 2, 3, 4] else 0.0)
+	var we := WorldEnvironment.new()
+	we.environment = env
+	world.add_child(we)
+	# Nilo (kit screen 03): the painted Nile is the backdrop. The 3D world (stones, pillars, sand) draws over a canvas
+	# layer that sits below it; the old sky dome, back wall and far ridges are hidden (_build_well).
+	env.background_mode = Environment.BG_CANVAS
+	env.background_canvas_max_layer = -1
+	var back_layer := CanvasLayer.new()
+	back_layer.layer = -10
+	add_child(back_layer)
+	var nile := TextureRect.new()
+	nile_bg = nile
+	nile.texture = Nilo.tex("bg_game.webp")
+	nile.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	nile.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	# HUD B has no top bar, so the painting now reaches the top edge (it started under the old 40 px of bar)
+	nile.position = Vector2(0, 0)
+	nile.size = Vector2(720, 1280)
+	nile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	back_layer.add_child(nile)
+	nile_dusk = ColorRect.new()
+	var mul := CanvasItemMaterial.new()
+	mul.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
+	nile_dusk.material = mul
+	nile_dusk.color = Color.WHITE
+	nile_dusk.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	nile_dusk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	back_layer.add_child(nile_dusk)
+
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("8378b0")
+	env.ambient_light_energy = 0.9
+	sun_light = DirectionalLight3D.new()
+	sun_light.light_color = Color(1.0, 0.8, 0.6)
+	sun_light.light_energy = SUN_ENERGY
+	sun_light.shadow_enabled = true
+	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	# the shadow map only needs the well (camera → back wall ≈ 31 units): a tighter range and a soft PCF edge stop
+	# the ledge shadows on the back wall from stair-stepping (they were shadow-map texels)
+	sun_light.directional_shadow_max_distance = 38.0
+	sun_light.shadow_blur = 1.6
+	sun_light.shadow_bias = 0.03
+	sun_light.shadow_normal_bias = 1.0
+	world.add_child(sun_light)
+
+	var outline := ShaderMaterial.new()
+	outline.shader = OUTLINE_SHADER
+	# Every stone uses its own Blender-baked maps on the shared block cut (the mummy: carved crimson wrap
+	# tile baked by tools/art/mummy_stone_blender.py, with the same stone_piece shader + outline pass).
+	var stone_names: Array = NAMES + ["scale", "mummy"]
+	for i in stone_names.size():
+		var n: String = stone_names[i]
+		meshes[n] = load("res://assets/art/stones/stone_%s.obj" % n)
+		var m := ShaderMaterial.new()
+		m.shader = PIECE_SHADER
+		m.set_shader_parameter("albedo_tex", load("res://assets/art/stones/stone_%s_albedo.png" % n))
+		m.set_shader_parameter("normal_tex", load("res://assets/art/stones/stone_%s_normal.png" % n))
+		m.set_shader_parameter("fx_tex", load("res://assets/art/stones/stone_%s_fx.png" % n))
+		var own: Color = _sym_color(i) if i < 6 else (Color("c83224") if n == "mummy" else Color("8a8a86"))
+		m.set_shader_parameter("own_color", own)
+		m.set_shader_parameter("noise_tex", STONE_NOISE)
+		m.next_pass = outline
+		mats[n] = m
+		var g := ShaderMaterial.new()
+		g.shader = GHOST_SHADER
+		for pn in ["albedo_tex", "normal_tex", "fx_tex", "own_color", "noise_tex"]:
+			g.set_shader_parameter(pn, m.get_shader_parameter(pn))
+		ghost_mats[n] = g
+		var rg := ShaderMaterial.new()
+		rg.shader = GHOST_RAW_SHADER
+		rg.set_shader_parameter("own_color", m.get_shader_parameter("own_color"))
+		raw_ghosts[n] = rg
+	# coin block: one struck-gold cut, one cloisonné map set per symbol (tools/art/coin_stone_blender.py); it keeps
+	# its symbol's own_color so the match light, dissolve edge and ghosts read as that colour
+	var coin_mesh: Mesh = load("res://assets/art/stones/coin.obj")
+	for i in NAMES.size():
+		var n: String = NAMES[i]
+		var key := "coin_" + n
+		meshes[key] = coin_mesh
+		var m := ShaderMaterial.new()
+		m.shader = PIECE_SHADER
+		for pn in ["albedo", "normal", "fx"]:
+			m.set_shader_parameter(pn + "_tex", load("res://assets/art/stones/coin_%s_%s.png" % [n, pn]))
+		m.set_shader_parameter("own_color", _sym_color(i))
+		m.set_shader_parameter("noise_tex", STONE_NOISE)
+		m.set_shader_parameter("metal", 1.0)
+		m.next_pass = outline
+		mats[key] = m
+		var g := ShaderMaterial.new()
+		g.shader = GHOST_SHADER
+		for pn in ["albedo_tex", "normal_tex", "fx_tex", "own_color", "noise_tex", "metal"]:
+			g.set_shader_parameter(pn, m.get_shader_parameter(pn))
+		ghost_mats[key] = g
+		raw_ghosts[key] = raw_ghosts[n]
+	piece_mesh = meshes["sun"]
+	_build_well()
+	spell_fx = SpellFx.new()
+	world.add_child(spell_fx)
+	spell_fx.setup(self)
+	mummy_fx = MummyBandFx.new()
+	world.add_child(mummy_fx)
+
+
+func _build_well() -> void:
+	var scene: PackedScene = load("res://assets/art/well/well.glb")
+	var root := scene.instantiate()
+	world.add_child(root)
+	var lit := ShaderMaterial.new()
+	lit.shader = ROCK_SHADER
+	# Nilo: only the colours change (creator, 2026-12-18): the coral sandstone of the painted pillars in Partida.png
+	lit.set_shader_parameter("light_col", Color("d98a62"))
+	lit.set_shader_parameter("band_col", Color("bf6a4a"))
+	lit.set_shader_parameter("dark_col", Color("7a3a2b"))
+	lit.set_shader_parameter("stipple", 0.1)
+	lit.set_shader_parameter("strata_noise", load("res://assets/art/well/strata_noise.png"))
+	var back := lit.duplicate()
+	back.set_shader_parameter("vertex_tint", false)
+	back.set_shader_parameter("light_col", Color("8a7290"))
+	back.set_shader_parameter("band_col", Color("7b6585"))
+	back.set_shader_parameter("dark_col", Color("4c4060"))
+	back.set_shader_parameter("stipple", 0.2)
+	back.set_shader_parameter("is_back", true)
+	var sand := ShaderMaterial.new()
+	sand.shader = SAND_SHADER
+	well_mats = [lit, back, sand]
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var n := String(mi.name)
+		var m: Material
+		if n.begins_with("rock"):
+			well_rocks.append(mi)
+			m = lit.duplicate()   # one per side: each carries its own baked relief
+			m.set_shader_parameter("use_nmap", true)
+			m.set_shader_parameter("normal_tex", load("res://assets/art/well/%s_normal.png" % n))
+			well_mats.append(m)
+		elif n.begins_with("shadow"):
+			# shadow-only proxy of the whole wall: the visible wall is cropped to the frame, the sun is not
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			well_rocks.append(mi)
+			continue
+		elif n.begins_with("back"):
+			mi.visible = false     # Nilo: the painted Nile shows behind the stones
+			m = back
+			m.set_shader_parameter("use_nmap", true)
+			m.set_shader_parameter("normal_tex", load("res://assets/art/well/back_normal.png"))
+		elif n.begins_with("sand"):
+			m = sand
+			mi.visible = false
+		elif n.begins_with("far"):
+			mi.visible = false     # Nilo: the painting carries the distance
+			var f := StandardMaterial3D.new()
+			f.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			f.albedo_color = Color("b9a3b5") if n.ends_with("0") else Color("cdbcc6")
+			f.set_meta("day", f.albedo_color)
+			f.set_meta("night", Color("3a2f55") if n.ends_with("0") else Color("4d3d63"))
+			far_mats.append(f)
+			m = f
+		else:
+			var d := StandardMaterial3D.new()
+			d.albedo_color = Color("e7c39a")
+			d.roughness = 1.0
+			m = d
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n.begins_with("back") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_build_pillars()
+	# Sand at the board's foot (tools/art/sand_front.blend, built in Blender): wind ripples, drifts banked on the
+	# rock bases, the incoming row buried under it. It replaces the old well sand, whose front dipped away and let
+	# the sky show under the board once Ra's plate moved to the top (item 8).
+	var front: Node = (load("res://assets/art/well/sand_front.glb") as PackedScene).instantiate()
+	world.add_child(front)
+	sand_front_node = front
+	var fm := ShaderMaterial.new()
+	sand_front_mat = fm
+	fm.shader = SAND_FRONT_SHADER
+	fm.set_shader_parameter("mask", load("res://assets/art/well/sand_front_mask.png"))
+	well_mats.append(fm)
+	for fmi in front.find_children("*", "MeshInstance3D", true, false):
+		fmi.material_override = fm
+		fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# spindrift: sand smoking off the two drift crests in gusts, blown downwind (the shader's wind_dir)
+	for at in [Vector3(-0.45, -11.55, 1.6), Vector3(6.5, -11.55, 1.6)]:
+		var sd := _spindrift(at)
+		spindrifts.append(sd)
+		world.add_child(sd)
+	_build_map()
+
+
+## Pillar options (creator, 2026-12-18, to compare in play): "rock" keeps the carved sandstone of the well; "papiro",
+## "pilone" and "djed" are built in Blender by tools/art/pillars_nilo_blender.py, three levels of detail each (high
+## <= 10,000 triangles per pillar, medium ~half, low ~a fifth) picked by Settings "gfx_detail" (the graphics preset).
+## `--pillar=NAME` on the command line overrides the setting (probes).
+const PILLAR_STYLES := ["rock", "papiro", "pilone", "djed"]
+var well_rocks: Array = []
+var pillar_root: Node3D
+var pillar_mats: Array = []
+var pillar_key := ""
+
+
+func _pillar_style() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--pillar="):
+			return a.trim_prefix("--pillar=")
+	var st := String(Settings.get_value("pillar_style"))
+	return st if st in PILLAR_STYLES else "rock"
+
+
+func _build_pillars() -> void:
+	var style := _pillar_style()
+	var detail := String(Settings.get_value("gfx_detail"))
+	if not (detail in ["low", "medium", "high"]):
+		detail = "high"
+	var key := style + "_" + detail
+	if key == pillar_key:
+		return
+	pillar_key = key
+	if pillar_root != null:
+		pillar_root.queue_free()
+		pillar_root = null
+	pillar_mats.clear()
+	for r in well_rocks:
+		(r as MeshInstance3D).visible = style == "rock"
+	if style == "rock":
+		return
+	pillar_root = (load("res://assets/art/pillars/%s_%s.glb" % [style, detail]) as PackedScene).instantiate()
+	world.add_child(pillar_root)
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://assets/art/pillars/%s_albedo.png" % style)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if style == "djed":
+		m.roughness = 0.3              # glazed faience
+		m.metallic_specular = 0.7
+	else:
+		m.roughness = 0.92             # painted stone
+		m.metallic_specular = 0.25
+	pillar_mats.append(m)
+	for mi in pillar_root.find_children("*", "MeshInstance3D", true, false):
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_apply_daylight(true)
+
+
+## A light GPU emitter of sand grains lifting off a drift crest and streaming downwind, fading as they thin out.
+## Graphics options (Settings > Graphics): shadows, light glow and the ambient motion (rolling sand, wind
+## streamers, spindrift) are switched here; 3D resolution and anti-aliasing are viewport-wide (settings.gd).
+## Map options (creator, 2026-12-18: "outros mapas, não só ser sempre a areia, mas também o mar do Nilo, uma pirâmide,
+## uma vila, outros"): "deserto" keeps the sand front of the Nilo kit; the others are 3D dioramas built in Blender by
+## tools/art/maps_nilo_blender.py (every object <= 10,000 triangles). Objects are named by material and get one
+## material per prefix here; colour and occlusion come baked in the vertex colours. The Nile map keeps the painted
+## river behind its water; the others use the painting's sky alone (assets/art/maps/sky_clean.webp).
+## `--map=NAME` on the command line overrides the setting (probes).
+const MAP_STYLES := ["deserto", "nilo", "piramide", "vila", "templo", "oasis"]
+var map_root: Node3D
+var map_mats: Array = []
+var map_key := ""
+var nile_bg: TextureRect
+var sand_front_node: Node
+
+
+func _map_style() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--map="):
+			return a.trim_prefix("--map=")
+	var st := String(Settings.get_value("map_style"))
+	return st if st in MAP_STYLES else "deserto"
+
+
+func _build_map() -> void:
+	var style := _map_style()
+	if style == map_key:
+		return
+	map_key = style
+	if map_root != null:
+		map_root.queue_free()
+		map_root = null
+	map_mats.clear()
+	var desert := style == "deserto"
+	if sand_front_node != null:
+		(sand_front_node as Node3D).visible = desert
+	var amb := Settings.gfx("gfx_ambient")
+	for sd in spindrifts:
+		(sd as GPUParticles3D).visible = desert and amb
+		(sd as GPUParticles3D).emitting = desert and amb
+	if nile_bg != null:
+		nile_bg.texture = Nilo.tex("bg_game.webp") if (desert or style == "nilo") else load("res://assets/art/maps/sky_clean.webp")
+	if desert:
+		return
+	map_root = (load("res://assets/art/maps/%s.glb" % style) as PackedScene).instantiate()
+	world.add_child(map_root)
+	var by_prefix := {}
+	for mi in map_root.find_children("*", "MeshInstance3D", true, false):
+		var pre := String(mi.name).get_slice("_", 0)
+		if not by_prefix.has(pre):
+			by_prefix[pre] = _map_material(pre, style)
+			map_mats.append(by_prefix[pre])
+		mi.material_override = by_prefix[pre]
+		var thin := pre in ["leaf", "reed", "cloth", "water"]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if pre == "water" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if thin and pre != "water":
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_apply_daylight(true)
+
+
+func _map_material(pre: String, style: String) -> Material:
+	if pre == "water":
+		var w := ShaderMaterial.new()
+		w.shader = load("res://assets/art/maps/map_water.gdshader")
+		for slot in ["wave_a", "wave_b"]:
+			var nt := NoiseTexture2D.new()
+			nt.width = 256
+			nt.height = 256
+			nt.seamless = true
+			nt.as_normal_map = true
+			nt.bump_strength = 6.0
+			var fn := FastNoiseLite.new()
+			fn.frequency = 0.035 if slot == "wave_a" else 0.05
+			fn.seed = 7 if slot == "wave_a" else 19
+			nt.noise = fn
+			w.set_shader_parameter(slot, nt)
+		if style == "nilo":
+			# melt into the painted river behind: fade out between 45 and 110 units behind the board
+			w.set_shader_parameter("fade_start", 45.0)
+			w.set_shader_parameter("fade_end", 110.0)
+			# the painting's own river: deep blue at the foot (#0b3c5f), lighter teal further (#265d74), the sunset's
+			# rose (#b2706b) on the grazing reflection
+			w.set_shader_parameter("shallow", Color("0f4366"))
+			w.set_shader_parameter("deep", Color("2a6278"))
+			w.set_shader_parameter("sky", Color("b2706b"))
+			w.set_shader_parameter("depth_span", 60.0)
+		else:
+			w.set_shader_parameter("depth_span", 18.0)
+			w.set_shader_parameter("shallow", Color("4aa39b"))
+			w.set_shader_parameter("deep", Color("2d7b7c"))
+		return w
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true      # the bake writes the palette's sRGB values
+	m.albedo_color = Color.WHITE
+	m.roughness = 0.92
+	m.metallic_specular = 0.25
+	match pre:
+		"gold":
+			m.metallic = 0.85
+			m.roughness = 0.32
+			m.metallic_specular = 0.8
+		"granite":
+			m.roughness = 0.55
+			m.metallic_specular = 0.45
+		"leaf", "reed", "cloth":
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.roughness = 0.8
+		"clay", "paint":
+			m.roughness = 0.75
+	return m
+
+
+## 13. Symbol colour, swapped for the colour-blind palette when that setting is on.
+func _sym_color(idx: int) -> Color:
+	var i := clampi(idx, 0, SYM_COLORS.size() - 1)
+	return SYM_COLORS_CB[i] if bool(Settings.get_value("colorblind")) else SYM_COLORS[i]
+
+
+func _apply_colorblind() -> void:
+	for i in NAMES.size():
+		var n: String = NAMES[i]
+		var col := _sym_color(i)
+		if mats.has(n):
+			(mats[n] as ShaderMaterial).set_shader_parameter("own_color", col)
+		if ghost_mats.has(n):
+			(ghost_mats[n] as ShaderMaterial).set_shader_parameter("own_color", col)
+		if raw_ghosts.has(n):
+			(raw_ghosts[n] as ShaderMaterial).set_shader_parameter("own_color", col)
+		for d in [mats, ghost_mats]:
+			if d.has("coin_" + n):
+				(d["coin_" + n] as ShaderMaterial).set_shader_parameter("own_color", col)
+
+
+func _apply_gfx(key: String) -> void:
+	if key == "colorblind":
+		_apply_colorblind()
+		return
+	if key == "pillar_style":
+		_build_pillars()
+		return
+	if key == "map_style":
+		_build_map()
+		return
+	if not (key == "" or key.begins_with("gfx_")):
+		return
+	if world != null and (key == "" or key == "gfx_detail"):
+		_build_pillars()
+	if sun_light != null:
+		sun_light.shadow_enabled = Settings.gfx("gfx_shadows")
+	if env != null:
+		env.glow_enabled = Settings.gfx("gfx_glow")
+	var amb := Settings.gfx("gfx_ambient")
+	if sand_front_mat != null:
+		sand_front_mat.set_shader_parameter("wind", 1.0 if amb else 0.0)
+	for sd in spindrifts:
+		(sd as GPUParticles3D).emitting = amb and _map_style() == "deserto"
+		(sd as GPUParticles3D).visible = amb and _map_style() == "deserto"
+
+
+func _spindrift(at: Vector3) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = 40
+	p.lifetime = 1.8
+	p.position = at
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.visibility_aabb = AABB(Vector3(-3, -1, -4), Vector3(6, 3, 6))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(0.6, 0.05, 0.6)
+	pm.direction = Vector3(0.86, 0.35, -0.51)
+	pm.spread = 14.0
+	pm.initial_velocity_min = 0.5
+	pm.initial_velocity_max = 1.3
+	pm.gravity = Vector3(0.0, -0.6, 0.0)
+	pm.damping_min = 0.3
+	pm.damping_max = 0.6
+	pm.scale_min = 0.6
+	pm.scale_max = 1.4
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 0))
+	fade.set_color(1, Color(1, 1, 1, 0))
+	fade.add_point(0.15, Color(1, 1, 1, 0.55))
+	fade.add_point(0.6, Color(1, 1, 1, 0.3))
+	var gt := GradientTexture1D.new()
+	gt.gradient = fade
+	pm.color_ramp = gt
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.06, 0.035)
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = Color(0.96, 0.8, 0.6)
+	drift_mats.append(m)
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	q.material = m
+	p.draw_pass_1 = q
+	return p
+
+
+func _build_board() -> void:
+	board = StoneBoard.new()
+	board.position = BOARD_POS
+	board.radiant_enabled = true
+	if not stage.is_empty():
+		board.types = 6 if int(stage.level) >= 3 else 5
+	add_child(board)
+	board.setup(board_seed)
+	board.rise_speed = Board.CELL / RISE_SPR_P1
+	rng_relics.seed = int(board_seed) + RELIC_RNG_SALT
+	_recompute_relic_mods()
+	if not stage.is_empty():
+		_apply_rise()
+	board.blocks_cleared.connect(_on_cleared)
+	board.gold_cleared.connect(_on_gold_cleared)
+	board.coins_cleared.connect(_on_coins_cleared)
+	board.cells_destroyed.connect(_on_cells_destroyed)
+	board.chain_finished.connect(_on_chain_finished)
+	board.move_failed.connect(_on_move_failed)
+	board.scales_cracked.connect(_on_scales_cracked)
+	board.rock_hit.connect(_on_rock_hit)
+	board.mummy_hit.connect(_on_mummy_hit)
+	board.mummy_moved.connect(_on_mummy_moved)
+	board.topped_out.connect(_on_topped_out)
+	for c in Board.COLS:
+		var mi := _new_piece_node()
+		_ip(mi, "dim", 0.85)
+		next_mis.append(mi)
+
+
+func _new_piece_node() -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = piece_mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	mi.set_instance_shader_parameter("seed", randf() * 10.0)
+	world.add_child(mi)
+	return mi
+
+
+func _take_piece() -> MeshInstance3D:
+	var mi: MeshInstance3D = free_mis.pop_back() if not free_mis.is_empty() else _new_piece_node()
+	mi.visible = true
+	for p in ["flash", "dim", "gilded", "wild", "crack", "dissolve", "hover", "heat", "glow"]:
+		_ip(mi, p, 0.0)
+	return mi
+
+
+func _ip(mi: GeometryInstance3D, n: StringName, v) -> void:
+	var key := mi.get_instance_id()
+	var d: Dictionary = _ipc.get(key, {})
+	if d.has(n) and d[n] == v:
+		return
+	d[n] = v
+	_ipc[key] = d
+	mi.set_instance_shader_parameter(n, v)
+
+
+func _mat_key(b) -> String:
+	if b.sp == "scale":
+		return "scale"
+	if b.sp == "mummy":
+		return "mummy"
+	if b.sp == "coin":
+		return "coin_" + NAMES[clampi(int(b.t), 0, NAMES.size() - 1)]
+	return NAMES[clampi(int(b.t), 0, NAMES.size() - 1)]
+
+
+func _cell_xy(cell: Vector2i) -> Vector2:
+	# centre of a cell on the board plane (world XY, z = Z_PIECE plane)
+	return Vector2(cell.x + 0.5, -(cell.y + 0.5) + board.rise_offset / PX)
+
+
+## Every red mummy inside its MUMMY_THROW window (last 0.45 s before the self-swap) and its locked
+## orthogonal partner: fills _throw_p / _throw_dir / _throw_to for the pose reactions and the VFX.
+func _scan_mummy_throws() -> void:
+	_throw_p.clear()
+	_throw_dir.clear()
+	_throw_to.clear()
+	for r in Board.ROWS:
+		for c in Board.COLS:
+			var b = board.grid[r][c]
+			if b == null or b.sp != "mummy" or b.s != Board.S.IDLE or b.fy < 0.0:
+				continue
+			if not bool(b.get("throw_armed", false)):
+				continue
+			var tgt: Vector2i = b.get("mummy_target", Vector2i(-1, -1))
+			if tgt.x < 0 or tgt.x >= Board.COLS or tgt.y < 0 or tgt.y >= Board.ROWS:
+				continue
+			var tb = board.grid[tgt.y][tgt.x]
+			if tb == null or tb.s != Board.S.IDLE or tb.fy < 0.0:
+				continue
+			var mt := float(b.get("mummy_t", 0.0))
+			var p := clampf((mt - (Board.MUMMY_CYCLE - Board.MUMMY_THROW)) / Board.MUMMY_THROW, 0.0, 1.0)
+			var cell := Vector2i(c, r)
+			_throw_p[cell] = p
+			_throw_dir[cell] = Vector2(float(tgt.x - c), -float(tgt.y - r)).normalized()
+			_throw_to[tgt] = p
+
+
+## Packages the live throws for the bandage VFX: cell centres, throw progress, per-piece pose (offset,
+## tilt, squash) so the flying bands root on the mummy's face and the wraps ride the lashed block.
+func _collect_throws() -> void:
+	_frame_throws.clear()
+	for cell in _throw_p:
+		var b = board.grid[cell.y][cell.x]
+		if b == null or b.sp != "mummy":
+			continue
+		var tgt: Vector2i = b.get("mummy_target", Vector2i(-1, -1))
+		if tgt.x < 0 or tgt.x >= Board.COLS or tgt.y < 0 or tgt.y >= Board.ROWS:
+			continue
+		var tb = board.grid[tgt.y][tgt.x]
+		if tb == null:
+			continue
+		var Pm = pieces.get(b.uid)
+		var Pt = pieces.get(tb.uid)
+		if Pm == null or Pt == null or not Pm.has("rot") or not Pt.has("rot"):
+			continue
+		var fc := _cell_xy(cell)
+		var tc := _cell_xy(tgt)
+		_frame_throws.append({
+			"key": cell, "p": _throw_p[cell], "phase": float(Pm.phase),
+			"from_c": fc, "to_c": tc,
+			"from_off": Vector2(Pm.pos.x - fc.x, Pm.pos.y - fc.y), "from_rot": Pm.rot.z,
+			"from_sc": Vector2(Pm.sc.x, Pm.sc.y),
+			"to_off": Vector2(Pt.pos.x - tc.x, Pt.pos.y - tc.y), "to_rot": Pt.rot.z,
+			"to_sc": Vector2(Pt.sc.x, Pt.sc.y),
+		})
+	if mummy_fx != null:
+		mummy_fx.set_throws(_frame_throws)
+
+
+## The automatic swap fires: the wraps snap and their scraps fly off.
+func _on_mummy_moved(from: Vector2i, to: Vector2i) -> void:
+	if mummy_fx != null:
+		mummy_fx.release_at(_cell_xy(from), _cell_xy(to))
+
+
+func _sync_pieces(delta: float) -> void:
+	frame += 1
+	_scan_mummy_throws()
+	var dl_active := spells.divine_light_left > 0.0
+	var dl_gilded := spells.is_divine_gilded()
+	for r in Board.ROWS:
+		for c in Board.COLS:
+			var b = board.grid[r][c]
+			if b == null:
+				continue
+			var P = pieces.get(b.uid)
+			if P == null:
+				P = {"mi": _take_piece(), "key": "", "state": -1, "phase": randf() * TAU, "land": 0.0, "land_amp": 1.0,
+					"fall_time": 0.0, "bump": 0.0, "born_total": 0.3, "clear_t": 0.0, "clear_total": 0.0,
+					"born": 0.0 if intro_active else 0.3, "t": int(b.t), "pos": Vector3.ZERO}
+				pieces[b.uid] = P
+			P.seen = frame
+			_pose_piece(P, b, r, c, delta, dl_active and matchable_set.has(Vector2i(c, r)), dl_gilded)
+	_collect_throws()
+	if not new_clears.is_empty():
+		if spells.divine_light_left > 0.0 and spell_fx != null:
+			_apply_plan(spell_fx.divine_match(new_clears, spells.is_divine_gilded()))
+		new_clears.clear()
+	for uid in pieces.keys():
+		var P = pieces[uid]
+		if P.seen != frame:
+			_piece_gone(P)
+			pieces.erase(uid)
+	var rise: float = board.rise_offset / Board.CELL
+	for c in Board.COLS:
+		var mi: MeshInstance3D = next_mis[c]
+		var t: int = board.next_row[c]
+		var nk: String = NAMES[clampi(t, 0, NAMES.size() - 1)]
+		if c == board.next_coin_col:
+			nk = "coin_" + nk   # the coin comes up from below: visible in the incoming row before it enters
+			_coin_glint(mi, c * 1.7)
+		else:
+			_ip(mi, "shine", 0.0)
+		mi.material_override = mats[nk]
+		mi.mesh = meshes[nk]
+		var p2 := Vector2(c * Board.CELL + 40.0, Board.ROWS * Board.CELL - board.rise_offset + 40.0)
+		mi.position = Vector3(p2.x / PX, -p2.y / PX, Z_PIECE)
+		mi.scale = Vector3.ONE * PIECE_SCALE * 0.96
+		mi.rotation = Vector3.ZERO
+		_ip(mi, "dim", lerpf(0.9, 0.45, rise))
+
+
+## Coin block: a glint sweeps the struck gold every few seconds (shader `shine` = band position, 0 = off).
+func _coin_glint(mi: GeometryInstance3D, phase_off: float) -> void:
+	var k := fmod(time + phase_off * 0.37, 2.8) / 0.55
+	_ip(mi, "shine", k + 0.001 if k < 1.0 else 0.0)
+
+
+func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: bool, dl_gilded: bool) -> void:
+	var mi: MeshInstance3D = P.mi
+	P.cell = Vector2i(c, r)
+	var key := _mat_key(b)
+	if key != P.key:
+		if P.key == "scale":
+			_shatter(P.pos, Color("a3122a"), 8)
+			_sfx("shatter", 0.6, -4.0)
+			_shake(0.12)
+			P.freed = 0.12
+		mi.material_override = mats[key]
+		mi.mesh = meshes[key]
+		P.key = key
+	_ip(mi, "gilded", 1.0 if (b.sp == "gold" or (is_divine_lit and dl_gilded)) else 0.0)
+	_ip(mi, "wild", 1.0 if b.sp == "wild" else 0.0)
+	if b.sp != "coin":
+		_ip(mi, "shine", 0.0)
+	var p2: Vector2 = board.visual_pos(r, c, b) + Vector2(40, 40)
+	var pos := Vector3(p2.x / PX, -p2.y / PX, Z_PIECE)
+	var rot := Vector3.ZERO
+	var sc := Vector3.ONE * PIECE_SCALE
+	var t: float = time + P.phase
+	if b.sp == "radiant" and randf() < delta * 5.0:
+		var col_r: Color = _sym_color(int(b.t))
+		_spark(P.pos + Vector3(randf_range(-0.35, 0.35), randf_range(-0.35, 0.35), 0.25), col_r.lightened(0.35),
+			Vector3(0, randf_range(0.4, 0.9), 0.2), 0.45, 0.15)
+	elif is_divine_lit and randf() < delta * 2.2:   # divine_motes: the lit stones breathe gold upward
+		_spark(P.pos + Vector3(randf_range(-0.35, 0.35), randf_range(-0.2, 0.3), 0.3), Color(1.0, 0.78, 0.32),
+			Vector3(randf_range(-0.15, 0.15), randf_range(0.7, 1.5), 0.2), randf_range(0.5, 0.9), 0.13)
+	elif b.sp == "coin":
+		if b.s == Board.S.CLEAR:
+			_ip(mi, "shine", fmod(time * 2.6, 1.0) + 0.001)
+		else:
+			_coin_glint(mi, P.phase)
+		if randf() < delta * 1.6:
+			_spark(P.pos + Vector3(randf_range(-0.36, 0.36), randf_range(-0.36, 0.36), 0.3), Color(1.0, 0.86, 0.45),
+				Vector3(0, randf_range(0.1, 0.35), 0.1), randf_range(0.35, 0.6), 0.09)
+	elif b.sp == "light_burst" and randf() < delta * 6.0:
+		_spark(P.pos + Vector3(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3), 0.3), Color(1.0, 0.92, 0.55),
+			Vector3(randf_range(-0.5, 0.5), randf_range(-0.5, 0.5), 0.4), 0.4, 0.2)
+	rot.x = sin(t * 0.9) * 0.035
+	rot.y = cos(t * 1.15) * 0.045
+	P.born = maxf(0.0, P.born - delta)
+	var state: int = b.s
+	if state != P.state:
+		if state == Board.S.SWAP:
+			last_move = time
+			hint_cells.clear()
+		if state == Board.S.SWAP and (b.sx0 < 0.0 or b.sy0 < 0.0):
+			_sfx("swap", randf_range(0.95, 1.08), -4.0, 0.03)
+		if P.state == Board.S.SWAP and state == Board.S.IDLE:
+			P.settle = 0.2
+		if P.state == Board.S.FALL and state == Board.S.IDLE:
+			# landing weight grows with the time spent falling; the stone below takes a small compression
+			var ft: float = float(P.get("fall_time", 0.0))
+			P.land_amp = clampf(0.8 + ft * 2.5, 0.8, 1.85)
+			P.land = 0.28
+			P.fall_time = 0.0
+			_dust(P.pos, P.land_amp)
+			_sfx("land", randf_range(0.88, 1.08), -8.0, 0.06)
+			if r + 1 < Board.ROWS:
+				var under = board.grid[r + 1][c]
+				if under != null and under.s == Board.S.IDLE and pieces.has(under.uid):
+					pieces[under.uid]["bump"] = minf(1.0, float(pieces[under.uid].get("bump", 0.0)) + 0.55 * P.land_amp)
+		if state == Board.S.CLEAR:
+			P.clear_t = 0.0
+			P.clear_total = b.timer
+			if not break_plan.has(Vector2i(c, r)):
+				new_clears.append(Vector2i(c, r))
+		P.state = state
+	if state == Board.S.SWAP:
+		var k: float = 1.0 - clampf(b.timer / Board.SWAP_TIME, 0.0, 1.0)
+		var dir := signf(b.sx0) if b.sx0 != 0.0 else (signf(b.sy0) if b.sy0 != 0.0 else 1.0)
+		pos.z += sin(k * PI) * 0.55
+		rot.y += sin(k * PI) * 0.55 * -dir
+		rot.z += sin(k * PI) * 0.12 * dir
+	elif state == Board.S.FALL:
+		P.fall_time = minf(0.6, float(P.get("fall_time", 0.0)) + delta)
+		var stretch := clampf(float(P.fall_time) * 4.2, 0.0, 1.0)
+		sc.y *= 1.0 + 0.14 * stretch
+		sc.x *= 1.0 - 0.09 * stretch
+	else:
+		P.fall_time = 0.0
+	if float(P.get("settle", 0.0)) > 0.0:
+		P.settle = maxf(0.0, P.settle - delta)
+		var k: float = P.settle / 0.2
+		sc *= 1.0 + 0.1 * sin(k * PI) * k
+		rot.z += sin((1.0 - k) * 18.0) * 0.12 * k
+	if P.land > 0.0:
+		# damped squash-and-stretch, scaled by the fall height
+		P.land = maxf(0.0, P.land - delta)
+		var u: float = 1.0 - P.land / 0.28
+		var amp: float = float(P.get("land_amp", 1.0)) * (0.5 if Settings.reduce_motion() else 1.0)
+		var wave: float = exp(-u * 5.8) * sin(u * PI * 2.4) * amp
+		sc.x *= 1.0 + 0.19 * wave
+		sc.y *= 1.0 - 0.16 * wave
+		pos.y -= 0.045 * maxf(0.0, wave)
+	if float(P.get("bump", 0.0)) > 0.0:
+		P.bump = maxf(0.0, float(P.bump) - delta * 5.2)
+		var bp: float = sin(float(P.bump) * PI) * (0.4 if Settings.reduce_motion() else 1.0)
+		sc.x *= 1.0 + 0.08 * bp
+		sc.y *= 1.0 - 0.07 * bp
+		pos.y -= 0.025 * bp
+	var hover := 0.0
+	if board.drag_active and Vector2i(c, r) == board.drag_cell and state == Board.S.IDLE:
+		hover = 1.0
+		var lean: float = clampf((board.drag_px - (c * Board.CELL + 40.0)) / Board.CELL, -1.0, 1.0)
+		pos.z += 0.38
+		sc *= 1.1
+		rot.y += lean * 0.5
+		rot.z -= lean * 0.12
+	if b.pop > 0.0:
+		var k: float = clampf(b.pop / Board.POP_TIME, 0.0, 1.0)
+		sc.x *= 1.0 + 0.24 * k * k
+		sc.y *= 1.0 - 0.18 * k * k
+	_ip(mi, "alarm", danger if r <= 2 else 0.0)
+	if danger > 0.05 and r <= 2 and state == Board.S.IDLE:
+		pos.x += sin(time * 41.0 + c * 3.1) * 0.025 * danger
+		pos.y += cos(time * 37.0 + c) * 0.02 * danger
+	if b.sp == "scale":
+		# cracks grow with each tap on the rock
+		_ip(mi, "crack", 0.15 + 0.75 * float(b.get("hits", 0)) / float(board.rock_hits) if int(b.get("hits", 0)) > 0 else 0.0)
+	elif b.crack_t > 0.0:
+		_ip(mi, "crack", clampf(1.0 - b.crack_t / Board.CRACK_TIME, 0.0, 1.0))
+	if b.sp == "mummy":
+		# living wraps, tight inside the same square tile as every stone: slow breathing sway; warning half
+		# (2-4 s) adds the restless shiver before the automatic orthogonal swap
+		var alive := 0.5 + 0.5 * sin(time * 2.6 + P.phase)
+		rot.z += sin(time * 2.1 + P.phase) * 0.014
+		pos.x += sin(time * 2.3 + P.phase) * 0.008
+		sc *= 1.0 + 0.009 * alive
+		if board.mummy_shake(b):
+			rot.z += sin(time * 30.0) * 0.08
+			pos.x += sin(time * 47.0 + P.phase) * 0.03
+			pos.y += cos(time * 39.0 + P.phase) * 0.015
+		var tp: float = _throw_p.get(Vector2i(c, r), -1.0)
+		if tp >= 0.0:
+			# bandage throw: coil back (windup) -> lean and stretch toward the locked partner (lash) ->
+			# lean back straining while the partner is bound (tug); returns to rest right at the swap
+			var td: Vector2 = _throw_dir[Vector2i(c, r)]
+			var wind := sin(PI * clampf(tp / 0.14, 0.0, 1.0))
+			var lash := sin(PI * clampf((tp - 0.08) / 0.34, 0.0, 1.0))
+			var tug := smoothstep(0.46, 0.92, tp) * (1.0 - smoothstep(0.93, 1.0, tp))
+			var push := -0.050 * wind + 0.075 * lash - 0.055 * tug
+			pos.x += td.x * push
+			pos.y += td.y * push
+			rot.z += (0.055 * lash + 0.030 * tug * sin(time * 46.0)) * td.x - 0.045 * lash * td.y
+			sc *= 1.0 + 0.030 * lash - 0.016 * tug
+	# Target of a bandage throw: jolts as each band lands on its face, then trembles, squeezed,
+	# while the crossed wraps cinch (the wraps are drawn from this same pose, so they stay glued).
+	var thp: float = _throw_to.get(Vector2i(c, r), -1.0)
+	if thp >= 0.0:
+		for land_p in [MummyBandFx.P_LAND_A, MummyBandFx.P_LAND_B]:
+			var dt_h: float = thp - float(land_p)
+			if dt_h >= 0.0 and dt_h < 0.30:
+				var dk: float = exp(-dt_h * 10.5)
+				sc.x *= 1.0 + 0.050 * dk * cos(dt_h * 26.0)
+				sc.y *= 1.0 - 0.062 * dk * cos(dt_h * 26.0)
+				rot.z += 0.095 * dk * sin(dt_h * 30.0)
+				pos.y -= 0.018 * dk
+		var bound := smoothstep(MummyBandFx.P_LAND_A, MummyBandFx.P_WRAP_A, thp) * (1.0 - smoothstep(0.93, 1.0, thp))
+		if bound > 0.0:
+			sc *= 1.0 - 0.040 * bound
+			sc.x *= 1.0 + 0.012 * sin(time * 40.0) * bound
+			rot.z += 0.020 * sin(time * 49.0) * bound
+			pos.x += 0.006 * sin(time * 45.0) * bound
+	# Item 10: Single destruction effect! During S.CLEAR, stone stays solid and lights up (no shader dissolve before chunks).
+	var flash := 0.0
+	var heat := 0.0
+	var glow := 0.0
+	if b.sp == "radiant":
+		glow = 0.75 + 0.25 * sin(time * 6.0 + P.phase)
+	elif b.sp == "light_burst":
+		glow = 1.35 + 0.45 * sin(time * 8.0 + P.phase)
+	elif is_divine_lit:
+		glow = 1.1 + 0.35 * sin(time * 7.0)
+	if float(P.get("fx_glow", 0.0)) > 0.0:
+		glow = maxf(glow, P.fx_glow * 1.6)
+		P.fx_glow = maxf(0.0, P.fx_glow - delta * 0.7)
+	if b.sp == "mummy":
+		# ember eyes smoulder (fx.r mask) and flare restless in the warning half of the cycle
+		glow = maxf(glow, (0.20 + 0.10 * sin(time * 3.1 + P.phase)) * (2.1 if board.mummy_shake(b) else 1.0))
+	if state == Board.S.CLEAR:
+		P.clear_t += delta
+		var ct: float = P.clear_t
+		if break_plan.has(Vector2i(c, r)):
+			# a spell's stone: stays put and only warms while the light travels to it (the FX is the hit)
+			heat = clampf(ct / 0.12, 0.0, 1.0) * 0.8
+		elif ct < 0.06:
+			flash = 1.0 * Settings.flash_scale()
+			sc *= 1.0 + 0.26 * (ct / 0.06)
+		else:
+			heat = 0.65 + 0.35 * sin(ct * 38.0)
+			hover = 0.35
+			sc *= 1.24 - 0.12 * minf(1.0, (ct - 0.06) / 0.12)
+			pos.x += sin(ct * 90.0) * 0.015
+			rot.z += sin(ct * 70.0) * 0.05
+		P.t = int(b.t)
+	if float(P.get("freed", 0.0)) > 0.0:
+		P.freed = maxf(0.0, P.freed - delta)
+		flash = maxf(flash, (P.freed / 0.12) * Settings.flash_scale())
+	# idle hint: the two stones of a productive swap glow together and lean toward each other
+	if hint_cells.size() == 2 and state == Board.S.IDLE:
+		var hi := hint_cells.find(Vector2i(c, r))
+		if hi >= 0:
+			var hpulse := 0.5 + 0.5 * sin(time * 5.2)
+			glow = maxf(glow, 0.35 + 0.45 * hpulse)
+			if not Settings.reduce_motion():
+				var other: Vector2i = hint_cells[1 - hi]
+				var dir_x := signf(float(other.x - c))
+				var nudge := maxf(0.0, sin(time * 5.2))
+				pos.x += dir_x * 0.055 * nudge
+				pos.z += 0.08 * hpulse
+				sc *= 1.0 + 0.035 * hpulse
+	_ip(mi, "flash", flash)
+	_ip(mi, "heat", heat)
+	_ip(mi, "glow", glow)
+	_ip(mi, "hover", hover)
+	_ip(mi, "dissolve", 0.0)
+	if P.born > 0.0:
+		var k: float = P.born / 0.3
+		sc *= 1.0 + 0.25 * sin((1.0 - k) * PI) - 0.6 * k * k
+		pos.z += 0.6 * k
+	P.pos = pos
+	P.rot = rot
+	P.sc = sc
+	if intro_piece_hook.is_valid():
+		# Option C ("Despertar dos Blocos"): the controller returns the posed transform of this piece while its
+		# wave is running; the logical pose above stays untouched so nothing else reads the intro transform.
+		var adj: Array = intro_piece_hook.call(P.cell, pos, rot, sc)
+		if adj.size() == 3:
+			mi.position = adj[0]
+			mi.rotation = adj[1]
+			mi.scale = adj[2]
+			return
+	mi.position = pos
+	mi.rotation = rot
+	mi.scale = sc
+
+
+## A tap on Apep's rock: grit flies, the camera knocks a little harder each time; the last one breaks it (the
+## piece leaves the board and _piece_gone shatters it).
+func _on_rock_hit(cell: Vector2i, hits: int, broken: bool) -> void:
+	var p2 := Vector2(cell.x * Board.CELL + 40.0, cell.y * Board.CELL + 40.0 - board.rise_offset)
+	var at := Vector3(p2.x / PX, -p2.y / PX, Z_PIECE)
+	for i in 3 + hits / 3:
+		var a := randf() * TAU
+		_spark(at + Vector3(cos(a), sin(a), 0.0) * 0.3 + Vector3(0, 0, 0.25), Color(0.62, 0.62, 0.6),
+			Vector3(cos(a), sin(a) + 0.6, 0.4) * randf_range(1.5, 3.0), 0.35, 0.07)
+	Settings.haptic(8 + hits * 2, 0.2 + 0.05 * hits)
+	if broken:
+		_shake(0.3)
+		_sfx("shatter", 0.8, -2.0)
+		Save.stat_add("rocks_broken")
+	else:
+		_shake(0.04 + 0.012 * hits)
+		_sfx("shatter", 1.5 + 0.05 * hits, -14.0)
+
+
+## Tap feedback on a red mummy: red grit, haptic and a small camera knock; the fifth tap removes the block and
+## _piece_gone breaks it into red chunks with the normal shatter sound.
+func _on_mummy_hit(cell: Vector2i, hits: int, broken: bool) -> void:
+	var p2 := Vector2(cell.x * Board.CELL + 40.0, cell.y * Board.CELL + 40.0 - board.rise_offset)
+	var at := Vector3(p2.x / PX, -p2.y / PX, Z_PIECE)
+	for i in 2 + hits / 2:
+		var a := randf() * TAU
+		_spark(at + Vector3(cos(a), sin(a), 0.0) * 0.3 + Vector3(0, 0, 0.25), Color(0.82, 0.2, 0.12),
+			Vector3(cos(a), sin(a) + 0.6, 0.4) * randf_range(1.5, 3.0), 0.35, 0.07)
+	Settings.haptic(8 + hits * 2, 0.2 + 0.05 * hits)
+	if broken:
+		_shake(0.22)
+	else:
+		_shake(0.04 + 0.01 * hits)
+
+
+func _piece_gone(P: Dictionary) -> void:
+	var mi: MeshInstance3D = P.mi
+	var cell: Vector2i = P.get("cell", Vector2i(-1, -1))
+	var plan: Dictionary = break_plan.get(cell, {})
+	break_plan.erase(cell)
+	mi.visible = false
+	free_mis.append(mi)
+	if String(P.key).begins_with("coin_"):
+		_coin_burst(mi.transform, P.key)   # the payout (ribbons, counter, ka-ching) comes from board.coins_cleared
+		return
+	_break_stone(mi.transform, P.key, int(plan.get("style", -1)), plan)
+	_sfx("shatter", randf_range(0.9, 1.15), -9.0, 0.05)
+
+
+## Coin block detonation in 3D: the coin flips on its axis and vaporizes in its symbol's colour edge while a
+## crown of gold sparks bursts out (the screen-space flash and ribbons are CoinFx).
+func _coin_burst(xf: Transform3D, kind: String) -> void:
+	var at := xf.origin
+	var g := _ghost(meshes.get(kind, piece_mesh), kind, xf)
+	_ip(g, "gmode", 2.0)
+	_ip(g, "gilded", 0.0)
+	chunks.append({"mi": g, "style": "vapor", "t": 0.0, "dur": 0.5, "v": Vector3(0, 0.35, 1.1),
+		"w": Vector3(0, 16.0, 0), "g": 0.0, "fade_from": 0.3, "s0": xf.basis.get_scale().x * 1.08})
+	for i in 18:
+		var a := float(i) / 18.0 * TAU + randf_range(-0.1, 0.1)
+		var d := Vector3(cos(a), sin(a), 0.0)
+		_spark(at + d * 0.3 + Vector3(0, 0, 0.35), Color(1.0, 0.82, 0.38) if i % 2 == 0 else Color(1.0, 0.95, 0.7),
+			d * randf_range(1.6, 3.2) + Vector3(0, 0, randf_range(0.2, 0.8)), randf_range(0.35, 0.6), randf_range(0.1, 0.18))
+
+
+## A spell's break plan: each listed stone breaks with its style when the light reaches it (its CLEAR timer is
+## shortened to the plan's delay, so there is no separate glow-then-break beat for spell kills).
+func _apply_plan(plan: Dictionary) -> void:
+	for cell in plan:
+		break_plan[cell] = plan[cell]
+		var b = board.grid[cell.y][cell.x] if cell.y >= 0 and cell.y < Board.ROWS else null
+		if b != null and b.s == Board.S.CLEAR:
+			b.timer = float(plan[cell].get("delay", 0.0)) + 0.02
+			b.pop = 0.0
+
+
+## Casts a spell's board effect at the impact frame, with its break plan.
+func _spell_impact(plan: Dictionary, cast: Callable) -> void:
+	for cell in plan:
+		break_plan[cell] = plan[cell]
+	cast.call()
+	_apply_plan(plan)
+	for cell in plan.keys():
+		var b = board.grid[cell.y][cell.x]
+		if b == null or b.s != Board.S.CLEAR:
+			break_plan.erase(cell)
+
+
+func fx_glow_cell(cell: Vector2i, v: float) -> void:
+	if cell.y < 0 or cell.y >= Board.ROWS:
+		return
+	var b = board.grid[cell.y][cell.x]
+	if b == null:
+		return
+	var P = pieces.get(b.uid)
+	if P != null:
+		P.fx_glow = v
+
+
+## Item 1 + 10: a cleared stone breaks ONE way (no dissolve-then-chunks), drawn at random per stone and never the
+## same style twice in a row, each with its own random angles, speeds and spin. Every fragment loses opacity
+## gradually and is gone in about half a second, so the board under it stays readable.
+func _break_stone(xf: Transform3D, kind: String, style := -1, opts := {}) -> void:
+	if style < 0:
+		# creator's choice (2026-12-11): every ordinary match breaks as "estilhaço" (chunks_burst);
+		# spells still pass their own style through the break plan
+		style = BREAK_STYLES.find("chunks_burst")
+	last_break = style
+	var at := xf.origin
+	match BREAK_STYLES[style]:
+		"chunks_burst":
+			if opts.get("implode", false):
+				_implode_stone(xf, kind)
+			else:
+				_break_chunks(at, kind, false, float(opts.get("burst", 1.0)), bool(opts.get("light", false)))
+			if not opts.get("light", false):
+				_stone_dust(at)
+		"crumble_fall":
+			_break_chunks(at, kind, true)
+			for i in 6:
+				_spark(at + Vector3(randf_range(-0.4, 0.4), randf_range(-0.45, 0.1), 0.2), Color(0.93, 0.8, 0.6) * 0.5,
+					Vector3(randf_range(-0.4, 0.4), randf_range(-1.6, -0.6), randf_range(0.0, 0.4)), randf_range(0.4, 0.6), 0.22, 1.5)
+		"split_cleave":
+			var a: float = float(opts.get("angle", randf_range(0.0, PI)))
+			var n := Vector3(cos(a), sin(a), 0.0)
+			for side: float in [-1.0, 1.0]:
+				var g := _ghost(meshes.get(kind, piece_mesh), kind, xf)
+				_ip(g, "gmode", 3.0)
+				_ip(g, "cleave", Vector4(n.x, n.y, n.z, side))
+				var wn: Vector3 = xf.basis * n
+				chunks.append({"mi": g, "style": "split", "t": 0.0, "dur": randf_range(0.5, 0.62),
+					"v": wn * side * randf_range(0.9, 1.5) + Vector3(0, 0, randf_range(0.6, 1.4)),
+					"w": Vector3(0, 0, side * randf_range(1.5, 4.0)), "g": 1.5, "fade_from": 0.12})
+			var t := Vector3(-n.y, n.x, 0.0)
+			for k in 5:
+				var u := randf_range(-0.45, 0.45)
+				_spark(at + xf.basis * (t * u) + Vector3(0, 0, 0.3), _sym_color(NAMES.find(kind)) if NAMES.has(kind) else Color.WHITE,
+					t * signf(u) * randf_range(0.4, 1.2), randf_range(0.2, 0.32), 0.16)
+		"shader_sand":
+			var g := _ghost(meshes.get(kind, piece_mesh), kind, xf)
+			_ip(g, "gmode", 1.0)
+			if opts.get("gild", false):
+				_ip(g, "gilded", 1.0)
+			chunks.append({"mi": g, "style": "sand", "t": 0.0, "dur": randf_range(0.5, 0.62), "v": Vector3(0, 0, 0.3),
+				"w": Vector3.ZERO, "g": 0.0, "fade_from": 0.45, "rise": bool(opts.get("rise", false))})
+		"shader_vaporize":
+			var g := _ghost(meshes.get(kind, piece_mesh), kind, xf)
+			_ip(g, "gmode", 2.0)
+			chunks.append({"mi": g, "style": "vapor", "t": 0.0, "dur": randf_range(0.42, 0.52), "v": Vector3(0, randf_range(0.2, 0.5), 0.8),
+				"w": Vector3(randf_range(-0.6, 0.6), randf_range(-0.6, 0.6), randf_range(-1.2, 1.2)), "g": 0.0, "fade_from": 0.3,
+				"s0": xf.basis.get_scale().x})
+
+
+func _ghost(mesh: Mesh, kind: String, xf: Transform3D) -> MeshInstance3D:
+	var mi: MeshInstance3D
+	if chunk_pool.is_empty():
+		mi = MeshInstance3D.new()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		world.add_child(mi)
+	else:
+		mi = chunk_pool.pop_back()
+	mi.mesh = mesh
+	for k in mesh.get_surface_count():
+		mi.set_surface_override_material(k, ghost_mats.get(kind, ghost_mats["sun"]))
+	mi.transform = xf
+	mi.visible = true
+	for pn in ["flash", "glow", "hover", "dim", "gilded", "wild", "crack", "dissolve", "alarm", "fade", "prog"]:
+		_ip(mi, pn, 0.0)
+	_ip(mi, "gmode", 0.0)
+	_ip(mi, "heat", 1.0)
+	_ip(mi, "seed", randf())
+	return mi
+
+
+# =====================================================================================================
+# FX & Colored Souls (Item 12)
+# =====================================================================================================
+
+func _build_fx() -> void:
+	_load_chunks()
+	var tri := ArrayMesh.new()
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-0.5, -0.4, 0), Vector3(0.6, -0.3, 0), Vector3(-0.1, 0.6, 0)])
+	arr[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3(0, 0, 1), Vector3(0, 0, 1), Vector3(0, 0, 1)])
+	arr[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(0, 1)])
+	tri.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var sm := ShaderMaterial.new()
+	sm.shader = SHARD_SHADER
+	tri.surface_set_material(0, sm)
+	shard_mm = MultiMesh.new()
+	shard_mm.transform_format = MultiMesh.TRANSFORM_3D
+	shard_mm.use_colors = true
+	shard_mm.mesh = tri
+	shard_mm.instance_count = MAX_SHARDS
+	shard_mm.visible_instance_count = 0
+	var smi := MultiMeshInstance3D.new()
+	smi.multimesh = shard_mm
+	smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(smi)
+
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1, 1)
+	var gm := ShaderMaterial.new()
+	gm.shader = GLOW_SHADER
+	quad.material = gm
+	glow_mm = MultiMesh.new()
+	glow_mm.transform_format = MultiMesh.TRANSFORM_3D
+	glow_mm.use_colors = true
+	glow_mm.mesh = quad
+	glow_mm.instance_count = MAX_GLOWS
+	glow_mm.visible_instance_count = 0
+	var gmi := MultiMeshInstance3D.new()
+	gmi.multimesh = glow_mm
+	gmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(gmi)
+
+
+func _load_chunks() -> void:
+	raw_mat = StandardMaterial3D.new()
+	raw_mat.albedo_color = Color("d9c4a0")
+	raw_mat.roughness = 0.95
+	var root: Node = (load("res://assets/art/well/chunks.glb") as PackedScene).instantiate()
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var parts := String(mi.name).split("_")
+		if parts.size() < 3:
+			continue
+		var raw := -1
+		for k in mi.mesh.get_surface_count():
+			var m: Material = mi.mesh.surface_get_material(k)
+			if m != null and m.resource_name.begins_with("raw"):
+				raw = k
+		if not chunk_src.has(parts[1]):
+			chunk_src[parts[1]] = []
+		chunk_src[parts[1]].append([mi.mesh, (mi as Node3D).position, raw])
+	root.free()
+	# The mummy placeholder reuses the scale stone mesh, so it also breaks with the scale fragments.
+	if not chunk_src.has("mummy") and chunk_src.has("scale"):
+		chunk_src["mummy"] = chunk_src["scale"]
+
+
+var _light_mat: ShaderMaterial
+
+
+## The whole stone shrinks into a white point (the detonation's flash takes over from there).
+func _implode_stone(xf: Transform3D, kind: String) -> void:
+	var g := _ghost(meshes.get(kind, piece_mesh), kind, xf)
+	for k in g.mesh.get_surface_count():
+		g.set_surface_override_material(k, _light_chunk_mat())
+	chunks.append({"mi": g, "style": "implode", "t": 0.0, "dur": 0.2, "v": Vector3.ZERO, "w": Vector3.ZERO, "g": 0.0,
+		"fade_from": 0.8, "light": true, "s0": xf.basis.get_scale().x})
+
+
+func _light_chunk_mat() -> ShaderMaterial:
+	if _light_mat == null:
+		_light_mat = ShaderMaterial.new()
+		_light_mat.shader = GHOST_RAW_SHADER
+		_light_mat.set_shader_parameter("stone", Color(0.95, 0.62, 0.2))
+		_light_mat.set_shader_parameter("own_color", Color(2.4, 1.7, 0.7))
+	return _light_mat
+
+
+func _break_chunks(at: Vector3, kind: String, crumble: bool, burst := 1.0, light := false) -> void:
+	var spin := 7.0 if not crumble else 3.0
+	for part in chunk_src.get(kind, []):
+		var mi := _ghost(part[0], kind, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * PIECE_SCALE), at + part[1] * PIECE_SCALE))
+		if light:
+			# fragments of light: every surface becomes the same white-gold glow (the heat uniform drives it)
+			for k in mi.mesh.get_surface_count():
+				mi.set_surface_override_material(k, _light_chunk_mat())
+		elif part[2] >= 0:
+			mi.set_surface_override_material(part[2], raw_ghosts.get(kind, raw_ghosts["sun"]))
+		var off: Vector3 = part[1] * PIECE_SCALE
+		var dir := off.normalized() if off.length() > 0.01 else Vector3.UP
+		var v: Vector3
+		if crumble:
+			v = dir * randf_range(0.15, 0.6) + Vector3(0.0, randf_range(-0.4, 0.4), randf_range(0.2, 0.9))
+		else:
+			var fan := randf_range(0.8, 1.25) * burst
+			v = dir * randf_range(1.0, 2.3) * fan + Vector3(0.0, randf_range(0.3, 1.3), randf_range(1.0, 3.2))
+		chunks.append({"mi": mi, "style": "crumble" if crumble else "burst", "t": -randf_range(0.0, 0.08) if crumble else 0.0,
+			"dur": randf_range(0.5, 0.62) if crumble else randf_range(0.55, 0.75), "v": v,
+			"w": Vector3(randf_range(-spin, spin), randf_range(-spin, spin), randf_range(-spin, spin)),
+			"g": 16.0 if crumble else (3.0 if light else 9.8), "fade_from": 0.1 if crumble else (0.12 if light else 0.25),
+			"light": light})
+
+
+func _stone_dust(at: Vector3) -> void:
+	for i in 5:
+		var a := randf() * TAU
+		_spark(at + Vector3(cos(a), sin(a), 0.0) * 0.25 + Vector3(0, 0, 0.2), Color(0.93, 0.82, 0.64) * 0.6,
+			Vector3(cos(a) * randf_range(0.6, 1.6), sin(a) * randf_range(0.6, 1.6), randf_range(0.3, 1.0)), randf_range(0.35, 0.5), 0.2, 2.0)
+
+
+func _shatter(at: Vector3, col: Color, n: int) -> void:
+	for i in n:
+		if shards.size() >= MAX_SHARDS:
+			break
+		var a := randf() * TAU
+		var v := Vector3(cos(a) * randf_range(1.5, 4.0), sin(a) * randf_range(1.5, 4.0) + 1.5, randf_range(1.0, 4.5))
+		shards.append({"p": at + Vector3(randf_range(-0.25, 0.25), randf_range(-0.25, 0.25), 0.1), "v": v,
+			"r": Vector3(randf() * TAU, randf() * TAU, randf() * TAU), "w": Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9)),
+			"life": randf_range(0.35, 0.55), "max": 0.55, "s": randf_range(0.1, 0.18), "c": col})
+
+
+func _spark(at: Vector3, col: Color, v: Vector3, life: float, s: float, grow := 0.0) -> void:
+	if glows.size() >= MAX_GLOWS - 32:
+		return
+	glows.append({"p": at, "v": v, "life": life, "max": life, "s": s, "c": col, "drag": 2.5, "grow": grow})
+
+
+func _dust(at: Vector3, strength: float) -> void:
+	for i in 4:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		_spark(at + Vector3(side * randf_range(0.15, 0.35), -0.45, 0.15), Color(0.95, 0.78, 0.55) * 0.55,
+			Vector3(side * randf_range(0.6, 1.4), randf_range(0.1, 0.5), 0.3), randf_range(0.35, 0.5), 0.18 * strength, 2.2)
+
+
+func _spell_world_pos(spell_idx: int) -> Vector3:
+	var canvas_p := Vector2(SPELL_X, 220.0 + SPELL_Y0 + float(spell_idx) * SPELL_DY) - BOARD_POS
+	return Vector3(canvas_p.x / PX, -canvas_p.y / PX, Z_PIECE + 0.15)
+
+
+func _soul_to_spell(from_board_px: Vector2, symbol: int, spell_idx: int) -> void:
+	var at := Vector3(from_board_px.x / PX, -from_board_px.y / PX, Z_PIECE + 0.2)
+	var target := _spell_world_pos(spell_idx)
+	var col: Color = _sym_color(symbol)
+	var ctrl := at.lerp(target, 0.5) + Vector3(-0.9, 0.35, 0.7)
+	souls.append({"a": at, "b": ctrl, "c": target, "t": -randf_range(0.0, 0.1), "dur": randf_range(0.45, 0.65), "col": col, "idx": spell_idx})
+
+
+func _update_fx(delta: float) -> void:
+	var i := 0
+	while i < shards.size():
+		var s = shards[i]
+		s.life -= delta
+		if s.life <= 0.0:
+			shards.remove_at(i)
+			continue
+		s.v.y -= 11.0 * delta
+		s.v *= 1.0 - 0.6 * delta
+		s.p += s.v * delta
+		s.r += s.w * delta
+		i += 1
+	for k in shards.size():
+		var s = shards[k]
+		var sz: float = s.s * clampf(s.life / s.max * 1.6, 0.0, 1.0)
+		shard_mm.set_instance_transform(k, Transform3D(Basis.from_euler(s.r).scaled(Vector3.ONE * sz), s.p))
+		shard_mm.set_instance_color(k, s.c)
+	shard_mm.visible_instance_count = shards.size()
+
+	i = 0
+	while i < chunks.size():
+		var c = chunks[i]
+		var mi: MeshInstance3D = c.mi
+		c.t += delta
+		var k: float = clampf(c.t / c.dur, 0.0, 1.0)
+		if c.t >= c.dur:
+			mi.visible = false
+			chunk_pool.append(mi)
+			chunks.remove_at(i)
+			continue
+		if c.t > 0.0:
+			c.v.y -= c.g * delta
+			c.v *= 1.0 - 0.8 * delta
+			mi.position += c.v * delta
+			mi.rotate_x(c.w.x * delta)
+			mi.rotate_y(c.w.y * delta)
+			mi.rotate_z(c.w.z * delta)
+		var ff: float = c.fade_from
+		_ip(mi, "fade", clampf((k - ff) / (1.0 - ff), 0.0, 1.0))
+		if c.get("light", false):
+			# a stone that bursts into light: every fragment glows white-hot and sheds sparks as it flies
+			_ip(mi, "heat", 3.2 * clampf(1.0 - k * 1.15, 0.0, 1.0))
+			_ip(mi, "gilded", 1.0)
+			if c.style == "implode":
+				mi.scale = Vector3.ONE * float(c.s0) * lerpf(1.0, 0.08, k * k)
+			else:
+				mi.scale = Vector3.ONE * PIECE_SCALE * lerpf(1.0, 0.35, k)
+			if frame % 2 == 0 and c.t > 0.0:
+				_spark(mi.position + Vector3(0, 0, 0.2), Color(1.0, 0.85, 0.5), Vector3(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3), 0.2), 0.3, 0.1)
+		else:
+			_ip(mi, "heat", clampf(1.0 - k * 2.2, 0.0, 1.0))
+		match c.style:
+			"sand":
+				_ip(mi, "prog", k)
+				if frame % 2 == 0:
+					var y: float = lerpf(0.45, -0.5, k) * PIECE_SCALE
+					var vy := randf_range(0.8, 2.2) if c.get("rise", false) else randf_range(-1.8, -0.8)
+					_spark(mi.position + Vector3(randf_range(-0.4, 0.4), y, 0.35), Color(1.0, 0.8, 0.45) * 0.8,
+						Vector3(randf_range(-0.5, 0.5), vy, randf_range(0.0, 0.5)), randf_range(0.3, 0.45), 0.12)
+			"vapor":
+				_ip(mi, "prog", k)
+				var s0: float = c.s0
+				mi.scale = Vector3.ONE * s0 * (1.0 + 0.18 * k)
+		i += 1
+
+	i = 0
+	while i < souls.size():
+		var s = souls[i]
+		s.t += delta
+		if s.t >= s.dur:
+			var idx: int = int(s.idx)
+			if idx >= 0 and idx < spell_pulse.size():
+				spell_pulse[idx] = 1.0
+			_sfx("sun_ding", 1.1, -12.0, 0.04)
+			souls.remove_at(i)
+			continue
+		if s.t > 0.0:
+			var k: float = clampf(s.t / s.dur, 0.0, 1.0)
+			var e := k * k * (3.0 - 2.0 * k)
+			var p: Vector3 = (s.a as Vector3).lerp(s.b, e).lerp((s.b as Vector3).lerp(s.c, e), e)
+			_spark(p, s.col, Vector3.ZERO, 0.25, 0.14)
+		i += 1
+
+	i = 0
+	while i < glows.size():
+		var g = glows[i]
+		g.life -= delta
+		if g.life <= 0.0:
+			glows.remove_at(i)
+			continue
+		g.v *= 1.0 - g.drag * delta
+		g.p += g.v * delta
+		i += 1
+	var n := 0
+	for s in souls:
+		if s.t <= 0.0 or n >= MAX_GLOWS:
+			continue
+		var k: float = s.t / s.dur
+		var e := k * k * (3.0 - 2.0 * k)
+		var p: Vector3 = (s.a as Vector3).lerp(s.b, e).lerp((s.b as Vector3).lerp(s.c, e), e)
+		glow_mm.set_instance_transform(n, Transform3D(Basis().scaled(Vector3.ONE * 0.3), p))
+		glow_mm.set_instance_color(n, Color(s.col.r, s.col.g, s.col.b, 2.0))
+		n += 1
+	for g in glows:
+		if n >= MAX_GLOWS:
+			break
+		var k: float = g.life / g.max
+		var sz: float = g.s * ((0.4 + 0.6 * k) if g.grow <= 0.0 else (1.0 + g.grow * (1.0 - k)))
+		glow_mm.set_instance_transform(n, Transform3D(Basis().scaled(Vector3.ONE * sz), g.p))
+		glow_mm.set_instance_color(n, Color(g.c.r, g.c.g, g.c.b, 1.3 * k))
+		n += 1
+	glow_mm.visible_instance_count = n
+
+
+func _shake(amount: float) -> void:
+	trauma = minf(1.0, trauma + amount * Settings.shake_scale())
+
+
+func _impact(frames: int, strength: float, at_canvas: Vector2 = Vector2(360, 640), sound := true) -> void:
+	if Settings.flash_mode() == "normal":
+		impact_frames = frames
+		impact_mat.set_shader_parameter("center", at_canvas / get_viewport().get_visible_rect().size)
+		impact_mat.set_shader_parameter("accent", accent)
+	_shake(strength)
+	if sound:
+		_sfx("impact", 1.0 - 0.15 * strength, -2.0 + 4.0 * strength, 0.1)
+	duck = maxf(duck, 0.4 + 0.6 * strength)
+	_hitstop(0.03 + strength * 0.06)
+	if not Settings.reduce_motion():
+		fov_kick = -2.2 * strength * maxf(0.35, Settings.flash_scale())
+	Settings.haptic(int(20 + strength * 40), strength)
+
+
+func _hitstop(seconds: float) -> void:
+	if Settings.reduce_motion() or spells.aiming_spell != "":
+		return
+	var until := Time.get_ticks_msec() + int(seconds * 1000.0)
+	if until <= hitstop_until:
+		return
+	hitstop_until = until
+	hitstop_id += 1
+	var token := hitstop_id
+	Engine.time_scale = 0.05
+	await get_tree().create_timer(seconds, true, false, true).timeout
+	if token == hitstop_id and spells.aiming_spell == "":
+		Engine.time_scale = 1.0
+		hitstop_until = 0
+
+
+## Default entrance of the run: "Vento do Nilo" (creator's pick, 2026-12-18, approved with more halftone).
+## Starts with the camera already settled and the HUD B hidden; scripts/ui/intro_wind.gd sweeps a diagonal halftone
+## gust from the lower-left to the upper-right carrying the HUD B in. A tap anywhere skips it (see _on_intro_blocker_input).
+func _play_intro(dur := 1.8) -> void:
+	intro = 0.0                      # settled camera from frame 0: no camera move, no cut blocks, no sand overlap
+	intro_active = true
+	board.running = false            # frozen stack during the choreography (no rise, no input)
+	_place_camera()
+	intro_blocker = Control.new()
+	intro_blocker.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	intro_blocker.mouse_filter = Control.MOUSE_FILTER_STOP
+	intro_blocker.gui_input.connect(_on_intro_blocker_input)
+	hud.add_child(intro_blocker)
+	intro_ctrl = load("res://scripts/ui/intro_wind.gd").new()
+	add_child(intro_ctrl)
+	intro_ctrl.begin(self)
+
+
+func _on_intro_blocker_input(ev: InputEvent) -> void:
+	if not intro_active:
+		return
+	var press: bool = (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) \
+		or (ev is InputEventScreenTouch and ev.pressed)
+	if press:
+		intro_blocker.accept_event()
+		skip_intro()
+
+
+## Tap on the screen during the entrance: the controller snaps every element to its final state and ends it.
+func skip_intro() -> void:
+	if not intro_active or intro_ctrl == null:
+		return
+	intro_ctrl.skip()
+
+
+## Called by the entrance controller once every element is in its final place (naturally or by a skip).
+func _end_intro_option() -> void:
+	if not intro_active:
+		return
+	intro_active = false
+	intro_piece_hook = Callable()
+	if intro_blocker != null:
+		intro_blocker.queue_free()
+		intro_blocker = null
+	intro = 0.0
+	intro_ctrl = null
+	board.rise_pause = 0.35          # a short beat, then the stack starts its usual slow rise
+	board.running = not paused and not choosing_upgrade and not game_over
+
+
+func _place_camera() -> void:
+	var vis := get_viewport().get_visible_rect().size
+	var centre_y := -((vis.y * 0.5) - BOARD_POS.y) / PX
+	var s := trauma * trauma
+	var shake := Vector3(noise.get_noise_2d(time * 20.0, 0.0), noise.get_noise_2d(0.0, time * 20.0), 0.0) * 0.28 * s
+	var k := intro * intro * (3.0 - 2.0 * intro)
+	cam.projection = Camera3D.PROJECTION_FRUSTUM
+	cam.near = 0.5
+	var zoom := 1.0 + (fov_kick + 6.0 * k) / FOV_H
+	cam.size = (vis.x / PX) * cam.near / CAM_D * zoom
+	cam.frustum_offset = Vector2(0.0, (centre_y - EYE_Y) * cam.near / CAM_D)
+	cam.position = Vector3(3.0, EYE_Y, Z_MAP + CAM_D) + cam_offset + shake + Vector3(0.0, 10.0, 5.0) * k
+	cam.rotation = Vector3(-0.06 * k, 0.0, noise.get_noise_2d(time * 15.0, 9.0) * 0.035 * s)
+
+
+# =====================================================================================================
+# Rules, Spells & Upgrades
+# =====================================================================================================
+
+func _on_cleared(count: int, chain_level: int, from_power: bool, center: Vector2, symbol: int = 0) -> void:
+	# Sequence: only a match made by the player's own swap advances it; cascades and powers never do.
+	var seq_hit: bool = board.last_clear_from_move and not from_power
+	var seq_mult := 1
+	if seq_hit:
+		seq_level = (seq_level + 1) if (seq_level > 0 and seq_timer > 0.0) else 1
+		seq_timer = _seq_window()
+		seq_pop = 1.0
+		if seq_level >= 2:
+			seq_mult = 1 << mini(seq_level - 1, 29)
+	if chain_level >= 2 and seq_level > 0 and bool(relic_mods.get("echo_sistrum", false)):
+		seq_timer = _seq_window()
+		seq_pop = 1.0
+	# The stone note and the god's voice climb the chain ladder with the sequence too: the 1st match plays note_00,
+	# the 1st sequence match note_02, then note_04, note_05, note_07... like consecutive chain levels (creator 2026-12-16).
+	var sound_level: int = maxi(chain_level, seq_level) if seq_hit else chain_level
+	var step: int = LADDER[clampi(sound_level - 1, 0, LADDER.size() - 1)]
+	if not from_power:
+		_god_voice(sound_level)   # the vocalization leaves BEFORE the stone note (creator's order)
+		_sfx("note_%02d" % step, 1.0, -3.0)
+	var pts := float(count * 10)
+	if count > 3:
+		pts += float((count - 3) * 30) * (1.0 + float(relic_mods.combo_mult))
+	if chain_level >= 2:
+		var chain_bonus_mult := float(relic_mods.get("chain_bonus_mult", 1.0))
+		pts += float(50 * chain_level * chain_level) * (1.0 + float(relic_mods.chain_mult)) * chain_bonus_mult
+		chain_gold += int(relic_mods.coin_chain)
+	pts *= 1.0 + float(relic_mods.score_mult)
+	if from_power:
+		pts *= Data.UNIT_DESTROY_SCORE_MULT * _active_power_score_mult
+	elif spells.divine_light_left > 0.0:
+		pts *= 2.0 if spells.is_divine_gilded() else 1.5
+	if seq_mult > 1:
+		pts *= float(seq_mult)
+	var final_pts := int(round(pts))
+	score += final_pts
+	_gain(final_pts)
+	chain_peak = maxi(chain_peak, chain_level)
+	max_combo = maxi(max_combo, count)
+	if not from_power:
+		Save.stat_max("chain_best_" + god_id, chain_level)
+		Save.stat_max("combo_best_" + god_id, count)
+	if symbol >= 0 and symbol < Data.SYMBOLS.size():
+		Save.stat_add("cleared_" + Data.SYMBOLS[symbol], count)
+		if not stage.is_empty() and stage.goal.type == "symbol" and int(stage.goal.symbol) == symbol:
+			stage_symbols += count
+	if Save.check_chain_unlocks(chain_level):
+		_banner(tr("TOAST_FILTER_UNLOCKED"))
+	var at := BOARD_POS + center
+	_popup(final_pts, at)
+	if from_power:
+		_shake(0.1)
+	elif chain_level >= 2:
+		_callout("CHAIN", chain_level, at)
+		if chain_level >= 3:
+			_impact(2 if chain_level < 5 else 4, 0.2 + 0.1 * chain_level, at)
+		else:
+			_shake(0.25)
+			_hitstop(0.05)
+	elif seq_hit and seq_level >= 2:
+		_callout(tr("HUD_SEQUENCE"), seq_mult, at)
+		if seq_level >= 4:
+			_impact(2, 0.22 + 0.03 * mini(seq_level, 8), at)
+		else:
+			_shake(0.25)
+			_hitstop(0.05)
+	elif count >= 4:
+		_callout("COMBO", count, at)
+		if count >= 6:
+			_impact(2, 0.18 + 0.03 * count, at)
+		else:
+			_shake(0.18)
+			_hitstop(0.04)
+	else:
+		_shake(0.12)
+	_check_phase()
+	_check_upgrade_milestone()
+
+
+func _on_cells_destroyed(_count: int, symbol_counts: Dictionary, radiant_counts: Dictionary, source_spell: String, is_true_match: bool, center: Vector2) -> void:
+	var gained := spells.add_charge_from_clear(symbol_counts, radiant_counts, source_spell, is_true_match)
+	for sid in gained:
+		if float(gained[sid]) <= 0.0:
+			continue
+		var idx := SpellCtrl.SPELL_ORDER.find(sid)
+		if idx < 0:
+			continue
+		var sym := int(Data.spell_def(sid).symbol)
+		_soul_to_spell(center, sym, idx)
+	if source_spell == "light_burst" and spell_fx != null and not board.last_bursts.is_empty():
+		_apply_plan(spell_fx.light_burst_detonate(board.last_bursts))
+		board.last_bursts = []
+
+
+func _on_gold_cleared(count: int) -> void:
+	var gained := count * 10
+	tile_gold += gained
+	run_gold += gained
+	_popup_text(tr("POPUP_GOLD") % gained, BOARD_POS + Vector2(240, 620))
+
+
+func _update_coin_counter(delta: float) -> void:
+	if coin_lbl == null:
+		return
+	var txt := str(coin_shown)
+	if coin_lbl.text != txt:
+		coin_lbl.text = txt
+		var sz := 34 if txt.length() <= 3 else 26
+		coin_lbl.add_theme_font_size_override("font_size", sz)
+	coin_pop = maxf(0.0, coin_pop - delta * 6.0)
+	var k := coin_pop * coin_pop
+	coin_card.scale = Vector2.ONE * (1.0 + 0.1 * k)
+	var ico := coin_card.get_node_or_null("CoinIcon") as Control
+	if ico != null:
+		ico.rotation = sin(coin_pop * PI) * 0.35
+
+
+## Coin blocks detonated: each pays COIN_MIN..COIN_MAX coins, flown one ribbon per coin to the counter under the
+## score; every landing adds one coin with a slot-machine clink that climbs in pitch (free run: shop coins,
+## journey: gold coins, both settled in _finalize_run).
+func _on_coins_cleared(cells: Array) -> void:
+	for cell: Vector2i in cells:
+		var n := randi_range(COIN_MIN, COIN_MAX)
+		run_coins += n
+		Save.stat_add("coin_blocks", 1)
+		var from := BOARD_POS + Vector2(cell.x * Board.CELL + 40.0, cell.y * Board.CELL + 40.0 - board.rise_offset)
+		_sfx("coin_ching", randf_range(0.98, 1.03), -3.0)
+		if coin_fx == null:
+			coin_shown += n
+			continue
+		coin_fx.reduce = Settings.reduce_motion()
+		coin_fx.payout(from, _coin_target, n, func(i: int) -> void:
+			coin_shown = mini(coin_shown + 1, run_coins)
+			coin_pop = 1.0
+			_sfx("coin_clink_%d" % (i % 4), 1.0 + 0.035 * float(mini(i, 14)), -7.0))
+		_popup_text("+%d" % n, from + Vector2(0, -46), 40, Color("ffd24a"))
+
+
+func _coin_target() -> Vector2:
+	if coin_card == null:
+		return Vector2(60, 140)
+	return coin_card.get_global_transform_with_canvas() * Vector2(26, 26)
+
+
+func _on_scales_cracked(count: int, _chain_level: int) -> void:
+	scales_run += count
+	Save.stat_add("scales_cracked", count)
+	_shake(0.15 * count)
+
+
+func _on_chain_finished(lvl: int) -> void:
+	if lvl >= 2:
+		chains_made += 1
+	if lvl >= 3:
+		_shake(0.2)
+	if lvl >= CHAIN_END_MIN_CHAIN:
+		_chain_end_pending = true
+		_flush_chain_end()
+
+
+## ChainEnd never covers Ra's falcon call: if the call is still ringing, it plays the moment the call ends.
+func _flush_chain_end() -> void:
+	if _chain_end_pending and (god_voice_player == null or not god_voice_player.playing):
+		_chain_end_pending = false
+		UiSfx.play("chain_end")
+
+
+func _check_phase() -> void:
+	if not stage.is_empty():
+		_check_stage()
+		return
+	var next := phase
+	while next < PHASE_POINTS.size() and score >= PHASE_POINTS[next]:
+		next += 1
+	if next != phase:
+		phase = next
+		if stage.is_empty():
+			board.types = 6 if phase >= 3 else 5   # 11. the lotus joins from phase III in free runs
+		_apply_rise()
+		relic_offers_pending += 1
+		_save_run()
+		_try_open_choices()
+		_banner(tr("BANNER_PHASE") % _roman(phase))
+		_sfx("phase", 1.0, -3.0)
+		var tw := create_tween()
+		tw.tween_property(self, "hour", clampf(float(phase - 1) / 6.0, 0.0, 1.0), 2.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _check_upgrade_milestone() -> void:
+	if choosing_upgrade or game_over or relic_offers_pending > 0:
+		return
+	var eligible := spells.check_upgrade_milestone(score)
+	if eligible.is_empty():
+		return
+	_open_upgrade_modal(eligible)
+
+
+func _open_upgrade_modal(eligible: Array) -> void:
+	choosing_upgrade = true
+	board.running = false
+	Engine.time_scale = 1.0
+	upgrade_layer = Control.new()
+	upgrade_layer.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var layer := upgrade_layer
+	var shade := ColorRect.new()
+	shade.color = Color(0.05, 0.03, 0.02, 0.0)
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	layer.add_child(shade)
+	layer.create_tween().tween_property(shade, "color:a", 0.82, 0.35)
+	# Creator's choice (2026-12-16, Option C "Revelação Solar", tests/card_motion_stage.gd + card_choice_fx.gd):
+	# the head slab drops, the lapis slabs rise dark and a vertical blade of sunlight sweeps left to right, lighting
+	# each card, popping its glyph and leaving golden dust and a sheen. On pick the chosen card rises to the centre
+	# with a warm halo and pulse ring; the others crack along the shatter mesh and break into textured chunks.
+	var head := StoneUi.panel("sand", Vector2(36, 112), Vector2(648, 176))
+	head.z_index = 100   # the title stays above the beam, glows, dust and shards
+	layer.add_child(head)
+	var ht := StoneUi.engraved(StoneUi.sentence(tr("SPELL_UPGRADE_TITLE")), 40, "head")
+	ht.position = Vector2(0, 26)
+	ht.size = Vector2(648, 70)
+	StoneUi.fit(ht, 600)
+	head.add_child(ht)
+	var hs := StoneUi.engraved(tr("SPELL_UPGRADE_SUB") % Achievements.group_digits(Data.SPELL_UPGRADE_SCORE_STEP), 28, "head")
+	hs.position = Vector2(0, 102)
+	hs.size = Vector2(648, 44)
+	head.add_child(hs)
+	StoneUi.drop(head, 0.04)
+	StoneUi.sheen(head, 1.2)
+	var picks := eligible.slice(0, 3)
+	UiSfx.cards(picks.size())   # one WAV for the knock sequence; its timing still follows the old flip (sound pending)
+	var cw := 198.0
+	var gap := 26.0
+	var x0 := (720.0 - (picks.size() * cw + (picks.size() - 1) * gap)) * 0.5
+	var entries: Array = []
+	var panels: Array = []
+	for i in picks.size():
+		var sid: String = picks[i]
+		var lv := spells.get_level(sid)
+		var sym := int(Data.spell_def(sid).symbol)
+		# plain petrol card: the ribbon's gold rules read as stray yellow lines on a tall card (creator, 2026-12-18)
+		var c := StoneUi.panel("lapis_plain", Vector2(x0 + i * (cw + gap), 400), Vector2(cw, 400))
+		layer.add_child(c)
+		panels.append(c)
+		var g := TextureRect.new()
+		g.texture = StoneUi.tex("glyph_" + ["sun", "pyramid", "scarab", "ankh", "eye", "lotus"][clampi(sym, 0, 5)])
+		g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		g.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		g.position = Vector2(cw * 0.5 - 58, 14)
+		g.size = Vector2(116, 116)
+		g.modulate = _sym_color(sym)
+		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.add_child(g)
+		var nm := StoneUi.engraved(Data.spell_name(sid), 28, "head", true)
+		nm.position = Vector2(12, 138)
+		nm.size = Vector2(cw - 24, 92)
+		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		c.add_child(nm)
+		var lvl := StoneUi.engraved(tr("SPELL_LVL_ARROW") % [lv, lv + 1], 32, "num", true)
+		lvl.add_theme_color_override("font_color", StoneUi.GOLD)
+		lvl.position = Vector2(12, 244)
+		lvl.size = Vector2(cw - 24, 48)
+		c.add_child(lvl)
+		var nx := StoneUi.engraved(tr("SPELL_NEXT_%s_%d" % [sid, lv + 1]), 20, "body", true)
+		nx.add_theme_color_override("font_color", Color("cfe0ff"))
+		nx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		nx.position = Vector2(12, 288)
+		nx.size = Vector2(cw - 24, 96)
+		nx.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		c.add_child(nx)
+		entries.append({"panel": c, "kind": "lapis_plain", "pop": g, "pop_center": Vector2(cw * 0.5, 14.0 + 58.0),
+			"glow_color": _sym_color(sym), "id": sid})
+	hud.add_child(layer)
+	var fx: CardChoiceFx = CardChoiceFx.new()
+	layer.add_child(fx)
+	fx.setup(layer, entries)
+	for i in picks.size():
+		StoneUi.tilt(panels[i], 2.2, 1.4)   # leans toward the finger after the entrance
+		var root := fx.card_root(i)
+		var ci := i
+		var csid: String = picks[i]
+		root.gui_input.connect(func(ev):
+			if not (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT):
+				return
+			if layer.has_meta("picked") or not fx.can_pick():
+				return
+			layer.set_meta("picked", true)
+			_pick_upgrade(layer, fx, ci, csid))
+
+
+## Option C pick: the chosen card rises to the centre (1.40x) while the others crack and shatter into chunks of
+## their own texture; the layer fades at 1.20-1.42 s and then the spell levels up.
+func _pick_upgrade(layer: Control, fx: CardChoiceFx, chosen_i: int, sid: String) -> void:
+	_sfx("sun_full", 1.15, -4.0)
+	Settings.haptic(30, 0.6)
+	var finish := func():
+		spells.upgrade_spell(sid)
+		if is_instance_valid(layer):
+			layer.queue_free()
+		if upgrade_layer == layer:
+			upgrade_layer = null
+		choosing_upgrade = false
+		board.running = not paused and not game_over
+		_try_open_choices()
+	fx.closed.connect(finish, CONNECT_ONE_SHOT)
+	if not fx.pick(chosen_i, 1.40):
+		fx.closed.disconnect(finish)
+		finish.call()
+
+
+# ---------------- Relics (roguelite layer) ----------------
+
+## Sums the mods of the run's relics (and their synergies). Relic effects in the 3D game: score, combo and chain
+## bonuses, stack speed, gold; the old "god's power" mods charge Ra's spells instead.
+func _recompute_relic_mods() -> void:
+	relic_mods = {"score_mult": 0.0, "combo_mult": 0.0, "chain_mult": 0.0, "power_mult": 0.0, "rise_mult": 1.0,
+		"rise_curse": 0.0, "coin_chain": 0, "coin_mult": 0.0, "double_power": false,
+		"ink_bonus": 0.0, "sun_cols": 0, "seq_bonus": 0.0, "stop_time": 0.0, "chain_bonus_mult": 1.0,
+		"no_stop": false, "rock_hits": 0, "echo_sistrum": false, "coin_rate": 0}
+	var add := func(m: Dictionary) -> void:
+		for k in m:
+			if k == "rise_mult" or k == "chain_bonus_mult":
+				relic_mods[k] *= float(m[k])
+			elif k == "double_power" or k == "no_stop" or k == "echo_sistrum":
+				relic_mods[k] = true
+			elif k == "rock_hits":
+				relic_mods[k] = int(m[k]) if int(relic_mods[k]) <= 0 else mini(int(relic_mods[k]), int(m[k]))
+			elif relic_mods.has(k):
+				relic_mods[k] += m[k]
+	for id in relics:
+		add.call(Data.relic(id).mods)
+	for syn in Data.SYNERGIES:
+		var all := true
+		for id in syn.ids:
+			if not (id in relics):
+				all = false
+		if all:
+			add.call(syn.mods)
+	spells.charge_mult = (1.0 + float(relic_mods.power_mult)) * (2.0 if relic_mods.double_power else 1.0)
+	spells.ink_bonus = float(relic_mods.ink_bonus)
+	spells.beam_extra_cols = int(relic_mods.sun_cols)
+	if board != null:
+		board.freeze_mult = 1.0 + float(relic_mods.stop_time)
+		board.no_stop = bool(relic_mods.no_stop)
+		board.rock_hits = int(relic_mods.rock_hits) if int(relic_mods.rock_hits) > 0 else Board.ROCK_HITS
+		board.coin_every = COIN_EVERY[clampi(int(relic_mods.coin_rate), 0, COIN_EVERY.size() - 1)]
+
+
+func _apply_rise() -> void:
+	var k := clampf(float(phase - 1) / float(RISE_FAST_PHASE - 1), 0.0, 1.0)
+	var spr := lerpf(RISE_SPR_P1, RISE_SPR_P8, k)
+	board.rise_speed = (Board.CELL / spr) * float(relic_mods.rise_mult) * (1.0 + float(relic_mods.rise_curse))
+
+
+## Relics that do something in the 3D game (sky items are not in it, so their relics are left out).
+func _relic_usable(id: String) -> bool:
+	var m: Dictionary = Data.relic(id).get("mods", {})
+	if m.has("item_rate"):
+		return false
+	# Nub Purse: three copies reach the fastest coin rate (1 in 5 rows); a fourth would do nothing
+	if m.has("coin_rate") and int(relic_mods.get("coin_rate", 0)) >= COIN_EVERY.size() - 1:
+		return false
+	# The Sequence window has a hard cap: once another copy would pass Data.SEQ_WINDOW_MAX (5 s), the relic
+	# leaves the offer pool even while it is still in Save.unlocked.
+	var seq_bonus := float(m.get("seq_bonus", 0.0))
+	if seq_bonus > 0.0:
+		var run_bonus := 0.0
+		for rid in relics:
+			run_bonus += float(Data.relic(rid).get("mods", {}).get("seq_bonus", 0.0))
+		if SEQ_WINDOW + run_bonus + seq_bonus > Data.SEQ_WINDOW_MAX + 0.001:
+			return false
+	return true
+
+
+func _roll_relic_offer() -> Array:
+	var pool := []
+	for id in Save.unlocked:
+		var r := Data.relic(id)
+		if r.is_empty() or not _relic_usable(id):
+			continue
+		if not r.stack and id in relics:
+			continue
+		pool.append(id)
+	var weights := Data.weights_for_level(phase)
+	var copies := {}
+	for id in relics:
+		copies[id] = int(copies.get(id, 0)) + 1
+	var out := []
+	for i in 3:
+		if pool.is_empty():
+			break
+		var id := Data.weighted_pick(pool, rng_relics, weights, copies)
+		out.append(id)
+		pool.erase(id)
+	if phase >= 3:
+		for c in Data.CURSED_RELICS:
+			if not (c.id in relics) and _relic_usable(c.id):
+				out.append(c.id)
+				break
+	return out
+
+
+## Opens whatever choice is waiting: the phase relic first, then a spell upgrade milestone.
+func _try_open_choices() -> void:
+	if choosing_upgrade or game_over or collapse:
+		return
+	while relic_offers_pending > 0:
+		relic_offers_pending -= 1
+		var offer := _roll_relic_offer()
+		if not offer.is_empty():
+			_open_relic_modal(offer)
+			return
+	_check_upgrade_milestone()
+
+
+## Phase relic choice in carved stone, the same language as the spell upgrade (Option C "Revelação Solar"): a head
+## slab drops, the relic tablets (coloured by rarity) rise dark and the sunlight blade lights them left to right;
+## the cursed one sits below on carnelian and is lit by the same beam. On pick the chosen tablet rises, the others
+## crack and break into chunks of their own texture (scripts/ui/card_choice_fx.gd).
+func _open_relic_modal(offer: Array) -> void:
+	choosing_upgrade = true
+	board.running = false
+	Engine.time_scale = 1.0
+	var layer := Control.new()
+	layer.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var shade := ColorRect.new()
+	shade.color = Color(0.05, 0.03, 0.02, 0.0)
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	layer.add_child(shade)
+	layer.create_tween().tween_property(shade, "color:a", 0.82, 0.35)
+	var head := StoneUi.panel("sand", Vector2(36, 112), Vector2(648, 176))
+	head.z_index = 100   # the title stays above the beam, glows, dust and shards
+	layer.add_child(head)
+	var ht := StoneUi.engraved(StoneUi.sentence(tr("RELIC_PICK_TITLE") % _roman(phase)), 40, "head")
+	ht.position = Vector2(0, 26)
+	ht.size = Vector2(648, 70)
+	StoneUi.fit(ht, 610)
+	head.add_child(ht)
+	var hs := StoneUi.engraved(tr("RELIC_PICK_SUB"), 26, "head")
+	hs.position = Vector2(0, 102)
+	hs.size = Vector2(648, 44)
+	head.add_child(hs)
+	StoneUi.drop(head, 0.04)
+	StoneUi.sheen(head, 1.2)
+	var normal: Array = []
+	var cursed: Array = []
+	for id in offer:
+		(cursed if bool(Data.relic(id).get("cursed", false)) else normal).append(id)
+	UiSfx.cards(normal.size())
+	var entries: Array = []
+	var cw := 208.0
+	var gap := 16.0
+	var x0 := (720.0 - (normal.size() * cw + (normal.size() - 1) * gap)) * 0.5
+	var kinds := {"common": "sand", "rare": "lapis", "legendary": "gold"}
+	var glows := {"sand": Color(0.98, 0.82, 0.56), "lapis": Color(0.55, 0.74, 1.0), "gold": Color(1.0, 0.82, 0.42), "carnelian": Color(1.0, 0.52, 0.34)}
+	var all_ids: Array = normal + cursed
+	for i in all_ids.size():
+		var id: String = all_ids[i]
+		var r := Data.relic(id)
+		var is_cursed := i >= normal.size()
+		var kind: String = "carnelian" if is_cursed else kinds.get(r.rarity, "sand")
+		var light := kind == "lapis" or kind == "carnelian"
+		var rect := Rect2(x0 + i * (cw + gap), 330, cw, 440) if not is_cursed else Rect2(96, 780, 528, 170)
+		var c := StoneUi.panel(kind, rect.position, rect.size)
+		layer.add_child(c)
+		var icon_c := Vector2(rect.size.x * 0.5, 84) if not is_cursed else Vector2(86, 84)
+		var ic := DrawBox.new(func(ci: Control):
+			ci.draw_circle(icon_c, 58.0, Color(0.14, 0.07, 0.03, 0.85))
+			Art.draw_relic_icon(ci, icon_c, 36.0, id), rect.size)
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.add_child(ic)
+		var tx := 0.0 if not is_cursed else 168.0
+		var tw_ := rect.size.x if not is_cursed else rect.size.x - 188.0
+		var nm := StoneUi.engraved(Data.relic_name(id), 26, "head", light)
+		nm.position = Vector2(tx + 8, 156 if not is_cursed else 14)
+		nm.size = Vector2(tw_ - 16, 44)
+		StoneUi.fit(nm, tw_ - 20)
+		if not is_cursed and nm.get_theme_font_size("font_size") < 22:
+			# long relic names wrap to two lines instead of shrinking to unreadable
+			nm.add_theme_font_size_override("font_size", 22)
+			nm.add_theme_constant_override("line_spacing", -4)
+			nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			nm.position.y = 142
+			nm.size = Vector2(tw_ - 16, 60)
+		c.add_child(nm)
+		var rr := StoneUi.engraved(Data.rarity_name(r.rarity), 20, "body", light)
+		rr.position = Vector2(tx, 198 if not is_cursed else 54)
+		rr.size = Vector2(tw_, 30)
+		c.add_child(rr)
+		var ds := StoneUi.engraved(Data.relic_desc(id), 21, "body", light)
+		ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ds.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		ds.position = Vector2(tx + 14, 238 if not is_cursed else 88)
+		ds.size = Vector2(tw_ - 28, 194 if not is_cursed else 76)
+		c.add_child(ds)
+		entries.append({"panel": c, "kind": kind, "pop": ic, "pop_center": icon_c,
+			"glow_color": glows.get(kind, Color(0.98, 0.82, 0.56)), "id": id})
+	hud.add_child(layer)
+	var fx: CardChoiceFx = CardChoiceFx.new()
+	layer.add_child(fx)
+	fx.setup(layer, entries)
+	for i in all_ids.size():
+		var root := fx.card_root(i)
+		var ci := i
+		var cid: String = all_ids[i]
+		root.gui_input.connect(func(ev):
+			if not (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT):
+				return
+			if layer.has_meta("picked") or not fx.can_pick():
+				return
+			layer.set_meta("picked", true)
+			_pick_relic(layer, fx, ci, cid))
+
+
+## Option C pick for relics: the chosen tablet rises to the centre (1.15x) while the others crack and shatter into
+## chunks of their own texture; the layer fades at 1.20-1.42 s and then the relic is applied.
+func _pick_relic(layer: Control, fx: CardChoiceFx, chosen_i: int, id: String) -> void:
+	_sfx("sun_full", 1.15, -4.0)
+	Settings.haptic(30, 0.6)
+	var finish := func():
+		relics.append(id)
+		Save.stat_add("relics_picked")
+		Save.stat_max("relic_seen_" + id, 1)
+		var m: Dictionary = Data.relic(id).mods
+		if m.has("power_now"):
+			for sid in SpellCtrl.SPELL_ORDER:
+				spells.spells[sid].charge = minf(100.0, float(spells.spells[sid].charge) + float(m.power_now))
+		if m.has("free_retry"):
+			free_retries += int(m.free_retry)
+		_recompute_relic_mods()
+		_apply_rise()
+		var r := Data.relic(id)
+		if r.has("spawn"):
+			board.spawn_special(r.spawn.kind, int(r.spawn.count))
+		if is_instance_valid(layer):
+			layer.queue_free()
+		choosing_upgrade = false
+		board.running = not paused and not game_over
+		_try_open_choices()
+	fx.closed.connect(finish, CONNECT_ONE_SHOT)
+	if not fx.pick(chosen_i, 1.15):
+		fx.closed.disconnect(finish)
+		finish.call()
+
+
+func _roman(n: int) -> String:
+	return ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"][clampi(n, 0, 10)]
+
+
+# ---------------- Left Pillar Spell Aiming (4s Slow-Mo + 10s Fail Cooldown) ----------------
+
+func _begin_spell_aim(spell_id: String) -> void:
+	if paused or game_over or choosing_upgrade:
+		return
+	if not spells.begin_aim(spell_id):
+		return
+	Engine.time_scale = 0.25
+	aim_points.clear()
+	aim_strokes.clear()
+	aim_drawing = false
+	_draw_cast_t = -1.0
+	sun_beam_col = 2
+	sun_dragging = false
+	aim_overlay.visible = true
+	aim_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	if spell_id == "sun_beam":
+		spell_fx.sun_aim_show(sun_beam_col, spells.sun_beam_cols(sun_beam_col).cols.size())
+	_sfx("cutin", 1.15, -4.0)
+
+
+func _end_aim_ui() -> void:
+	UiSfx.stroke_stop()   # failure / interruption cuts the gesture sound (a normal release keeps its tail)
+	Engine.time_scale = 1.0
+	aim_overlay.visible = false
+	aim_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	aim_points.clear()
+	aim_strokes.clear()
+	aim_drawing = false
+	_draw_cast_t = -1.0
+	sun_dragging = false
+	if spell_fx != null:
+		spell_fx.sun_aim_hide()
+
+
+func _on_aim_input(ev: InputEvent) -> void:
+	var sid := spells.aiming_spell
+	if sid == "":
+		return
+	if sid == "sun_beam":
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+			if ev.pressed:
+				sun_dragging = true
+				sun_drag_start = ev.position
+				sun_beam_col = clampi(int((ev.position.x - BOARD_POS.x) / Board.CELL), 0, Board.COLS - 1)
+				spell_fx.sun_aim_move(sun_beam_col)
+			else:
+				sun_dragging = false
+		elif ev is InputEventMouseMotion and sun_dragging:
+			var next_col := clampi(int((ev.position.x - BOARD_POS.x) / Board.CELL), 0, Board.COLS - 1)
+			if next_col != sun_beam_col:
+				sun_beam_col = next_col
+				spell_fx.sun_aim_move(sun_beam_col)
+				sun_drag_start = ev.position
+			var dy: float = ev.position.y - sun_drag_start.y
+			var dx: float = absf(ev.position.x - sun_drag_start.x)
+			if dy < 0.0:
+				sun_drag_start = ev.position
+			elif dy >= 55.0 and dy > dx * 1.15:
+				_fire_sun_beam(sun_beam_col)
+	elif sid == "line_cut":
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+			if ev.pressed:
+				aim_drawing = true
+				aim_points = [ev.position]
+			elif aim_drawing:
+				aim_drawing = false
+				UiSfx.stroke_end()
+				if aim_points.size() >= 2:
+					aim_strokes.append(aim_points.duplicate())
+				aim_points.clear()
+				if aim_strokes.size() >= spells.strokes_allowed or spells.ink_used >= spells.ink_budget * 0.95:
+					_finish_line_cut()
+		elif ev is InputEventMouseMotion and aim_drawing:
+			var prev: Vector2 = aim_points.back()
+			var dist := prev.distance_to(ev.position) / Board.CELL
+			if dist > 0.05 and spells.ink_used + dist <= spells.ink_budget:
+				spells.ink_used += dist
+				aim_points.append(ev.position)
+				UiSfx.stroke_move()
+			elif spells.ink_used + dist > spells.ink_budget:
+				aim_drawing = false
+				UiSfx.stroke_end()
+				if aim_points.size() >= 2:
+					aim_strokes.append(aim_points.duplicate())
+				aim_points.clear()
+				_finish_line_cut()
+	else:
+		# divine_light / light_burst: trace the stencil (triangle / X). A wrong or incomplete drawing still casts
+		# once the drawing reaches DRAW_CAST_MIN; the drawing is graded (NICE / GOOD / PERFECT) for bonus points.
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+			if ev.pressed:
+				aim_drawing = true
+				_draw_cast_t = -1.0
+				aim_points = [ev.position]
+			elif aim_drawing:
+				aim_drawing = false
+				UiSfx.stroke_end()
+				if _stroke_length(aim_points) >= SpellCtrl.DRAW_STROKE_MIN:
+					aim_strokes.append(aim_points.duplicate())
+				aim_points.clear()
+				if _strokes_length(aim_strokes) >= SpellCtrl.DRAW_CAST_MIN:
+					if aim_strokes.size() >= SpellCtrl.stencil_strokes(sid):
+						_cast_drawing_spell(sid)
+					elif sid == "light_burst" and aim_strokes.size() == 1:
+						# one diagonal done: give the player a moment to lift and draw the other one
+						_draw_cast_t = SpellCtrl.DRAW_PAUSE_CAST
+		elif ev is InputEventMouseMotion and aim_drawing:
+			aim_points.append(ev.position)
+			UiSfx.stroke_move()
+
+
+func _finish_line_cut() -> void:
+	var hit := {}
+	for st in aim_strokes:
+		for i in range(st.size()):
+			var p: Vector2 = st[i] - BOARD_POS
+			var c: Vector2i = board.pos_to_cell(p)
+			if c.x >= 0:
+				hit[c] = true
+			if i > 0:
+				var p0: Vector2 = st[i - 1] - BOARD_POS
+				for step in 5:
+					var mid := p0.lerp(p, float(step) / 5.0)
+					var mc: Vector2i = board.pos_to_cell(mid)
+					if mc.x >= 0:
+						hit[mc] = true
+	if hit.is_empty():
+		spells.cast_line_cut(board, [])
+		_end_aim_ui()
+		return
+	var strokes: Array = []
+	for st in aim_strokes:
+		var w := []
+		for q in st:
+			var bp: Vector2 = q - BOARD_POS
+			w.append(Vector3(bp.x / PX, -bp.y / PX, 0.0))
+		strokes.append(w)
+	var cells: Array = hit.keys()
+	spells.commit_aim("line_cut")
+	_end_aim_ui()
+	var lc_mult := 1.35 if spells.get_level("line_cut") >= 3 else 1.0   # cast_line_cut scores synchronously
+	spell_fx.line_cut(strokes, cells, func(plan: Dictionary) -> void:
+		_spell_impact(plan, func() -> void:
+			_active_power_score_mult = lc_mult
+			spells.cast_line_cut(board, cells)
+			_active_power_score_mult = 1.0))
+
+
+func _stroke_length(pts: Array) -> float:
+	var total := 0.0
+	for i in range(1, pts.size()):
+		total += (pts[i] as Vector2).distance_to(pts[i - 1])
+	return total
+
+
+func _strokes_length(strokes: Array) -> float:
+	var total := 0.0
+	for st in strokes:
+		total += _stroke_length(st)
+	return total
+
+
+## Casts a drawing spell (divine_light / light_burst) and awards the drawing grade bonus (NICE 100, GOOD 500,
+## PERFECT 1000). The spell always comes out, no matter how the drawing looks.
+func _cast_drawing_spell(sid: String) -> void:
+	if spells.aiming_spell != sid:
+		return
+	var strokes: Array = aim_strokes.duplicate(true)
+	aim_strokes.clear()
+	_draw_cast_t = -1.0
+	var mid := BOARD_POS + Vector2(Board.COLS * Board.CELL * 0.5, Board.ROWS * Board.CELL * 0.5)
+	var grade := SpellCtrl.grade_drawing(sid, strokes, mid)
+	if sid == "divine_light":
+		spells.cast_divine_light(board)
+		spell_fx.divine_cast()
+		matchable_refresh_t = 0.0
+		_sfx("divine_light", 1.0, -3.0, 0.08)   # Option A "Luz morna", chosen by the creator (2026-12-16)
+	else:
+		var lb: Dictionary = spells.cast_light_burst(board)
+		spell_fx.light_burst_mark(lb.marked)
+		_sfx("phase", 1.2, -3.0)
+	_end_aim_ui()
+	_award_drawing_grade(grade, mid)
+
+
+func _award_drawing_grade(grade: String, at: Vector2) -> void:
+	if grade == SpellCtrl.GRADE_TRY_AGAIN:
+		_grade_callout(grade, at)
+		return
+	var pts: int = int(SpellCtrl.GRADE_POINTS.get(grade, 0))
+	if pts <= 0:
+		return
+	score += pts
+	_gain(pts)
+	_popup(pts, at)
+	_grade_callout(grade, at)
+	_check_phase()
+	_check_upgrade_milestone()
+
+
+## Rating slab for a graded spell drawing: NICE sandstone (+100), GOOD emerald (+500), PERFECT gold (+1000), and
+## TRY_AGAIN carnelian with its own failure sound (no bonus). The missed drawing still casts the spell.
+func _grade_callout(grade: String, at: Vector2) -> void:
+	var kind := "sand"
+	var word_font := "num"
+	var word_size := 50
+	var slab_x := 196.0
+	var slab_w := 328.0
+	var strength := 0.0
+	match grade:
+		SpellCtrl.GRADE_PERFECT:
+			kind = "gold"
+			strength = 0.25
+			_sfx("grade_perfect", 1.0, -3.0, 0.08)
+		SpellCtrl.GRADE_GOOD:
+			kind = "emerald"
+			strength = 0.14
+			_sfx("grade_good", 1.0, -3.0, 0.08)
+		SpellCtrl.GRADE_TRY_AGAIN:
+			kind = "carnelian"
+			word_font = "head"
+			word_size = 34
+			slab_x = 86.0
+			slab_w = 548.0
+			_sfx("grade_miss", 1.0, -3.0, 0.08)
+		_:
+			_sfx("grade_nice", 1.0, -3.0, 0.08)
+	for ch in callouts.get_children():
+		if ch.has_meta("callout"):
+			ch.queue_free()
+	var root := Control.new()
+	root.set_meta("callout", true)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.position = Vector2(0, 260.0 if at.y > 640.0 else 760.0)
+	root.rotation = -0.105
+	callouts.add_child(root)
+	var slab := StoneUi.panel(kind, Vector2(slab_x, 26), Vector2(slab_w, 84))
+	root.add_child(slab)
+	var word := tr("GRADE_" + grade.to_upper())
+	# ink follows the slab: brown on paper and gold, cream on the dark petrol and red (GOOD was brown on petrol)
+	var w := _font_label(word, word_size, StoneUi.ink_for(kind), word_font)
+	w.size = Vector2(slab_w - 8.0, 80)
+	w.position = Vector2(slab_x + 4.0, 26)
+	w.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	w.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	root.add_child(w)
+	if strength > 0.0:
+		if grade == SpellCtrl.GRADE_PERFECT:
+			_impact(2, strength, at, false)   # visual/tactile impact only: the chosen grade sound plays instead of the boom
+		else:
+			_shake(strength)
+	_animate_callout_slab(root, slab, 0.8)
+
+
+## Sun Beam: the FX fires from the aiming sun; the column is destroyed at its impact frame.
+func _fire_sun_beam(col: int) -> void:
+	var info := spells.sun_beam_cols(col)
+	spells.commit_aim("sun_beam")
+	spell_fx.sun_fire(info.cols, info.bottom_row, func(plan: Dictionary) -> void:
+		_spell_impact(plan, func() -> void: spells.cast_sun_beam(board, col)))
+	_end_aim_ui()
+
+
+# =====================================================================================================
+# Game Over & Pause
+# =====================================================================================================
+
+func _on_topped_out() -> void:
+	if game_over:
+		return
+	_end_sequence()
+	if free_retries > 0:
+		free_retries -= 1
+		board.revive()
+		_banner(tr("REVIVE_HEART"))
+		_impact(3, 0.5)
+		return
+	if not stage.is_empty():
+		_stage_lost()
+		return
+	game_over = true
+	Engine.time_scale = 1.0
+	_end_aim_ui()
+	board.running = false
+	Save.clear_run()
+	_impact(5, 0.9)
+	_sfx("gameover", 1.0, 0.0)
+	collapse = true
+	for uid in pieces:
+		var P = pieces[uid]
+		P.vel = Vector3(randf_range(-2.5, 2.5), randf_range(1.0, 5.0), randf_range(1.0, 4.0))
+		P.spin = Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-6, 6))
+	_finalize_run()
+	var tw := create_tween()
+	tw.tween_interval(1.2)
+	tw.tween_callback(_show_results)
+
+
+func _finalize_run() -> void:
+	if finalized:
+		return
+	finalized = true
+	var gold := int(floor((score / 150.0 + phase * 2) * (1.0 + float(relic_mods.coin_mult)))) + chain_gold + tile_gold
+	# coin blocks: journey coins join the run's gold; free-run coins go to the endless-mode shop purse
+	if stage.is_empty():
+		Save.shop_coins += run_coins
+	else:
+		gold += run_coins
+	run_gold = gold
+	prev_best = Save.best_daily if daily else Save.best
+	Save.add_gold(gold)
+	if not daily:
+		Save.best = maxi(Save.best, score)
+	Save.record_run(score, phase, god_id, chain_peak, board_seed, daily)
+	Settings.set_playing(false)
+	Achievements.check()
+
+
+func _collapse_step(delta: float) -> void:
+	for uid in pieces:
+		var P = pieces[uid]
+		var mi: MeshInstance3D = P.mi
+		P.vel.y -= 14.0 * delta
+		P.pos += P.vel * delta
+		mi.position = P.pos
+		mi.rotation += P.spin * delta
+	for mi in next_mis:
+		mi.visible = false
+
+
+## Results in carved stone (option B): the big sandstone slab drops and the score rolls up on it, the three stat
+## tiles flip in, then the two slab buttons thud down.
+func _show_results() -> void:
+	results = Control.new()
+	results.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	hud.add_child(results)
+	var shade := ColorRect.new()
+	shade.color = Color(0.05, 0.03, 0.02, 0.0)
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	results.add_child(shade)
+	results.create_tween().tween_property(shade, "color:a", 0.8, 0.35)
+	var big := StoneUi.panel("sand", Vector2(56, 140), Vector2(608, 440))
+	results.add_child(big)
+	var title := StoneUi.engraved(StoneUi.sentence(tr("OVER_DEFEAT_TITLE")), 40, "head")
+	title.position = Vector2(16, 24)
+	title.size = Vector2(576, 60)
+	big.add_child(title)
+	var num := StoneUi.engraved("0", 150, "num")
+	num.position = Vector2(16, 84)
+	num.size = Vector2(576, 200)
+	big.add_child(num)
+	var best_txt := tr("OVER_RECORD") if score > prev_best else tr("OVER_POINTS_BEST") % StoneUi.group(maxi(prev_best, score))
+	var sub := StoneUi.engraved(best_txt, 30, "head")
+	sub.position = Vector2(16, 340)
+	sub.size = Vector2(576, 48)
+	big.add_child(sub)
+	StoneUi.drop(big, 0.1)
+	StoneUi.roll(num, score, 0.6, 1.4)
+	StoneUi.sheen(big, 2.0)
+	StoneUi.tilt(big, 1.2, 1.2)
+	var stats := [[tr("OVER_STAT_CHAIN"), "×%d" % chain_peak, "emerald"], [tr("OVER_STAT_PHASE"), _roman(phase), "turquoise"],
+		[tr("OVER_STAT_GOLD"), "+%d" % run_gold, "gold"]]
+	for i in stats.size():
+		var tile := StoneUi.panel(stats[i][2], Vector2(56 + i * 208, 612), Vector2(192, 192))
+		results.add_child(tile)
+		var lab := StoneUi.engraved(stats[i][0], 24, "body")
+		lab.add_theme_color_override("font_color", StoneUi.ink_for(stats[i][2]))
+		lab.position = Vector2(0, 20)
+		lab.size = Vector2(192, 36)
+		tile.add_child(lab)
+		var val := StoneUi.engraved(stats[i][1], 76, "num", stats[i][2] != "gold")
+		val.position = Vector2(12, 60)
+		val.size = Vector2(168, 100)
+		tile.add_child(val)
+		StoneUi.flip(tile, 1.6 + i * 0.15)
+	var again := StoneUi.button(tr("OVER_AGAIN"), "lapis", 40)
+	again.position = Vector2(96, 900)
+	again.size = Vector2(528, 124)
+	again.pressed.connect(func(): play_again.emit(god_id, daily))
+	results.add_child(again)
+	StoneUi.drop(again, 2.2)
+	var menu_btn := StoneUi.button(tr("OVER_MENU"), "sand", 34)
+	menu_btn.position = Vector2(192, 1072)
+	menu_btn.size = Vector2(336, 100)
+	menu_btn.pressed.connect(func(): back_to_menu.emit())
+	results.add_child(menu_btn)
+	StoneUi.drop(menu_btn, 2.3)
+
+
+# =====================================================================================================
+# HUD
+# =====================================================================================================
+
+func _font_label(text: String, sz: int, col: Color, kind: String) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", Ui.font(kind))
+	l.add_theme_font_size_override("font_size", sz)
+	l.add_theme_color_override("font_color", col)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+func _build_hud() -> void:
+	hud = CanvasLayer.new()
+	hud.layer = 5
+	add_child(hud)
+
+	vignette = ColorRect.new()
+	vignette.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vm := ShaderMaterial.new()
+	vm.shader = Shader.new()
+	vm.shader.code = """shader_type canvas_item;
+uniform float danger = 0.0;
+uniform float t = 0.0;
+uniform float beat = 0.0;
+void fragment() {
+	vec2 d = (UV - 0.5) * vec2(0.75, 1.0);
+	float v = smoothstep(0.32 - 0.06 * beat, 0.62, length(d));
+	COLOR = vec4(0.55, 0.02, 0.04, v * danger * (0.4 + 0.35 * beat));
+}"""
+	vignette.material = vm
+	hud.add_child(vignette)
+
+	# HUD B "Retrato vivo" (creator 2026-12-18: "traz essa hud também"): no bar. Crayon paper cards over the scene:
+	# score card on the left, the god's own inset portrait in the middle (it carries the sun), the phase card with a
+	# hatched progress bar on the right, a paper pause button, and the Apep / red mummy cards under the phase card.
+	# Sizes and positions are the study's (docs/art-previews/hud-estudo-personagens-2026-12-18, buildB).
+	# the old bar's night blue comes back as a halftone gradient (creator 2026-12-18): solid at the top edge, dots
+	# shrinking down to nothing at the foot of the portrait, the scene showing between them. Dots on a 45 deg grid,
+	# edges anti-aliased with fwidth (no hashed noise).
+	hudb_band_clip = Control.new()     # clip window of the band; full rect in play, revealed by the intro options
+	hudb_band_clip.position = Vector2.ZERO
+	hudb_band_clip.size = Vector2(720, HUDB_BAND_H)
+	hudb_band_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hudb_band_clip.clip_contents = true
+	hud.add_child(hudb_band_clip)
+	hudb_band = ColorRect.new()
+	hudb_band.position = Vector2.ZERO
+	hudb_band.size = Vector2(720, HUDB_BAND_H)
+	hudb_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bm := ShaderMaterial.new()
+	bm.shader = Shader.new()
+	bm.shader.code = """shader_type canvas_item;
+uniform vec4 ink : source_color = vec4(0.067, 0.161, 0.22, 1.0);
+uniform vec2 box = vec2(720.0, 230.0);
+uniform float cell = 9.0;
+uniform float alpha = 0.97;
+// intro gust reveal (defaults keep the band identical in play): clearing front x in px, diagonal slant, soft
+// feather, wavy edge and dot-dissolve amount. A front left of 0 hides the band; 9999 disables the reveal.
+uniform float reveal_x = 9999.0;
+uniform float reveal_slant = 0.0;
+uniform float reveal_feather = 0.0;
+uniform float reveal_wave = 0.0;
+uniform float reveal_dot = 0.0;
+void fragment() {
+	vec2 px = UV * box;
+	float g = 1.0 - clamp(px.y / box.y, 0.0, 1.0);
+	g = pow(g, 0.8);
+	vec2 q = mat2(vec2(0.7071, 0.7071), vec2(-0.7071, 0.7071)) * px / cell;
+	vec2 f = fract(q) - 0.5;
+	float d = length(f);
+	float r = 0.8 * sqrt(g);           // past 0.71 of a cell the dots merge: solid over the top third
+	float vis = 1.0;
+	if (reveal_x < 9000.0) {
+		float edge = reveal_x - reveal_slant * (px.y / box.y - 0.5)
+			+ reveal_wave * (sin(px.y * 0.050 + px.x * 0.011 + reveal_x * 0.02) + 0.55 * sin(px.y * 0.024 - reveal_x * 0.013));
+		vis = 1.0 - smoothstep(edge - reveal_feather, edge + reveal_feather, px.x);
+		r *= mix(1.0 - 0.72 * reveal_dot, 1.0, vis);
+	}
+	float aa = fwidth(d) * 1.2;
+	float dot_a = 1.0 - smoothstep(r - aa, r + aa, d);
+	COLOR = vec4(ink.rgb, ink.a * alpha * dot_a * step(0.001, g) * vis);
+}"""
+	bm.set_shader_parameter("ink", Nilo.NIGHT)
+	bm.set_shader_parameter("box", Vector2(720, HUDB_BAND_H))
+	hudb_band.material = bm
+	hudb_band_clip.add_child(hudb_band)
+
+	_hudb_preload()
+	var gc := _hudb_god_cols()
+	# the score card sits in a slot so an intro can move/turn/fade it; the card keeps its own pop scale and pivot
+	hudb_score_slot = Control.new()
+	hudb_score_slot.position = Vector2(12, 14)
+	hudb_score_slot.size = Vector2(214, 100)
+	hudb_score_slot.pivot_offset = Vector2(107, 50)
+	hudb_score_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(hudb_score_slot)
+	var score_paint := func(ci: Control):
+		_hudb_paper(ci, "score_back", Rect2(10, 10, 204, 90), gc.acc, false, false)
+		_hudb_paper(ci, "score_front", Rect2(0, 0, 204, 90), HUDB_PAPER, true, true)
+	hudb_score = DrawBox.new(score_paint, Vector2(214, 100))
+	hudb_score.position = Vector2.ZERO
+	hudb_score.rotation_degrees = -2.0
+	hudb_score.pivot_offset = Vector2(20, 60)
+	hudb_score.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	hudb_score.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hudb_score_slot.add_child(hudb_score)
+	score_cap = _hudb_label(tr("HUD_SCORE"), 15, "body")
+	score_cap.position = Vector2(16, 6)
+	hudb_score.add_child(score_cap)
+	score_lbl = _hudb_label("0", 46, "serif")
+	score_lbl.position = Vector2(14, 31)   # the card's -2 deg tilt lifts the right end of a long score: keep a gap
+	score_lbl.size = Vector2(186, 56)
+	score_lbl.clip_text = true
+	hudb_score.add_child(score_lbl)
+	# the gain floats up from under the score card (study .gain: red, cream outline, soft sepia drop)
+	gain_lbl = _hudb_label("", 30, "serif", Color("b8331f"))
+	gain_lbl.add_theme_constant_override("outline_size", 10)
+	gain_lbl.add_theme_color_override("font_outline_color", HUDB_CREAM)
+	gain_lbl.add_theme_color_override("font_shadow_color", Color(0.23, 0.11, 0.09, 0.35))
+	gain_lbl.add_theme_constant_override("shadow_offset_x", 2)
+	gain_lbl.add_theme_constant_override("shadow_offset_y", 3)
+	gain_lbl.position = Vector2(150, 104)
+	gain_lbl.size = Vector2(220, 44)
+	gain_lbl.pivot_offset = Vector2(0, 22)
+	hud.add_child(gain_lbl)
+	# coin counter under the score (coin blocks pay into it): a small paper slip with the struck-gold coin
+	var coin_paint := func(ci: Control):
+		_hudb_paper(ci, "score_back", Rect2(6, 6, 122, 48), gc.acc, false, false)
+		_hudb_paper(ci, "score_front", Rect2(0, 0, 122, 48), HUDB_PAPER, false, false)
+	coin_card = DrawBox.new(coin_paint, Vector2(128, 54))
+	coin_card.position = Vector2(18, 118)
+	coin_card.rotation_degrees = 1.5
+	coin_card.pivot_offset = Vector2(26, 26)
+	coin_card.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	coin_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(coin_card)
+	var coin_ico := TextureRect.new()
+	coin_ico.texture = load("res://assets/art/ui/coin_icon.png")
+	coin_ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	coin_ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	coin_ico.position = Vector2(2, 2)
+	coin_ico.size = Vector2(46, 46)
+	coin_ico.pivot_offset = Vector2(23, 23)
+	coin_ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coin_ico.name = "CoinIcon"
+	coin_card.add_child(coin_ico)
+	coin_lbl = _hudb_label("0", 34, "serif")
+	coin_lbl.position = Vector2(52, 2)
+	coin_lbl.size = Vector2(70, 44)
+	coin_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	coin_lbl.clip_text = true
+	coin_card.add_child(coin_lbl)
+	coin_fx = CoinFx.new()
+	coin_fx.z_index = 20
+	hud.add_child(coin_fx)
+
+	hudb_phase = _hudb_node(Vector2(470, 14), Vector2(184, 100), 2.0, _draw_hudb_phase)
+	phase_cap = _hudb_label("", 30, "serif")
+	phase_cap.position = Vector2(14, 6)
+	phase_cap.size = Vector2(150, 44)
+	phase_cap.clip_text = true
+	if not stage.is_empty():
+		# journey stages: a smaller title, the goal numbers on their own line above the bar (free runs show only the
+		# bar, as in the study)
+		phase_cap.add_theme_font_size_override("font_size", 25)
+		phase_cap.position = Vector2(14, 0)
+		phase_cap.size = Vector2(150, 32)   # the card's 2 deg tilt drops the title box's right end ~5 px: keep a gap
+	hudb_phase.add_child(phase_cap)
+	phase_lbl = _hudb_label("", 18, "serif")
+	phase_lbl.position = Vector2(14, 39)
+	phase_lbl.size = Vector2(146, 22)
+	phase_lbl.clip_text = true
+	phase_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	phase_lbl.visible = not stage.is_empty()
+	hudb_phase.add_child(phase_lbl)
+	phase_bar = Control.new()     # kept for callers that redraw it; the bar is drawn by the phase card
+	phase_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(phase_bar)
+
+	# the portrait: shadow, inset art, boiling ghost contour; flash and danger wash as separate layers
+	# (hudb_portrait_slot holds the intro transform; hudb_portrait keeps the idle bob / pop owned by _process)
+	hudb_portrait_slot = Control.new()
+	hudb_portrait_slot.position = Vector2(284, 4)
+	hudb_portrait_slot.size = Vector2(152, 196)
+	hudb_portrait_slot.pivot_offset = Vector2(76, 110)
+	hudb_portrait_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(hudb_portrait_slot)
+	hudb_portrait = Control.new()
+	hudb_portrait.position = Vector2.ZERO
+	hudb_portrait.size = Vector2(152, 196)
+	hudb_portrait.pivot_offset = Vector2(76, 110)
+	hudb_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hudb_portrait_slot.add_child(hudb_portrait)
+	hudb_portrait.add_child(DrawBox.new(_draw_hudb_portrait, Vector2(152, 196)))
+	var flash := DrawBox.new(func(ci: Control):
+		if seq_pop > 0.0:
+			_hudb_portrait_tex(ci, Color(1.0, 0.89, 0.63, 0.85 * seq_pop)), Vector2(152, 196))
+	var add_mat := CanvasItemMaterial.new()
+	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	flash.material = add_mat
+	hudb_portrait.add_child(flash)
+	var dz := DrawBox.new(func(ci: Control):
+		if danger > 0.01:
+			_hudb_portrait_tex(ci, Color(1, 1, 1, clampf(danger, 0.0, 1.0))), Vector2(152, 196))
+	var dz_mat := ShaderMaterial.new()
+	dz_mat.shader = Shader.new()
+	dz_mat.shader.code = """shader_type canvas_item;
+void fragment() {
+	// study data-pdanger: radial red toward the edges of the picture, clear in the middle
+	float a = texture(TEXTURE, UV).a;
+	float r = length((UV - vec2(0.5, 0.58)) * vec2(1.0, 1.25));
+	COLOR = vec4(0.78, 0.2, 0.14, a * COLOR.a * smoothstep(0.3, 0.62, r) * 0.6);
+}"""
+	dz.material = dz_mat
+	hudb_portrait.add_child(dz)
+
+	# sequence: a sepia line under the portrait drains with the window; a round stamp shows x N
+	seq_widget = DrawBox.new(_draw_hudb_sequence, Vector2(720, 240))
+	seq_widget.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	seq_widget.visible = false
+	hud.add_child(seq_widget)
+
+	# threats: two small crayon cards (snake / mummy and the count); a bottom line runs out to the next attack
+	apep_widget = _hudb_node(Vector2(560, 122), Vector2(68, 68), -3.0, _draw_apep_forecast)
+	mummy_widget = _hudb_node(Vector2(638, 128), Vector2(68, 68), 4.0, _draw_mummy_forecast)
+
+	# pause: a 46 px paper square in the god's colour, with a 72 px touch area around it
+	var pause := Button.new()
+	pause.flat = true
+	pause.focus_mode = Control.FOCUS_NONE
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		pause.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	pause.position = Vector2(651, 3)
+	pause.size = Vector2(72, 72)
+	pause.pivot_offset = Vector2(36, 36)
+	hudb_pause = pause
+	pause.pressed.connect(_toggle_pause)
+	pause.tooltip_text = tr("PAUSE_TITLE")
+	var pd := DrawBox.new(func(ci: Control):
+		var dn := 2.0 if pause.button_pressed else 0.0
+		_hudb_paper(ci, "pause", Rect2(13, 13 + dn, 46, 46), gc.bg, false, false)
+		for x in [30.0, 42.0]:
+			var pts := PackedVector2Array([Vector2(x, 25 + dn), Vector2(x + 0.6, 36 + dn), Vector2(x, 47 + dn)])
+			ci.draw_polyline(pts, HUDB_CREAM, 5.0, true)
+			ci.draw_circle(pts[0], 2.5, HUDB_CREAM, true, -1.0, true)
+			ci.draw_circle(pts[2], 2.5, HUDB_CREAM, true, -1.0, true), Vector2(72, 72))
+	pause.add_child(pd)
+	pause.button_down.connect(pd.queue_redraw)
+	pause.button_up.connect(pd.queue_redraw)
+	hud.add_child(pause)
+
+	# Item 5: Left pillar holds the 4 spell medallions (clickable when ready)
+	left_pillar = DrawBox.new(Callable(), Vector2(116, 950))   # the 4 cards below draw themselves
+	left_pillar.position = Vector2(0, 220)
+	left_pillar.mouse_filter = Control.MOUSE_FILTER_STOP
+	left_pillar.gui_input.connect(_on_left_pillar_input)
+	# the 4 spell cards are separate DrawBoxes (same positions as before) so an intro can bring each one in on its own
+	for i in SpellCtrl.SPELL_ORDER.size():
+		var card := DrawBox.new(_draw_spell_card.bind(i), Vector2(116, SPELL_DY + 60))
+		card.position = Vector2(0, float(i) * SPELL_DY)
+		card.pivot_offset = Vector2(SPELL_X, SPELL_Y0)
+		left_pillar.add_child(card)
+		hudb_left_cards.append(card)
+	hud.add_child(left_pillar)
+
+	# Item 4: Right pillar raises the board on swipe-up
+	right_pillar = DrawBox.new(_draw_right_pillar, Vector2(116, 950))
+	right_pillar.position = Vector2(604, 220)
+	right_pillar.mouse_filter = Control.MOUSE_FILTER_STOP
+	right_pillar.set_meta("y0", -1.0)
+	right_pillar.gui_input.connect(_on_right_pillar_input)
+	hud.add_child(right_pillar)
+
+	drag_marks = DrawBox.new(_draw_drag_marks, Vector2(720, 1280))
+	drag_marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(drag_marks)
+
+	aim_overlay = DrawBox.new(_draw_aim_overlay, Vector2(720, 1280))
+	aim_overlay.visible = false
+	aim_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	aim_overlay.gui_input.connect(_on_aim_input)
+	hud.add_child(aim_overlay)
+
+	popups = Control.new()
+	popups.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	popups.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	hud.add_child(popups)
+	callouts = Control.new()
+	callouts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	callouts.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	hud.add_child(callouts)
+
+	# Item 3: Ink & Papyrus continuous filter layer (layer 19)
+	var filter_layer := CanvasLayer.new()
+	filter_layer.layer = 19
+	add_child(filter_layer)
+	filter_rect = ColorRect.new()
+	filter_rect.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	filter_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fm := ShaderMaterial.new()
+	fm.shader = INK_FILTER_SHADER
+	filter_rect.material = fm
+	filter_rect.visible = Save.active_filter == Save.INK_FILTER_ID
+	filter_layer.add_child(filter_rect)
+
+	var top := CanvasLayer.new()
+	top.layer = 20
+	add_child(top)
+	impact_rect = ColorRect.new()
+	impact_rect.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	impact_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	impact_mat = ShaderMaterial.new()
+	impact_mat.shader = IMPACT_SHADER
+	impact_rect.material = impact_mat
+	impact_rect.visible = false
+	top.add_child(impact_rect)
+
+
+## ---- HUD B top helpers ------------------------------------------------------------------------------------
+const HUDB_PAPER := Color("f4dcc0")
+const HUDB_BAND_H := 230.0
+const HUDB_SEPIA := Color("3a1c18")
+const HUDB_CREAM := Color("fbe9d2")
+const HUDB_GODS := {
+	"ra": {"acc": Color("dd6a3c"), "bg": Color("6ea9ad")},
+	"anubis": {"acc": Color("a96154"), "bg": Color("8a4d65")},
+	"set": {"acc": Color("e0855c"), "bg": Color("5bb5b0")},
+}
+var hudb_score: Control
+var hudb_phase: Control
+var hudb_portrait: Control
+var hudb_band_clip: Control
+var hudb_band: ColorRect
+var hudb_score_slot: Control
+var hudb_portrait_slot: Control
+var hudb_pause: Button
+var hudb_left_cards: Array = []      # the 4 spell cards, each its own DrawBox inside left_pillar (choreography per card)
+var hudb_score_pop := 0.0
+var hudb_phase_shown := 0.0
+var hudb_serif: Font
+
+
+## Loads every HUD B texture while the HUD is built: loading them on first draw stalled the first frame (> 1 s).
+func _hudb_preload() -> void:
+	var names: Array = ["hatch_tight"]
+	for i in 4:
+		names.append_array(["card_paper_%d" % i, "card_hatch_%d" % i, "card_shadow_%d" % i])
+		for b in 3:
+			names.append("card_halo_%d_%d" % [i, b])
+	for n in ["score_front", "score_back", "phase_front", "phase_back", "pause", "apep", "mummy", "stamp"]:
+		names.append_array([n + "_paper", n + "_shadow"])
+		if n in ["score_front", "phase_front", "apep", "mummy", "stamp"]:
+			for b in 3:
+				names.append("%s_halo_%d" % [n, b])
+	names.append("score_front_hatch")
+	var g := god_id if HUDB_GODS.has(god_id) else "ra"
+	names.append_array(["portrait_" + g, "portrait_%s_shadow" % g])
+	for b in 3:
+		names.append("portrait_%s_halo_%d" % [g, b])
+	for n in names:
+		_hudb(n)
+
+
+## Young Serif with lining figures (the study's font-variant-numeric: lining-nums). The face defaults to old-style
+## figures: a 7 that drops below the line next to x-height 1s ("711" read broken). tests/test_hud_digits.gd checks it.
+static func hudb_font() -> Font:
+	var fv := FontVariation.new()
+	fv.base_font = load("res://assets/fonts/YoungSerif-Regular.ttf")
+	var ts := TextServerManager.get_primary_interface()
+	fv.opentype_features = {ts.name_to_tag("lnum"): 1}
+	return fv
+
+
+func _hudb_god_cols() -> Dictionary:
+	return HUDB_GODS.get(god_id, HUDB_GODS.ra)
+
+
+func _hudb_boil() -> int:
+	return int(time / maxf(0.05, Engine.time_scale) * 8.0) % 3
+
+
+func _hudb_label(text: String, sz: int, kind: String, col := HUDB_SEPIA) -> Label:
+	if hudb_serif == null:
+		hudb_serif = hudb_font()
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", hudb_serif if kind == "serif" else Ui.font(kind))
+	l.add_theme_font_size_override("font_size", sz)
+	l.add_theme_color_override("font_color", col)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+func _hudb_node(pos: Vector2, sz: Vector2, deg: float, fn: Callable) -> Control:
+	var n := DrawBox.new(fn, sz)
+	n.position = pos
+	n.rotation_degrees = deg
+	n.pivot_offset = sz * 0.5
+	n.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(n)
+	return n
+
+
+## One baked crayon card: its textures carry a 16 px margin around the card (baked at 2x).
+func _hudb_paper(ci: Control, name: String, r: Rect2, col: Color, hatch: bool, halo: bool, halo_col := Color.WHITE) -> void:
+	var dst := r.grow(16.0)
+	ci.draw_texture_rect(_hudb(name + "_shadow"), Rect2(dst.position + Vector2(7, 9), dst.size), false)
+	ci.draw_texture_rect(_hudb(name + "_paper"), dst, false, col)
+	if hatch:
+		ci.draw_texture_rect(_hudb(name + "_hatch"), dst, false)
+	if halo:
+		ci.draw_texture_rect(_hudb("%s_halo_%d" % [name, _hudb_boil()]), dst, false, halo_col)
+
+
+func _draw_hudb_phase(ci: Control) -> void:
+	_hudb_paper(ci, "phase_back", Rect2(10, 10, 172, 90), _hudb_god_cols().bg, false, false)
+	_hudb_paper(ci, "phase_front", Rect2(0, 0, 172, 90), HUDB_PAPER, false, true)
+	# the hatched bar (study: tight hatch over a warm wash, sepia pencil outline)
+	var w := 144.0 * clampf(hudb_phase_shown, 0.0, 1.0)
+	if w > 0.5:
+		ci.draw_rect(Rect2(14, 60, w, 15), Color(0.87, 0.42, 0.24, 0.55))
+		ci.draw_texture_rect(_hudb("hatch_tight"), Rect2(14, 60, w, 15), true)
+	var o := Vector2(14, 60)
+	var pts := PackedVector2Array([o, o + Vector2(72, 0.6), o + Vector2(144, 0), o + Vector2(144.4, 15), o + Vector2(72, 14.5),
+		o + Vector2(0, 15), o])
+	ci.draw_polyline(pts, HUDB_SEPIA, 2.2, true)
+
+
+func _hudb_phase_target() -> float:
+	if not stage.is_empty():
+		return float(mini(_goal_value(), _goal_target())) / float(maxi(1, _goal_target()))
+	if phase >= PHASE_POINTS.size():
+		return 1.0
+	var lo := float(PHASE_POINTS[phase - 1]) if phase >= 1 else 0.0
+	var hi := float(PHASE_POINTS[phase])
+	return clampf((float(score) - lo) / maxf(1.0, hi - lo), 0.0, 1.0)
+
+
+func _hudb_portrait_tex(ci: Control, col: Color) -> void:
+	var t := _hudb("portrait_" + (god_id if HUDB_GODS.has(god_id) else "ra"))
+	var w := 152.0 + 32.0
+	var h := w * float(t.get_height()) / float(t.get_width())
+	ci.draw_texture_rect(t, Rect2(-16, -16, w, h), false, col)
+
+
+func _draw_hudb_portrait(ci: Control) -> void:
+	var g := god_id if HUDB_GODS.has(god_id) else "ra"
+	var t := _hudb("portrait_" + g)
+	var w := 152.0 + 32.0
+	var h := w * float(t.get_height()) / float(t.get_width())
+	var dst := Rect2(-16, -16, w, h)
+	ci.draw_texture_rect(_hudb("portrait_%s_shadow" % g), Rect2(dst.position + Vector2(7, 9), dst.size), false)
+	ci.draw_texture_rect(t, dst, false)
+	ci.draw_texture_rect(_hudb("portrait_%s_halo_%d" % [g, _hudb_boil()]), dst, false)
+
+
+func _draw_hudb_sequence(ci: Control) -> void:
+	if seq_level <= 0:
+		return
+	var frac := _seq_fraction()
+	# the line under the portrait (study data-sline: 296..426 at y 208), drawn as a slightly wobbling pencil stroke
+	var pts := PackedVector2Array()
+	var n := 24
+	for k in n + 1:
+		var u := float(k) / float(n)
+		if u > frac:
+			break
+		pts.append(Vector2(296.0 + 130.0 * u, 208.0 + 0.8 * sin(u * 17.0 + float(_hudb_boil()) * 2.1)))
+	if pts.size() >= 2:
+		var lc := HUDB_SEPIA if frac >= 0.3 else HUDB_SEPIA.lerp(Color("b8331f"), 0.5 + 0.5 * sin(time * 18.0))
+		ci.draw_polyline(pts, lc, 4.0, true)
+		ci.draw_circle(pts[0], 2.0, lc, true, -1.0, true)
+		ci.draw_circle(pts[pts.size() - 1], 2.0, lc, true, -1.0, true)
+	# the stamp: pops in rotated -8 deg, in the god's accent, x N in cream
+	var c := Vector2(433, 179)
+	var sc := 1.0 + 0.14 * seq_pop
+	ci.draw_set_transform(c, deg_to_rad(-8.0), Vector2(sc, sc))
+	_hudb_paper(ci, "stamp", Rect2(-29, -29, 58, 58), _hudb_god_cols().acc, false, true)
+	if hudb_serif == null:
+		hudb_serif = hudb_font()
+	var txt := "×%d" % (1 << mini(seq_level - 1, 29))
+	var fs := 24
+	while fs > 12 and hudb_serif.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > 50.0:
+		fs -= 1
+	var tw := hudb_serif.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	ci.draw_string(hudb_serif, Vector2(-tw * 0.5, fs * 0.36), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, HUDB_CREAM)
+	ci.draw_set_transform(Vector2.ZERO)
+
+
+## Effective Sequence window: base 2 s + 1 s per Clepsydra copy, capped at Data.SEQ_WINDOW_MAX (5 s).
+func _seq_window() -> float:
+	return clampf(SEQ_WINDOW + float(relic_mods.get("seq_bonus", 0.0)), SEQ_WINDOW, Data.SEQ_WINDOW_MAX)
+
+
+## Share of the current Sequence window still left, used by the HUD timeline bar.
+func _seq_fraction() -> float:
+	return clampf(seq_timer / _seq_window(), 0.0, 1.0)
+
+
+func _update_sequence(rdelta: float) -> void:
+	if seq_level <= 0:
+		return
+	# The countdown waits while the player's next swap settles: the move counts if it was made in time.
+	if board.move_pending():
+		return
+	seq_timer = maxf(0.0, seq_timer - rdelta)
+	if seq_timer <= 0.0:
+		_end_sequence()
+
+
+func _end_sequence() -> void:
+	seq_level = 0
+	seq_timer = 0.0
+	seq_pop = 0.0
+	if seq_widget != null:
+		seq_widget.visible = false
+
+
+func _on_move_failed() -> void:
+	if seq_level > 0:
+		_end_sequence()
+
+
+func _hud_phase_value() -> String:
+	if seq_level > 0:
+		return "×%d" % (1 << mini(seq_level - 1, 29))
+	if not stage.is_empty():
+		return _goal_progress_text()
+	if phase < PHASE_POINTS.size():
+		return "%s / %s" % [StoneUi.group(score), StoneUi.group(PHASE_POINTS[phase])]
+	return StoneUi.group(score)
+
+
+func _draw_phase_bar(_ci: Control) -> void:
+	pass
+
+
+## HUD B threat card (study: 68 px crayon square, the pencil sign and the count in cream). The cream line along the
+## bottom runs out toward the next attack; in the last 3 s the card shakes and its ghost contour burns gold.
+## The threat card that just fired jumps back (squash + wobble around its resting tilt). Only touches the
+## widgets while a recoil runs, and puts them back at rest on its last frame, so the intros keep owning them.
+func _threat_recoil_step(rd: float) -> void:
+	for pair in [[apep_widget, "apep", -3.0], [mummy_widget, "mummy", 4.0]]:
+		var w: Control = pair[0]
+		var key: String = pair[1]
+		var r: float = apep_recoil if key == "apep" else mummy_recoil
+		if r <= 0.0:
+			continue
+		r = maxf(0.0, r - rd * 2.2)
+		if key == "apep":
+			apep_recoil = r
+		else:
+			mummy_recoil = r
+		if intro_active or Settings.reduce_motion() or r <= 0.0:
+			w.scale = Vector2.ONE
+			w.rotation_degrees = pair[2]
+			continue
+		var k := 1.0 - r
+		var bump := sin(k * PI) * r
+		w.scale = Vector2(1.0 + 0.22 * bump, 1.0 - 0.14 * bump)
+		w.rotation_degrees = float(pair[2]) + sin(k * TAU * 1.5) * 8.0 * r
+
+
+func _threat_tag(ci: Control, name: String, count: int, bg: Color, glyph: int, urgent: bool, frac: float, recoil := 0.0) -> void:
+	var sh := Vector2.ZERO
+	if urgent and not Settings.reduce_motion():
+		var k := int(time * 8.0) % 4
+		sh = [Vector2(-1.5, 1), Vector2(1, -1), Vector2(-1, 0), Vector2.ZERO][k]
+	if urgent:
+		# last 3 s: a gold deckled rim pulses behind the card
+		var ga := 0.55 + 0.45 * sin(time * 10.0)
+		ci.draw_texture_rect(_hudb(name + "_paper"), Rect2(sh, Vector2(68, 68)).grow(16.0 + 5.0), false, Color(1.0, 0.8, 0.32, ga))
+	_hudb_paper(ci, name, Rect2(sh, Vector2(68, 68)), bg, false, true)
+	if hudb_serif == null:
+		hudb_serif = hudb_font()
+	var txt := str(count)
+	var tw := hudb_serif.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+	var gs := 34.0 if glyph == 10 else 32.0
+	var total := gs + tw
+	var x0 := 34.0 - total * 0.5
+	_draw_hudb_glyph(ci, sh + Vector2(x0 + gs * 0.5, 34), glyph, gs, HUDB_CREAM, _hudb_boil())
+	ci.draw_string(hudb_serif, sh + Vector2(x0 + gs, 34 + 9.5), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, HUDB_CREAM)
+	if frac > 0.0:
+		ci.draw_line(sh + Vector2(9, 60), sh + Vector2(9 + 50.0 * frac, 60), Color(HUDB_CREAM, 0.7), 2.5, true)
+	if recoil > 0.0:
+		# the attack fired: a cream ring opens from the card
+		var rk := 1.0 - recoil
+		ci.draw_arc(Vector2(34, 34), 30.0 + 28.0 * rk, 0.0, TAU, 28,
+			Color(HUDB_CREAM, recoil * 0.85 * maxf(0.4, Settings.flash_scale())), 3.5 * recoil, true)
+
+
+func _draw_apep_forecast(ci: Control) -> void:
+	var frac := 1.0 - clampf(apep_timer / maxf(1.0, apep_interval), 0.0, 1.0)
+	_threat_tag(ci, "apep", apep_next_count, Color("8a8a86"), 12, apep_timer <= 3.0, frac, apep_recoil)
+
+
+## Incoming red mummies: the red crayon card with the mummy sign and the count.
+func _draw_mummy_forecast(ci: Control) -> void:
+	var frac := 1.0 - clampf(mummy_timer / maxf(1.0, mummy_interval), 0.0, 1.0)
+	_threat_tag(ci, "mummy", mummy_next_count, Color("a9433a"), 11, mummy_timer <= 3.0, frac, mummy_recoil)
+
+
+## Spell centres on the left pillar (kit .powers: four round buttons down the pillar), pillar-local y.
+const SPELL_Y0 := 158.0
+const SPELL_DY := 168.0
+const SPELL_X := 58.0   # centre of the visible left pillar face (0..116 on screen)
+
+
+## Left pillar spell buttons = HUD B "Retrato vivo" crayon cards (creator 2026-12-18): a deckled paper square, grey
+## hatched base, the stone's colour rising from the bottom with the charge, the sign in a cream pencil stroke with a
+## sepia drop and the sienna ghost contour that boils. Every glyph is centred on its own bounding box.
+const SPELL_CARD := 88.0
+var hudb_tex := {}
+
+
+func _hudb(name: String) -> Texture2D:
+	if not hudb_tex.has(name):
+		hudb_tex[name] = load("res://assets/ui/hud_b/" + name + ".png")
+	return hudb_tex[name]
+
+
+## Pencil glyphs of the study (40-unit box, stroke 2.6). Each entry: list of strokes, a stroke is a point list
+## (closed when its first and last point match), plus filled dots [cx, cy, r]. bbox = [x0, y0, x1, y1].
+static func _qcurve(p0: Vector2, p1: Vector2, p2: Vector2, n := 10) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for k in n + 1:
+		var t := float(k) / float(n)
+		out.append(p0 * (1.0 - t) * (1.0 - t) + p1 * 2.0 * (1.0 - t) * t + p2 * t * t)
+	return out
+
+
+static func _ring(c: Vector2, rx: float, ry: float, n := 28) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for k in n + 1:
+		var a := TAU * float(k) / float(n)
+		out.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	return out
+
+
+func _hudb_glyph(sym: int) -> Dictionary:
+	match sym:
+		0:  # sun: two rings and a dot
+			return {"strokes": [_ring(Vector2(20, 20), 14, 14, 36), _ring(Vector2(20, 20), 8, 8, 24)],
+				"dots": [Vector3(20, 20, 2.6)], "bbox": Rect2(6, 6, 28, 28)}
+		1:  # pyramid: outline and the ridge line
+			return {"strokes": [PackedVector2Array([Vector2(20, 6), Vector2(35, 33), Vector2(5, 33), Vector2(20, 6)]),
+				PackedVector2Array([Vector2(20, 6), Vector2(24, 33)])], "dots": [], "bbox": Rect2(5, 6, 30, 27)}
+		2:  # scarab: body, head, six legs, spine
+			var st: Array = [_ring(Vector2(20, 24), 8, 10), _ring(Vector2(20, 11), 4, 4, 16)]
+			for l in [[12, 19, 5, 15], [12, 25, 4, 25], [12, 31, 6, 36], [28, 19, 35, 15], [28, 25, 36, 25], [28, 31, 34, 36], [20, 14, 20, 34]]:
+				st.append(PackedVector2Array([Vector2(l[0], l[1]), Vector2(l[2], l[3])]))
+			return {"strokes": st, "dots": [], "bbox": Rect2(4, 7, 32, 29)}
+		4:  # eye: almond, iris, the two markings
+			var almond := _qcurve(Vector2(4, 18), Vector2(20, 6), Vector2(36, 18))
+			almond.append_array(_qcurve(Vector2(36, 18), Vector2(20, 28), Vector2(4, 18)).slice(1))
+			return {"strokes": [almond, _ring(Vector2(20, 17), 4, 4, 16), PackedVector2Array([Vector2(16, 24), Vector2(13, 35)]),
+				_qcurve(Vector2(24, 24), Vector2(30, 31), Vector2(35, 27), 8)], "dots": [], "bbox": Rect2(4, 12, 32, 23)}
+		12:  # stone: a squared block with a crack (the falling grey stones)
+			return {"strokes": [PackedVector2Array([Vector2(7, 9), Vector2(33, 8), Vector2(34, 32), Vector2(6, 33), Vector2(7, 9)]),
+				PackedVector2Array([Vector2(18, 8), Vector2(21, 17), Vector2(16, 24), Vector2(20, 33)])], "dots": [], "bbox": Rect2(6, 8, 28, 25)}
+		10:  # snake (study 'snake'): the S body and the eye
+			var body := _qcurve(Vector2(5, 31), Vector2(11, 20), Vector2(19, 28))
+			body.append_array(_qcurve(Vector2(19, 28), Vector2(27, 36), Vector2(33, 22)).slice(1))
+			body.append_array(_qcurve(Vector2(33, 22), Vector2(37, 13), Vector2(29, 10)).slice(1))
+			body.append_array(_qcurve(Vector2(29, 10), Vector2(24, 9), Vector2(23, 14)).slice(1))
+			return _bbox_of({"strokes": [body], "dots": [Vector3(29, 12.5, 1.3)]})
+		11:  # mummy (study 'mummy'): the wrapped stadium, four bands, the eye slits
+			var st: Array = []
+			var outline := PackedVector2Array()
+			for k in 13:
+				var a := PI + PI * float(k) / 12.0
+				outline.append(Vector2(20, 12) + Vector2(cos(a), sin(a)) * 7.0)
+			for k in 13:
+				var a := PI * float(k) / 12.0
+				outline.append(Vector2(20, 28) + Vector2(cos(a), sin(a)) * 7.0)
+			outline.append(outline[0])
+			st.append(outline)
+			for l in [[13, 13, 27, 10], [13, 19, 27, 16], [13, 25, 27, 22], [13, 31, 27, 28], [17, 12, 19, 12], [22, 12, 24, 12]]:
+				st.append(PackedVector2Array([Vector2(l[0], l[1]), Vector2(l[2], l[3])]))
+			return _bbox_of({"strokes": st, "dots": []})
+	return {}
+
+
+## Bounding box of a glyph from its own points.
+static func _bbox_of(g: Dictionary) -> Dictionary:
+	var r := Rect2()
+	var first := true
+	for st in g.strokes:
+		for p in st:
+			if first:
+				r = Rect2(p, Vector2.ZERO)
+				first = false
+			else:
+				r = r.expand(p)
+	for d in g.dots:
+		r = r.expand(Vector2(d.x - d.z, d.y - d.z)).expand(Vector2(d.x + d.z, d.y + d.z))
+	g["bbox"] = r
+	return g
+
+
+## A pencil line that boils: points are resampled every ~2 units and nudged by summed sines whose phase jumps
+## 8 times a second (the study's 3-seed line boil), never by hashed noise.
+func _hudb_stroke(ci: Control, pts: PackedVector2Array, xf: Callable, col: Color, w: float, boil: int) -> void:
+	var out := PackedVector2Array()
+	for k in pts.size() - 1:
+		var a := pts[k]
+		var b := pts[k + 1]
+		var n := maxi(1, int(a.distance_to(b) / 2.0))
+		for j in n:
+			out.append(a.lerp(b, float(j) / float(n)))
+	out.append(pts[pts.size() - 1])
+	var ph := float(boil) * 2.1
+	for k in out.size():
+		var p := out[k]
+		out[k] = xf.call(p + Vector2(sin(p.y * 0.55 + ph) + sin(p.y * 1.3 - ph * 1.7),
+			cos(p.x * 0.6 - ph) + sin(p.x * 1.1 + ph * 1.3)) * 0.22)
+	ci.draw_polyline(out, col, w, true)
+	if pts[0].distance_to(pts[pts.size() - 1]) > 0.01:
+		ci.draw_circle(out[0], w * 0.5, col, true, -1.0, true)
+		ci.draw_circle(out[out.size() - 1], w * 0.5, col, true, -1.0, true)
+
+
+func _draw_hudb_glyph(ci: Control, c: Vector2, sym: int, size: float, col: Color, boil: int) -> void:
+	var g := _hudb_glyph(sym)
+	if g.is_empty():
+		Ui.draw_symbol(ci, c, sym, size * 0.3, col, Color("3a1c18"))
+		return
+	var k := size / 40.0
+	var bc: Vector2 = (_bbox_of(g).bbox as Rect2).get_center()
+	var w := 2.6 * k
+	for pass_i in 2:
+		var off := Vector2(1.5, 1.5) if pass_i == 0 else Vector2.ZERO
+		var pc := Color("3a1c18") if pass_i == 0 else col
+		var xf := func(p: Vector2) -> Vector2: return c + off + (p - bc) * k
+		for st in g.strokes:
+			_hudb_stroke(ci, st, xf, pc, w, boil)
+		for d in g.dots:
+			ci.draw_circle(c + off + (Vector2(d.x, d.y) - bc) * k, d.z * k, pc, true, -1.0, true)
+
+
+## One spell card of the left pillar, drawn by its own child DrawBox inside `left_pillar` (local centre
+## (SPELL_X, SPELL_Y0); the child is placed at y = i * SPELL_DY so the screen position is the same as before).
+func _draw_spell_card(ci: Control, i: int) -> void:
+	var boil := int(time / maxf(0.05, Engine.time_scale) * 8.0) % 3
+	var sid: String = SpellCtrl.SPELL_ORDER[i]
+	var sym := int(Data.spell_def(sid).symbol)
+	var c := Vector2(SPELL_X, SPELL_Y0)
+	var charge := spells.get_charge(sid)
+	var cd := spells.get_cooldown(sid)
+	var ready := spells.is_ready(sid)
+	var lv := spells.get_level(sid)
+	var pulse: float = float(spell_pulse[i])
+	# elastic lean when the spell wakes (drawn around the card centre, which becomes the local origin)
+	var tilt_ang: float = 0.0 if Settings.reduce_motion() else sin(spell_tilt[i] * PI * 2.0) * 0.12 * absf(spell_tilt[i])
+	if absf(tilt_ang) > 0.001:
+		ci.draw_set_transform(c, tilt_ang, Vector2.ONE)
+		c = Vector2.ZERO
+	var sc := 1.0 + pulse * 0.1 + (0.035 * sin(time * 4.0) if (ready and not Settings.reduce_motion()) else 0.0)
+	var side := SPELL_CARD * sc
+	var full := side * 240.0 / 176.0          # the baked canvas carries a 16 px margin around the card
+	var dst := Rect2(c - Vector2(full, full) * 0.5, Vector2(full, full))
+	var card := Rect2(c - Vector2(side, side) * 0.5, Vector2(side, side))
+	ci.draw_texture_rect(_hudb("card_shadow_%d" % i), Rect2(dst.position + Vector2(2, 3), dst.size), false)
+	ci.draw_texture_rect(_hudb("card_paper_%d" % i), dst, false, Color("8d8597"))
+	ci.draw_texture_rect(_hudb("card_hatch_%d" % i), dst, false, Color(1, 1, 1, 0.55))
+	# the stone's colour rises from the bottom with the charge (study: clip-path inset from the top)
+	var fill := 1.0 if ready else clampf(charge / 100.0, 0.0, 1.0)
+	if fill > 0.0:
+		var cut := card.position.y + card.size.y * (1.0 - fill)   # top of the colour, in screen px
+		if fill >= 1.0:
+			cut = dst.position.y
+		var frac := (cut - dst.position.y) / dst.size.y
+		var src := Rect2(0.0, 240.0 * frac, 240.0, 240.0 * (1.0 - frac))
+		ci.draw_texture_rect_region(_hudb("card_paper_%d" % i), Rect2(dst.position.x, cut, dst.size.x, dst.end.y - cut),
+			src, _sym_color(sym))
+		if fill > 0.04 and fill < 0.99:
+			# the meniscus: a cream wave rides the top of the charge
+			var wave_pts := PackedVector2Array()
+			for k in 9:
+				var u := float(k) / 8.0
+				var wx := lerpf(card.position.x + 6.0, card.end.x - 6.0, u)
+				var wy := cut + (0.0 if Settings.reduce_motion() else sin(u * TAU * 1.5 + time * 7.0 + float(i)) * 2.0)
+				wave_pts.append(Vector2(wx, wy))
+			ci.draw_polyline(wave_pts, Color(HUDB_CREAM, 0.72), 2.2, true)
+	var halo_col := Color(1, 1, 1, 1)
+	if ready:
+		halo_col = Color(1.0, 0.92, 0.6, 0.75 + 0.25 * sin(time * 5.0))
+	ci.draw_texture_rect(_hudb("card_halo_%d_%d" % [i, boil]), dst, false, halo_col)
+	if cd <= 0.0:
+		_draw_hudb_glyph(ci, c, sym, 56.0 * sc, Color("fbe9d2") if (ready or charge > 0.0) else Color("fbe9d2", 0.85), boil)
+	for p in lv:
+		var pc := c + Vector2(-12.0 + float(p) * 12.0, side * 0.5 + 12.0)
+		ci.draw_circle(pc + Vector2(1, 1), 4.5, Color("3a1c18"), true, -1.0, true)
+		ci.draw_circle(pc, 4.0, Color("fbe9d2"), true, -1.0, true)
+	if cd > 0.0:
+		# cooling down: a sepia wash on the same deckled paper, the seconds in cream with the sepia drop
+		ci.draw_texture_rect(_hudb("card_paper_%d" % i), dst, false, Color(0.23, 0.11, 0.09, 0.9))
+		var txt := "%ds" % int(ceil(cd))
+		ci.draw_string(Ui.font("num"), c + Vector2(-34, 13.5), txt, HORIZONTAL_ALIGNMENT_CENTER, 68, 32, Color("3a1c18"))
+		ci.draw_string(Ui.font("num"), c + Vector2(-35.5, 12), txt, HORIZONTAL_ALIGNMENT_CENTER, 68, 32, Color("fbe9d2"))
+	var rb: float = float(spell_ready_burst[i])
+	if rb > 0.0:
+		var rk := 1.0 - rb
+		var rad := side * (0.52 + 0.42 * (1.0 - pow(1.0 - rk, 3.0)))
+		var ring_col := Color(_sym_color(sym).lightened(0.4), rb * 0.85 * maxf(0.4, Settings.flash_scale()))
+		ci.draw_arc(c, rad, 0.0, TAU, 36, ring_col, 4.5 * rb, true)
+	if absf(tilt_ang) > 0.001:
+		ci.draw_set_transform(Vector2.ZERO)
+
+
+func _on_left_pillar_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+		var best := -1
+		var best_d := 64.0
+		for i in SpellCtrl.SPELL_ORDER.size():
+			var cy := SPELL_Y0 + float(i) * SPELL_DY
+			var d := absf(ev.position.y - cy)
+			if d < best_d:
+				best_d = d
+				best = i
+		if best >= 0:
+			_begin_spell_aim(SpellCtrl.SPELL_ORDER[best])
+
+
+## Right pillar = the raise control (rework, creator 2026-12-18: "not just arrows, easier to understand"). It reads as
+## a lever: a carved rail with a round handle at its foot that carries the "push the stack up" sign (an arrow over a
+## row of stones) and the caption PUSH UP. Idle: the handle nudges upward and light flows up the rail. Dragging: the
+## handle follows the finger up the rail and the rail fills gold under it; every raise sends a ghost row of stones
+## up the rail and snaps the handle back. Holding still keeps raising: a ring around the handle fills per row.
+var rp_y := -1.0          # finger y while dragging (pillar local), -1 when not
+var rp_hold_t := 0.0      # rows accumulated while the pillar is held
+var rp_clock_us := 0      # last real-time stamp for the hold accumulator
+var rp_pulse := 0.0       # 1 → 0 after a raise
+var rp_handle := 0.0      # drawn handle offset above its rest (px), eased toward the finger
+var rp_motes: Array = []
+const RP_X := 58.0             # centre of the visible right pillar face
+const RP_TOP := 262.0          # rail top (pillar local)
+const RP_BOT := 600.0          # handle rest centre
+const RP_R := 40.0             # handle radius (same disc as the spell buttons)
+
+
+func _rp_sign(ci: Control, c: Vector2, s: float, col: Color, a: float) -> void:
+	# "push the stack up": three stones in a row with an arrow rising out of them
+	var stones := [Color("e2603c"), Color("f2b04a"), Color("45c2b9")]
+	for k in 3:
+		var o := c + Vector2((k - 1) * 13.0 * s - 6.0 * s, 6.0 * s)
+		ci.draw_rect(Rect2(o, Vector2(12.0, 12.0) * s), Color(stones[k], a))
+		ci.draw_rect(Rect2(o, Vector2(12.0, 12.0) * s), Color(0.15, 0.06, 0.12, a), false, 1.5)
+	var tip := c + Vector2(0, -24.0 * s)
+	ci.draw_colored_polygon(PackedVector2Array([tip, c + Vector2(12.0 * s, -10.0 * s), c + Vector2(4.5 * s, -10.0 * s),
+		c + Vector2(4.5 * s, 1.0 * s), c + Vector2(-4.5 * s, 1.0 * s), c + Vector2(-4.5 * s, -10.0 * s),
+		c + Vector2(-12.0 * s, -10.0 * s)]), Color(col, a))
+
+
+func _draw_right_pillar(ci: Control) -> void:
+	var rd := get_process_delta_time() / maxf(0.05, Engine.time_scale)
+	rp_pulse = maxf(0.0, rp_pulse - rd * 2.2)
+	var holding := float(right_pillar.get_meta("y0")) >= 0.0 and rp_y >= 0.0
+	var travel := RP_BOT - RP_TOP - RP_R
+	var want := 0.0
+	if holding:
+		want = clampf(RP_BOT - rp_y, 0.0, travel)
+	else:
+		# idle hint: a short upward nudge every 2.4 s
+		var ph := fmod(time / maxf(0.05, Engine.time_scale), 2.4)
+		want = 16.0 * sin(PI * clampf(ph / 0.5, 0.0, 1.0)) if ph < 0.5 else 0.0
+	rp_handle = lerpf(rp_handle, want, clampf(rd * (22.0 if holding else 9.0), 0.0, 1.0))
+	var hc := Vector2(RP_X, RP_BOT - rp_handle)
+	# the rail
+	var rail := Rect2(RP_X - 15.0, RP_TOP - 15.0, 30.0, RP_BOT - RP_TOP + 30.0)
+	ci.draw_rect(rail.grow(4.0), Color("542e27"))
+	ci.draw_rect(rail.grow(2.0), Color("ffca75"))
+	ci.draw_rect(rail, Color("270f22"))
+	ci.draw_rect(Rect2(rail.position, Vector2(rail.size.x, 6.0)), Color(0, 0, 0, 0.35))
+	# gold fill under the handle while pushing
+	if rp_handle > 1.0:
+		var fill_a := 0.95 if holding else 0.5
+		var fr := Rect2(RP_X - 11.0, hc.y, 22.0, RP_BOT + 11.0 - hc.y)
+		ci.draw_rect(fr, Color(Nilo.GOLD, fill_a))
+		ci.draw_rect(Rect2(fr.position + Vector2(5.0, 0.0), Vector2(5.0, fr.size.y)), Color(1.0, 0.96, 0.82, 0.6 * fill_a))
+	# light flowing up the rail: small cream chevrons climbing toward the top
+	var flow := fmod(time * 0.9 / maxf(0.05, Engine.time_scale), 1.0)
+	for k in 5:
+		var fk := fmod(float(k) / 5.0 + flow, 1.0)
+		var cy := lerpf(hc.y - RP_R - 10.0, RP_TOP + 4.0, fk)
+		if cy > hc.y - RP_R - 8.0:
+			continue
+		var al := 0.55 * sin(PI * fk)
+		var w := 8.0
+		ci.draw_polyline(PackedVector2Array([Vector2(RP_X - w, cy + 5.0), Vector2(RP_X, cy - 3.0), Vector2(RP_X + w, cy + 5.0)]),
+			Color(1.0, 0.86, 0.58, al), 3.0, true)
+	# the rail head: where the stack goes (a stone row sign, dim)
+	_rp_sign(ci, Vector2(RP_X, RP_TOP - 40.0), 1.0, Color("ffe3a5"), 0.7 + 0.3 * rp_pulse)
+	# ghost row thrown up the rail on each raise
+	if rp_pulse > 0.0:
+		var gy := lerpf(RP_BOT - 30.0, RP_TOP - 10.0, 1.0 - rp_pulse)
+		_rp_sign(ci, Vector2(RP_X, gy), 1.1, Color.WHITE, rp_pulse)
+	# the handle: the spell-button disc (gold lip, plum face, gold ring) with the sign on it
+	var r := RP_R + 3.0 * rp_pulse
+	ci.draw_circle(hc + Vector2(0, 6), r + 1.0, Color("f1b344"))
+	ci.draw_circle(hc + Vector2(0, 5), r, Color("270f22"))
+	ci.draw_circle(hc, r + 2.0, Color("542e27"))
+	ci.draw_circle(hc, r, Color("ffca75"))
+	ci.draw_circle(hc, r - 5.0, Color("382532").lerp(Color("6a3b2c"), 0.6 * rp_pulse))
+	if holding:
+		ci.draw_arc(hc, r + 6.0, 0, TAU, 44, Color(1.0, 0.86, 0.5, 0.45), 5.0, true)
+		ci.draw_arc(hc, r - 2.5, -PI * 0.5, -PI * 0.5 + TAU * clampf(rp_hold_t, 0.0, 1.0), 40, Color("fff0ca"), 5.0, true)
+	_rp_sign(ci, hc + Vector2(0, 4), 1.0, Color("ffefbd"), 1.0)
+	# caption under the rail
+	var fnt := Ui.font("num")
+	var cap := tr("HUD_RAISE")
+	var cw := fnt.get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+	var tag := Rect2(RP_X - cw * 0.5 - 10.0, RP_BOT + RP_R + 16.0, cw + 20.0, 32.0)
+	ci.draw_rect(tag, Color("30222bee"))
+	ci.draw_rect(tag, Color(Nilo.GOLD, 0.7), false, 1.5)
+	ci.draw_string(fnt, tag.position + Vector2(10.0, 24.0), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("fff0ca"))
+	# sand motes
+	var i := 0
+	while i < rp_motes.size():
+		var m = rp_motes[i]
+		m.life -= rd
+		if m.life <= 0.0:
+			rp_motes.remove_at(i)
+			continue
+		m.p += m.v * rd
+		m.v.x *= 1.0 - 2.0 * rd
+		var a: float = clampf(m.life / m.max, 0.0, 1.0)
+		ci.draw_circle(m.p, m.r * (0.5 + 0.5 * a), Color(1.0, 0.85, 0.5, a))
+		i += 1
+	if holding and randf() < 0.5:
+		_rp_mote(hc + Vector2(randf_range(-20, 20), -RP_R), Vector2(randf_range(-20, 20), randf_range(-260, -140)))
+	# the burst at the rail head after a raise
+	if rp_pulse > 0.0 and rp_pulse < 0.5:
+		var k2 := 1.0 - rp_pulse / 0.5
+		ci.draw_arc(Vector2(RP_X, RP_TOP - 34.0), 14.0 + 40.0 * k2, 0.0, TAU, 32, Color(1.0, 0.9, 0.6, 1.0 - k2), 4.0, true)
+
+
+func _rp_mote(at: Vector2, v: Vector2) -> void:
+	if rp_motes.size() < 80:
+		var life := randf_range(0.4, 0.75)
+		rp_motes.append({"p": at, "v": v, "life": life, "max": life, "r": randf_range(1.8, 3.4)})
+
+
+## Advances a held raise by `dt` real seconds: about RAISE_HOLD_RATE rows per second, one point each.
+func _pillar_hold_step(dt: float) -> void:
+	if dt <= 0.0:
+		return
+	rp_hold_t += dt * RAISE_HOLD_RATE
+	while rp_hold_t >= 1.0:
+		if _pillar_raise():
+			rp_hold_t -= 1.0
+		else:
+			break
+
+
+func _pillar_raise() -> bool:
+	if not board.raise_now():
+		return false
+	score += 1
+	pylon_glow = 1.0
+	rp_pulse = 1.0
+	for k in 18:
+		_rp_mote(Vector2(RP_X + randf_range(-26, 26), RP_TOP - 34.0 + randf_range(-10, 30)), Vector2(randf_range(-120, 120), randf_range(-240, -60)))
+	_sfx("raise", randf_range(0.9, 1.1), -4.0)
+	_shake(0.08)
+	return true
+
+
+func _on_right_pillar_input(ev: InputEvent) -> void:
+	if paused or game_over or choosing_upgrade or spells.aiming_spell != "":
+		return
+	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+		if ev.pressed:
+			right_pillar.set_meta("y0", ev.position.y)
+			rp_y = ev.position.y
+			rp_hold_t = 0.0
+			rp_clock_us = Time.get_ticks_usec()
+		else:
+			# credit the rows due up to the release instant, then stop
+			_pillar_hold_step(float(Time.get_ticks_usec() - rp_clock_us) / 1000000.0)
+			right_pillar.set_meta("y0", -1.0)
+			rp_y = -1.0
+			rp_hold_t = 0.0
+			rp_clock_us = Time.get_ticks_usec()
+	elif ev is InputEventMouseMotion and float(right_pillar.get_meta("y0")) >= 0.0:
+		rp_y = ev.position.y
+		if float(right_pillar.get_meta("y0")) - ev.position.y > 55.0:
+			right_pillar.set_meta("y0", ev.position.y)
+			if _pillar_raise():
+				rp_hold_t = 0.0
+
+
+## Probe helper: simulate a finger dragging up the pillar (pillar-local y), then lift.
+func demo_pillar_drag(y_from: float, y_to: float, dur: float) -> void:
+	right_pillar.set_meta("y0", y_from)
+	var steps := int(dur * 60.0)
+	for k in steps + 1:
+		var y := lerpf(y_from, y_to, float(k) / steps)
+		rp_y = y
+		if float(right_pillar.get_meta("y0")) - y > 55.0:
+			right_pillar.set_meta("y0", y)
+			if board.raise_now():
+				score += 1
+				rp_pulse = 1.0
+				for j in 18:
+					_rp_mote(Vector2(RP_X + randf_range(-26, 26), RP_TOP - 34.0 + randf_range(-10, 30)), Vector2(randf_range(-120, 120), randf_range(-240, -60)))
+		await get_tree().process_frame
+	right_pillar.set_meta("y0", -1.0)
+	rp_y = -1.0
+
+
+func _draw_aim_overlay(ci: Control) -> void:
+	var sid := spells.aiming_spell
+	if sid == "":
+		return
+	ci.draw_rect(Rect2(Vector2.ZERO, ci.size), Color(0.04, 0.02, 0.06, 0.3))
+	var frac := clampf(spells.aim_time_left / Data.SPELL_SLOWMO_TIME, 0.0, 1.0)
+	_draw_aim_seal(ci, frac, int(Data.spell_def(sid).symbol))
+	if sid == "sun_beam":
+		# the 3D sun (spell_fx) is the cursor; here only a soft lane under it and the swipe-down hint
+		# lane and swipe arrow over exactly the columns the beam will burn (2 at levels 2-3), arrow centred on them
+		var span: Array = spells.sun_beam_cols(sun_beam_col).cols
+		var sx := BOARD_POS.x + float(span[0]) * Board.CELL
+		var sw := span.size() * Board.CELL
+		for k in 8:
+			var a := 0.1 * (1.0 - float(k) / 8.0)
+			ci.draw_rect(Rect2(sx, BOARD_POS.y + k * Board.ROWS * Board.CELL / 8.0, sw, Board.ROWS * Board.CELL / 8.0), Color(1.0, 0.82, 0.45, a))
+		var cx := sx + sw * 0.5
+		var hy := BOARD_POS.y + 150.0 + fmod(time * 4.0 / maxf(0.05, Engine.time_scale), 1.0) * 60.0
+		for k in 3:
+			var y := hy + k * 22.0
+			ci.draw_polyline(PackedVector2Array([Vector2(cx - 18, y), Vector2(cx, y + 14), Vector2(cx + 18, y)]), Color(1.0, 0.9, 0.6, 0.7 - k * 0.2), 5.0, true)
+	elif sid == "line_cut":
+		var ink_frac := clampf(1.0 - spells.ink_used / maxf(0.1, spells.ink_budget), 0.0, 1.0)
+		var ink_r := Rect2(BOARD_POS.x + 30.0, BOARD_POS.y + Board.ROWS * Board.CELL + 2.0, (Board.COLS * Board.CELL - 60.0), 8.0)
+		ci.draw_rect(ink_r.grow(2.0), Color("1c140f"))
+		ci.draw_rect(Rect2(ink_r.position, Vector2(ink_r.size.x * ink_frac, ink_r.size.y)), Color("62b071"))
+		ci.draw_rect(Rect2(ink_r.position, Vector2(ink_r.size.x * ink_frac, 2.0)), Color("b8f0c0"))
+		for st in aim_strokes:
+			if st.size() >= 2:
+				ci.draw_polyline(PackedVector2Array(st), Color("ff6b2c"), 10.0, true)
+		if aim_points.size() >= 2:
+			ci.draw_polyline(PackedVector2Array(aim_points), Color("ffd678"), 10.0, true)
+	else:
+		# Stencil hint for divine_light (triangle) or light_burst (X): the same geometry the grader uses.
+		var mid := BOARD_POS + Vector2(Board.COLS * Board.CELL * 0.5, Board.ROWS * Board.CELL * 0.5)
+		var stencil_col := Color(1.0, 0.85, 0.4, 0.55) if sid == "divine_light" else Color(0.45, 0.78, 1.0, 0.55)
+		for seg in SpellCtrl.stencil_segments(sid):
+			ci.draw_line(mid + seg[0], mid + seg[1], stencil_col, 5.0, true)
+		for st in aim_strokes:
+			if st.size() >= 2:
+				ci.draw_polyline(PackedVector2Array(st), Color("ffd678"), 8.0, true)
+		if aim_points.size() >= 2:
+			ci.draw_polyline(PackedVector2Array(aim_points), Color("ffd678"), 8.0, true)
+
+
+## Colours of the spell's slow-motion seal (creator chose option C, 2026-12-09).
+const HUD_GOLD := Color("f2b84a")
+const HUD_HOT := Color("fff0c2")
+const HUD_STONE := Color("1c140f")
+const HUD_RIM := Color("c8902e")
+const HUD_RED := Color("e0442a")
+
+
+func _hud_pulse() -> float:
+	return 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 16.0)
+
+
+func _hud_col(frac: float, c: Color) -> Color:
+	return c.lerp(HUD_RED, 0.85 * _hud_pulse()) if frac < 0.25 else c
+
+
+## The slow-motion seal: the spell's own medallion in the left pillar swells into a carved seal while the slow motion runs.
+## A ring of 32 Aten-ray ticks and a four-quarter gold arc drain clockwise from the top; the number of seconds left
+## burns in the middle. It sits where the finger already is, so the eye never leaves the spell it is casting.
+func _draw_aim_seal(ci: Control, frac: float, symbol: int) -> void:
+	var idx := SpellCtrl.SPELL_ORDER.find(spells.aiming_spell)
+	var c := Vector2(SPELL_X, 220.0 + SPELL_Y0 + SPELL_DY * float(maxi(idx, 0)))
+	var last := frac < 0.25
+	var gold := _hud_col(frac, HUD_GOLD)
+	var R := 60.0
+	ci.draw_circle(c + Vector2(0, 4), R + 6.0, Color(0, 0, 0, 0.45))
+	if last:
+		ci.draw_circle(c, R + 10.0 + 4.0 * _hud_pulse(), Color(0.88, 0.27, 0.16, 0.25))
+	ci.draw_circle(c, R + 3.0, HUD_RIM)
+	ci.draw_circle(c, R, Color("1a110c"))
+	for i in 32:
+		var a := -PI * 0.5 + TAU * float(i) / 32.0
+		var dir := Vector2(cos(a), sin(a))
+		var alive := float(i) / 32.0 < frac
+		ci.draw_line(c + dir * (R - 12.0), c + dir * (R - 4.0), gold if alive else Color("3a2818"), 3.0 if i % 8 else 5.0, true)
+	ci.draw_arc(c, 34.0, -PI * 0.5, -PI * 0.5 + TAU * frac, 64, Color("6a3e12"), 17.0, true)
+	ci.draw_arc(c, 34.0, -PI * 0.5, -PI * 0.5 + TAU * frac, 64, gold, 13.0, true)
+	ci.draw_arc(c, 39.0, -PI * 0.5, -PI * 0.5 + TAU * frac, 64, HUD_HOT, 2.0, true)
+	for q in 4:
+		var qa := -PI * 0.5 + TAU * float(q) / 4.0
+		var qd := Vector2(cos(qa), sin(qa))
+		ci.draw_line(c + qd * 24.0, c + qd * 44.0, Color("1a110c"), 4.0, true)
+	ci.draw_circle(c, 24.0, Color("0e0907"))
+	var secs := int(ceil(frac * Data.SPELL_SLOWMO_TIME))
+	ci.draw_string(Ui.font("num"), c + Vector2(-20.0, 13.0), str(secs), HORIZONTAL_ALIGNMENT_CENTER, 40, 38, gold)
+	Ui.draw_symbol(ci, c + Vector2(0, -R - 14.0), symbol, 9.0, gold, HUD_STONE)
+
+
+## Pause in carved stone (option B, 1.6x faster at the creator's request): the title slab drops onto the page, the
+## four slab buttons follow; tapping the dark around them resumes.
+func _build_pause() -> Control:
+	var sp := StoneUi.FAST
+	var layer := Control.new()
+	layer.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var dimr := ColorRect.new()
+	dimr.color = Color(0.086, 0.059, 0.137, 0.0)   # kit .overlay #160f23b9
+	dimr.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	dimr.gui_input.connect(func(ev):
+		if ev is InputEventMouseButton and ev.pressed:
+			_toggle_pause())
+	layer.add_child(dimr)
+	var fade := dimr.create_tween()
+	fade.set_ignore_time_scale(true)
+	fade.tween_property(dimr, "color:a", 0.73, 0.35 / sp)
+	# Nilo pause (kit screen 05): one paper sheet with the player's portrait, the title and the stacked ribbons
+	var sheet := Panel.new()
+	sheet.add_theme_stylebox_override("panel", Nilo.modal_style())
+	sheet.position = Vector2(36, 120)
+	sheet.size = Vector2(648, 1000)
+	sheet.mouse_filter = Control.MOUSE_FILTER_STOP
+	sheet.draw.connect(func(): Nilo.modal_frame(sheet))
+	layer.add_child(sheet)
+	StoneUi.drop(sheet, 0.05, sp)
+	var hp := Nilo.head(god_id)
+	if hp != null:
+		var head := TextureRect.new()
+		head.texture = hp
+		head.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		head.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		head.position = Vector2(224, 36)
+		head.size = Vector2(200, 230)
+		var mul := CanvasItemMaterial.new()
+		mul.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
+		head.material = mul
+		head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sheet.add_child(head)
+	else:
+		var por := Nilo.portrait(god_id, 180.0)
+		por.position = Vector2(234, 50)
+		sheet.add_child(por)
+	var t := StoneUi.engraved(StoneUi.sentence(tr("PAUSE_TITLE")), 64, "head")
+	t.position = Vector2(0, 268)
+	t.size = Vector2(648, 80)
+	sheet.add_child(t)
+	var items := [[tr("PAUSE_RESUME"), "lapis", func(): _toggle_pause()],
+		[tr("PAUSE_RESTART"), "sand", func():
+			_finalize_run()
+			Engine.time_scale = 1.0
+			play_again.emit(god_id, daily)],
+		[tr("PAUSE_POWERS"), "sand", func(): _open_powers(layer)],
+		[tr("PAUSE_SETTINGS"), "sand", func(): _open_quick_settings(layer)],
+		[tr("PAUSE_QUIT"), "carnelian", func():
+			_save_run()
+			_finalize_run()
+			back_to_menu.emit()]]
+	for i in items.size():
+		var b := StoneUi.button(items[i][0], items[i][1], 38)
+		b.position = Vector2(66, 498 + i * 124)
+		b.size = Vector2(588, 92)
+		b.pressed.connect(items[i][2])
+		layer.add_child(b)
+		StoneUi.drop(b, 0.35 + i * 0.09, sp)
+	return layer
+
+
+## "Powers" from the pause (creator, 2026-12-12): how each of Ra's spells works, read from the live run (current
+## level, its symbol), plus the shared rules (charging, aiming, failing). Same stone language as the quick settings.
+func _open_powers(parent: Control) -> void:
+	var sp := StoneUi.FAST
+	var q := Control.new()
+	q.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var shade := ColorRect.new()
+	shade.color = Color(0.05, 0.03, 0.02, 0.985)
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	q.add_child(shade)
+	var head := StoneUi.panel("gold", Vector2(72, 60), Vector2(576, 120))
+	q.add_child(head)
+	var ht := StoneUi.engraved(StoneUi.sentence(tr("PAUSE_POWERS")), 60, "head")
+	ht.position = Vector2(0, 16)
+	ht.size = Vector2(576, 86)
+	head.add_child(ht)
+	StoneUi.drop(head, 0.1, sp)
+	var sc := ScrollContainer.new()
+	sc.position = Vector2(0, 216)
+	sc.size = Vector2(720, 930)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	q.add_child(sc)
+	var pad := MarginContainer.new()
+	pad.add_theme_constant_override("margin_left", 44)
+	pad.add_theme_constant_override("margin_right", 44)
+	pad.add_theme_constant_override("margin_bottom", 40)
+	sc.add_child(pad)
+	var vb := VBoxContainer.new()
+	vb.custom_minimum_size.x = 632
+	vb.add_theme_constant_override("separation", 34)
+	pad.add_child(vb)
+	var glyphs := ["sun", "pyramid", "scarab", "ankh", "eye", "lotus"]
+	var i := 0
+	for sid in SpellController.SPELL_ORDER:
+		var def := Data.spell_def(sid)
+		var sym := clampi(int(def.symbol), 0, 5)
+		var lv := spells.get_level(sid)
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", StoneUi.style("sand", 22))
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 20)
+		card.add_child(hb)
+		var g := TextureRect.new()
+		g.texture = StoneUi.tex("glyph_" + glyphs[sym])
+		g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		g.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		g.custom_minimum_size = Vector2(76, 76)
+		g.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		g.modulate = _sym_color(sym).darkened(0.25)
+		hb.add_child(g)
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_theme_constant_override("separation", 6)
+		hb.add_child(col)
+		var name_l := StoneUi.engraved("%s · %s" % [tr(def.name_key), tr("SPELL_LVL") % lv], 30, "head")
+		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		col.add_child(name_l)
+		var how := StoneUi.engraved(tr("SPELL_HOW_" + sid), 22, "body")
+		how.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(how)
+		var nxt := tr("SPELL_HOW_MAX") if lv >= int(def.max_level) else tr("SPELL_HOW_NEXT") % tr("SPELL_NEXT_%s_%d" % [sid, lv + 1])
+		var nl := StoneUi.engraved(nxt, 20, "body")
+		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		nl.add_theme_color_override("font_color", Color("6b2a10"))
+		col.add_child(nl)
+		vb.add_child(card)
+		StoneUi.slide(card, 0.25 + i * 0.07, sp, -720.0 if i % 2 == 0 else 720.0)
+		i += 1
+	var rules := PanelContainer.new()
+	rules.add_theme_stylebox_override("panel", StoneUi.style("lapis", 22))
+	rules.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rl := StoneUi.engraved(tr("SPELL_HOW_RULES") % [int(Data.SPELL_SLOWMO_TIME), int(Data.SPELL_FAIL_COOLDOWN), Achievements.group_digits(Data.SPELL_UPGRADE_SCORE_STEP)], 21, "body", true)
+	rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rules.add_child(rl)
+	vb.add_child(rules)
+	StoneUi.slide(rules, 0.25 + i * 0.07, sp, 720.0)
+	i += 1
+	if not relics.is_empty():
+		# 15. the relics of this run (stacked as xN) and the synergies they complete
+		var seen_rel := {}
+		var rel_order := []
+		for rid in relics:
+			seen_rel[rid] = int(seen_rel.get(rid, 0)) + 1
+			if int(seen_rel[rid]) == 1:
+				rel_order.append(rid)
+		var active_syns := []
+		for syn in Data.SYNERGIES:
+			var all := true
+			for sid2 in syn.ids:
+				if not (sid2 in relics):
+					all = false
+			if all:
+				active_syns.append(Data.synergy_name(syn.id))
+		if not active_syns.is_empty():
+			var scard := PanelContainer.new()
+			scard.add_theme_stylebox_override("panel", StoneUi.style("emerald", 18))
+			scard.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var sl := StoneUi.engraved(tr("HUD_SYNERGY") + "  " + ", ".join(active_syns), 24, "head", true)
+			sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			scard.add_child(sl)
+			vb.add_child(scard)
+			StoneUi.slide(scard, 0.25 + i * 0.05, sp, -720.0)
+			i += 1
+		var rcard := PanelContainer.new()
+		rcard.add_theme_stylebox_override("panel", StoneUi.style("sand", 20))
+		rcard.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var rvb := VBoxContainer.new()
+		rvb.add_theme_constant_override("separation", 12)
+		rcard.add_child(rvb)
+		var rhead := StoneUi.engraved("%s (%d)" % [tr("MENU_ALTAR"), relics.size()], 26, "head")
+		rhead.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		rvb.add_child(rhead)
+		for rid in rel_order:
+			var rhb := HBoxContainer.new()
+			rhb.add_theme_constant_override("separation", 14)
+			var rid_local := String(rid)
+			var icon := DrawBox.new(func(ci: Control):
+				ci.draw_circle(Vector2(28, 28), 24.0, Color(0.14, 0.07, 0.03, 0.85))
+				Art.draw_relic_icon(ci, Vector2(28, 28), 15.0, rid_local), Vector2(56, 56))
+			icon.custom_minimum_size = Vector2(56, 56)
+			rhb.add_child(icon)
+			var tbox := VBoxContainer.new()
+			tbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var qty := int(seen_rel[rid])
+			var rtitle := Data.relic_name(rid_local) + (("  x%d" % qty) if qty > 1 else "")
+			var rl1 := StoneUi.engraved(rtitle, 22, "head")
+			rl1.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			var rl2 := StoneUi.engraved(Data.relic_desc(rid_local), 18, "body")
+			rl2.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			rl2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			tbox.add_child(rl1)
+			tbox.add_child(rl2)
+			rhb.add_child(tbox)
+			rvb.add_child(rhb)
+		vb.add_child(rcard)
+		StoneUi.slide(rcard, 0.25 + i * 0.05, sp, 720.0)
+	var back := StoneUi.button(tr("SET_BACK_TO_PAUSE"), "lapis", 32)
+	back.position = Vector2(192, 1170)
+	back.size = Vector2(336, 84)
+	back.pressed.connect(func(): q.queue_free())
+	q.add_child(back)
+	StoneUi.drop(back, 0.6, sp)
+	parent.add_child(q)
+
+
+## Quick settings from the pause (stone rows sliding in, 1.6x faster). The full list stays in the main menu.
+func _open_quick_settings(parent: Control) -> void:
+	var sp := StoneUi.FAST
+	UiSfx.play("settings")   # once for the whole panel, not per row
+	var q := Control.new()
+	q.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	q.theme = StoneUi.theme()
+	var shade := ColorRect.new()
+	shade.color = Color(0.05, 0.03, 0.02, 0.985)
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	q.add_child(shade)
+	var head := StoneUi.panel("sand", Vector2(72, 80), Vector2(576, 130))
+	q.add_child(head)
+	var ht := StoneUi.engraved(StoneUi.sentence(tr("MENU_SETTINGS")), 60, "head")
+	ht.position = Vector2(0, 22)
+	ht.size = Vector2(576, 86)
+	head.add_child(ht)
+	StoneUi.drop(head, 0.1, sp)
+	StoneUi.sheen(head, 0.9 / sp)
+	var rows := [["SET_VOLUME_MASTER", "volume_master", []], ["SET_VOLUME_MUSIC", "volume_music", []], ["SET_VOLUME_SFX", "volume_sfx", []],
+		["SET_SHAKE", "shake", []],
+		["SET_FLASH_MODE", "flash_mode", [["normal", "SET_FLASH_NORMAL"], ["reduced", "SET_FLASH_REDUCED"], ["off", "SET_FLASH_OFF"]]],
+		["SET_HAPTICS", "haptics", [[true, "SET_ON"], [false, "SET_OFF"]]],
+		["SET_GFX_QUALITY", "gfx_quality", [["low", "SET_GFX_LOW"], ["medium", "SET_GFX_MEDIUM"], ["high", "SET_GFX_HIGH"]]]]
+	for i in rows.size():
+		var r: Array = rows[i]
+		var row := StoneUi.panel("sand", Vector2(48, 262 + i * 128), Vector2(624, 100))
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
+		q.add_child(row)
+		var lab := StoneUi.engraved(tr(r[0]), 28, "head")
+		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		lab.position = Vector2(28, 0)
+		lab.size = Vector2(300, 100)
+		row.add_child(lab)
+		if (r[2] as Array).is_empty():
+			var s := HSlider.new()
+			s.min_value = 0.0
+			s.max_value = 1.0
+			s.step = 0.05
+			s.position = Vector2(320, 30)
+			s.size = Vector2(276, 40)
+			s.value = 0.0
+			row.add_child(s)
+			var target := float(Settings.get_value(r[1]))
+			var tw := s.create_tween()
+			tw.set_ignore_time_scale(true)
+			tw.tween_interval((0.8 + i * 0.08) / sp)
+			tw.tween_property(s, "value", target, 0.8 / sp).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+			tw.tween_callback(func():
+				# connected only after the entrance animation: the scripted fill is silent
+				s.value_changed.connect(func(v):
+					UiSfx.control()
+					Settings.set_value(r[1], v)))
+		else:
+			var choices: Array = r[2]
+			var b := StoneUi.button("", "lapis", 24)
+			b.position = Vector2(372, 16)
+			b.size = Vector2(228, 68)
+			var cur := func() -> int:
+				for k in choices.size():
+					if str(choices[k][0]) == str(Settings.get_value(r[1])):
+						return k
+				return 0
+			b.text = tr(choices[cur.call()][1])
+			b.pressed.connect(func():
+				UiSfx.control()
+				var k: int = (cur.call() + 1) % choices.size()
+				Settings.set_value(r[1], choices[k][0])
+				b.text = tr(choices[k][1]))
+			row.add_child(b)
+		StoneUi.slide(row, 0.3 + i * 0.07, sp, -720.0 if i % 2 == 0 else 720.0)
+	var back := StoneUi.button(tr("SET_BACK_TO_PAUSE"), "lapis", 32)
+	back.position = Vector2(192, 1170)
+	back.size = Vector2(336, 84)
+	back.pressed.connect(func(): q.queue_free())
+	q.add_child(back)
+	StoneUi.drop(back, 0.9, sp)
+	parent.add_child(q)
+
+
+func _toggle_pause() -> void:
+	if intro_active:
+		return   # an option intro owns the input until it ends (tap skips it; it never pauses the game)
+	paused = not paused
+	board.running = not paused and not choosing_upgrade and not game_over
+	if paused:
+		Engine.time_scale = 1.0
+		spell_fx.sun_charge_stop()   # the Sun Beam charge bed never keeps playing under the pause slab
+		UiSfx.stroke_stop(true)
+		UiSfx.play("pause")
+		_save_run()
+		pause_layer = _build_pause()
+		hud.add_child(pause_layer)
+	else:
+		UiSfx.play("resume")   # only here: pause submenus never pass through _toggle_pause
+		if spells.aiming_spell == "sun_beam":
+			spell_fx.sun_charge_resume()
+		if pause_layer != null:
+			# the board answers at once; the pause slab sinks out and its veil fades (no hard cut), ignoring taps
+			var closing := pause_layer
+			pause_layer = null
+			closing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			for ch in closing.find_children("*", "Control", true, false):
+				(ch as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var tw := closing.create_tween().set_ignore_time_scale(true)
+			tw.set_parallel(true)
+			if Settings.reduce_motion():
+				tw.tween_property(closing, "modulate:a", 0.0, 0.12)
+			else:
+				closing.pivot_offset = Vector2(360, 640)
+				tw.tween_property(closing, "modulate:a", 0.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				tw.tween_property(closing, "position:y", closing.position.y + 72.0, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+				tw.tween_property(closing, "scale", Vector2(0.95, 0.95), 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.chain().tween_callback(func():
+				if is_instance_valid(closing):
+					closing.queue_free())
+
+
+## 14. Achievements unlocked mid-run: a gold card slides in from the right edge, holds 2.2 s and leaves;
+## at most two at once, the rest wait in a queue.
+func _on_achievement(d: Dictionary) -> void:
+	_ach_queue.append(d)
+	_next_ach_toast()
+
+
+func _next_ach_toast() -> void:
+	var slot := _ach_slots.find(false)   # a free row (counting live toasts let a new one land on a row still leaving)
+	if _ach_queue.is_empty() or slot < 0 or hud == null:
+		return
+	var d: Dictionary = _ach_queue.pop_front()
+	_ach_slots[slot] = true
+	var box := StoneUi.panel("gold", Vector2(736, 206 + 86 * slot), Vector2(360, 74))
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sub := StoneUi.engraved(tr("TOAST_ACHIEVEMENT") % int(d.reward), 17, "num")
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	sub.position = Vector2(16, 6)
+	sub.size = Vector2(328, 24)
+	box.add_child(sub)
+	var ttl := StoneUi.engraved(Achievements.title(d), 22, "head")
+	ttl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	ttl.position = Vector2(16, 30)
+	ttl.size = Vector2(328, 34)
+	StoneUi.fit(ttl, 324)
+	box.add_child(ttl)
+	hud.add_child(box)
+	StoneUi.sheen(box, 0.18, 2.6)
+	var tw := box.create_tween().set_ignore_time_scale(true)
+	if Settings.reduce_motion():
+		box.position.x = 346.0
+		box.modulate.a = 0.0
+		tw.tween_property(box, "modulate:a", 1.0, 0.16)
+		tw.tween_interval(2.2)
+		tw.tween_property(box, "modulate:a", 0.0, 0.22)
+	else:
+		tw.tween_property(box, "position:x", 346.0, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_interval(2.2)
+		tw.tween_property(box, "position:x", 736.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func():
+		if is_instance_valid(box):
+			box.queue_free()
+		_ach_slots[slot] = false
+		_next_ach_toast())
+
+
+## Idle hint: the first horizontal swap of two idle plain stones that makes a match (bottom rows first).
+func _find_hint_pair() -> Array:
+	for r in range(Board.ROWS - 1, -1, -1):
+		for c in Board.COLS - 1:
+			var a = board.grid[r][c]
+			var b = board.grid[r][c + 1]
+			if a == null or b == null or a.s != Board.S.IDLE or b.s != Board.S.IDLE:
+				continue
+			if a.sp == "scale" or a.sp == "mummy" or b.sp == "scale" or b.sp == "mummy":
+				continue
+			board.grid[r][c] = b
+			board.grid[r][c + 1] = a
+			var ok: bool = not board.find_matches().is_empty()
+			board.grid[r][c] = a
+			board.grid[r][c + 1] = b
+			if ok:
+				return [Vector2i(c, r), Vector2i(c + 1, r)]
+	return []
+
+
+## After 5.5 s without a move, keeps hint_cells on a valid pair (rechecked every 0.65 s).
+func _update_hint(delta: float) -> void:
+	if paused or game_over or choosing_upgrade or intro_active or spells.aiming_spell != "" or board.drag_active:
+		hint_cells.clear()
+		return
+	if time - last_move < 5.5:
+		hint_cells.clear()
+		return
+	hint_check -= delta
+	if hint_check <= 0.0:
+		hint_check = 0.65
+		if hint_cells.size() == 2:
+			var p0: Vector2i = hint_cells[0]
+			var p1: Vector2i = hint_cells[1]
+			var b0 = board.grid[p0.y][p0.x]
+			var b1 = board.grid[p1.y][p1.x]
+			if b0 == null or b1 == null or b0.s != Board.S.IDLE or b1.s != Board.S.IDLE:
+				hint_cells = _find_hint_pair()
+		else:
+			hint_cells = _find_hint_pair()
+
+
+var drag_mark_alpha := 0.0
+
+
+func _draw_drag_marks(ci: Control) -> void:
+	var rd := get_process_delta_time() / maxf(0.05, Engine.time_scale)
+	var active: bool = board.drag_active and board.drag_cell.y >= 0
+	drag_mark_alpha = move_toward(drag_mark_alpha, 1.0 if active else 0.0, rd * (9.0 if active else 12.0))
+	if not active or drag_mark_alpha <= 0.01:
+		return
+	var c: int = board.drag_cell.x
+	var r: int = board.drag_cell.y
+	var lean: float = clampf((board.drag_px - (c * Board.CELL + 40.0)) / (Board.CELL * 0.45), -1.0, 1.0)
+	var breathe := 0.0 if Settings.reduce_motion() else 2.8 * sin(time * 9.0)
+	for dc in [-1, 1]:
+		var cc: int = c + dc
+		if cc < 0 or cc >= Board.COLS:
+			continue
+		var nb = board.grid[r][cc]
+		if nb != null and (nb.s != Board.S.IDLE or nb.sp == "scale" or nb.sp == "mummy"):
+			continue
+		var focus := clampf(lean * float(dc), 0.0, 1.0)
+		var base_col := Color(1.0, 0.85, 0.45).lerp(Color(1.0, 0.96, 0.78), focus)
+		var col := Color(base_col.r, base_col.g, base_col.b, (0.55 + 0.45 * focus) * drag_mark_alpha)
+		var o := BOARD_POS + Vector2(cc * Board.CELL, r * Board.CELL - board.rise_offset)
+		var a := 17.0 + 5.0 * focus
+		var inset := 7.0 + breathe * (1.0 - 0.5 * focus) - 3.0 * focus
+		var thick := 2.8 + 1.4 * focus
+		for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
+			var p := o + corner * Board.CELL + (Vector2.ONE - corner * 2.0) * inset
+			var sx := 1.0 if corner.x == 0 else -1.0
+			var sy := 1.0 if corner.y == 0 else -1.0
+			ci.draw_line(p, p + Vector2(a * sx, 0), col, thick, true)
+			ci.draw_line(p, p + Vector2(0, a * sy), col, thick, true)
+		if focus > 0.15:
+			# chevron pointing where the stone is being pushed
+			var mid := o + Vector2(Board.CELL * 0.5 - float(dc) * (16.0 - 6.0 * focus), Board.CELL * 0.5)
+			var chev := PackedVector2Array([
+				mid + Vector2(-float(dc) * 7.0, -10.0),
+				mid + Vector2(float(dc) * 5.0, 0.0),
+				mid + Vector2(-float(dc) * 7.0, 10.0),
+			])
+			ci.draw_polyline(chev, Color(1.0, 0.96, 0.8, focus * drag_mark_alpha), 3.4, true)
+
+
+## Score popup: size and colour grow with the points (<120, <450, more).
+func _popup(pts: int, at: Vector2) -> void:
+	var tier := 0 if pts < 120 else (1 if pts < 450 else 2)
+	var sz := 36 if tier == 0 else (44 if tier == 1 else 52)
+	var col := Color("ffd678") if tier == 0 else (Color("fff1be") if tier == 1 else Color("ff9e44"))
+	_popup_text("+" + StoneUi.group(pts), at, sz, col)
+
+
+## Pops in elastic (0.45 → 1.18 → 1), rises on a small sideways arc so equal numbers don't stack, then fades.
+func _popup_text(text: String, at: Vector2, font_size := 38, col := Color("ffd678")) -> void:
+	var l := _font_label(text, font_size, col, "num")
+	l.add_theme_color_override("font_outline_color", Color("2a1f1a"))
+	l.add_theme_constant_override("outline_size", 8 if font_size < 46 else 10)
+	l.size = Vector2(220, 60)
+	l.position = Vector2(clampf(at.x - 110.0, 20.0, 480.0), at.y - 30.0)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.pivot_offset = l.size * 0.5
+	popups.add_child(l)
+	var tw := l.create_tween().set_ignore_time_scale(true)
+	if Settings.reduce_motion():
+		l.modulate.a = 0.0
+		tw.set_parallel(true)
+		tw.tween_property(l, "modulate:a", 1.0, 0.12)
+		tw.tween_property(l, "position:y", l.position.y - 36.0, 0.6)
+		tw.chain().tween_property(l, "modulate:a", 0.0, 0.25)
+		tw.chain().tween_callback(l.queue_free)
+		return
+	var drift_x := randf_range(-28.0, 28.0)
+	l.scale = Vector2(0.45, 0.45)
+	l.rotation = deg_to_rad(randf_range(-5.0, 5.0))
+	tw.set_parallel(true)
+	tw.tween_property(l, "scale", Vector2(1.18, 1.18), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "position:y", l.position.y - 78.0, 0.72).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "position:x", l.position.x + drift_x, 0.72).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "rotation", 0.0, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "scale", Vector2.ONE, 0.16).set_delay(0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "modulate:a", 0.0, 0.36).set_delay(0.36)
+	tw.chain().tween_callback(l.queue_free)
+
+
+func _callout(word: String, n: int, at: Vector2) -> void:
+	_sfx("slam", 1.0 + 0.05 * n, -4.0, 0.08)
+	for ch in callouts.get_children():
+		if ch.has_meta("callout"):
+			ch.queue_free()
+	var root := Control.new()
+	root.set_meta("callout", true)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.position = Vector2(0, 260.0 if at.y > 640.0 else 760.0)
+	root.rotation = -0.105
+	callouts.add_child(root)
+	var slab := StoneUi.panel("carnelian", Vector2(196, 26), Vector2(328, 84))
+	root.add_child(slab)
+	var w := _font_label("%s ×%d" % [word, n], 56, Color("ffe7b0"), "num")
+	w.size = Vector2(328, 84)
+	w.position = Vector2(196, 26)
+	StoneUi.fit(w, 296)
+	w.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	w.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	root.add_child(w)
+	_animate_callout_slab(root, slab, 0.55)
+
+
+## Slam-in for the callout slabs (combo/chain/sequence and drawing grades): the slab flies in from the right,
+## squashed and over-turned, settles with an overshoot, holds, then leaves left as before. The pivot moves to the
+## slab's centre; the position is compensated so the resting layout is exactly the old one.
+func _animate_callout_slab(root: Control, slab: Panel, hold_sec: float) -> void:
+	var piv := Vector2(360, 68)
+	root.position += piv.rotated(root.rotation) - piv
+	root.pivot_offset = piv
+	var rest := root.position
+	var tw := root.create_tween().set_ignore_time_scale(true)
+	if Settings.reduce_motion():
+		root.modulate.a = 0.0
+		tw.tween_property(root, "modulate:a", 1.0, 0.12)
+		tw.tween_interval(hold_sec)
+		tw.tween_property(root, "modulate:a", 0.0, 0.18)
+		tw.tween_callback(root.queue_free)
+		return
+	var target_rot := root.rotation
+	root.position.x = rest.x + 420.0
+	root.scale = Vector2(1.18, 0.88)
+	root.rotation = target_rot - 0.06
+	root.modulate.a = 0.0
+	tw.set_parallel(true)
+	tw.tween_property(root, "position:x", rest.x, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(root, "scale", Vector2.ONE, 0.20).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(root, "rotation", target_rot, 0.20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(root, "modulate:a", 1.0, 0.07)
+	StoneUi.sheen(slab, 0.06, 2.5)
+	tw.chain().tween_interval(hold_sec)
+	tw.chain().tween_property(root, "position:x", rest.x - 760.0, 0.2).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(root.queue_free)
+
+
+func _gain(pts: int) -> void:
+	if gain_lbl == null:
+		return
+	gain_sum = gain_sum + pts if gain_t > 0.0 else pts
+	gain_t = 1.1
+	gain_lbl.text = "+" + StoneUi.group(gain_sum)
+	hudb_score_pop = 1.0
+
+
+## Item 6: Geometrically centered banner container so text sits dead-center inside the slanted ribbon.
+## Coloured by announcement kind: "mummy" = red mummy wraps (crimson slab), "apep" = Apep's rock (granite slab),
+## default = sandstone. Positioned above the stack, just under the top HUD, so it no longer covers the middle.
+func _banner(text: String, kind := "sand") -> void:
+	var root := Control.new()
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.size = Vector2(720, 130)
+	root.position = Vector2(300, 228)
+	root.pivot_offset = Vector2(360, 65)
+	root.rotation = -0.075
+	callouts.add_child(root)
+	# Nilo notices (kit .notice.ribbon): a petrol ribbon for news, red for threats; Barlow capitals
+	var slab_kind := "emerald"
+	var text_col := StoneUi.CREAM
+	if kind == "mummy":
+		slab_kind = "carnelian"
+	elif kind == "apep":
+		slab_kind = "sand"   # the falling rocks are plain grey stones: the paper ribbon tinted the stones' grey
+		text_col = StoneUi.ENGRAVE
+	text = text.to_upper()
+	var slab := StoneUi.panel(slab_kind, Vector2(-30, 10), Vector2(780, 110))
+	if kind == "apep":
+		slab.self_modulate = Color(0.6, 0.58, 0.56)
+	root.add_child(slab)
+	var l := _font_label(text, 46, text_col, "num")
+	l.size = Vector2(720, 110)
+	l.position = Vector2(0, 10)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	root.add_child(l)
+	if not Settings.reduce_motion():
+		# overlapping action: the words arrive a beat after the ribbon and settle on their own
+		l.position.x = 34.0
+		l.pivot_offset = l.size * 0.5
+		l.scale = Vector2(0.92, 1.08)
+		var ltw := l.create_tween().set_ignore_time_scale(true)
+		ltw.set_parallel(true)
+		ltw.tween_property(l, "position:x", 0.0, 0.30).set_delay(0.05).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		ltw.tween_property(l, "scale", Vector2.ONE, 0.28).set_delay(0.05).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		StoneUi.sheen(slab, 0.08, 3.0)
+	root.modulate.a = 0.0
+	var tw := root.create_tween().set_ignore_time_scale(true)
+	tw.set_parallel(true)
+	tw.tween_property(root, "position:x", 0.0, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(root, "modulate:a", 1.0, 0.1)
+	tw.chain().tween_interval(1.0)
+	tw.chain().tween_property(root, "position:x", -800.0, 0.25).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(root.queue_free)
+
+
+# =====================================================================================================
+# Frame
+# =====================================================================================================
+
+func _process(delta: float) -> void:
+	var real_delta := delta / maxf(0.05, Engine.time_scale)
+	var now_us := Time.get_ticks_usec()
+	var hold_dt := float(now_us - rp_clock_us) / 1000000.0
+	rp_clock_us = now_us
+	time += delta
+	pylon_glow = maxf(0.0, pylon_glow - real_delta * 2.5)
+	for i in spell_pulse.size():
+		spell_pulse[i] = maxf(0.0, spell_pulse[i] - real_delta * 3.0)
+		spell_ready_burst[i] = maxf(0.0, spell_ready_burst[i] - real_delta * 1.55)
+		spell_tilt[i] = move_toward(spell_tilt[i], 0.0, real_delta * 5.0)
+
+	if not paused and not game_over and not choosing_upgrade:
+		if float(right_pillar.get_meta("y0")) >= 0.0:
+			_pillar_hold_step(hold_dt)
+		else:
+			rp_hold_t = 0.0
+		_update_sequence(real_delta)
+		_update_hint(delta)
+		if _draw_cast_t > 0.0 and spells.aiming_spell == "light_burst" and not aim_drawing and aim_strokes.size() == 1:
+			_draw_cast_t -= real_delta
+			if _draw_cast_t <= 0.0:
+				_cast_drawing_spell("light_burst")
+		var tick_res := spells.tick(real_delta, delta)
+		_spell_audio_watch()
+		if tick_res == "aim_failed":
+			_end_aim_ui()
+			_sfx("shatter", 0.7, -6.0)
+		if spells.divine_light_left > 0.0:
+			matchable_refresh_t -= delta
+			if matchable_refresh_t <= 0.0:
+				matchable_refresh_t = 0.25
+				matchable_set.clear()
+				for p in board.find_matchable_cells():
+					matchable_set[p] = true
+		elif not matchable_set.is_empty():
+			matchable_set.clear()
+
+		# Item 11: Periodic Apep drop without impact frame! Journey stages follow the stage's own Apep
+		# interval/count (scripts/game.gd), and stages without `apep` have no Apep attacks.
+		var apep_active: bool = stage.has("apep") if not stage.is_empty() else (phase >= Data.APEP_FIRST_LEVEL or time > 30.0)
+		if apep_active:
+			apep_timer -= delta
+			if apep_timer <= 0.0:
+				if not stage.is_empty():
+					apep_interval = float(stage.apep)
+					apep_timer = apep_interval
+					apep_next_count = clampi(1 + (int(stage.level) - Data.APEP_FIRST_LEVEL) / 2, 1, 4)
+				else:
+					apep_interval = maxf(18.0, 36.0 - 2.5 * float(phase))
+					apep_timer = apep_interval
+				if board.drop_scales(apep_next_count) > 0:
+					apep_recoil = 1.0
+					_shake(0.24)
+					_sfx("shatter", 0.7, -3.0)
+					_banner(tr("BANNER_APEP_ATTACK"), "apep")
+				if stage.is_empty():
+					apep_next_count = clampi(1 + phase / 2, 1, 4)
+
+		# Red mummy waves: the forecast widget announces the exact count that drops on this wave; same
+		# pause / modal guard as Apep (this whole block only runs while the board is live).
+		if Data.mummy_wave_active(phase, time):
+			mummy_timer -= delta
+			if mummy_timer <= 0.0:
+				mummy_interval = Data.mummy_interval_for_phase(phase)
+				mummy_timer = mummy_interval
+				var planned := mummy_next_count
+				var dropped: int = board.drop_mummies(planned)
+				if dropped > 0:
+					mummy_recoil = 1.0
+					_shake(0.26)
+					_sfx("shatter", 0.62, -2.0)
+					_banner(tr("BANNER_RED_MUMMY_ATTACK"), "mummy")
+				mummy_next_count = Data.mummy_count_for_phase(phase)
+
+		if not stage.is_empty():
+			_check_stage()
+		else:
+			run_save_timer += real_delta
+			if run_save_timer >= 3.0 and not intro_active and spells.aiming_spell == "":
+				run_save_timer = 0.0
+				_save_run()
+
+	_flush_chain_end()
+	if UiSfx.stroke_active() and not UiSfx.stroke_releasing() and not (spells.aiming_spell != "" and aim_drawing):
+		UiSfx.stroke_stop()   # safety net: any path that ends the gesture without a release (pause, game over, modal)
+	danger = move_toward(danger, 1.0 if board.in_danger() else 0.0, delta * 2.0)
+	if collapse:
+		if mummy_fx != null:
+			mummy_fx.clear()
+		_collapse_step(delta)
+	else:
+		_sync_pieces(delta)
+		if not game_over and not paused:
+			run_time += delta
+	drag_marks.queue_redraw()
+	aim_overlay.queue_redraw()
+	for card in hudb_left_cards:
+		(card as Control).queue_redraw()
+	right_pillar.queue_redraw()
+	apep_widget.queue_redraw()
+	mummy_widget.queue_redraw()
+	_threat_recoil_step(real_delta)
+
+	_update_fx(delta)
+	trauma = maxf(0.0, trauma - delta * 1.7)
+	fov_kick = move_toward(fov_kick, 0.0, delta * 9.0)
+	_place_camera()
+
+	if danger > 0.5 and not game_over:
+		heart_t -= delta
+		if heart_t <= 0.0:
+			heart_t = lerpf(1.0, 0.62, danger)
+			_sfx("heart", 1.0, lerpf(-12.0, -2.0, danger))
+			beat = 1.0
+	sky_mat.set_shader_parameter("danger", danger)
+	sky_mat.set_shader_parameter("hour", hour)
+	_apply_daylight()
+	(vignette.material as ShaderMaterial).set_shader_parameter("danger", danger)
+	(vignette.material as ShaderMaterial).set_shader_parameter("t", time)
+	(vignette.material as ShaderMaterial).set_shader_parameter("beat", beat)
+	beat = maxf(0.0, beat - delta * 3.0)
+
+	duck = maxf(0.0, duck - delta * 1.6)
+	if music_players.size() == 2:
+		var tension := clampf(0.22 * float(phase - 1) + danger, 0.0, 1.0)
+		var dk := -12.0 * duck
+		music_players[0].volume_db = -9.0 + dk - 4.0 * danger
+		music_players[1].volume_db = (linear_to_db(maxf(tension, 0.001)) - 7.0) + dk
+
+	gain_t = maxf(0.0, gain_t - delta)
+	if gain_lbl != null:
+		# study .gain: rises from below and fades (0 -> 15%: pops in at 1.15, then drifts up 34 px)
+		var gp := 1.0 - gain_t / 1.1
+		gain_lbl.modulate.a = clampf(gp / 0.15, 0.0, 1.0) * clampf(gain_t / 0.5, 0.0, 1.0)
+		gain_lbl.position.y = 104.0 + (10.0 * (1.0 - gp / 0.15) if gp < 0.15 else -34.0 * (gp - 0.15) / 0.85)
+		var gs := lerpf(0.6, 1.15, gp / 0.15) if gp < 0.15 else (lerpf(1.15, 1.0, (gp - 0.15) / 0.15) if gp < 0.3 else 1.0)
+		gain_lbl.scale = Vector2(gs, gs)
+	seq_pop = maxf(0.0, seq_pop - real_delta * 2.4)
+	if seq_widget != null:
+		seq_widget.visible = seq_level > 0
+		if seq_level > 0:
+			seq_widget.queue_redraw()
+	shown_score = move_toward(shown_score, float(score), maxf(30.0, absf(score - shown_score) * 6.0) * delta)
+	var stxt := StoneUi.group(int(shown_score))
+	_update_coin_counter(delta)
+	if stxt != _score_text_cached:
+		_score_text_cached = stxt
+		score_lbl.text = stxt
+		var ssz := 46
+		while ssz > 24 and hudb_serif.get_string_size(stxt, HORIZONTAL_ALIGNMENT_LEFT, -1, ssz).x > 184.0:
+			ssz -= 1
+		score_lbl.add_theme_font_size_override("font_size", ssz)
+	# the score card pops on each gain (study .pop: 1 -> 1.14 -> 1)
+	hudb_score_pop = maxf(0.0, hudb_score_pop - real_delta / 0.42)
+	var sp := 1.0 - hudb_score_pop
+	hudb_score.scale = Vector2.ONE * (1.0 + 0.14 * (sp / 0.35 if sp < 0.35 else 1.0 - (sp - 0.35) / 0.65))
+	phase_cap.text = StoneUi.sentence(tr("HUD_GOAL")) if not stage.is_empty() else StoneUi.sentence(tr("HUD_PHASE").replace("%d", _roman(phase)))
+	if not stage.is_empty() and phase_lbl.text != _goal_progress_text():
+		phase_lbl.text = _goal_progress_text()
+		var gsz := 18
+		while gsz > 11 and hudb_serif.get_string_size(phase_lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, gsz).x > 144.0:
+			gsz -= 1
+		phase_lbl.add_theme_font_size_override("font_size", gsz)
+	hudb_phase_shown = lerpf(hudb_phase_shown, _hudb_phase_target(), clampf(real_delta * 2.5, 0.0, 1.0))
+	hudb_phase.queue_redraw()
+	hudb_score.queue_redraw()
+	# the portrait bobs (2.6 s, 3 px), pops on each sequence step and shakes in danger
+	var bob := -1.5 + 1.5 * cos(TAU * fmod(time / maxf(0.05, Engine.time_scale), 2.6) / 2.6)
+	var shk := Vector2.ZERO
+	if danger > 0.5:
+		shk = [Vector2(-1.5, 1), Vector2(1, -1), Vector2(-1, 0), Vector2.ZERO][int(time / maxf(0.05, Engine.time_scale) * 8.0) % 4]
+	hudb_portrait.position = Vector2(0, bob) + shk
+	var pp := 1.0 - seq_pop
+	hudb_portrait.scale = Vector2.ONE * (1.0 + (0.09 * sin(PI * clampf(pp / 0.42, 0.0, 1.0)) if seq_pop > 0.0 else 0.0))
+	for ch in hudb_portrait.get_children():
+		ch.queue_redraw()
+	phase_bar.queue_redraw()
+
+	if impact_frames > 0 and Settings.flash_mode() == "normal":
+		impact_rect.visible = true
+		impact_mat.set_shader_parameter("mode", 1.0 if impact_frames % 2 == 0 else 2.0)
+		impact_frames -= 1
+	else:
+		impact_rect.visible = false
+	if filter_rect != null:
+		filter_rect.visible = filter_force or Save.active_filter == Save.INK_FILTER_ID
+
+
+## Item 9: the run's hour (0 → 1, advanced by phase) sets the sun. Afternoon gold → sunset → dusk: the sun drops
+## toward the skyline and reddens, the violet ambient deepens, sand cools to purple, walls sink to umber and the
+## board's back wall turns glinting lapis so the coloured stones read brighter against it.
+const DAY_DIR := [Vector3(-0.55, 0.5, 0.62), Vector3(-0.45, 0.32, 0.6), Vector3(-0.3, 0.14, 0.55), Vector3(-0.2, 0.3, 0.7)]
+const DAY_SUN := [Color(1, 0.8, 0.6), Color(1, 0.68, 0.48), Color(0.88, 0.56, 0.44), Color(0.55, 0.62, 0.95)]
+const DAY_ENERGY := [1.6, 1.45, 1.1, 0.75]
+const DAY_AMB := [Color("8378b0"), Color("7a6aa6"), Color("5a5296"), Color("3e4a8c")]
+const DAY_AMB_E := [0.9, 0.85, 0.85, 0.95]
+var _day_last := -1.0
+var sun_dir_now := Vector3(-0.55, 0.5, 0.62)
+
+
+func _apply_daylight(force := false) -> void:
+	if not force and absf(hour - _day_last) < 0.001:
+		return
+	_day_last = hour
+	var h := clampf(hour, 0.0, 1.0) * 3.0
+	var i := mini(int(h), 2)
+	var k := h - i
+	var sd: Vector3 = (DAY_DIR[i] as Vector3).lerp(DAY_DIR[i + 1], k).normalized()
+	RenderingServer.global_shader_parameter_set("sun_dir", sd)
+	sun_dir_now = sd
+	var sc: Color = (DAY_SUN[i] as Color).lerp(DAY_SUN[i + 1], k)
+	RenderingServer.global_shader_parameter_set("sun_color", sc)
+	if sun_light != null and sun_light.is_inside_tree():
+		sun_light.look_at_from_position(Vector3(3, -6, 0), Vector3(3, -6, 0) - sd, Vector3.UP)
+		sun_light.light_color = sc
+		sun_light.light_energy = lerpf(DAY_ENERGY[i], DAY_ENERGY[i + 1], k)
+	env.ambient_light_color = (DAY_AMB[i] as Color).lerp(DAY_AMB[i + 1], k)
+	env.ambient_light_energy = lerpf(DAY_AMB_E[i], DAY_AMB_E[i + 1], k)
+	var dusk := smoothstep(0.15, 1.0, hour)
+	for m in well_mats:
+		(m as ShaderMaterial).set_shader_parameter("dusk", dusk)
+	for n in mats:
+		(mats[n] as ShaderMaterial).set_shader_parameter("night", smoothstep(0.5, 1.0, hour))
+	for dm in drift_mats:
+		dm.albedo_color = Color(0.96, 0.8, 0.6).lerp(Color(0.36, 0.26, 0.45), dusk)
+	for pm in pillar_mats:
+		(pm as StandardMaterial3D).albedo_color = Color.WHITE.lerp(Color(0.52, 0.46, 0.7), dusk)
+	for mm in map_mats:
+		if mm is ShaderMaterial:
+			(mm as ShaderMaterial).set_shader_parameter("dusk", dusk)
+		else:
+			(mm as StandardMaterial3D).albedo_color = Color.WHITE.lerp(Color(0.52, 0.46, 0.7), dusk)
+	for f in far_mats:
+		f.albedo_color = (f.get_meta("day") as Color).lerp(f.get_meta("night"), dusk)
+	if nile_dusk != null:
+		# kit: the painting is multiplied by rgba(13,13,68, day * 0.79) as the day goes
+		var a := 0.79 * clampf(hour, 0.0, 1.0)
+		nile_dusk.color = Color.WHITE.lerp(Color(13 / 255.0, 13 / 255.0, 68 / 255.0), a)
+
+
+# =====================================================================================================
+# Demos for the spell showcase and the visual probes (prototypes/spell_showcase.gd, tests/probe3d.gd)
+# =====================================================================================================
+
+func _real_wait(t: float) -> void:
+	await get_tree().create_timer(t, true, false, true).timeout
+
+
+## Spell sounds by state transition (never per frame): full charge once when a spell reaches 100%, ready once when
+## its failure cooldown ends. The first call only records the state, so loading or resetting a run is silent.
+func _spell_audio_watch(silent := false) -> void:
+	for sid in SpellCtrl.SPELL_ORDER:
+		var full: bool = spells.get_charge(sid) >= 100.0
+		var cooling: bool = spells.get_cooldown(sid) > 0.0
+		if not silent and _spell_full.has(sid):
+			if full and not _spell_full[sid]:
+				UiSfx.play("charge")
+				_trigger_spell_awake(sid)
+			if _spell_cooling[sid] and not cooling and full:
+				UiSfx.play("ready")
+				_trigger_spell_awake(sid)
+		_spell_full[sid] = full
+		_spell_cooling[sid] = cooling
+
+
+## A spell becomes ready: its card pops with an elastic lean, a ring opens around it and sparks leave the pillar.
+func _trigger_spell_awake(sid: String) -> void:
+	var idx := SpellCtrl.SPELL_ORDER.find(sid)
+	if idx < 0:
+		return
+	spell_pulse[idx] = 1.35
+	spell_ready_burst[idx] = 1.0
+	spell_tilt[idx] = -1.0 if idx % 2 == 0 else 1.0
+	var wp := _spell_world_pos(idx)
+	var sym := int(Data.spell_def(sid).symbol)
+	var col: Color = _sym_color(sym).lightened(0.3)
+	for k in 8:
+		var a := lerpf(-0.9, 0.9, float(k) / 7.0)
+		_spark(wp, col, Vector3(cos(a) * randf_range(1.4, 3.0), sin(a) * randf_range(1.2, 2.6), 0.35),
+			randf_range(0.32, 0.55), 0.16)
+
+
+func demo_reset(seed_value := 7, height := 8) -> void:
+	_end_sequence()
+	for uid in pieces:
+		var P = pieces[uid]
+		P.mi.visible = false
+		free_mis.append(P.mi)
+	pieces.clear()
+	break_plan.clear()
+	_throw_p.clear()
+	_throw_dir.clear()
+	_throw_to.clear()
+	_frame_throws.clear()
+	if mummy_fx != null:
+		mummy_fx.clear()
+	board.setup(seed_value, height)
+	board.rise_pause = 1e9
+	board.running = not paused and not choosing_upgrade and not game_over   # demos/probes drive the board directly
+	apep_timer = 1e9
+	mummy_timer = 1e9
+	mummy_interval = Data.MUMMY_FIRST_INTERVAL
+	mummy_next_count = Data.MUMMY_FIRST_COUNT
+	spells.reset()
+	_spell_audio_watch(true)
+	hour = 0.0
+
+
+func demo_line_cut(pts: Array, draw_time := 0.8, level := 1) -> void:
+	spells.spells.line_cut.charge = 100.0
+	spells.spells.line_cut.level = level
+	_begin_spell_aim("line_cut")
+	spells.ink_budget = 99.0
+	await _real_wait(0.35)
+	var poly: Array = []
+	for i in range(1, pts.size()):
+		var a: Vector2 = pts[i - 1]
+		var b: Vector2 = pts[i]
+		var n := maxi(1, int(a.distance_to(b) / 12.0))
+		for k in n:
+			poly.append(a.lerp(b, float(k) / n))
+	poly.append(pts.back())
+	aim_drawing = true
+	aim_points = [poly[0]]
+	var per := draw_time / poly.size()
+	for i in range(1, poly.size()):
+		aim_points.append(poly[i])
+		await _real_wait(per)
+	aim_drawing = false
+	aim_strokes.append(aim_points.duplicate())
+	aim_points.clear()
+	await _real_wait(0.1)
+	_finish_line_cut()
+
+
+func demo_sun_beam(from_col: int, to_col: int, level := 1) -> void:
+	spells.spells.sun_beam.charge = 100.0
+	spells.spells.sun_beam.level = level
+	sun_beam_col = from_col
+	_begin_spell_aim("sun_beam")
+	spell_fx.sun_aim_move(from_col)
+	await _real_wait(0.6)
+	var steps := absi(to_col - from_col)
+	for i in steps:
+		sun_beam_col += signi(to_col - from_col)
+		spell_fx.sun_aim_move(sun_beam_col)
+		await _real_wait(0.22)
+	await _real_wait(0.35)
+	_fire_sun_beam(to_col)
+
+
+## Showcase-only finger: a fingertip ring with a short trail, drawn above everything, so the videos show the
+## gesture the player makes. The touches themselves are real input events through the game's own handlers.
+var _finger_layer: Control
+var _finger := Vector2(-100, -100)
+var _finger_down := false
+var _finger_trail: Array = []
+var _finger_pulse := 0.0
+var _step_lbl: Label
+
+
+func _finger_draw(ci: Control) -> void:
+	_finger_pulse = maxf(0.0, _finger_pulse - get_process_delta_time() / maxf(0.05, Engine.time_scale) * 2.5)
+	for i in range(1, _finger_trail.size()):
+		var a := float(i) / _finger_trail.size()
+		ci.draw_line(_finger_trail[i - 1], _finger_trail[i], Color(1, 1, 1, 0.5 * a), 10.0 * a + 2.0, true)
+	if _finger.x < 0.0:
+		return
+	if _finger_pulse > 0.0:
+		ci.draw_arc(_finger, 34.0 + 40.0 * (1.0 - _finger_pulse), 0.0, TAU, 40, Color(1, 1, 1, _finger_pulse), 4.0, true)
+	ci.draw_circle(_finger, 30.0, Color(1, 1, 1, 0.38 if _finger_down else 0.18))
+	ci.draw_arc(_finger, 30.0, 0.0, TAU, 40, Color(1, 1, 1, 0.95), 4.0, true)
+	ci.draw_arc(_finger, 32.0, 0.0, TAU, 40, Color(0, 0, 0, 0.4), 2.0, true)
+
+
+func _finger_setup() -> void:
+	if _finger_layer != null:
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 47
+	add_child(layer)
+	_finger_layer = DrawBox.new(_finger_draw, Vector2(720, 1280))
+	_finger_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_finger_layer)
+	_step_lbl = _font_label("", 34, Color("fff3d0"), "display")
+	_step_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_step_lbl.position = Vector2(0, 1120)
+	_step_lbl.size = Vector2(720, 60)
+	_step_lbl.add_theme_color_override("font_outline_color", Color("1a120c"))
+	_step_lbl.add_theme_constant_override("outline_size", 12)
+	layer.add_child(_step_lbl)
+
+
+func _finger_event(pos: Vector2, pressed, motion: bool) -> void:
+	var vp := get_viewport()
+	var ev: InputEvent
+	if motion:
+		var m := InputEventMouseMotion.new()
+		m.button_mask = MOUSE_BUTTON_MASK_LEFT
+		ev = m
+	else:
+		var b := InputEventMouseButton.new()
+		b.button_index = MOUSE_BUTTON_LEFT
+		b.pressed = pressed
+		ev = b
+	ev.position = vp.get_final_transform() * pos
+	ev.global_position = ev.position
+	Input.parse_input_event(ev)
+
+
+func _finger_move(to: Vector2, dur: float, down: bool) -> void:
+	var from := _finger if _finger.x >= 0.0 else to + Vector2(120, 160)
+	var steps := maxi(1, int(dur * 60.0))
+	for k in steps:
+		var t := float(k + 1) / steps
+		t = t * t * (3.0 - 2.0 * t)
+		_finger = from.lerp(to, t)
+		_finger_trail.append(_finger)
+		if _finger_trail.size() > 14:
+			_finger_trail.pop_front()
+		if down:
+			_finger_event(_finger, true, true)
+		_finger_layer.queue_redraw()
+		await get_tree().process_frame
+	_finger_trail.clear()
+
+
+func _finger_press(down: bool) -> void:
+	_finger_down = down
+	if down:
+		_finger_pulse = 1.0
+	_finger_event(_finger, down, false)
+	await get_tree().process_frame
+
+
+## The whole Sun Beam gesture with real touches: tap the spell, hold the sun and drag it over a column, swipe down.
+func demo_sun_beam_gesture(from_col: int, to_col: int, level: int) -> void:
+	_finger_setup()
+	spells.spells.sun_beam.charge = 100.0
+	spells.spells.sun_beam.level = level
+	_step_lbl.text = "TOQUE NA MAGIA"
+	var medal := left_pillar.position + Vector2(SPELL_X, SPELL_Y0 + SPELL_DY * SpellCtrl.SPELL_ORDER.find("sun_beam"))
+	await _finger_move(medal, 0.45, false)
+	await _real_wait(0.15)
+	await _finger_press(true)
+	await _real_wait(0.08)
+	await _finger_press(false)
+	await _real_wait(0.35)
+	_step_lbl.text = "SEGURE O SOL E ARRASTE"
+	var sun_at := Vector2(BOARD_POS.x + (from_col + 0.5) * Board.CELL, BOARD_POS.y + 44.0)
+	await _finger_move(sun_at, 0.35, false)
+	await _finger_press(true)
+	await _real_wait(0.25)
+	await _finger_move(Vector2(BOARD_POS.x + (to_col + 0.5) * Board.CELL, sun_at.y), 0.2 * absi(to_col - from_col) + 0.2, true)
+	await _real_wait(0.3)
+	_step_lbl.text = "DESLIZE PARA BAIXO"
+	await _real_wait(0.25)
+	await _finger_move(_finger + Vector2(0, 150), 0.12, true)
+	await _finger_press(false)
+	_finger_trail.clear()
+	await _real_wait(0.15)
+	_finger = Vector2(-100, -100)
+	_finger_layer.queue_redraw()
+	_step_lbl.text = ""
+
+
+func _tap_medallion(idx: int) -> void:
+	var medal := left_pillar.position + Vector2(SPELL_X, SPELL_Y0 + SPELL_DY * idx)
+	await _finger_move(medal, 0.3, false)
+	await _real_wait(0.08)
+	await _finger_press(true)
+	await _real_wait(0.06)
+	await _finger_press(false)
+	await _real_wait(0.25)
+
+
+## The whole Line cut gesture with real touches: tap the spell, draw the stroke(s) on the board.
+func demo_line_cut_gesture(level: int) -> void:
+	_finger_setup()
+	spells.spells.line_cut.charge = 100.0
+	spells.spells.line_cut.level = level
+	_step_lbl.text = "TOQUE NA MAGIA"
+	await _tap_medallion(0)
+	_step_lbl.text = "DESENHE NO TABULEIRO"
+	var p0 := Vector2(BOARD_POS.x + 1.5 * Board.CELL, BOARD_POS.y + 5.0 * Board.CELL)
+	await _finger_move(p0, 0.2, false)
+	await _finger_press(true)
+	var reach := 240.0 if level >= 3 else 160.0          # level 3: a longer ink bar, a longer stroke
+	await _finger_move(p0 + Vector2(0, 240), 0.22, true)
+	await _finger_move(p0 + Vector2(reach, 240), 0.2, true)
+	await _finger_press(false)
+	if level >= 2:
+		_step_lbl.text = "SEGUNDO TRAÇO"
+		var q0 := Vector2(BOARD_POS.x + 4.5 * Board.CELL, BOARD_POS.y + 6.2 * Board.CELL)
+		await _finger_move(q0, 0.15, false)
+		await _finger_press(true)
+		await _finger_move(q0 + Vector2(0, 160.0 if level >= 3 else 96.0), 0.15, true)
+		await _finger_press(false)
+	_finger = Vector2(-100, -100)
+	_finger_layer.queue_redraw()
+	_step_lbl.text = ""
+
+
+## The whole Divine Light gesture: tap the spell, draw the triangle, then make matches under the light.
+func demo_divine_gesture(level: int) -> void:
+	_finger_setup()
+	spells.spells.divine_light.charge = 100.0
+	spells.spells.divine_light.level = level
+	_step_lbl.text = "TOQUE NA MAGIA"
+	await _tap_medallion(2)
+	_step_lbl.text = "DESENHE O TRIÂNGULO"
+	var mid := BOARD_POS + Vector2(Board.COLS * Board.CELL * 0.5, Board.ROWS * Board.CELL * 0.5)
+	await _finger_move(mid + Vector2(0, -110), 0.3, false)
+	await _finger_press(true)
+	await _finger_move(mid + Vector2(110, 90), 0.2, true)
+	await _finger_move(mid + Vector2(-110, 90), 0.2, true)
+	await _finger_move(mid + Vector2(0, -110), 0.2, true)
+	await _finger_press(false)
+	_finger = Vector2(-100, -100)
+	_finger_layer.queue_redraw()
+	_step_lbl.text = "A LUZ MOSTRA AS COMBINAÇÕES"
+	await _real_wait(0.9)
+	_step_lbl.text = "FAÇA UMA COMBINAÇÃO"
+	await demo_divine_light(level, 2, false)
+	_step_lbl.text = ""
+
+
+func demo_divine_light(level := 1, matches := 2, do_cast := true) -> void:
+	if do_cast:
+		spells.spells.divine_light.charge = 100.0
+		spells.spells.divine_light.level = level
+		spells.cast_divine_light(board)
+		spell_fx.divine_cast()
+		matchable_refresh_t = 0.0
+		_sfx("divine_light", 1.0, -3.0, 0.08)   # Option A "Luz morna", chosen by the creator (2026-12-16)
+	await _real_wait(0.9)
+	for m in matches:
+		var done := false
+		for r in range(Board.ROWS - 1, -1, -1):
+			for c in Board.COLS - 1:
+				var a = board.grid[r][c]
+				var b = board.grid[r][c + 1]
+				if a == null or b == null or a.s != Board.S.IDLE or b.s != Board.S.IDLE or a.t == b.t:
+					continue
+				board.grid[r][c] = b
+				board.grid[r][c + 1] = a
+				var found: bool = not board.find_matches().is_empty()
+				board.grid[r][c] = a
+				board.grid[r][c + 1] = b
+				if found:
+					board.try_swap(r, c)
+					done = true
+					break
+			if done:
+				break
+		await _real_wait(1.3)
+
+
+## Light Burst on a fresh board: cast (the stones get marked), then a match that includes a marked stone.
+func demo_light_burst(level := 1) -> void:
+	demo_reset(11, 8)
+	await _real_wait(0.8)
+	spells.spells.light_burst.charge = 100.0
+	spells.spells.light_burst.level = level
+	var cast: Dictionary = spells.cast_light_burst(board)
+	spell_fx.light_burst_mark(cast.marked)
+	_sfx("phase", 1.2, -3.0)
+	await _real_wait(1.4)
+	for m in cast.marked:
+		var c0 := clampi(m.x, 0, Board.COLS - 3)
+		var row := [Vector2i(c0, m.y), Vector2i(c0 + 1, m.y), Vector2i(c0 + 2, m.y)]
+		if not row.has(m):
+			row[0] = m
+		board.destroy_cells(row, false, "")
+		await _real_wait(1.5)
+	await _real_wait(0.8)
+
+
+var _caption: Label
+
+
+func _showcase_caption(text: String) -> void:
+	if _caption == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 45
+		add_child(layer)
+		_caption = _font_label("", 22, Color("f3ead6"), "display")
+		_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_caption.position = Vector2(0, 1244)
+		_caption.size = Vector2(720, 60)
+		_caption.add_theme_color_override("font_outline_color", Color("1a120c"))
+		_caption.add_theme_constant_override("outline_size", 10)
+		layer.add_child(_caption)
+	_caption.text = text
+
+
+## One showcase demo on a fresh, fixed board.
+func run_showcase_demo(spell_id: String, level := 1) -> void:
+	demo_reset(11, 8)
+	await _real_wait(0.8)
+	match spell_id:
+		"line_cut":
+			await demo_line_cut_gesture(level)
+			await _real_wait(1.8)
+		"sun_beam":
+			await demo_sun_beam_gesture(0, 3, level)
+			await _real_wait(2.2)
+		"divine_light":
+			await demo_divine_gesture(level)
+			await _real_wait(1.2)
+
+
+## Fixed board with three independent matching swaps: (11,0), then (11,1), then (10,4) (sequence probe/tests).
+func stage_sequence_board() -> void:
+	board._empty_grid()
+	var cells := [[9, 0, 0], [10, 0, 0], [11, 0, 1], [11, 1, 0],
+		[9, 2, 1], [10, 2, 1], [11, 2, 2],
+		[9, 5, 3], [11, 5, 3], [10, 4, 3], [10, 5, 4],
+		[11, 3, 2], [11, 4, 3]]
+	for cell in cells:
+		board.grid[cell[0]][cell[1]] = board.new_block(cell[2])
+	board.rise_pause = 1e9
+
+
+## Visual probe hooks (tests/probe3d.gd): stage a moment and capture it.
+func probe_scenario(name: String, probe) -> void:
+	probe_lock = true    # recordings: OS back/focus requests must not pause the scripted scene
+	match name:
+		"divine_sound":
+			# New Divine Light cast sound (Option A "Luz morna", chosen 2026-12-16): tap the pyramid medallion,
+			# trace the triangle, cast, then make a match under Divine Light.
+			_finger_setup()
+			var d_movie := Engine.get_write_movie_path() != ""
+			demo_reset(11, 8)
+			score = 0
+			shown_score = 0.0
+			phase = 1
+			stage_sequence_board()
+			await _real_wait(0.9)
+			_showcase_caption("LUZ DIVINA — SOM NOVO: OPÇÃO A (LUZ MORNA)")
+			spells.spells.divine_light.charge = 100.0
+			await _real_wait(0.3)
+			await _tap_medallion(2)
+			await _real_wait(0.35)
+			var dmid := BOARD_POS + Vector2(Board.COLS * Board.CELL * 0.5, Board.ROWS * Board.CELL * 0.5)
+			var dA := dmid + Vector2(0, -110)
+			var dB := dmid + Vector2(110, 90)
+			var dC := dmid + Vector2(-110, 90)
+			await _finger_move(dA, 0.25, false)
+			await _finger_press(true)
+			await _finger_move(dB, 0.32, true)
+			await _finger_move(dC, 0.32, true)
+			await _finger_move(dA, 0.32, true)
+			if not d_movie:
+				await probe._shot("divine_1_tracing")
+			await _finger_press(false)
+			await _real_wait(0.28)
+			if not d_movie:
+				await probe._shot("divine_2_cast")
+			await _real_wait(0.65)
+			_finger = Vector2(-100, -100)
+			_finger_layer.queue_redraw()
+			_showcase_caption("LUZ DIVINA ATIVA: MATCH VALE 1,5×")
+			board.try_swap(11, 0)
+			await _real_wait(0.5)
+			if not d_movie:
+				await probe._shot("divine_3_match")
+			await _real_wait(1.2)
+			_showcase_caption("")
+		"grades":
+			# Drawing spells (Divine Light triangle, Light Burst X): every tier from PERFECT down to the miss slab.
+			_finger_setup()
+			var g_movie := Engine.get_write_movie_path() != ""   # movie: no PNG saves mid-gesture (they stall the aim clock)
+			var gmid := BOARD_POS + Vector2(Board.COLS * Board.CELL * 0.5, Board.ROWS * Board.CELL * 0.5)
+			var gtri := [gmid + Vector2(0, -110), gmid + Vector2(110, 90), gmid + Vector2(-110, 90)]
+			var ga1 := gmid + Vector2(-95, -95)
+			var gb1 := gmid + Vector2(95, 95)
+			var ga2 := gmid + Vector2(95, -95)
+			var gb2 := gmid + Vector2(-95, 95)
+			# 1. Divine Light: clean triangle = PERFECT
+			demo_reset(11, 8)
+			score = 0
+			shown_score = 0.0
+			phase = 1
+			await _real_wait(0.8)
+			_showcase_caption("LUZ DIVINA: DESENHE O TRIÂNGULO")
+			spells.spells.divine_light.charge = 100.0
+			_begin_spell_aim("divine_light")
+			await _real_wait(0.25)
+			await _finger_move(gtri[0], 0.25, false)
+			await _finger_press(true)
+			await _finger_move(gtri[1], 0.35, true)
+			await _finger_move(gtri[2], 0.35, true)
+			await _finger_move(gtri[0], 0.35, true)
+			if not g_movie:
+				await probe._shot("grade_1_divine_tracing")
+			await _finger_press(false)
+			await _real_wait(0.25)
+			if not g_movie:
+				await probe._shot("grade_2_divine_perfect")
+			await _real_wait(1.3)
+			_finger = Vector2(-100, -100)
+			_finger_layer.queue_redraw()
+			# 2. Divine Light: two sides (~78% correct) = GOOD (+500)
+			demo_reset(11, 8)
+			score = 0
+			shown_score = 0.0
+			phase = 1
+			await _real_wait(0.6)
+			_showcase_caption("LUZ DIVINA: 2 LADOS = GOOD")
+			spells.spells.divine_light.charge = 100.0
+			_begin_spell_aim("divine_light")
+			await _real_wait(0.25)
+			await _finger_move(gtri[0], 0.25, false)
+			await _finger_press(true)
+			await _finger_move(gtri[1], 0.3, true)
+			await _finger_move(gtri[2], 0.3, true)
+			await _finger_press(false)
+			await _real_wait(0.25)
+			if not g_movie:
+				await probe._shot("grade_3_divine_good")
+			await _real_wait(1.3)
+			_finger = Vector2(-100, -100)
+			_finger_layer.queue_redraw()
+			# 3. Divine Light: one side (~45% correct) = NICE (+100)
+			demo_reset(11, 8)
+			score = 0
+			shown_score = 0.0
+			phase = 1
+			await _real_wait(0.6)
+			_showcase_caption("LUZ DIVINA: 1 LADO = NICE")
+			spells.spells.divine_light.charge = 100.0
+			_begin_spell_aim("divine_light")
+			await _real_wait(0.25)
+			await _finger_move(gtri[0], 0.25, false)
+			await _finger_press(true)
+			await _finger_move(gtri[1], 0.35, true)
+			await _finger_press(false)
+			await _real_wait(0.25)
+			if not g_movie:
+				await probe._shot("grade_4_divine_nice")
+			await _real_wait(1.3)
+			_finger = Vector2(-100, -100)
+			_finger_layer.queue_redraw()
+			# 4. Divine Light: wrong scribble far from the stencil = Try again! (no points, spell still casts)
+			demo_reset(11, 8)
+			score = 0
+			shown_score = 0.0
+			phase = 1
+			await _real_wait(0.6)
+			_showcase_caption("LUZ DIVINA: DESENHO ERRADO = SEM PONTOS")
+			spells.spells.divine_light.charge = 100.0
+			_begin_spell_aim("divine_light")
+			await _real_wait(0.25)
+			await _finger_move(Vector2(210, 360), 0.2, false)
+			await _finger_press(true)
+			await _finger_move(Vector2(310, 320), 0.2, true)
+			await _finger_move(Vector2(410, 380), 0.2, true)
+			await _finger_move(Vector2(500, 330), 0.2, true)
+			await _finger_press(false)
+			await _real_wait(0.25)
+			if not g_movie:
+				await probe._shot("grade_5_divine_try_again")
+			await _real_wait(1.3)
+			_finger = Vector2(-100, -100)
+			_finger_layer.queue_redraw()
+			# 5. Light Burst: X in two strokes = PERFECT
+			demo_reset(11, 8)
+			score = 0
+			shown_score = 0.0
+			phase = 1
+			await _real_wait(0.6)
+			_showcase_caption("EXPLOSÃO DE LUZ: DESENHE O X")
+			spells.spells.light_burst.charge = 100.0
+			_begin_spell_aim("light_burst")
+			await _real_wait(0.25)
+			await _finger_move(ga1, 0.25, false)
+			await _finger_press(true)
+			await _finger_move(gb1, 0.3, true)
+			await _finger_press(false)
+			if not g_movie:
+				await probe._shot("grade_6_burst_first_stroke")
+			await _finger_move(ga2, 0.25, false)
+			await _finger_press(true)
+			await _finger_move(gb2, 0.3, true)
+			await _finger_press(false)
+			await _real_wait(0.25)
+			if not g_movie:
+				await probe._shot("grade_7_burst_perfect")
+			await _real_wait(1.3)
+			_finger = Vector2(-100, -100)
+			_finger_layer.queue_redraw()
+			# 6. Light Burst: half an X (2 strokes) = GOOD
+			demo_reset(11, 8)
+			score = 0
+			shown_score = 0.0
+			phase = 1
+			await _real_wait(0.6)
+			_showcase_caption("EXPLOSÃO DE LUZ: X INCOMPLETO")
+			spells.spells.light_burst.charge = 100.0
+			_begin_spell_aim("light_burst")
+			await _real_wait(0.25)
+			await _finger_move(ga1, 0.25, false)
+			await _finger_press(true)
+			await _finger_move(gb1, 0.3, true)
+			await _finger_press(false)
+			await _finger_move(ga2, 0.25, false)
+			await _finger_press(true)
+			await _finger_move(gmid, 0.2, true)
+			await _finger_press(false)
+			await _real_wait(0.25)
+			if not g_movie:
+				await probe._shot("grade_8_burst_good")
+			await _real_wait(1.3)
+			_finger = Vector2(-100, -100)
+			_finger_layer.queue_redraw()
+			_showcase_caption("")
+		"sequence":
+			get_viewport().gui_disable_input = true
+			demo_reset(11, 8)
+			await _real_wait(1.0)
+			_showcase_caption("SEQUÊNCIA: 1º MATCH ABRE A LINHA DE 2 S")
+			stage_sequence_board()
+			await _real_wait(0.8)
+			await probe._shot("seq_0_before")
+			board.try_swap(11, 0)
+			await _real_wait(0.28)
+			await probe._shot("seq_1_start")
+			_showcase_caption("2º MATCH EM 2 S: PONTOS ×2")
+			await _real_wait(0.5)
+			board.try_swap(11, 1)
+			await _real_wait(0.28)
+			await probe._shot("seq_2_x2")
+			_showcase_caption("3º MATCH EM 2 S: PONTOS ×4")
+			await _real_wait(0.5)
+			board.try_swap(10, 4)
+			await _real_wait(0.28)
+			await probe._shot("seq_3_x4")
+			_showcase_caption("JOGADA SEM MATCH: SEQUÊNCIA TERMINA")
+			await _real_wait(0.4)
+			board.try_swap(11, 3)
+			await _real_wait(0.2)
+			await probe._shot("seq_4_fail_ends")
+			await _real_wait(0.6)
+			_showcase_caption("NOVA SEQUÊNCIA: ESPERA DE 2 S")
+			demo_reset(11, 8)
+			await _real_wait(0.5)
+			stage_sequence_board()
+			await _real_wait(0.4)
+			board.try_swap(11, 0)
+			await _real_wait(0.35)
+			await probe._shot("seq_5_restart")
+			await _real_wait(1.45)
+			await probe._shot("seq_6_low_time")
+			_showcase_caption("TEMPO ESGOTADO: SEQUÊNCIA TERMINA")
+			await _real_wait(0.85)
+			await probe._shot("seq_7_timeout_ends")
+			_showcase_caption("")
+			get_viewport().gui_disable_input = false
+		"dusk":
+			for hv in [0.0, 0.33, 0.66, 1.0]:
+				hour = hv
+				_apply_daylight(true)
+				await probe._wait(0.6)
+				await probe._shot("dusk_%d" % int(hv * 100))
+		"pillar":
+			demo_reset(11, 6)
+			await _real_wait(0.6)
+			demo_pillar_drag(760.0, 560.0, 0.6)
+			await probe.record("pillar", 60)
+		# --- review recordings of items built but never shown to the creator (2026-12-11) ---
+		"review_break":
+			get_viewport().gui_disable_input = true
+			demo_reset(11, 9)
+			_showcase_caption("DESTRUIÇÃO: ESTILHAÇO")
+			await _real_wait(0.8)
+			var rows := [11, 10, 9, 11, 10, 9, 8, 11]
+			for i in rows.size():
+				var c0 := (i * 2) % 4
+				board.destroy_cells([Vector2i(c0, rows[i]), Vector2i(c0 + 1, rows[i]), Vector2i(c0 + 2, rows[i])], false, "")
+				await _real_wait(1.1)
+			await _real_wait(1.0)
+			get_viewport().gui_disable_input = false
+		"review_pillar":
+			get_viewport().gui_disable_input = true
+			demo_reset(11, 3)
+			_showcase_caption("PILAR DIREITO: DESLIZE PARA CIMA")
+			await _real_wait(1.5)
+			await demo_pillar_drag(900.0, 680.0, 0.8)
+			await _real_wait(1.5)
+			await demo_pillar_drag(900.0, 760.0, 0.6)
+			await _real_wait(2.0)
+			get_viewport().gui_disable_input = false
+		"review_dusk":
+			get_viewport().gui_disable_input = true
+			demo_reset(11, 7)
+			_showcase_caption("PÔR DO SOL → NOITE (ACELERADO)")
+			await _real_wait(1.0)
+			var n := 360
+			for k in n + 1:
+				hour = float(k) / n
+				_apply_daylight(true)
+				await get_tree().process_frame
+			await _real_wait(1.5)
+			get_viewport().gui_disable_input = false
+		"review_relic":
+			get_viewport().gui_disable_input = true
+			demo_reset(11, 7)
+			await _real_wait(1.0)
+			phase = 3
+			relic_offers_pending = 1
+			_try_open_choices()
+			await _real_wait(2.6)
+			print("relic offer cards: ", hud.get_child(hud.get_child_count() - 1).get_child_count())
+			var layer: Control = hud.get_child(hud.get_child_count() - 1)
+			for c in layer.get_children():
+				if c is Control and c.has_meta("choice_card") and c.mouse_filter == Control.MOUSE_FILTER_STOP:
+					var ev := InputEventMouseButton.new()
+					ev.pressed = true
+					ev.button_index = MOUSE_BUTTON_LEFT
+					c.gui_input.emit(ev)
+					break
+			await _real_wait(1.6)
+			print("relics after pick: ", relics, " mods: ", relic_mods, " rise: ", board.rise_speed, " charge_mult: ", spells.charge_mult)
+		"review_rock":
+			get_viewport().gui_disable_input = true
+			demo_reset(11, 7)
+			board.rise_pause = 99.0
+			board.drop_scales(3)
+			await _real_wait(2.5)
+			await probe._shot("rock_0")
+			var cell := Vector2i(-1, -1)
+			for r in Board.ROWS:
+				for c in Board.COLS:
+					var b = board.grid[r][c]
+					if b != null and b.sp == "scale" and b.s == Board.S.IDLE and cell.x < 0:
+						cell = Vector2i(c, r)
+			for i in 9:
+				board.tap_rock(cell)
+				await _real_wait(0.12)
+			await _real_wait(0.3)
+			await probe._shot("rock_9")
+			board.tap_rock(cell)
+			await _real_wait(0.12)
+			await probe._shot("rock_break")
+			await _real_wait(1.0)
+			await probe._shot("rock_after")
+		"review_powers":
+			get_viewport().gui_disable_input = true
+			demo_reset(11, 7)
+			await _real_wait(1.0)
+			_toggle_pause()
+			await _real_wait(1.0)
+			_open_powers(pause_layer)
+			await _real_wait(2.0)
+		"review_pause":
+			# stone pause, then its quick settings, then back and resume (recordings ignore the real mouse)
+			get_viewport().gui_disable_input = true
+			demo_reset(11, 7)
+			await _real_wait(1.0)
+			_toggle_pause()
+			await _real_wait(2.4)
+			_open_quick_settings(pause_layer)
+			await _real_wait(3.0)
+			for c in pause_layer.get_children():
+				if c is Control and c.theme != null:
+					c.queue_free()
+			await _real_wait(0.8)
+			_toggle_pause()
+			await _real_wait(0.8)
+			get_viewport().gui_disable_input = false
+		"review_upgrade":
+			get_viewport().gui_disable_input = true
+			demo_reset(11, 7)
+			await _real_wait(1.0)
+			_open_upgrade_modal(spells.eligible_upgrades())
+			await _real_wait(3.2)
+			var cards := upgrade_layer.get_children().filter(func(n): return n is Control and n.has_meta("choice_card") and n.mouse_filter == Control.MOUSE_FILTER_STOP)
+			if cards.size() > 1:
+				var ev := InputEventMouseButton.new()
+				ev.button_index = MOUSE_BUTTON_LEFT
+				ev.pressed = true
+				(cards[1] as Control).gui_input.emit(ev)
+			await _real_wait(2.0)
+			get_viewport().gui_disable_input = false
+		"review_results":
+			get_viewport().gui_disable_input = true
+			demo_reset(11, 7)
+			await _real_wait(1.0)
+			score = 18450
+			chain_peak = 4
+			phase = 3
+			run_gold = 127      # results only: no _finalize_run, the save is not touched
+			prev_best = 21300
+			game_over = true
+			board.running = false
+			_show_results()
+			await _real_wait(4.2)
+			get_viewport().gui_disable_input = false
+		"aim_seal_all":
+			get_viewport().gui_disable_input = true   # recordings ignore the real mouse
+			for sid in SpellCtrl.SPELL_ORDER:
+				demo_reset(11, 8)
+				_showcase_caption("SELO: " + String(sid).to_upper())
+				await _real_wait(0.6)
+				spells.spells[sid].charge = 100.0
+				_begin_spell_aim(sid)
+				await _real_wait(4.4)
+			await _real_wait(0.3)
+			get_viewport().gui_disable_input = false
+		"levels_line_cut":
+			for lv in [1, 2, 3]:
+				_showcase_caption("CORTE DE LINHA — NÍVEL %d" % lv)
+				await run_showcase_demo("line_cut", lv)
+		"levels_light_burst":
+			get_viewport().gui_disable_input = true
+			for lv in [1, 2, 3]:
+				_showcase_caption("LIGHT BURST — NÍVEL %d" % lv)
+				await demo_light_burst(lv)
+			get_viewport().gui_disable_input = false
+		"text_audit":
+			# every screen and state that carries text, one still each (item 6, text alignment audit)
+			get_viewport().gui_disable_input = true
+			demo_reset(11, 8)
+			await _real_wait(1.2)
+			await probe._shot("t01_hud")
+			_banner(tr("BANNER_APEP_ATTACK"), "apep")
+			await _real_wait(0.9)
+			await probe._shot("t02_banner_apep")
+			await _real_wait(2.5)
+			_banner(tr("BANNER_PHASE") % _roman(3))
+			await _real_wait(0.9)
+			await probe._shot("t03_banner_phase")
+			await _real_wait(2.5)
+			_callout("COMBO", 6, Vector2(360, 700))
+			await _real_wait(0.5)
+			await probe._shot("t04_callout")
+			await _real_wait(1.5)
+			_toggle_pause()
+			await _real_wait(2.4)
+			await probe._shot("t05_pause")
+			_open_quick_settings(pause_layer)
+			await _real_wait(3.0)
+			await probe._shot("t06_quick_settings")
+			for c in pause_layer.get_children():
+				if c is Control and c.theme != null:
+					c.queue_free()
+			await _real_wait(0.8)
+			_open_powers(pause_layer)
+			await _real_wait(2.0)
+			await probe._shot("t07_powers")
+			_toggle_pause()
+			await _real_wait(1.0)
+			demo_reset(11, 7)
+			await _real_wait(1.0)
+			_open_upgrade_modal(spells.eligible_upgrades())
+			await _real_wait(3.2)
+			await probe._shot("t08_upgrade")
+			var ucards := upgrade_layer.get_children().filter(func(n): return n is Control and n.has_meta("choice_card") and n.mouse_filter == Control.MOUSE_FILTER_STOP)
+			if ucards.size() > 1:
+				var uev := InputEventMouseButton.new()
+				uev.button_index = MOUSE_BUTTON_LEFT
+				uev.pressed = true
+				(ucards[1] as Control).gui_input.emit(uev)
+			await _real_wait(3.0)
+			demo_reset(11, 7)
+			await _real_wait(1.0)
+			phase = 3
+			relic_offers_pending = 1
+			_try_open_choices()
+			await _real_wait(2.6)
+			await probe._shot("t09_relic_offer")
+			var rlayer: Control = hud.get_child(hud.get_child_count() - 1)
+			for rc in rlayer.get_children():
+				if rc is Control and rc.has_meta("choice_card") and rc.mouse_filter == Control.MOUSE_FILTER_STOP:
+					var rev := InputEventMouseButton.new()
+					rev.pressed = true
+					rev.button_index = MOUSE_BUTTON_LEFT
+					rc.gui_input.emit(rev)
+					break
+			await _real_wait(2.5)
+			demo_reset(11, 7)
+			await _real_wait(1.0)
+			score = 18450
+			chain_peak = 4
+			phase = 3
+			run_gold = 127
+			prev_best = 21300
+			game_over = true
+			board.running = false
+			_show_results()
+			await _real_wait(4.2)
+			await probe._shot("t10_results")
+			get_viewport().gui_disable_input = false
+		"woodcut":
+			# the three 1-bit woodcut filter options on the same fixed board: calm, then a break in progress
+			get_viewport().gui_disable_input = true
+			demo_reset(11, 9)
+			await _real_wait(1.2)
+			var wc_mat := filter_rect.material as ShaderMaterial
+			var wc_opts := {"a": "woodcut_a_hatch", "b": "woodcut_b_dither", "c": "woodcut_c_gouge"}
+			for k in wc_opts:
+				wc_mat.shader = load("res://assets/shaders/filters/%s.gdshader" % wc_opts[k])
+				filter_force = true
+				await _real_wait(0.4)
+				await probe._shot("wc_%s_calm" % k)
+			board.destroy_cells([Vector2i(0, 11), Vector2i(1, 11), Vector2i(2, 11)], false, "")
+			for k in wc_opts:
+				wc_mat.shader = load("res://assets/shaders/filters/%s.gdshader" % wc_opts[k])
+				filter_force = true
+				await _real_wait(0.12)
+				await probe._shot("wc_%s_break" % k)
+			wc_mat.shader = INK_FILTER_SHADER
+			filter_force = false
+			get_viewport().gui_disable_input = false
+		"levels_divine_light":
+			for lv in [1, 2, 3]:
+				_showcase_caption("LUZ DIVINA — NÍVEL %d" % lv)
+				await run_showcase_demo("divine_light", lv)
+		"sun_beam_power":
+			spell_fx.look["sun_beam"] = 0
+			for lv in [1, 2, 3]:
+				_showcase_caption("SUN BEAM  —  NÍVEL %d" % lv)
+				await run_showcase_demo("sun_beam", lv)
+			await _real_wait(0.5)
+		"break":
+			# the five break styles in the empty sky of the well: one column per style, two rows, then a mixed row
+			var kinds := ["sun", "pyramid", "scarab", "ankh", "eye", "lotus"]
+			for r in [2, 4]:
+				for c in 5:
+					var xf := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * PIECE_SCALE), Vector3(c + 0.5 + 0.5, -(r + 0.5), Z_PIECE))
+					_break_stone(xf, kinds[(c + r) % 6], c)
+			for c in 6:
+				var xf2 := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * PIECE_SCALE), Vector3(c + 0.5, -6.5, Z_PIECE))
+				_break_stone(xf2, kinds[c])
+			await probe.record("break", 48)
+		"ingame_mummy":
+			# Real 3D run: forecast widget (red mummy), wave dropping from the sky, shake warning,
+			# automatic orthogonal swap, 5 taps, adjacent match and spell destruction.
+			get_viewport().gui_disable_input = true
+			demo_reset(11, 8)
+			relics = []
+			_recompute_relic_mods()
+			phase = 2
+			time = 21.0
+			mummy_interval = Data.MUMMY_FIRST_INTERVAL
+			mummy_next_count = Data.MUMMY_FIRST_COUNT
+			mummy_timer = 2.7
+			await _real_wait(0.9)
+			_showcase_caption("TOPO DIREITO: PREVISÃO VERMELHA — MÚMIA ×1 VAI CAIR")
+			await _real_wait(2.1)
+			_showcase_caption("MÚMIAS VERMELHAS CAEM DO CÉU!")
+			await _real_wait(1.5)
+			var mc := Vector2i(-1, -1)
+			for rr in Board.ROWS:
+				for cc in Board.COLS:
+					var b = board.grid[rr][cc]
+					if b != null and b.sp == "mummy" and mc.x < 0:
+						mc = Vector2i(cc, rr)
+			_showcase_caption("MÚMIA VERMELHA NO TABULEIRO · PRÓXIMA ONDA: MÚMIA ×2")
+			await _real_wait(0.6)
+			var guard := 0
+			while guard < 40:
+				var bt = board.grid[mc.y][mc.x] if mc.y >= 0 else null
+				if bt != null and bt.sp == "mummy" and board.mummy_shake(bt):
+					break
+				await _real_wait(0.2)
+				guard += 1
+			_showcase_caption("2º S: A MÚMIA CHACOALHA (AVISO DO MOVIMENTO)")
+			await _real_wait(1.0)
+			_showcase_caption("4º S: TROCA SOZINHA COM UM VIZINHO ORTOGONAL (NUNCA DIAGONAL)")
+			guard = 0
+			while guard < 30:
+				var bt2 = board.grid[mc.y][mc.x] if mc.y >= 0 else null
+				if bt2 == null or bt2.sp != "mummy":
+					break
+				await _real_wait(0.15)
+				guard += 1
+			await _real_wait(0.9)
+			mc = Vector2i(-1, -1)
+			for rr in Board.ROWS:
+				for cc in Board.COLS:
+					var b = board.grid[rr][cc]
+					if b != null and b.sp == "mummy" and mc.x < 0:
+						mc = Vector2i(cc, rr)
+			_showcase_caption("5 CLIQUES: A MÚMIA VERMELHA QUEBRA")
+			if mc.x >= 0:
+				for i in 5:
+					board.tap_mummy(mc)
+					await _real_wait(0.18)
+			await _real_wait(0.9)
+			mummy_timer = 2.3
+			_showcase_caption("PRÓXIMA ONDA: MÚMIA ×2")
+			await _real_wait(2.9)
+			guard = 0
+			while guard < 40:
+				var landed := 0
+				for rr in Board.ROWS:
+					for cc in Board.COLS:
+						var b = board.grid[rr][cc]
+						if b != null and b.sp == "mummy" and b.s == Board.S.IDLE and b.fy >= 0.0:
+							landed += 1
+				if landed >= 2:
+					break
+				await _real_wait(0.2)
+				guard += 1
+			_showcase_caption("MÚMIA ×2 NO TABULEIRO")
+			await _real_wait(0.6)
+			var m1 := Vector2i(-1, -1)
+			for rr in Board.ROWS:
+				for cc in Board.COLS:
+					var b = board.grid[rr][cc]
+					if b != null and b.sp == "mummy" and b.s == Board.S.IDLE and m1.x < 0:
+						m1 = Vector2i(cc, rr)
+			_showcase_caption("MATCH DE 3+ ENCOSTADO (4 VIZINHOS): A MÚMIA É REMOVIDA")
+			if m1.x >= 0 and m1.y < Board.ROWS - 1:
+				var c0 := clampi(m1.x - 1, 0, Board.COLS - 3)
+				for cc in range(c0, c0 + 3):
+					var nb = board.new_block(0)
+					nb.s = Board.S.IDLE
+					board.grid[m1.y + 1][cc] = nb
+			await _real_wait(1.3)
+			var m2 := Vector2i(-1, -1)
+			for rr in Board.ROWS:
+				for cc in Board.COLS:
+					var b = board.grid[rr][cc]
+					if b != null and b.sp == "mummy" and m2.x < 0:
+						m2 = Vector2i(cc, rr)
+			_showcase_caption("MAGIA: A MÚMIA VERMELHA É DESTRUÍDA")
+			if m2.x >= 0:
+				board.destroy_cells([m2], "power", false)
+			await _real_wait(1.3)
+			# Apep wave: stone banner at the same high position and the granite HUD forecast
+			phase = 4
+			time = 31.0
+			mummy_timer = 1e9
+			apep_interval = 30.0
+			apep_next_count = 2
+			apep_timer = 0.7
+			await _real_wait(0.75)
+			_showcase_caption("APEP TAMBÉM: BANNER DE PEDRA, MAIS ACIMA, E HUD EM PEDRA")
+			await _real_wait(1.5)
+			_showcase_caption("")
+			get_viewport().gui_disable_input = false
+		"ingame_clepsidra":
+			# Real 3D run: pick the new Clepsydra card three times; each pick widens the Sequence bar (3, 4, 5 s)
+			# and after the third copy it is no longer a usable offer. The staged board has 3 independent swaps
+			# (11,0), (11,1), (10,4) so the grid is never rebuilt between picks.
+			get_viewport().gui_disable_input = true
+			demo_reset(11, 8)
+			stage_sequence_board()
+			relics = []
+			_recompute_relic_mods()
+			phase = 2
+			score = 0
+			time = 0.0
+			mummy_timer = 1e9
+			relic_offers_pending = 0
+			await _real_wait(0.8)
+			var seq_swaps: Array = [Vector2i(11, 0), Vector2i(11, 1), Vector2i(10, 4)]
+			for copy_i in 3:
+				_open_relic_modal(["clepsydra", "hourglass", "feather_of_maat"])
+				await _real_wait(1.4)
+				var layer: Control = hud.get_child(hud.get_child_count() - 1)
+				var target_card: Control = null
+				for c in layer.get_children():
+					if c is Control and c.has_meta("choice_card") and String(c.get_meta("choice_id", "")) == "clepsydra":
+						target_card = c
+				if target_card != null:
+					var ev := InputEventMouseButton.new()
+					ev.pressed = true
+					ev.button_index = MOUSE_BUTTON_LEFT
+					target_card.gui_input.emit(ev)
+				_showcase_caption("CARTA CLEPSIDRA (%d/3): JANELA DA SEQUÊNCIA 2 S → %d S" % [copy_i + 1, 3 + copy_i])
+				await _real_wait(2.1)
+				await _real_wait(0.35)
+				var sw: Vector2i = seq_swaps[copy_i]
+				board.try_swap(sw.x, sw.y)
+				await _real_wait(0.7)
+				_showcase_caption("CLEPSIDRA %d/3 — JANELA EFETIVA NA BARRA: %d S" % [copy_i + 1, 3 + copy_i])
+				await _real_wait(1.7)
+				_end_sequence()
+				await _real_wait(0.35)
+			_showcase_caption("3 CÓPIAS = 5 S: CLEPSIDRA NÃO É MAIS OFERECIDA")
+			print("clepsydra usable after 3 copies: ", _relic_usable("clepsydra"), " window=", _seq_window())
+			await _real_wait(1.6)
+			_showcase_caption("")
+			get_viewport().gui_disable_input = false
+		"ingame_two_mummies":
+			# Real 3D run focused on TWO red mummies working together: HUD ×2, wave drops both, both shiver
+			# from the 2nd s, both auto-swap orthogonally at the 4th s, one breaks in 5 taps, the other keeps
+			# cycling (shivers then auto-swaps again) and is removed by an adjacent 3-match; a second ×2 wave
+			# is dropped together and destroyed by a spell.
+			get_viewport().gui_disable_input = true
+			demo_reset(11, 8)
+			relics = []
+			_recompute_relic_mods()
+			phase = 2
+			time = 21.0
+			mummy_interval = 1e9
+			mummy_next_count = 2
+			mummy_timer = 1.8
+			await _real_wait(0.6)
+			_showcase_caption("HUD: MÚMIA ×2 — DUAS MÚMIAS VERMELHAS VÃO CAIR")
+			await _real_wait(1.4)
+			_showcase_caption("ONDA MÚMIA ×2: BANNER CARMESIM E AS DUAS CAEM DO CÉU")
+			var guard := 0
+			while guard < 60:
+				var landed := 0
+				for rr in Board.ROWS:
+					for cc in Board.COLS:
+						var b = board.grid[rr][cc]
+						if b != null and b.sp == "mummy" and b.s == Board.S.IDLE and b.fy >= 0.0:
+							landed += 1
+				if landed >= 2:
+					break
+				await _real_wait(0.15)
+				guard += 1
+			_showcase_caption("2 MÚMIAS NO TABULEIRO — AS DUAS VÃO CHACOALHAR A PARTIR DO 2º S")
+			await _real_wait(0.9)
+			guard = 0
+			while guard < 50:
+				var shaking := 0
+				for rr in Board.ROWS:
+					for cc in Board.COLS:
+						var b = board.grid[rr][cc]
+						if b != null and b.sp == "mummy" and board.mummy_shake(b):
+							shaking += 1
+				if shaking >= 2:
+					break
+				await _real_wait(0.12)
+				guard += 1
+			_showcase_caption("2º S: AS DUAS CHACOALHAM JUNTAS")
+			await _real_wait(1.0)
+			_showcase_caption("4º S: CADA MÚMIA TROCA SOZINHA COM UM VIZINHO ORTOGONAL")
+			var before: Array = []
+			for rr in Board.ROWS:
+				for cc in Board.COLS:
+					var b = board.grid[rr][cc]
+					if b != null and b.sp == "mummy" and b.s == Board.S.IDLE and b.fy >= 0.0:
+						before.append(Vector2i(cc, rr))
+			guard = 0
+			while guard < 80:
+				var moved := 0
+				for rr in Board.ROWS:
+					for cc in Board.COLS:
+						var b = board.grid[rr][cc]
+						if b != null and b.sp == "mummy" and b.s == Board.S.IDLE and b.fy >= 0.0 and not before.has(Vector2i(cc, rr)):
+							moved += 1
+				if moved >= 2:
+					break
+				await _real_wait(0.12)
+				guard += 1
+			await _real_wait(1.2)
+			_showcase_caption("5 CLIQUES NA MÚMIA DA ESQUERDA: ELA QUEBRA EM ESTILHAÇOS")
+			var first := Vector2i(-1, -1)
+			var best_x := 99
+			for rr in Board.ROWS:
+				for cc in Board.COLS:
+					var b = board.grid[rr][cc]
+					if b != null and b.sp == "mummy" and b.s == Board.S.IDLE and b.fy >= 0.0 and cc < best_x:
+						best_x = cc
+						first = Vector2i(cc, rr)
+			if first.x >= 0:
+				for i in 5:
+					board.tap_mummy(first)
+					await _real_wait(0.2)
+			await _real_wait(1.4)
+			_showcase_caption("A OUTRA MÚMIA CONTINUA: 2º S CHACOALHA")
+			guard = 0
+			while guard < 70:
+				var rem := Vector2i(-1, -1)
+				for rr in Board.ROWS:
+					for cc in Board.COLS:
+						var b = board.grid[rr][cc]
+						if b != null and b.sp == "mummy" and b.s == Board.S.IDLE and b.fy >= 0.0:
+							rem = Vector2i(cc, rr)
+				if rem.x >= 0 and board.mummy_shake(board.grid[rem.y][rem.x]):
+					break
+				await _real_wait(0.1)
+				guard += 1
+			await _real_wait(0.7)
+			_showcase_caption("4º S: A OUTRA MÚMIA TROCA SOZINHA DE NOVO")
+			var last_cell := Vector2i(-1, -1)
+			for rr in Board.ROWS:
+				for cc in Board.COLS:
+					var b = board.grid[rr][cc]
+					if b != null and b.sp == "mummy" and b.s == Board.S.IDLE and b.fy >= 0.0:
+						last_cell = Vector2i(cc, rr)
+			guard = 0
+			while guard < 130:
+				var cur := Vector2i(-1, -1)
+				for rr in Board.ROWS:
+					for cc in Board.COLS:
+						var b = board.grid[rr][cc]
+						if b != null and b.sp == "mummy" and b.s == Board.S.IDLE and b.fy >= 0.0:
+							cur = Vector2i(cc, rr)
+				if last_cell.x >= 0 and cur.x >= 0 and cur != last_cell:
+					last_cell = cur
+					break
+				await _real_wait(0.12)
+				guard += 1
+			await _real_wait(0.9)
+			_showcase_caption("MATCH DE 3 ENCOSTADO (LINHA VIZINHA): REMOVE A OUTRA MÚMIA")
+			if last_cell.x >= 0:
+				var row := last_cell.y + 1 if last_cell.y + 1 < Board.ROWS else last_cell.y - 1
+				if row >= 0:
+					var c0 := clampi(last_cell.x - 1, 0, Board.COLS - 3)
+					for cc in range(c0, c0 + 3):
+						var nb = board.new_block(0)
+						nb.s = Board.S.IDLE
+						board.grid[row][cc] = nb
+			await _real_wait(1.8)
+			_showcase_caption("NOVA ONDA MÚMIA ×2: AS DUAS CAEM JUNTAS DE NOVO")
+			mummy_next_count = 2
+			mummy_timer = 1.5
+			await _real_wait(3.2)
+			guard = 0
+			while guard < 40:
+				var landed2 := 0
+				for rr in Board.ROWS:
+					for cc in Board.COLS:
+						var b = board.grid[rr][cc]
+						if b != null and b.sp == "mummy" and b.s == Board.S.IDLE and b.fy >= 0.0:
+							landed2 += 1
+				if landed2 >= 2:
+					break
+				await _real_wait(0.15)
+				guard += 1
+			_showcase_caption("MÚMIA ×2 DE NOVO NO TABULEIRO")
+			await _real_wait(1.0)
+			_showcase_caption("MAGIA: AS DUAS MÚMIAS SÃO DESTRUÍDAS DE UMA VEZ")
+			var both: Array = []
+			for rr in Board.ROWS:
+				for cc in Board.COLS:
+					var b = board.grid[rr][cc]
+					if b != null and b.sp == "mummy":
+						both.append(Vector2i(cc, rr))
+			if both.size() > 0:
+				board.destroy_cells(both, "power", false)
+			await _real_wait(2.0)
+			_showcase_caption("")
+			get_viewport().gui_disable_input = false
+		_:
+			if name.begins_with("spell:"):
+				var parts := name.split(":")
+				spell_fx.look[parts[1]] = int(parts[2])
+				_showcase_caption("%s  —  %s: %s" % [parts[1].replace("_", " ").to_upper(), "ABC"[int(parts[2])], SpellFx.LOOK_NAMES[parts[1]][int(parts[2])]]
+					+ ("   (LV %s)" % parts[3] if parts.size() > 3 else ""))
+				await run_showcase_demo(parts[1], int(parts[3]) if parts.size() > 3 else 1)
+				await _real_wait(1.0)
+			else:
+				await probe._shot(name)
+
+
+# ---------------- Journey stages ----------------
+
+
+func _goal_value() -> int:
+	match String(stage.goal.type):
+		"score":
+			return score
+		"symbol":
+			return stage_symbols
+		"chains":
+			return chains_made
+		"survive":
+			return int(time)
+	return 0
+
+
+func _goal_target() -> int:
+	match String(stage.goal.type):
+		"score":
+			return int(stage.goal.target)
+		"symbol", "chains":
+			return int(stage.goal.count)
+		"survive":
+			return int(stage.goal.seconds)
+	return 1
+
+
+func _goal_progress_text() -> String:
+	return "%s / %s" % [StoneUi.group(mini(_goal_value(), _goal_target())), StoneUi.group(_goal_target())]
+
+
+func _check_stage() -> void:
+	if stage.is_empty() or paused or game_over or choosing_upgrade:
+		return
+	if board.chain > 1 or board.any_clearing():
+		return
+	if _goal_value() >= _goal_target():
+		_stage_won()
+
+
+func _stage_won() -> void:
+	if game_over:
+		return
+	game_over = true
+	Engine.time_scale = 1.0
+	_end_sequence()
+	_end_aim_ui()
+	board.running = false
+	finalized = true
+	Settings.set_playing(false)
+	var stars := Journey.stars_for(stage, time, scales_run)
+	var first := int(Save.journey.get(String(stage.id), 0)) == 0
+	Save.journey_record(String(stage.id), stars)
+	var reward := 10 * stars + 10 * int(stage.index) + (40 if first else 0) + run_coins   # + coin blocks' coins
+	Save.add_gold(reward)
+	Save.stat_add("runs")
+	Save.save_data()
+	Achievements.check()
+	_shake(0.6)
+	Settings.haptic(80, 0.7)
+	_show_stage_won(stars, reward, first)
+
+
+func _stage_lost() -> void:
+	if game_over:
+		return
+	game_over = true
+	Engine.time_scale = 1.0
+	_end_sequence()
+	_end_aim_ui()
+	board.running = false
+	finalized = true
+	Settings.set_playing(false)
+	Save.stat_add("runs")
+	Save.save_data()
+	Achievements.check()
+	_shake(1.0)
+	_sfx("gameover", 1.0, 0.0)
+	_show_stage_lost()
+
+
+func _stage_continue() -> void:
+	ad_continue_used = true
+	game_over = false
+	finalized = false
+	Settings.set_playing(true)
+	_close_results()
+	board.revive()
+	board.running = true
+	_banner(tr("REVIVE_AD"))
+
+
+func _show_stage_won(stars: int, reward: int, first: bool) -> void:
+	_close_results()
+	results = Control.new()
+	results.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	hud.add_child(results)
+	var shade := ColorRect.new()
+	shade.color = Color(0.05, 0.03, 0.02, 0.0)
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	results.add_child(shade)
+	results.create_tween().tween_property(shade, "color:a", 0.8, 0.35)
+	var big := StoneUi.panel("sand", Vector2(56, 110), Vector2(608, 500))
+	results.add_child(big)
+	var title := StoneUi.engraved(StoneUi.sentence(tr("STAGE_CLEARED")), 40, "head")
+	title.position = Vector2(20, 18)
+	title.size = Vector2(568, 68)
+	StoneUi.fit(title, 560)
+	big.add_child(title)
+	var goal := StoneUi.engraved(Journey.goal_text(stage), 24, "body")
+	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	goal.position = Vector2(24, 86)
+	goal.size = Vector2(560, 96)
+	big.add_child(goal)
+	# the three stars, each its own label: earned ones stamp in one after another (2.3 → 0.92 → 1) with a rising ding
+	for s_idx in 3:
+		var earned_star: bool = s_idx < stars
+		var st := StoneUi.engraved("★" if earned_star else "☆", 54, "num")   # the old row's size: 62 hit the gold line at 130% text
+		st.position = Vector2(124 + s_idx * 124, 186)
+		st.size = Vector2(112, 82)
+		st.pivot_offset = st.size * 0.5
+		if earned_star:
+			st.add_theme_color_override("font_color", Color("d88414"))
+			st.add_theme_color_override("font_outline_color", StoneUi.ENGRAVE)
+			st.add_theme_constant_override("outline_size", 5)
+		else:
+			st.modulate.a = 0.45
+		big.add_child(st)
+		if earned_star and not Settings.reduce_motion():
+			st.scale = Vector2(2.3, 2.3)
+			st.rotation = deg_to_rad(-18.0 + float(s_idx) * 10.0)
+			st.modulate.a = 0.0
+			var stw := st.create_tween().set_ignore_time_scale(true)
+			stw.tween_interval(0.42 + float(s_idx) * 0.22)   # (set_parallel here would run the stamp alongside the wait)
+			stw.tween_property(st, "modulate:a", 1.0, 0.08)
+			stw.parallel().tween_property(st, "scale", Vector2(0.92, 0.92), 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+			stw.parallel().tween_property(st, "rotation", 0.0, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			stw.chain().tween_callback(func():
+				_sfx("sun_ding", 1.0 + float(s_idx) * 0.16, -4.0)
+				Settings.haptic(14, 0.35))
+			stw.chain().tween_property(st, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# the gold counts up (the font is fitted to the final amount, so the rolling text never spills)
+	var gold_lbl := StoneUi.engraved(tr("OVER_GOLD") % reward, 26, "head")
+	gold_lbl.position = Vector2(20, 276)
+	gold_lbl.size = Vector2(568, 44)
+	StoneUi.fit(gold_lbl, 560)
+	big.add_child(gold_lbl)
+	if not Settings.reduce_motion() and reward > 0:
+		gold_lbl.text = tr("OVER_GOLD") % 0
+		var gtw := gold_lbl.create_tween().set_ignore_time_scale(true)
+		gtw.tween_interval(0.55)
+		gtw.tween_method(func(k: float):
+			gold_lbl.text = tr("OVER_GOLD") % int(round(float(reward) * k)),
+			0.0, 1.0, 0.85).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if int(stage.index) == 4 and first and Journey.next_god(String(stage.region)) != "":
+		var freed := StoneUi.engraved(tr("STAGE_GOD_FREED") % Data.god_name(Journey.next_god(String(stage.region))), 22, "body")
+		freed.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		freed.position = Vector2(24, 330)
+		freed.size = Vector2(560, 112)
+		big.add_child(freed)
+	StoneUi.drop(big, 0.1)
+	StoneUi.sheen(big, 2.0)
+	StoneUi.tilt(big, 1.2, 1.2)
+	var all := Journey.stages()
+	var i := all.find(stage)
+	var nxt: Dictionary = all[i + 1] if i >= 0 and i + 1 < all.size() else {}
+	if not nxt.is_empty():
+		var next_btn := StoneUi.button(tr("STAGE_NEXT"), "lapis", 40)
+		next_btn.position = Vector2(96, 672)
+		next_btn.size = Vector2(528, 116)
+		_fit_button(next_btn, 480)
+		next_btn.pressed.connect(func(): play_stage.emit(String(nxt.id), String(nxt.god) if String(nxt.god) != "" else god_id))
+		results.add_child(next_btn)
+		StoneUi.drop(next_btn, 0.35)
+	var retry := StoneUi.button(tr("STAGE_RETRY"), "sand" if not nxt.is_empty() else "lapis", 34 if not nxt.is_empty() else 40)
+	if nxt.is_empty():
+		retry.position = Vector2(96, 780)
+		retry.size = Vector2(528, 116)
+	else:
+		retry.position = Vector2(192, 812)
+		retry.size = Vector2(336, 100)
+	_fit_button(retry, retry.size.x - 44.0)
+	retry.pressed.connect(func(): play_stage.emit(String(stage.id), god_id))
+	results.add_child(retry)
+	StoneUi.drop(retry, 0.45)
+	var menu_btn := StoneUi.button(tr("OVER_MENU"), "sand", 34)
+	menu_btn.position = Vector2(192, 944)
+	menu_btn.size = Vector2(336, 100)
+	_fit_button(menu_btn, 292)
+	menu_btn.pressed.connect(func(): back_to_menu.emit())
+	results.add_child(menu_btn)
+	StoneUi.drop(menu_btn, 0.55)
+
+
+func _show_stage_lost() -> void:
+	_close_results()
+	results = Control.new()
+	results.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	hud.add_child(results)
+	var shade := ColorRect.new()
+	shade.color = Color(0.05, 0.03, 0.02, 0.0)
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	results.add_child(shade)
+	results.create_tween().tween_property(shade, "color:a", 0.8, 0.35)
+	var big := StoneUi.panel("sand", Vector2(56, 150), Vector2(608, 420))
+	results.add_child(big)
+	var title := StoneUi.engraved(StoneUi.sentence(tr("STAGE_LOST")), 40, "head")
+	title.position = Vector2(20, 18)
+	title.size = Vector2(568, 68)
+	StoneUi.fit(title, 560)
+	big.add_child(title)
+	var goal := StoneUi.engraved(Journey.goal_text(stage), 24, "body")
+	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	goal.position = Vector2(24, 86)
+	goal.size = Vector2(560, 96)
+	big.add_child(goal)
+	var prog := StoneUi.engraved(tr("STAGE_PROGRESS") % _goal_progress_text(), 28, "head")
+	prog.position = Vector2(20, 310)
+	prog.size = Vector2(568, 48)
+	StoneUi.fit(prog, 560)
+	big.add_child(prog)
+	StoneUi.drop(big, 0.1)
+	StoneUi.sheen(big, 2.0)
+	StoneUi.tilt(big, 1.2, 1.2)
+	var has_ad := not ad_continue_used
+	if has_ad:
+		var cont := StoneUi.button(tr("OVER_CONTINUE_AD"), "gold", 30)
+		cont.position = Vector2(96, 660)
+		cont.size = Vector2(528, 112)
+		_fit_button(cont, 480)
+		cont.pressed.connect(func():
+			Ads.show_rewarded(func(): _stage_continue()))
+		results.add_child(cont)
+		StoneUi.drop(cont, 0.35)
+	var retry := StoneUi.button(tr("STAGE_RETRY"), "lapis", 40 if not has_ad else 34)
+	if has_ad:
+		retry.position = Vector2(96, 792)
+		retry.size = Vector2(528, 112)
+	else:
+		retry.position = Vector2(96, 720)
+		retry.size = Vector2(528, 116)
+	_fit_button(retry, 480)
+	retry.pressed.connect(func(): play_stage.emit(String(stage.id), god_id))
+	results.add_child(retry)
+	StoneUi.drop(retry, 0.45)
+	var menu_btn := StoneUi.button(tr("OVER_MENU"), "sand", 34)
+	menu_btn.position = Vector2(192, 944)
+	menu_btn.size = Vector2(336, 100)
+	_fit_button(menu_btn, 292)
+	menu_btn.pressed.connect(func(): back_to_menu.emit())
+	results.add_child(menu_btn)
+	StoneUi.drop(menu_btn, 0.55)
+
+
+func _close_results() -> void:
+	if results != null:
+		results.queue_free()
+		results = null
+
+
+## Shrinks a button label until it fits `max_w` pixels (StoneUi.fit works on Labels only).
+func _fit_button(b: Button, max_w: float) -> void:
+	var f: Font = b.get_theme_font("font")
+	var sz := b.get_theme_font_size("font_size")
+	while sz > 12 and f.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > max_w:
+		sz -= 1
+	b.add_theme_font_size_override("font_size", sz)

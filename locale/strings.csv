@@ -1,0 +1,507 @@
+keys,en,pt_BR
+SYMBOL_SUN,Sun of Ra,Sol de Rá
+SYMBOL_PYRAMID,Pyramid,Pirâmide
+SYMBOL_SCARAB,Scarab,Escaravelho
+SYMBOL_ANKH,Ankh,Ankh
+SYMBOL_EYE,Eye of Horus,Olho de Hórus
+SYMBOL_LOTUS,Lotus,Lótus
+GOD_RA_NAME,Ra,Rá
+GOD_RA_TITLE,God of the Sun,Deus do Sol
+GOD_ISIS_NAME,Isis,Ísis
+GOD_ISIS_TITLE,Mistress of Magic,Senhora da Magia
+GOD_ANUBIS_NAME,Anubis,Anúbis
+GOD_ANUBIS_TITLE,Guardian of the Duat,Guardião do Duat
+GOD_HORUS_NAME,Horus,Hórus
+GOD_HORUS_TITLE,Falcon of the Sky,Falcão do Céu
+GOD_THOTH_NAME,Thoth,Thoth
+GOD_THOTH_TITLE,Lord of the Moon,Senhor da Lua
+GOD_SEKHMET_NAME,Sekhmet,Sekhmet
+GOD_SEKHMET_TITLE,Eye of Ra,Olho de Rá
+GOD_SET_NAME,Set,Seth
+GOD_SET_TITLE,Lord of the Red Land,Senhor da Terra Vermelha
+GOD_BASTET_NAME,Bastet,Bastet
+GOD_BASTET_TITLE,Protector of the Home,Protetora do Lar
+POWER_RA_NAME,Solar Fury,Fúria Solar
+POWER_RA_DESC,Clears every tile of the most common symbol.,Destrói todos os blocos do símbolo mais comum.
+POWER_ISIS_NAME,Transmutation,Transmutação
+POWER_ISIS_DESC,The rarest symbol becomes the most common one.,O símbolo mais raro vira o mais comum.
+POWER_ANUBIS_NAME,Judgment,Julgamento
+POWER_ANUBIS_DESC,Clears the top 3 rows and freezes the rise for 6 s.,Destrói as 3 fileiras mais altas e congela a subida por 6 s.
+POWER_HORUS_NAME,Falcon's Flight,Voo do Falcão
+POWER_HORUS_DESC,Clears the two tallest columns.,Destrói as duas colunas mais altas.
+POWER_THOTH_NAME,Word of Thoth,Palavra de Thoth
+POWER_THOTH_DESC,Freezes the rise for 10 s and cracks every scale of Apep.,Congela a subida por 10 s e racha todas as escamas de Apep.
+POWER_SEKHMET_NAME,Roar,Rugido
+POWER_SEKHMET_DESC,Clears 12 tiles in the upper half.,Destrói 12 blocos na metade de cima.
+POWER_SET_NAME,Storm,Tempestade
+POWER_SET_DESC,Shuffles the upper half and clears two symbols there.,Embaralha a metade de cima e destrói dois símbolos ali.
+POWER_BASTET_NAME,Nine Lives,Sete Vidas
+POWER_BASTET_DESC,Clears the top 2 rows. Bastet also saves you once per run.,Destrói as 2 fileiras do topo. Bastet também te salva uma vez por partida.
+PASSIVE_RA,+15% score.,+15% de pontos.
+PASSIVE_ISIS,Chains charge the power 50% more.,Chains carregam o poder 50% a mais.
+PASSIVE_ANUBIS,The stack rises 10% slower.,A pilha sobe 10% mais devagar.
+PASSIVE_HORUS,Sky items fall 25% more often.,Itens do céu caem 25% mais vezes.
+PASSIVE_THOTH,Combos freeze the rise 50% longer.,Combos congelam a subida 50% mais tempo.
+PASSIVE_SEKHMET,Combos of 4+ score 50% more.,Combos de 4+ valem 50% mais pontos.
+PASSIVE_SET,"+40% score, but the stack rises 15% faster.","+40% de pontos, mas a pilha sobe 15% mais rápido."
+PASSIVE_BASTET,+25% gold.,+25% de ouro.
+INFO_PASSIVE_TITLE,%s · passive,%s · passivo
+INFO_POWER_HOWTO_TITLE,How to use the power,Como usar o poder
+INFO_POWER_HOWTO,"Fill the power bar with matches and chains, then tap it to unleash %s.",Encha a barra de poder com matches e chains e toque nela para soltar %s.
+RARITY_COMMON,Common,Comum
+RARITY_RARE,Rare,Rara
+RARITY_LEGENDARY,Legendary,Lendária
+CHAMBER_SANDS,Chamber of Sands,Câmara do Areal
+CHAMBER_FIRE,Chamber of Fire,Câmara do Fogo
+CHAMBER_WIND,Chamber of Wind,Câmara do Vento
+CHAMBER_DUAT,Chamber of the Duat,Câmara do Duat
+SYNERGY_RHYTHM_OF_THE_NILE,Rhythm of the Nile,Ritmo do Nilo
+SYNERGY_ROYAL_TREASURE,Royal Treasure,Tesouro Real
+SYNERGY_DIVINE_FURY,Divine Fury,Fúria Divina
+RELIC_FEATHER_OF_MAAT_NAME,Feather of Maat,Pena de Maat
+RELIC_FEATHER_OF_MAAT_DESC,+20% score.,+20% de pontos.
+RELIC_HOURGLASS_NAME,Sand Hourglass,Ampulheta de Areia
+RELIC_HOURGLASS_DESC,The stack rises 10% slower. Creates 2 sand tiles.,A pilha sobe 10% mais devagar. Cria 2 blocos de areia.
+RELIC_PAPYRUS_SANDALS_NAME,Papyrus Sandals,Sandálias de Papiro
+RELIC_PAPYRUS_SANDALS_DESC,+30% combo bonus (4+ tiles).,+30% no bônus de combo (4+ blocos).
+RELIC_DJED_PILLAR_NAME,Djed Pillar,Pilar Djed
+RELIC_DJED_PILLAR_DESC,Ra's spells charge 25% faster.,As magias de Rá carregam 25% mais rápido.
+RELIC_PAPYRUS_SCROLL_NAME,Papyrus Scroll,Rolo de Papiro
+RELIC_PAPYRUS_SCROLL_DESC,+25% chain bonus. Creates 2 wild tiles.,+25% no bônus de chain. Cria 2 curingas.
+RELIC_OIL_LAMP_NAME,Oil Lamp,Lamparina de Óleo
+RELIC_OIL_LAMP_DESC,+1 gold on every chain.,+1 de ouro a cada chain.
+RELIC_COPPER_BRACELET_NAME,Copper Bracelet,Bracelete de Cobre
+RELIC_COPPER_BRACELET_DESC,+20% gold at the end of the run.,+20% de ouro no fim da partida.
+RELIC_MENAT_NECKLACE_NAME,Menat Necklace,Colar Menat
+RELIC_MENAT_NECKLACE_DESC,+10% score and +10% combo bonus.,+10% de pontos e +10% no bônus de combo.
+RELIC_LOTUS_CUP_NAME,Lotus Cup,Taça de Lótus
+RELIC_LOTUS_CUP_DESC,+15% chain bonus and +1 gold on every chain.,+15% no bônus de chain e +1 de ouro a cada chain.
+RELIC_GOLDEN_SCARAB_NAME,Golden Scarab,Escaravelho de Ouro
+RELIC_GOLDEN_SCARAB_DESC,+50% gold at the end of the run. Creates 2 gold tiles.,+50% de ouro no fim da partida. Cria 2 blocos de ouro.
+RELIC_NUB_PURSE_NAME,Nub Purse,Bolsa de Ouro (Nub)
+RELIC_NUB_PURSE_DESC,"Coin blocks rise more often: 1 in 15 rows becomes 12, then 8, then 5. Up to 3 copies.","Blocos de moeda sobem com mais frequência: 1 a cada 15 fileiras vira 12, depois 8, depois 5. Até 3 cópias."
+OVER_STAT_SHOP_COINS,Shop coins,Moedas da loja
+OVER_STAT_COIN_BLOCKS,Coins,Moedas
+RELIC_WAS_SCEPTER_NAME,Was Scepter,Cetro Was
+RELIC_WAS_SCEPTER_DESC,+60% chain bonus.,+60% no bônus de chain.
+RELIC_LAPIS_COLLAR_NAME,Lapis Lazuli Collar,Colar de Lápis-lazúli
+RELIC_LAPIS_COLLAR_DESC,Adds 50% charge to every spell at once.,Adiciona 50% de carga a todas as magias na hora.
+RELIC_KHEPRESH_CROWN_NAME,Blue Crown,Coroa Azul
+RELIC_KHEPRESH_CROWN_DESC,+35% score.,+35% de pontos.
+RELIC_ANKH_AMULET_NAME,Ankh Amulet,Amuleto Ankh
+RELIC_ANKH_AMULET_DESC,Ra's spells charge 40% faster.,As magias de Rá carregam 40% mais rápido.
+RELIC_EYE_OF_RA_AMULET_NAME,Eye of Ra Amulet,Amuleto Olho de Rá
+RELIC_EYE_OF_RA_AMULET_DESC,Sky items fall 25% more often.,Itens do céu caem 25% mais vezes.
+RELIC_INK_POT_NAME,Ink Pot,Tinteiro
+RELIC_INK_POT_DESC,Line Cut's ink bar is 25% longer.,A barra de tinta do Corte de Linha fica 25% maior.
+RELIC_SUN_LENS_NAME,Sun Lens,Lente Solar
+RELIC_SUN_LENS_DESC,Sun Beam burns 1 extra column.,O Sun Beam queima 1 coluna a mais.
+RELIC_HEAVY_HEART_NAME,Heavy Heart,Coração Pesado
+RELIC_HEAVY_HEART_DESC,"Once per run, saves you when the stack tops out.","Uma vez por partida, salva você quando a pilha estoura."
+RELIC_DOUBLE_CROWN_NAME,Double Crown,Coroa Dupla
+RELIC_DOUBLE_CROWN_DESC,Ra's spells charge twice as fast.,As magias de Rá carregam duas vezes mais rápido.
+RELIC_BOOK_OF_THE_DEAD_NAME,Book of the Dead,Livro dos Mortos
+RELIC_BOOK_OF_THE_DEAD_DESC,+100% gold and +20% score.,+100% de ouro e +20% de pontos.
+RELIC_RED_CROWN_OF_SET_NAME,Red Crown of Set,Coroa Vermelha de Seth
+RELIC_RED_CROWN_OF_SET_DESC,"+60% score, but the stack rises 30% faster.","+60% de pontos, mas a pilha sobe 30% mais rápido."
+RELIC_COIL_OF_APEP_NAME,Coil of Apep,Anel de Apep
+RELIC_COIL_OF_APEP_DESC,"+80% score, but sky items fall half as often.","+80% de pontos, mas os itens do céu caem metade das vezes."
+RELIC_CLEPSYDRA_NAME,Clepsydra,Clepsidra
+RELIC_CLEPSYDRA_DESC,Sequence window +1 s per copy (max 5 s).,Janela da Sequência +1 s por cópia (máx. 5 s).
+RELIC_STILL_WATER_NAME,Still Water,Água Parada
+RELIC_STILL_WATER_DESC,Combos and chains stop the rise 25% longer.,Combos e chains param a subida 25% mais tempo.
+RELIC_MASONS_CHISEL_NAME,Mason's Chisel,Cinzel do Pedreiro
+RELIC_MASONS_CHISEL_DESC,Apep's rock breaks in 6 taps instead of 10.,A rocha de Apep quebra em 6 toques em vez de 10.
+RELIC_ECHO_SISTRUM_NAME,Echo Sistrum,Sistrum do Eco
+RELIC_ECHO_SISTRUM_DESC,A chain keeps the Sequence window open (restarts it).,Uma chain mantém a janela da Sequência aberta (a reinicia).
+RELIC_RESTLESS_SANDS_NAME,Restless Sands,Areias Inquietas
+RELIC_RESTLESS_SANDS_DESC,"Chain bonus doubled, but combos and chains give no stop time.","Bônus de chain dobrado, mas combos e chains não param a subida."
+ITEM_SUN_RAY_NAME,Sun Ray,Raio Solar
+ITEM_SUN_RAY_DESC,Clears the tapped column.,Destrói a coluna tocada.
+ITEM_FLAMING_DISK_NAME,Flaming Disk,Disco Flamejante
+ITEM_FLAMING_DISK_DESC,Clears the tapped row.,Destrói a fileira tocada.
+ITEM_FIRE_RAIN_NAME,Fire Rain,Chuva de Fogo
+ITEM_FIRE_RAIN_DESC,Clears 6 tiles at the top.,Destrói 6 blocos do topo.
+ITEM_TYET_KNOT_NAME,Tyet Knot,Nó de Tyet
+ITEM_TYET_KNOT_DESC,Neighbours become the tapped symbol.,Vizinhos viram o símbolo tocado.
+ITEM_NILE_WATER_NAME,Nile Water,Água do Nilo
+ITEM_NILE_WATER_DESC,Removes the top row.,Remove a fileira de cima.
+ITEM_WINGS_OF_ISIS_NAME,Wings of Isis,Asas de Ísis
+ITEM_WINGS_OF_ISIS_DESC,Levels the stack.,Nivela a pilha.
+ITEM_FLAIL_NAME,Flail,Mangual
+ITEM_FLAIL_DESC,Clears 3×3 around the tapped tile.,Destrói 3×3 em volta do bloco tocado.
+ITEM_SCALE_OF_MAAT_NAME,Scale of Maat,Balança de Maat
+ITEM_SCALE_OF_MAAT_DESC,Clears the tallest column.,Destrói a coluna mais alta.
+ITEM_CANOPIC_JAR_NAME,Canopic Jar,Jarro Canópico
+ITEM_CANOPIC_JAR_DESC,Absorbs the most common symbol at the top.,Suga o símbolo mais comum do topo.
+ITEM_FALCON_FEATHER_NAME,Falcon Feather,Pena de Falcão
+ITEM_FALCON_FEATHER_DESC,Clears the tapped column.,Destrói a coluna tocada.
+ITEM_WEDJAT_EYE_NAME,Wedjat Eye,Olho Wedjat
+ITEM_WEDJAT_EYE_DESC,Clears a cross through the tapped tile.,Destrói uma cruz no bloco tocado.
+ITEM_TALON_NAME,Talon,Garra
+ITEM_TALON_DESC,Clears a 2×2 block and its neighbours.,Destrói um bloco 2×2 e seus vizinhos.
+ITEM_CRESCENT_MOON_NAME,Crescent Moon,Lua Crescente
+ITEM_CRESCENT_MOON_DESC,Freezes the rise for 6 s.,Congela a subida por 6 s.
+ITEM_IBIS_NAME,Ibis,Íbis
+ITEM_IBIS_DESC,"Cracks every scale of Apep; without scales, clears 4 top tiles.","Racha todas as escamas de Apep; sem escamas, destrói 4 blocos do topo."
+ITEM_SCRIBES_REED_NAME,Scribe's Reed,Junco do Escriba
+ITEM_SCRIBES_REED_DESC,Clears the tapped row.,Destrói a fileira tocada.
+ITEM_FLAME_NAME,Flame,Chama
+ITEM_FLAME_DESC,Clears 3×3 around the tapped tile.,Destrói 3×3 em volta do bloco tocado.
+ITEM_SPEAR_NAME,Spear,Lança
+ITEM_SPEAR_DESC,Clears the tapped column.,Destrói a coluna tocada.
+ITEM_HOT_BREATH_NAME,Hot Breath,Bafo Quente
+ITEM_HOT_BREATH_DESC,Clears the top 2 rows.,Destrói as 2 fileiras do topo.
+ITEM_WHIRLWIND_NAME,Whirlwind,Redemoinho
+ITEM_WHIRLWIND_DESC,Shuffles the top 4 rows.,Embaralha as 4 fileiras do topo.
+ITEM_SETS_BOLT_NAME,Set's Bolt,Raio de Seth
+ITEM_SETS_BOLT_DESC,Clears a diagonal through the tapped tile.,Destrói uma diagonal no bloco tocado.
+ITEM_RED_SAND_NAME,Red Sand,Areia Vermelha
+ITEM_RED_SAND_DESC,Clears every tile of the tapped symbol.,Destrói todos os blocos do símbolo tocado.
+ITEM_SISTRUM_NAME,Sistrum,Sistro
+ITEM_SISTRUM_DESC,Neighbours become the tapped symbol.,Vizinhos viram o símbolo tocado.
+ITEM_YARN_NAME,Ball of Yarn,Novelo
+ITEM_YARN_DESC,Clears the tapped row.,Destrói a fileira tocada.
+ITEM_FELINE_GAZE_NAME,Feline Gaze,Olhar Felino
+ITEM_FELINE_GAZE_DESC,Clears every tile of the rarest symbol.,Destrói todos os blocos do símbolo mais raro.
+ACH_HIDDEN_DESC,A secret of the sands. Keep playing.,Um segredo das areias. Continue jogando.
+ACH_SCORE_ENDLESS_NAME,Eternal Sands of %s %s,Areias Eternas de %s %s
+ACH_SCORE_ENDLESS_DESC,Score %s points in one Endless run as %s.,Faça %s pontos em uma partida Infinita com %s.
+ACH_SCORE_DAILY_NAME,Day of %s %s,Dia de %s %s
+ACH_SCORE_DAILY_DESC,Score %s points in one Daily run as %s.,Faça %s pontos em uma partida Diária com %s.
+ACH_SCORE_TOTAL_NAME,Harvest of the Nile %s,Colheita do Nilo %s
+ACH_SCORE_TOTAL_DESC,Score %s points in total.,Faça %s pontos no total.
+ACH_CHAIN_NAME,Chain of %s %s,Corrente de %s %s
+ACH_CHAIN_DESC,Make a x%d chain as %s.,Faça uma chain x%d com %s.
+ACH_COMBO_NAME,Hand of %s %s,Mão de %s %s
+ACH_COMBO_DESC,Clear %d tiles in one combo as %s.,Destrua %d blocos em um só combo com %s.
+ACH_CLEARED_NAME,Keeper of the %s %s,Guardião · %s %s
+ACH_CLEARED_DESC,Clear %s tiles of the %s.,Destrua %s blocos de %s.
+ACH_ITEM_NAME,Gift of the %s %s,Dádiva: %s %s
+ACH_ITEM_DESC,Catch the %s %d times.,Pegue %s %d vezes.
+ACH_POWER_NAME,Voice of %s %s,Voz de %s %s
+ACH_POWER_DESC,Unleash the power of %s %d times.,Solte o poder de %s %d vezes.
+ACH_STARS_NAME,Stars over %s %s,Estrelas sobre %s %s
+ACH_STARS_DESC,Earn %d stars in %s.,Ganhe %d estrelas em %s.
+ACH_STAGES_NAME,Pilgrim %s,Peregrino %s
+ACH_STAGES_DESC,Clear %d Journey stages.,Complete %d fases da Jornada.
+ACH_SCALES_NAME,Breaker of Apep %s,Quebra-Apep %s
+ACH_SCALES_DESC,Crack %s scales of Apep.,Rache %s escamas de Apep.
+ACH_RELICS_DISTINCT_NAME,Treasury %s,Tesouro %s
+ACH_RELICS_DISTINCT_DESC,Pick %d different relics.,Escolha %d relíquias diferentes.
+ACH_RELICS_PICKED_NAME,Offerings %s,Oferendas %s
+ACH_RELICS_PICKED_DESC,Pick %d relics in total.,Escolha %d relíquias no total.
+ACH_PHASE_NAME,Descent of %s %s,Descida de %s %s
+ACH_PHASE_DESC,Reach phase %d in Endless as %s.,Chegue à fase %d no Infinito com %s.
+ACH_STREAK_NAME,Daily Devotion %s,Devoção Diária %s
+ACH_STREAK_DESC,Play the Daily run %d days in a row.,Jogue a partida Diária %d dias seguidos.
+ACH_DAILY_PLAYED_NAME,Pilgrim of Days %s,Peregrino dos Dias %s
+ACH_DAILY_PLAYED_DESC,Play %d Daily runs.,Jogue %d partidas Diárias.
+ACH_RUNS_NAME,Wanderer %s,Andarilho %s
+ACH_RUNS_DESC,Play %s runs.,Jogue %s partidas.
+ACH_GOLD_NAME,Gold of Nubia %s,Ouro da Núbia %s
+ACH_GOLD_DESC,Earn %s gold in total.,Ganhe %s de ouro no total.
+ACH_ALTAR_NAME,Altar of Thoth %s,Altar de Thoth %s
+ACH_ALTAR_DESC,Spin the Altar of Thoth %d times.,Gire o Altar de Thoth %d vezes.
+ACH_ASCENSION_NAME,Ascension %d · %s,Ascensão %d · %s
+ACH_ASCENSION_DESC,Reach phase %d at Ascension %d.,Chegue à fase %d na Ascensão %d.
+ACH_SECRET_DANGER_CHAIN_NAME,Calm in the Storm · %s,Calma na Tempestade · %s
+ACH_SECRET_DANGER_CHAIN_DESC,Make a chain while the stack is in danger as %s.,Faça uma chain com a pilha em perigo com %s.
+ACH_SECRET_EMPTY_BOARD_NAME,Clean Temple · %s,Templo Limpo · %s
+ACH_SECRET_EMPTY_BOARD_DESC,Clear every tile on the board as %s.,Destrua todos os blocos do tabuleiro com %s.
+ACH_SECRET_PACIFIST_NAME,Silent God · %s,Deus Silencioso · %s
+ACH_SECRET_PACIFIST_DESC,Reach phase 5 without using the power of %s.,Chegue à fase 5 sem usar o poder de %s.
+ACH_SECRET_COLLECTOR_NAME,Hands to the Sky · %s,Mãos ao Céu · %s
+ACH_SECRET_COLLECTOR_DESC,Catch 5 sky items in one run as %s.,Pegue 5 itens do céu em uma partida com %s.
+ACH_SECRET_PHOENIX_NAME,Bennu Rises · %s,O Bennu Renasce · %s
+ACH_SECRET_PHOENIX_DESC,Be saved from defeat and then reach a new phase as %s.,Seja salvo da derrota e depois chegue a uma nova fase com %s.
+ACH_SECRET_SCALE_BREAKER_NAME,Shatter the Serpent · %s,Estilhaça a Serpente · %s
+ACH_SECRET_SCALE_BREAKER_DESC,Crack 3 scales of Apep with one chain as %s.,Rache 3 escamas de Apep com uma só chain com %s.
+ACH_SECRET_MIDNIGHT_NAME,Night Watch,Vigília Noturna
+ACH_SECRET_MIDNIGHT_DESC,Play a run between midnight and 4 a.m.,Jogue uma partida entre meia-noite e 4 da manhã.
+REGION_RA,the Horizon of Ra,o Horizonte de Rá
+REGION_ISIS,the Delta of Isis,o Delta de Ísis
+REGION_ANUBIS,the Necropolis of Anubis,a Necrópole de Anúbis
+REGION_HORUS,the Heights of Horus,as Alturas de Hórus
+REGION_THOTH,the Moon Library of Thoth,a Biblioteca Lunar de Thoth
+REGION_SEKHMET,the Burning Fields of Sekhmet,os Campos Ardentes de Sekhmet
+REGION_SET,the Red Land of Set,a Terra Vermelha de Seth
+REGION_BASTET,the Dawn Gardens of Bastet,os Jardins da Aurora de Bastet
+REGION_DUAT,the Duat,o Duat
+ACH_ITEM_DESC_ONE,Catch the %s once.,Pegue %s uma vez.
+ACH_POWER_DESC_ONE,Unleash the power of %s once.,Solte o poder de %s uma vez.
+ACH_STARS_DESC_ONE,Earn a star in %s.,Ganhe uma estrela em %s.
+ACH_STAGES_DESC_ONE,Clear a Journey stage.,Complete uma fase da Jornada.
+ACH_SCALES_DESC_ONE,Crack a scale of Apep.,Rache uma escama de Apep.
+ACH_RELICS_DISTINCT_DESC_ONE,Pick a relic.,Escolha uma relíquia.
+ACH_RELICS_PICKED_DESC_ONE,Pick your first relic.,Escolha sua primeira relíquia.
+ACH_DAILY_PLAYED_DESC_ONE,Play a Daily run.,Jogue uma partida Diária.
+ACH_RUNS_DESC_ONE,Play your first run.,Jogue sua primeira partida.
+ACH_ALTAR_DESC_ONE,Spin the Altar of Thoth.,Gire o Altar de Thoth.
+HUD_SCORE,SCORE,PONTOS
+HUD_PHASE,PHASE %d,FASE %d
+HUD_GOAL,GOAL,META
+HUD_RAISE,PUSH UP,SUBIR
+HUD_GOLD_RUN,Run gold: %d,Ouro da partida: %d
+HUD_NO_RELICS,Relics: none yet,Relíquias: nenhuma ainda
+HUD_POWER_READY,%s — TAP TO USE,%s — TOQUE PARA USAR
+HUD_TAP,TAP,TOQUE
+HUD_STACK_FROZEN,STACK FROZEN  %.1f s,PILHA PARADA  %.1f s
+HUD_SYNERGY,SYNERGY: ,SINERGIA: 
+POPUP_CHAIN,CHAIN x%d  +%d,CHAIN x%d  +%d
+POPUP_GOLD,+%d gold,+%d de ouro
+POPUP_APEP,APEP STIRS!,APEP SE MEXE!
+POPUP_SCALES,%d scale(s) cracked,%d escama(s) rachada(s)
+MOD_SCORE_MULT,score,pontos
+MOD_COMBO_MULT,combo,combo
+MOD_CHAIN_MULT,chain,chain
+MOD_POWER_MULT,power,poder
+MOD_COIN_MULT,gold,ouro
+MOD_RISE_MULT,rise,subida
+MOD_COIN_CHAIN,gold/chain,ouro/chain
+MOD_POWER_NOW,power now,poder agora
+MOD_DOUBLE_POWER,power x2,poder x2
+MOD_FREE_RETRY,save,salvamento
+MOD_ITEM_RATE,sky items,itens do céu
+MOD_SEQ_BONUS,sequence window,janela da sequência
+MOD_TOTAL,Total: %s,Total: %s
+CHOICE_HEADER,PHASE %d  ·  %s,FASE %d  ·  %s
+CHOICE_PICK,Choose a relic,Escolha uma relíquia
+CHOICE_REROLL_FREE,Reroll (free),Trocar (grátis)
+CHOICE_REROLL_TOKEN,Reroll (token: %d),Trocar (ficha: %d)
+CHOICE_REROLL_AD,Reroll (ad: %d),Trocar (anúncio: %d)
+CHOICE_REROLL_NONE,No rerolls this phase,Sem trocas nesta fase
+RELIC_ACQUIRED,RELIC ACQUIRED,RELÍQUIA ADQUIRIDA
+PAUSE_TITLE,PAUSED,PAUSA
+PAUSE_RESUME,Resume,Continuar
+PAUSE_QUIT,Quit to menu,Sair para o menu
+REVIVE_HEART,The Heavy Heart saved you!,O Coração Pesado salvou você!
+REVIVE_AD,Back in the game!,De volta ao jogo!
+OVER_TITLE,THE STACK FELL,A PILHA DESABOU
+OVER_SCORE,Score: %d,Pontos: %d
+OVER_PHASE,Phase reached: %d,Fase alcançada: %d
+OVER_GOLD,Gold earned: %d,Ouro ganho: %d
+OVER_CHAIN_COMBO,Best chain: x%d   Best combo: %d tiles,Maior chain: x%d   Maior combo: %d blocos
+OVER_ITEMS_RELICS,Sky items: %d   Relics: %d,Itens do céu: %d   Relíquias: %d
+OVER_TIME_SEED,Time: %.0f s   Seed: %d,Tempo: %.0f s   Seed: %d
+OVER_RECORD,New record!,Novo recorde!
+OVER_CONTINUE_AD,Continue (watch an ad),Continuar (assistir anúncio)
+OVER_AGAIN,Play again,Jogar de novo
+OVER_MENU,Menu,Menu
+TOAST_ACHIEVEMENT,ACHIEVEMENT  ·  +%d gold,CONQUISTA  ·  +%d de ouro
+AD_SIMULATED,"SIMULATED AD
+
+Reward in %d...","ANÚNCIO SIMULADO
+
+Recompensa em %d..."
+GOAL_SCORE,Score %d points,Faça %d pontos
+GOAL_SYMBOL,Clear %d tiles of the %s,Destrua %d blocos de %s
+GOAL_CHAINS,Make %d chains (x2 or more),Faça %d chains (x2 ou mais)
+GOAL_SURVIVE,Survive %d s while Apep attacks,Sobreviva %d s aos ataques de Apep
+STAGE_CLEARED,STAGE CLEARED,FASE CONCLUÍDA
+STAGE_LOST,THE SANDS WON,AS AREIAS VENCERAM
+STAGE_GOD_FREED,%s is free! A new god joins you.,%s está livre! Um novo deus se junta a você.
+STAGE_NEXT,Next stage,Próxima fase
+STAGE_RETRY,Try again,Tentar de novo
+STAGE_PROGRESS,Progress: %s,Progresso: %s
+MENU_GOLD,%s gold,%s de ouro
+MENU_JOURNEY,JOURNEY,JORNADA
+MENU_ENDLESS,ENDLESS,INFINITO
+MENU_DAILY,DAILY RUN,DESAFIO DIÁRIO
+MENU_RESUME,RESUME RUN,RETOMAR PARTIDA
+MENU_DAILY_HINT,Today's god: %s,Deus de hoje: %s
+MENU_GODS,GODS,DEUSES
+MENU_ACHIEVEMENTS,ACHIEVEMENTS,CONQUISTAS
+MENU_ALTAR,ALTAR,ALTAR
+MENU_SETTINGS,SETTINGS,AJUSTES
+MENU_ACH_COUNT,Achievements %d / %d,Conquistas %d / %d
+GODS_PASSIVE,Passive,Passivo
+GODS_SELECT,Choose,Escolher
+GODS_SELECTED,Chosen,Escolhido
+GODS_LOCKED,"Locked. Clear the Trial of %s in the Journey, or reach phase %d in Endless.",Bloqueado. Vença o Desafio de %s na Jornada ou chegue à fase %d no Infinito.
+REGION_TITLE_RA,Horizon of Ra,Horizonte de Rá
+REGION_TITLE_ISIS,Delta of Isis,Delta de Ísis
+REGION_TITLE_ANUBIS,Necropolis of Anubis,Necrópole de Anúbis
+REGION_TITLE_HORUS,Heights of Horus,Alturas de Hórus
+REGION_TITLE_THOTH,Moon Library of Thoth,Biblioteca Lunar de Thoth
+REGION_TITLE_SEKHMET,Burning Fields of Sekhmet,Campos Ardentes de Sekhmet
+REGION_TITLE_SET,Red Land of Set,Terra Vermelha de Seth
+REGION_TITLE_BASTET,Dawn Gardens of Bastet,Jardins da Aurora de Bastet
+REGION_TITLE_DUAT,The Duat · Belly of Apep,O Duat · Ventre de Apep
+STAGE_TRIAL,Trial,Desafio
+STAGE_FINALE,Finale,Final
+JOURNEY_STARS,%d / %d stars,%d / %d estrelas
+ACH_PROGRESS,%d / %d unlocked,%d / %d desbloqueadas
+ACH_FILTER_ALL,All,Todas
+ACH_FILTER_UNLOCKED,Unlocked,Feitas
+ACH_FILTER_LOCKED,Locked,A fazer
+ACH_FILTER_GOD,God,Deus
+ACH_MORE,Show more (%d left),Mostrar mais (faltam %d)
+ALTAR_INFO,"Spend gold earned in play to unlock relics.
+Odds: %s.
+If you own every relic of that rarity, %d gold comes back.","Gaste o ouro ganho jogando para desbloquear relíquias.
+Chances: %s.
+Se você já tem todas daquela raridade, %d de ouro volta."
+ALTAR_SPIN,Spin the altar (%d gold),Girar o altar (%d de ouro)
+ALTAR_REPEAT,%s: you own them all. %d gold returned.,%s: você já tem todas. %d de ouro devolvidos.
+ALTAR_WON,New relic: %s (%s),Nova relíquia: %s (%s)
+ALTAR_COLLECTION,Collection %d / %d,Coleção %d / %d
+SET_AUDIO,Audio,Áudio
+SET_VOLUME_MASTER,Master volume,Volume geral
+SET_VOLUME_MUSIC,Music,Música
+SET_VOLUME_SFX,Effects,Efeitos
+SET_MUTE,Mute all,Silenciar tudo
+SET_KEEP_OTHER_MUSIC,Keep music from other apps,Manter música de outros apps
+SET_GAMEPLAY,Gameplay & accessibility,Jogo e acessibilidade
+SET_SHAKE,Screen shake,Tremor da tela
+SET_REDUCE_MOTION,Reduce motion,Reduzir movimento
+SET_REDUCE_FLASHES,Reduce flashes,Reduzir flashes
+SET_HAPTICS,Vibration,Vibração
+SET_COLORBLIND,Colorblind-safe tiles,Peças para daltonismo
+SET_TEXT_SIZE,Text size,Tamanho do texto
+SET_TEXT_NORMAL,Normal,Normal
+SET_TEXT_LARGE,Large,Grande
+SET_TEXT_XL,Extra large,Extra grande
+SET_FOLLOW_SYSTEM,System default,Padrão do sistema
+SET_ON,On,Ligado
+SET_OFF,Off,Desligado
+SET_PERFORMANCE,Performance,Desempenho
+SET_FPS,Frame rate,Taxa de quadros
+SET_FPS_30,30 FPS,30 FPS
+SET_FPS_60,60 FPS,60 FPS
+SET_BATTERY,Battery saver,Economia de bateria
+SET_KEEP_AWAKE,Keep screen awake while playing,Manter a tela acesa jogando
+SET_LANGUAGE,Language,Idioma
+SET_NOTIFICATIONS,Notifications,Notificações
+SET_DAILY_REMINDER,Daily run reminder,Lembrete do desafio diário
+SET_PLACEHOLDER_EXPORT,Arrives with the phone release.,Chega com a versão de celular.
+SET_PRIVACY,Privacy & data,Privacidade e dados
+SET_PERSONALIZED_ADS,Personalized ads,Anúncios personalizados
+SET_PRIVACY_POLICY,Privacy policy,Política de privacidade
+SET_TERMS,Terms of service,Termos de uso
+SET_BACKUP,Back up progress to a file,Fazer backup do progresso
+SET_BACKUP_DONE,Backup saved: %s,Backup salvo: %s
+SET_RESTORE,Restore progress from backup,Restaurar progresso do backup
+SET_RESTORE_DONE,Progress restored.,Progresso restaurado.
+SET_RESTORE_NONE,No backup found.,Nenhum backup encontrado.
+SET_CLOUD_PLACEHOLDER,Cloud save arrives with the phone release.,Salvamento na nuvem chega com a versão de celular.
+SET_RESET_PROGRESS,Reset progress,Apagar progresso
+SET_RESET_DONE,Progress reset.,Progresso apagado.
+SET_DELETE_DATA,Delete all local data,Apagar todos os dados locais
+SET_CONFIRM_AGAIN,Tap again to confirm,Toque de novo para confirmar
+SET_SUPPORT,Support,Suporte
+SET_REPLAY_TUTORIAL,Replay the tutorial,Rever o tutorial
+SET_TUTORIAL_RESET,The tutorial will play on your next run.,O tutorial vai aparecer na próxima partida.
+SET_RATE,Rate the game,Avaliar o jogo
+SET_CONTACT,Contact support,Falar com o suporte
+SET_RESTORE_PURCHASES,Restore purchases,Restaurar compras
+SET_NO_PURCHASES,There are no purchases in this version.,Não há compras nesta versão.
+SET_CREDITS,Credits & licenses,Créditos e licenças
+SET_VERSION,Version %s,Versão %s
+CREDITS_GAME,EGISTONE — an original game.,EGISTONE — um jogo original.
+CREDITS_FONTS,"Fonts: Cormorant Garamond, Barlow Condensed, Lato, Italiana, Young Serif, Jura and Big Shoulders, under the SIL Open Font License 1.1.","Fontes: Cormorant Garamond, Barlow Condensed, Lato, Italiana, Young Serif, Jura e Big Shoulders, sob a SIL Open Font License 1.1."
+CREDITS_MUSEUMS,"Monument silhouettes and colors come from public-domain photos and paintings: The Metropolitan Museum of Art (Open Access), the Walters Art Museum, Museo Egizio (Turin) and the British Museum sphinx of Taharqo via Wikimedia Commons (CC0).","Silhuetas e cores dos monumentos vêm de fotos e pinturas em domínio público: The Metropolitan Museum of Art (Open Access), Walters Art Museum, Museo Egizio (Turim) e a esfinge de Taharqo do British Museum via Wikimedia Commons (CC0)."
+CREDITS_SKILLS,Built with open-source development skills (MIT and Apache-2.0); full list in .claude/skills/SOURCES.md.,Feito com skills de desenvolvimento de código aberto (MIT e Apache-2.0); lista completa em .claude/skills/SOURCES.md.
+CREDITS_ENGINE,Made with the Godot Engine (MIT license).,Feito com a Godot Engine (licença MIT).
+QUIT_ASK,Quit Egistone?,Sair do Egistone?
+QUIT_YES,Quit,Sair
+QUIT_NO,Stay,Ficar
+BANNER_APEP_ATTACK,STONES FALLING!,PEDRAS CAINDO!
+BANNER_RED_MUMMY_ATTACK,RED MUMMIES!,MÚMIAS VERMELHAS!
+BANNER_PHASE,PHASE %s,FASE %s
+HUD_INCOMING_APEP,APEP ×%d,APEP ×%d
+HUD_INCOMING_RED_MUMMY,MUMMY ×%d,MÚMIA ×%d
+HUD_SEQUENCE,SEQUENCE,SEQUÊNCIA
+GRADE_NICE,NICE,NICE
+GRADE_GOOD,GOOD,GOOD
+GRADE_PERFECT,PERFECT,PERFECT
+GRADE_TRY_AGAIN,"better drawings, more points!","better drawings, more points!"
+HUD_PAUSED,PAUSED,PAUSADO
+HUD_TAP_RESUME,TAP TO RESUME,TOQUE PARA CONTINUAR
+OVER_DEFEAT_TITLE,SWALLOWED BY THE SANDS,FIM DE JOGO
+OVER_RISE_AGAIN,PLAY AGAIN,JOGAR NOVAMENTE
+SPELL_LINE_CUT_NAME,Solar Slash,Corte Solar
+SPELL_SUN_BEAM_NAME,Sun Beam,Raio Solar
+SPELL_DIVINE_LIGHT_NAME,Divine Light,Luz Divina
+SPELL_LIGHT_BURST_NAME,Light Burst,Explosão de Luz
+SPELL_UPGRADE_TITLE,MYTHIC SPELL UPGRADE,EVOLUÇÃO MÍTICA DE MAGIA
+SPELL_LVL,LV.%d,NV.%d
+SET_FLASH_MODE,Flashes,Flashes
+SET_FLASH_NORMAL,Normal,Normal
+SET_FLASH_REDUCED,Reduced,Reduzido
+SET_FLASH_OFF,Off,Desligado
+SET_VISUAL_FILTER,Visual Filter,Filtro Visual
+FILTER_NONE,Standard,Padrão
+FILTER_INK_PAPYRUS,Ink & Papyrus,Nanquim e Papiro
+FILTER_LOCKED_CHAIN15,Unlock: Chain ×15,Desbloqueia: Chain ×15
+TOAST_FILTER_UNLOCKED,Ink & Papyrus filter unlocked!,Filtro Nanquim e Papiro desbloqueado!
+SET_GRAPHICS,Graphics,Gráficos
+SET_GFX_QUALITY,Graphics quality,Qualidade gráfica
+SET_GFX_LOW,Low (weak phones),Baixa (celulares fracos)
+SET_GFX_MEDIUM,Medium,Média
+SET_GFX_HIGH,High,Alta
+SET_GFX_CUSTOM,Custom,Personalizada
+SET_MODEL_DETAIL,Model detail,Detalhe dos modelos
+SET_DETAIL_LOW,Low,Baixo
+SET_PILLAR_STYLE,Pillars (test),Pilares (teste)
+SET_PILLAR_ROCK,Current rock,Rocha atual
+SET_PILLAR_PAPIRO,Papyrus column,Coluna de papiro
+SET_PILLAR_PILONE,Temple pier,Pilar de templo
+SET_PILLAR_DJED,Djed pillar,Pilar Djed
+SET_MAP_STYLE,Map (test),Mapa (teste)
+SET_MAP_DESERTO,Desert sand,Areia do deserto
+SET_MAP_NILO,Nile landing,Cais do Nilo
+SET_MAP_PIRAMIDE,Pyramid court,Pátio da pirâmide
+SET_MAP_VILA,Workers' village,Vila dos artesãos
+SET_MAP_TEMPLO,Temple avenue,Avenida do templo
+SET_MAP_OASIS,Oasis spring,Nascente do oásis
+SET_RENDER_SCALE,3D resolution,Resolução 3D
+SET_RS_70,70%,70%
+SET_RS_85,85%,85%
+SET_RS_100,100%,100%
+SET_SHADOWS,Shadows,Sombras
+SET_ANTIALIAS,Smooth edges (anti-aliasing),Bordas suaves (antisserrilhamento)
+SET_GLOW,Light glow,Brilho da luz
+SET_AMBIENT_FX,Wind and moving sand,Vento e areia em movimento
+SET_RELIC_ANIM,Animated relic icons,Ícones de relíquia animados
+PAUSE_RESTART,Restart,Recomeçar
+PAUSE_SETTINGS,Settings,Ajustes
+SET_BACK_TO_PAUSE,Back,Voltar
+OVER_POINTS_BEST,points · best %s,pontos · recorde %s
+OVER_STAT_CHAIN,Chain,Chain
+OVER_STAT_PHASE,Phase,Fase
+OVER_STAT_GOLD,Gold,Ouro
+SPELL_UPGRADE_SUB,%s points: pick a spell to raise,%s pontos: escolha uma magia
+SPELL_LVL_ARROW,LV.%d → LV.%d,NV.%d → NV.%d
+SPELL_NEXT_line_cut_2,2 strokes and 40% more ink,2 traços e 40% mais tinta
+SPELL_NEXT_line_cut_3,80% more ink,80% mais tinta
+SPELL_NEXT_sun_beam_2,The beam covers 2 columns,O raio cobre 2 colunas
+SPELL_NEXT_sun_beam_3,Also clears the bottom row,Também limpa a fileira de baixo
+SPELL_NEXT_divine_light_2,Matching pyramids renews the light,Combinar pirâmides renova a luz
+SPELL_NEXT_divine_light_3,Lit stones turn gold (+50% charge),Pedras acesas viram ouro (+50% de carga)
+SPELL_NEXT_light_burst_2,Marks 2 stones,Marca 2 pedras
+SPELL_NEXT_light_burst_3,Marks 3 stones,Marca 3 pedras
+ACH_NEAR,Almost there,Quase lá
+ACH_NEAR_NONE,Play a run to start your first achievements.,Jogue uma partida para começar suas primeiras conquistas.
+ACH_RECORD,Record,Registro
+ACH_CAT_SCORE,Score,Pontos
+ACH_CAT_CHAIN,Chains,Chains
+ACH_CAT_COMBO,Combos,Combos
+ACH_CAT_JOURNEY,Journey,Jornada
+ACH_CAT_OTHER,Other,Outras
+ACH_REWARD,+%d gold,+%d ouro
+ALTAR_ODDS,Offering odds,Chances da oferenda
+ALTAR_REFUND_NOTE,A rarity you own in full returns %d gold.,Raridade já completa devolve %d de ouro.
+ALTAR_LOCKED_TIP,Not found yet (%s). Spin the altar to find it.,Ainda não encontrada (%s). Gire o altar para achá-la.
+PAUSE_POWERS,Powers,Poderes
+SPELL_HOW_line_cut,Draw a line across the stones while time slows. Every stone the line touches breaks. The line has limited ink.,Desenhe uma linha sobre as pedras enquanto o tempo desacelera. Toda pedra que a linha tocar se quebra. A tinta da linha é limitada.
+SPELL_HOW_sun_beam,"Tap a column: the sun burns it from top to bottom, breaking every stone in it.",Toque numa coluna: o sol a queima de cima a baixo e quebra todas as pedras dela.
+SPELL_HOW_divine_light,"For 5 seconds, every stone that can make a match with one swap lights up.","Por 5 segundos, toda pedra que pode formar uma combinação com uma troca se acende."
+SPELL_HOW_light_burst,"Marks a stone near the bottom with light. When it breaks in a match, it also breaks all 8 stones around it.","Marca com luz uma pedra perto do fundo. Quando ela se quebra numa combinação, também quebra as 8 pedras ao redor dela."
+SPELL_HOW_NEXT,Next level: %s,Próximo nível: %s
+SPELL_HOW_MAX,Maximum level.,Nível máximo.
+SPELL_HOW_RULES,"Each spell charges when you match its symbol (shown on the left). Ankh and lotus charge all spells a little. Radiant stones charge 3x. When a spell is full, tap it: time slows for %d seconds so you can aim. If you miss, it keeps its charge but rests for %d seconds. Every %s points you pick one spell to raise a level.","Cada magia carrega quando você combina o símbolo dela (mostrado à esquerda). Ankh e lótus carregam um pouco todas as magias. Pedras radiantes carregam 3x. Quando a magia estiver cheia, toque nela: o tempo desacelera por %d segundos para você mirar. Se errar, ela mantém a carga mas descansa por %d segundos. A cada %s pontos você escolhe uma magia para subir de nível."
+RELIC_PICK_TITLE,Phase %s: a relic,Fase %s: uma relíquia
+RELIC_PICK_SUB,Pick one for this run,Escolha uma para esta partida
+GODS_PLAY_WITH,Play as %s,Jogar com %s
+GODS_LOCKED_SHORT,Locked,Bloqueado

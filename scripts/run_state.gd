@@ -1,0 +1,145 @@
+extends RefCounted
+## Serializes/restores a 3D run for Resume: every block field of the board grid, board/relic RNG
+## states, score, phase, spells, relics and the run counters. Static helpers only.
+
+const INT_BLOCK := ["t", "s", "seed", "hits"]
+const FLOAT_BLOCK := ["timer", "sx", "sx0", "fy", "fall", "sy", "sy0", "pop", "fx_t", "fx_total", "crack_t", "mummy_t"]
+const STR_BLOCK := ["sp", "mode", "mummy_cause"]
+const BOOL_BLOCK := ["chain", "throw_armed"]
+const COUNTER_I := ["chain_peak", "max_combo", "chains_made", "scales_run", "free_retries", "chain_gold", "tile_gold", "relic_offers_pending", "run_coins"]
+const COUNTER_F := ["seq_timer", "run_time", "time", "hour", "apep_timer", "apep_interval", "mummy_timer",
+	"mummy_interval"]
+const COUNTER_B := ["ad_continue_used"]
+
+
+static func _block_to_dict(b: Dictionary) -> Dictionary:
+	var mt: Vector2i = b.get("mummy_target", Vector2i(-1, -1))
+	var out := {"uid": int(b.get("uid", 0)), "mummy_target": [mt.x, mt.y]}
+	for k in INT_BLOCK:
+		out[k] = int(b.get(k, 0))
+	for k in FLOAT_BLOCK:
+		out[k] = float(b.get(k, 0.0))
+	for k in STR_BLOCK:
+		out[k] = String(b.get(k, ""))
+	for k in BOOL_BLOCK:
+		out[k] = bool(b.get(k, false))
+	return out
+
+
+static func _block_from_dict(board, d: Dictionary) -> Dictionary:
+	var b: Dictionary = board.new_block(int(d.get("t", 0)), int(d.get("seed", 0)))
+	for k in INT_BLOCK:
+		if k != "t" and k != "seed":
+			b[k] = int(d.get(k, 0))
+	for k in FLOAT_BLOCK:
+		b[k] = float(d.get(k, 0.0))
+	for k in STR_BLOCK:
+		b[k] = String(d.get(k, ""))
+	for k in BOOL_BLOCK:
+		b[k] = bool(d.get(k, false))
+	b["uid"] = int(d.get("uid", b.uid))
+	board._uid = maxi(board._uid, int(b.uid))
+	var mt = d.get("mummy_target", [-1, -1])
+	if mt is Array and mt.size() >= 2:
+		b["mummy_target"] = Vector2i(int(mt[0]), int(mt[1]))
+	return b
+
+
+static func serialize(game) -> Dictionary:
+	var grid := []
+	for r in Board.ROWS:
+		var row := []
+		for c in Board.COLS:
+			var b = game.board.grid[r][c]
+			row.append(null if b == null else _block_to_dict(b))
+		grid.append(row)
+	var ct := {
+		"chain_peak": game.chain_peak, "max_combo": game.max_combo, "chains_made": game.chains_made,
+		"scales_run": game.scales_run, "free_retries": game.free_retries, "chain_gold": game.chain_gold,
+		"tile_gold": game.tile_gold, "relic_offers_pending": game.relic_offers_pending, "run_coins": game.run_coins,
+		"ad_continue_used": game.ad_continue_used, "seq_level": game.seq_level, "seq_timer": game.seq_timer,
+		"run_time": game.run_time, "time": game.time, "hour": game.hour, "run_gold": game.run_gold,
+		"apep_timer": game.apep_timer, "apep_interval": game.apep_interval, "apep_next_count": game.apep_next_count,
+		"mummy_timer": game.mummy_timer, "mummy_interval": game.mummy_interval,
+		"mummy_next_count": game.mummy_next_count,
+	}
+	return {
+		"version": 1, "board_seed": game.board_seed, "daily": game.daily,
+		"score": game.score, "phase": game.phase, "relics": game.relics.duplicate(),
+		"spells": game.spells.to_dict(), "grid": grid,
+		"next_row": game.board.next_row.duplicate(), "next_seeds": game.board.next_seeds.duplicate(),
+		"types": game.board.types, "rise_offset": game.board.rise_offset,
+		"next_coin_col": game.board.next_coin_col, "coin_gap": game.board.coin_gap,
+		"rise_pause": game.board.rise_pause, "grace": game.board.grace, "chain": game.board.chain,
+		"board_rng": [str(game.board.rng.seed), str(game.board.rng.state)],
+		"relic_rng": [str(game.rng_relics.seed), str(game.rng_relics.state)],
+		"counters": ct,
+	}
+
+
+static func restore(game, d: Dictionary) -> void:
+	if d.is_empty():
+		return
+	game.board_seed = int(d.get("board_seed", game.board_seed))
+	game.daily = bool(d.get("daily", game.daily))
+	game.score = int(d.get("score", 0))
+	game.shown_score = float(game.score)
+	game.phase = int(d.get("phase", 1))
+	var rel = d.get("relics", [])
+	if rel is Array:
+		game.relics = []
+		for id in rel:
+			game.relics.append(String(id))
+	game._recompute_relic_mods()
+	game._apply_rise()
+	var sp = d.get("spells", {})
+	if sp is Dictionary:
+		game.spells.from_dict(sp)
+	var g = d.get("grid", [])
+	if g is Array and g.size() == Board.ROWS:
+		for r in Board.ROWS:
+			var row = g[r]
+			for c in Board.COLS:
+				if row[c] == null:
+					game.board.grid[r][c] = null
+				else:
+					game.board.grid[r][c] = _block_from_dict(game.board, row[c])
+	var nr = d.get("next_row", [])
+	if nr is Array and nr.size() == Board.COLS:
+		var arr := []
+		for v in nr:
+			arr.append(int(v))
+		game.board.next_row = arr
+	var ns = d.get("next_seeds", [])
+	if ns is Array and ns.size() == Board.COLS:
+		var arr2 := []
+		for v in ns:
+			arr2.append(int(v))
+		game.board.next_seeds = arr2
+	game.board.types = int(d.get("types", game.board.types))
+	game.board.next_coin_col = int(d.get("next_coin_col", -1))
+	game.board.coin_gap = int(d.get("coin_gap", -1))
+	game.board.rise_offset = float(d.get("rise_offset", 0.0))
+	game.board.rise_pause = float(d.get("rise_pause", 0.0))
+	game.board.grace = float(d.get("grace", 0.0))
+	game.board.chain = maxi(1, int(d.get("chain", 1)))
+	_restore_rng(game.board.rng, d.get("board_rng", []))
+	_restore_rng(game.rng_relics, d.get("relic_rng", []))
+	var ct = d.get("counters", {})
+	if ct is Dictionary:
+		for k in COUNTER_I:
+			game.set(k, int(ct.get(k, game.get(k))))
+		for k in COUNTER_F:
+			game.set(k, float(ct.get(k, game.get(k))))
+		for k in COUNTER_B:
+			game.set(k, bool(ct.get(k, game.get(k))))
+		game.seq_level = int(ct.get("seq_level", game.seq_level))
+		game.run_gold = int(ct.get("run_gold", game.run_gold))
+		game.apep_next_count = int(ct.get("apep_next_count", game.apep_next_count))
+		game.mummy_next_count = int(ct.get("mummy_next_count", game.mummy_next_count))
+
+
+static func _restore_rng(rng: RandomNumberGenerator, pair) -> void:
+	if pair is Array and pair.size() >= 2:
+		rng.seed = String(pair[0]).to_int()
+		rng.state = String(pair[1]).to_int()

@@ -1,0 +1,376 @@
+class_name SpellController
+extends RefCounted
+## Core state machine for Ra's 4 spells: symbol-driven charging, radiant bonuses, 4s slow-mo aiming,
+## 10s fail cooldown (preserving 100% charge), levels 1-3, and 5,000-point guaranteed upgrades.
+
+const DataScript = preload("res://scripts/data.gd")
+const SPELL_ORDER := ["line_cut", "sun_beam", "divine_light", "light_burst"]
+const BASE_CHARGE_PER_BLOCK := 10.0
+const UNIVERSAL_SHARE := 0.4
+## Drawing spells (divine_light triangle, light_burst X): the stencil is also the grading guide. A wrong or
+## incomplete drawing still casts the spell; the drawing earns a grade and adds bonus points (creator, 2026-12-16).
+const STENCIL_TOL := 28.0          # px (720x1280 layout) a stroke may stray from the stencil and still count
+const STENCIL_TRIANGLE := [Vector2(0, -110), Vector2(110, 90), Vector2(-110, 90)]   # relative to the board center
+const STENCIL_X := [[Vector2(-95, -95), Vector2(95, 95)], [Vector2(95, -95), Vector2(-95, 95)]]
+const GRADE_NICE := "nice"
+const GRADE_GOOD := "good"
+const GRADE_PERFECT := "perfect"
+const GRADE_TRY_AGAIN := "try_again"
+## Correctness bands (creator, 2026-12-16): NICE ~25%, GOOD ~50%, PERFECT ~100% of the stencil; below NICE is a miss.
+const GRADE_NICE_MIN := 0.25
+const GRADE_GOOD_MIN := 0.5
+const GRADE_PERFECT_MIN := 0.9
+const GRADE_POINTS := {"nice": 100, "good": 500, "perfect": 1000}
+const DRAW_STROKE_MIN := 24.0      # px: shorter strokes are taps and ignored
+const DRAW_CAST_MIN := 90.0        # px of drawing needed before a drawing spell casts (same threshold as before)
+const DRAW_PAUSE_CAST := 0.9       # s: after the first stroke of the 2-stroke X, wait this long for the second
+
+var spells := {}
+var aiming_spell := ""
+var aim_time_left := 0.0
+var ink_budget := 0.0
+var ink_used := 0.0
+var strokes_allowed := 1
+var ink_bonus := 0.0
+var beam_extra_cols := 0   # run relic (Sun Lens): +1 column on the Sun Beam
+var divine_light_left := 0.0
+var next_upgrade_score := DataScript.SPELL_UPGRADE_SCORE_STEP
+var charge_mult := 1.0   # run relics (Djed Pillar, Ankh Amulet, Double Crown)
+
+
+func _init() -> void:
+	reset()
+
+
+static func _spell_def(id: String) -> Dictionary:
+	for sp in DataScript.RA_SPELLS:
+		if sp.id == id:
+			return sp
+	return {}
+
+
+## Segments of the drawing stencil shown while aiming (relative to the board center). Empty for spells without one.
+static func stencil_segments(spell_id: String) -> Array:
+	if spell_id == "divine_light":
+		return [[STENCIL_TRIANGLE[0], STENCIL_TRIANGLE[1]], [STENCIL_TRIANGLE[1], STENCIL_TRIANGLE[2]], [STENCIL_TRIANGLE[2], STENCIL_TRIANGLE[0]]]
+	if spell_id == "light_burst":
+		return [[STENCIL_X[0][0], STENCIL_X[0][1]], [STENCIL_X[1][0], STENCIL_X[1][1]]]
+	return []
+
+
+## How many strokes the drawing takes: the triangle is one continuous outline, the X is two diagonals.
+static func stencil_strokes(spell_id: String) -> int:
+	return 2 if spell_id == "light_burst" else 1
+
+
+## How correct a freehand drawing is (0..1): stencil coverage × stroke precision against the stencil
+## (screen-space strokes, stencil center `mid`). A drawing that ignores the stencil scores near 0.
+static func drawing_correctness(spell_id: String, strokes: Array, mid: Vector2) -> float:
+	var segs := stencil_segments(spell_id)
+	if segs.is_empty():
+		return 0.0
+	var stencil: Array = []
+	for seg in segs:
+		var a: Vector2 = mid + seg[0]
+		var b: Vector2 = mid + seg[1]
+		var n := maxi(2, int(ceil(a.distance_to(b) / 8.0)))
+		for i in n + 1:
+			stencil.append(a.lerp(b, float(i) / n))
+	var drawn: Array = []
+	for st in strokes:
+		if st.size() < 2:
+			continue
+		for i in range(1, st.size()):
+			var a: Vector2 = st[i - 1]
+			var b: Vector2 = st[i]
+			var d := a.distance_to(b)
+			if d <= 0.0:
+				continue
+			var n := maxi(1, int(ceil(d / 8.0)))
+			for k in n:
+				drawn.append(a.lerp(b, float(k) / n))
+		drawn.append(st.back())
+	if drawn.is_empty():
+		return 0.0
+	var covered := 0
+	for sp in stencil:
+		var p: Vector2 = sp
+		for dq in drawn:
+			if p.distance_to(dq) <= STENCIL_TOL:
+				covered += 1
+				break
+	var near := 0
+	for dq in drawn:
+		var q: Vector2 = dq
+		for sp in stencil:
+			if q.distance_to(sp) <= STENCIL_TOL:
+				near += 1
+				break
+	var coverage := float(covered) / float(stencil.size())
+	var precision := float(near) / float(drawn.size())
+	return coverage * precision
+
+
+## Grades a drawing: PERFECT (~100% correct), GOOD (~50%), NICE (~25%), or TRY_AGAIN when the drawing did not
+## attempt the stencil (< 25% correct). Every grade still lets the spell cast; TRY_AGAIN earns no bonus points.
+static func grade_drawing(spell_id: String, strokes: Array, mid: Vector2) -> String:
+	if stencil_segments(spell_id).is_empty():
+		return GRADE_TRY_AGAIN
+	var correct := drawing_correctness(spell_id, strokes, mid)
+	if correct >= GRADE_PERFECT_MIN:
+		return GRADE_PERFECT
+	if correct >= GRADE_GOOD_MIN:
+		return GRADE_GOOD
+	if correct >= GRADE_NICE_MIN:
+		return GRADE_NICE
+	return GRADE_TRY_AGAIN
+
+
+func reset() -> void:
+	spells.clear()
+	for sp in DataScript.RA_SPELLS:
+		spells[sp.id] = {
+			"id": sp.id,
+			"symbol": int(sp.symbol),
+			"charge": 0.0,
+			"level": 1,
+			"cooldown": 0.0,
+		}
+	aiming_spell = ""
+	aim_time_left = 0.0
+	ink_budget = 0.0
+	ink_used = 0.0
+	strokes_allowed = 1
+	ink_bonus = 0.0
+	divine_light_left = 0.0
+	next_upgrade_score = DataScript.SPELL_UPGRADE_SCORE_STEP
+
+
+func spell_for_symbol(symbol: int) -> String:
+	for sp in DataScript.RA_SPELLS:
+		if int(sp.symbol) == symbol:
+			return String(sp.id)
+	return ""
+
+
+func spell_targets_for_symbol(symbol: int) -> Array:
+	var direct := spell_for_symbol(symbol)
+	if direct != "":
+		return [direct]
+	return SPELL_ORDER.duplicate()
+
+
+func is_ready(spell_id: String) -> bool:
+	if not spells.has(spell_id):
+		return false
+	var st: Dictionary = spells[spell_id]
+	return float(st.charge) >= 100.0 and float(st.cooldown) <= 0.0
+
+
+func get_level(spell_id: String) -> int:
+	return int(spells.get(spell_id, {}).get("level", 1))
+
+
+func get_charge(spell_id: String) -> float:
+	return float(spells.get(spell_id, {}).get("charge", 0.0))
+
+
+func get_cooldown(spell_id: String) -> float:
+	return float(spells.get(spell_id, {}).get("cooldown", 0.0))
+
+
+func is_divine_gilded() -> bool:
+	return divine_light_left > 0.0 and get_level("divine_light") >= 3
+
+
+## Routes cleared symbols & radiant tiles to matching spells.
+## Unit destructions (is_true_match == false) grant reduced charge and never recharge `source_spell`.
+func add_charge_from_clear(symbol_counts: Dictionary, radiant_counts: Dictionary, source_spell: String, is_true_match: bool) -> Dictionary:
+	var gained := {}
+	if divine_light_left > 0.0 and is_true_match and get_level("divine_light") >= 2:
+		var dl_def: Dictionary = _spell_def("divine_light")
+		var reset_sym := int(dl_def.reset_symbol[get_level("divine_light") - 1])
+		if reset_sym >= 0 and int(symbol_counts.get(reset_sym, 0)) > 0:
+			divine_light_left = float(dl_def.duration)
+	var mult := 1.0 if is_true_match else DataScript.UNIT_DESTROY_CHARGE_MULT
+	if is_divine_gilded():
+		mult *= 1.5
+	mult *= charge_mult
+	for sym_key in symbol_counts:
+		var sym := int(sym_key)
+		var count := int(symbol_counts[sym_key])
+		var rad := mini(count, int(radiant_counts.get(sym_key, 0)))
+		var units := float(count - rad) + float(rad) * 3.0
+		var targets := spell_targets_for_symbol(sym)
+		var share := 1.0 if targets.size() == 1 else UNIVERSAL_SHARE
+		var raw_amount := units * BASE_CHARGE_PER_BLOCK * share * mult
+		for sid in targets:
+			if not is_true_match and sid == source_spell:
+				continue
+			var st: Dictionary = spells[sid]
+			var before := float(st.charge)
+			st.charge = minf(100.0, before + raw_amount)
+			gained[sid] = float(gained.get(sid, 0.0)) + raw_amount
+	return gained
+
+
+func begin_aim(spell_id: String) -> bool:
+	if aiming_spell != "" or not is_ready(spell_id):
+		return false
+	aiming_spell = spell_id
+	aim_time_left = DataScript.SPELL_SLOWMO_TIME
+	if spell_id == "line_cut":
+		var def: Dictionary = _spell_def("line_cut")
+		var lvl := get_level("line_cut")
+		ink_budget = float(def.ink_base) * float(def.ink_mult[lvl - 1]) * (1.0 + ink_bonus)
+		ink_used = 0.0
+		strokes_allowed = int(def.strokes[lvl - 1])
+	return true
+
+
+func tick(real_delta: float, game_delta: float) -> String:
+	for sid in SPELL_ORDER:
+		var st: Dictionary = spells[sid]
+		if float(st.cooldown) > 0.0:
+			st.cooldown = maxf(0.0, float(st.cooldown) - game_delta)
+	if divine_light_left > 0.0:
+		divine_light_left = maxf(0.0, divine_light_left - game_delta)
+	if aiming_spell != "":
+		aim_time_left -= real_delta
+		if aim_time_left <= 0.0:
+			fail_aim()
+			return "aim_failed"
+	return ""
+
+
+## Fails the gesture: keeps 100% charge intact and starts the 10-second cooldown.
+func fail_aim() -> String:
+	if aiming_spell == "":
+		return ""
+	var failed := aiming_spell
+	aiming_spell = ""
+	aim_time_left = 0.0
+	spells[failed].charge = 100.0
+	spells[failed].cooldown = DataScript.SPELL_FAIL_COOLDOWN
+	return failed
+
+
+## The gesture succeeded: the charge is spent now and the aim clock stops, while the spell's FX plays its
+## anticipation; the cast_* call lands on the board at the FX's impact frame.
+func commit_aim(spell_id: String) -> void:
+	_consume(spell_id)
+
+
+func _consume(spell_id: String) -> void:
+	spells[spell_id].charge = 0.0
+	aiming_spell = ""
+	aim_time_left = 0.0
+
+
+func cast_line_cut(board, cells: Array) -> Dictionary:
+	if cells.is_empty():
+		var failed := fail_aim()
+		return {"ok": false, "failed": failed}
+	var lvl := get_level("line_cut")
+	_consume("line_cut")
+	var destroyed: int = board.destroy_cells(cells, "line_cut", false)
+	return {"ok": true, "destroyed": destroyed, "level": lvl, "bonus_mult": 1.35 if lvl >= 3 else 1.0}
+
+
+## Columns a Sun Beam aimed at `col` will hit (for the FX, before the cast).
+func sun_beam_cols(col: int, extra_cols: int = 0) -> Dictionary:
+	var def: Dictionary = _spell_def("sun_beam")
+	var lvl := get_level("sun_beam")
+	var col_count := int(def.cols[lvl - 1]) + extra_cols + beam_extra_cols
+	var start_col := clampi(col, 0, maxi(0, Board.COLS - col_count))
+	var hit_cols := []
+	for c in range(start_col, mini(Board.COLS, start_col + col_count)):
+		hit_cols.append(c)
+	return {"cols": hit_cols, "bottom_row": bool(def.bottom_row[lvl - 1])}
+
+
+func cast_sun_beam(board, col: int, extra_cols: int = 0) -> Dictionary:
+	var def: Dictionary = _spell_def("sun_beam")
+	var lvl := get_level("sun_beam")
+	var col_count := int(def.cols[lvl - 1]) + extra_cols + beam_extra_cols
+	var start_col := clampi(col, 0, maxi(0, Board.COLS - col_count))
+	var hit_cols := []
+	var cells := []
+	for c in range(start_col, mini(Board.COLS, start_col + col_count)):
+		hit_cols.append(c)
+		for r in Board.ROWS:
+			cells.append(Vector2i(c, r))
+	var hit_bottom := bool(def.bottom_row[lvl - 1])
+	if hit_bottom:
+		for c in Board.COLS:
+			var p := Vector2i(c, Board.ROWS - 1)
+			if not (p in cells):
+				cells.append(p)
+	_consume("sun_beam")
+	var destroyed: int = board.destroy_cells(cells, "sun_beam", false)
+	return {"ok": true, "destroyed": destroyed, "cols": hit_cols, "bottom_row": hit_bottom, "level": lvl}
+
+
+func cast_divine_light(board) -> Dictionary:
+	var def: Dictionary = _spell_def("divine_light")
+	var lvl := get_level("divine_light")
+	_consume("divine_light")
+	divine_light_left = float(def.duration)
+	var matchable: Array = board.find_matchable_cells()
+	return {"ok": true, "duration": divine_light_left, "level": lvl, "matchable": matchable}
+
+
+func cast_light_burst(board) -> Dictionary:
+	var def: Dictionary = _spell_def("light_burst")
+	var lvl := get_level("light_burst")
+	var count := int(def.marks[lvl - 1])
+	_consume("light_burst")
+	var marked: Array = board.mark_light_burst(count)
+	return {"ok": true, "marked": marked, "level": lvl}
+
+
+func eligible_upgrades() -> Array:
+	var out := []
+	for sid in SPELL_ORDER:
+		if get_level(sid) < int(_spell_def(sid).max_level):
+			out.append(sid)
+	return out
+
+
+func check_upgrade_milestone(score: int) -> Array:
+	if score < next_upgrade_score:
+		return []
+	next_upgrade_score += DataScript.SPELL_UPGRADE_SCORE_STEP
+	return eligible_upgrades()
+
+
+func upgrade_spell(spell_id: String) -> int:
+	if not spells.has(spell_id):
+		return 1
+	var max_lv := int(_spell_def(spell_id).max_level)
+	spells[spell_id].level = mini(max_lv, int(spells[spell_id].level) + 1)
+	return int(spells[spell_id].level)
+
+
+func to_dict() -> Dictionary:
+	return {
+		"spells": spells.duplicate(true),
+		"divine_light_left": divine_light_left,
+		"next_upgrade_score": next_upgrade_score,
+		"ink_bonus": ink_bonus,
+	}
+
+
+func from_dict(d: Dictionary) -> void:
+	if d.is_empty():
+		return
+	var sp = d.get("spells", {})
+	if sp is Dictionary:
+		for sid in SPELL_ORDER:
+			if sp.has(sid):
+				spells[sid].charge = float(sp[sid].get("charge", 0.0))
+				spells[sid].level = int(sp[sid].get("level", 1))
+				spells[sid].cooldown = float(sp[sid].get("cooldown", 0.0))
+	divine_light_left = float(d.get("divine_light_left", 0.0))
+	next_upgrade_score = int(d.get("next_upgrade_score", DataScript.SPELL_UPGRADE_SCORE_STEP))
+	ink_bonus = float(d.get("ink_bonus", 0.0))
