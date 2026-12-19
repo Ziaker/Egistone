@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Egistone - Corte do deus na chain 4+</title>
+<style>
+:root { --ink:#120c09; --panel:#1c140d; --line:#4a3a2c; --gold:#f2b04a; --cream:#f6ead0; --dim:#cdbf9f; }
+* { box-sizing:border-box; }
+html,body { margin:0; background:var(--ink); color:var(--cream); font-family:system-ui, "Segoe UI", sans-serif; line-height:1.55; }
+.wrap { max-width:1180px; margin:0 auto; padding:28px 22px 70px; }
+header { border-bottom:1px solid var(--line); padding-bottom:18px; margin-bottom:22px; }
+.kicker { font-size:13px; letter-spacing:.16em; text-transform:uppercase; color:var(--gold); margin:0 0 6px; }
+h1 { font:600 clamp(26px, 3.6vw, 40px)/1.15 Georgia, serif; margin:0 0 10px; }
+h1 em { color:var(--gold); font-style:normal; }
+.pill { display:inline-block; font-size:12.5px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--ink); background:var(--gold); padding:4px 10px; border-radius:999px; margin:.2em 0 .6em; }
+.lead { color:var(--dim); font-size:16px; max-width:1060px; }
+.lead b, li b { color:var(--cream); }
+h2 { font:600 clamp(21px, 2.4vw, 28px)/1.2 Georgia, serif; color:var(--gold); margin:38px 0 8px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(330px,100%), 1fr)); gap:14px; }
+.grid3 { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(250px,100%), 1fr)); gap:14px; align-items:start; }
+figure { margin:0; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px; }
+figure img, figure video { display:block; width:100%; height:auto; border-radius:4px; }
+figcaption { color:var(--dim); font-size:13.5px; margin-top:8px; }
+figcaption b { color:var(--cream); }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:15px; }
+ul { color:var(--dim); font-size:15px; }
+table { width:100%; border-collapse:collapse; font-size:14px; margin:10px 0; }
+th, td { text-align:left; padding:7px 9px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:var(--gold); font-weight:600; }
+code { background:#24190f; padding:1px 5px; border-radius:3px; font-family:ui-monospace, Consolas, monospace; font-size:13px; }
+.decision { background:#20160e; border:1px solid var(--gold); border-radius:8px; padding:16px 18px; margin:16px 0; }
+.decision h3 { margin:0 0 6px; color:var(--gold); font:600 19px Georgia, serif; }
+.phone { max-width:420px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<p class="kicker">Egistone · corte do deus · 2026-12-19</p>
+<h1>Corte do deus: <em>o deus responde à sua corrente</em></h1>
+<span class="pill">Construído no jogo real · ligado por padrão nesta branch · desliga com --no-cutin</span>
+<p class="lead">Na chain 4 em diante, e no 4º passo seguido da sequência, o deus atravessa o topo da tela numa faixa de
+papel inclinada, emoldurada na cor do campo do retrato, junto com o chamado que já toca nesse momento. É a ilustração
+aprovada, recortada dos mestres de 5016 px sem redesenhar nada; o disco de Rá, os chifres de Ísis e as orelhas de
+Anúbis e Seth rompem a borda de cima, como manda a regra do retrato do kit Nilo. A faixa fica acima do poço, não
+mostra número e não recebe toque.</p>
+</header>
+
+<h2>1. De onde vem</h2>
+<div class="grid">
+<div class="card"><ul>
+<li><b>Direção aprovada</b> em <code>docs/ui-motion-direction.md</code> (2026-12-06), "Reward loop":
+"<i>chain 5+ triggers a god cut-in</i>". Não estava construído.</li>
+<li><b>Sincronia com a voz:</b> o chamado do deus toca na chain 4 e em cada nível acima, contando a escada da
+sequência (<code>GOD_VOICE_MIN_CHAIN = 4</code>, decisão sua). O corte usa exatamente o mesmo gatilho, para a imagem
+e o som chegarem juntos.</li>
+<li><b>Estética:</b> papel creme com grão (<code>paper.webp</code> do kit), bordas talhadas como as fitas, dois
+filetes internos, Cormorant no nome e Barlow espaçado no título funcional, poeira de ouro e riscos de tinta.</li>
+</ul></div>
+<div class="card"><ul>
+<li><b>Sem regra nova:</b> não mexe em pontos, chain, sequência, RNG, save nem input. Não exibe o número da chain
+(o callout do tabuleiro continua sendo a leitura). Não é o D-71 cancelado.</li>
+<li><b>Sem som novo e sem texto novo:</b> o áudio é o chamado que já existe; nome e título vêm de
+<code>Data.god_name()</code> / <code>Data.god_title()</code> (pt-BR e inglês).</li>
+<li><b>Não atrapalha:</b> <code>mouse_filter = IGNORE</code> (toques passam para o II e para o tabuleiro), some na
+pausa, ao abrir cartas, no fim da partida e nos resultados da Jornada. O hitstop não o congela.</li>
+<li><b>Acessibilidade:</b> com "reduzir movimento" entra por transparência, sem deslizar e sem riscos; com
+"reduzir flashes" o brilho que cruza o papel não aparece.</li>
+</ul></div>
+</div>
+
+<h2>2. Vídeo do jogo real (60 fps, 450 × 800, com o áudio do jogo)</h2>
+<div class="grid">
+<figure class="phone"><video src="videos/corte_do_deus.mp4" controls playsinline preload="metadata"></video>
+<figcaption>Partida de <b>Rá</b> (entrada "Vento do Nilo"), quatro jogadas reais dentro da janela de 2 s:
+<b>Sequência ×2 → ×4 → ×8</b>. No 4º passo tocam o chamado e o corte; o quadro de impacto em tinta, que o jogo já
+dispara na sequência 4+, inverte a faixa junto. Gravado com o Movie Maker do Godot a passo fixo.</figcaption></figure>
+<div class="card"><ul>
+<li>Tabuleiro da sonda: quatro colunas com um par vertical e um "carregador" (ankh) na fileira de baixo; cada troca
+entrega o símbolo que fecha o trio daquela coluna e nada combina por acaso (<code>tests/probe_god_cutin.gd</code>).</li>
+<li>As trocas chamam <code>board.try_swap()</code>, a mesma função que o arraste chama.</li>
+<li>Tempo: entrada 0,20 s com leve ultrapassagem, faixa parada 0,62 s, saída 0,26 s para a esquerda (1,08 s no
+total). Um novo nível durante o corte segura a faixa mais 0,45 s e dá um soco na ilustração.</li>
+</ul></div>
+</div>
+
+<h2>3. Quadro a quadro</h2>
+<div class="grid3">
+<figure><img src="img/topo_01_corte_entrando.webp" alt=""><figcaption><b>Gatilho</b>: Sequência ×8 no
+tabuleiro; a faixa ainda fora da tela.</figcaption></figure>
+<figure><img src="img/topo_02_corte_chegando.webp" alt=""><figcaption><b>Chegando</b>, sob o quadro de impacto do
+próprio jogo.</figcaption></figure>
+<figure><img src="img/topo_03_corte_parado.webp" alt=""><figcaption><b>Impacto</b> em tinta (2 a 4 quadros) com a
+faixa já no lugar.</figcaption></figure>
+<figure><img src="img/topo_04_corte_segurando.webp" alt=""><figcaption><b>Faixa parada</b>: o disco rompe o topo;
+o nome e o título entram com atraso.</figcaption></figure>
+<figure><img src="img/topo_05_corte_saindo.webp" alt=""><figcaption><b>Saída</b>: o HUD B volta inteiro.</figcaption></figure>
+<figure><img src="img/topo_06_depois.webp" alt=""><figcaption><b>Depois</b>: nada fica na tela.</figcaption></figure>
+</div>
+<div class="grid" style="margin-top:14px">
+<figure class="phone"><img src="img/04_corte_segurando.webp" alt=""><figcaption><b>Tela inteira</b> (720 × 1280):
+a faixa ocupa a banda do HUD B, acima do poço; o pé esquerdo encosta no topo do poço (y ≈ 225).</figcaption></figure>
+<figure class="phone"><img src="img/00_antes.webp" alt=""><figcaption><b>Antes</b>, para comparação.</figcaption></figure>
+</div>
+
+<h2>4. Os outros deuses com prancha aprovada (prévia de arte)</h2>
+<p class="lead">O jogo hoje sempre joga com Rá (<code>Game3D._init</code>). O corte já está pronto para Ísis, Anúbis e
+Seth, que existem no catálogo e têm prancha aprovada; Hórus, Thoth, Sekhmet e Bastet não têm prancha e ficariam só com
+nome e título sobre a faixa na cor de destaque, sem arte inventada. Sobek não está no catálogo e não foi usado.</p>
+<div class="grid3">
+<figure><img src="img/topo_07_previa_isis.webp" alt=""><figcaption><b>Ísis</b>: chifres e disco rompem a borda;
+campo turquesa.</figcaption></figure>
+<figure><img src="img/topo_07_previa_anubis.webp" alt=""><figcaption><b>Anúbis</b>: orelhas acima da faixa;
+campo ameixa.</figcaption></figure>
+<figure><img src="img/topo_07_previa_set.webp" alt=""><figcaption><b>Seth</b>: orelhas e baqueta; campo
+turquesa.</figcaption></figure>
+</div>
+
+<h2>5. Reduzir movimento</h2>
+<div class="grid3">
+<figure><img src="img/topo_08_reduzir_movimento.webp" alt=""><figcaption>Entra por transparência, sem deslizar,
+sem riscos de velocidade e sem soco.</figcaption></figure>
+</div>
+
+<h2>6. Provas</h2>
+<table>
+<tr><th>Ensaio</th><th>Resultado</th></tr>
+<tr><td><code>tests/probe_god_cutin.gd</code> (janela 720 × 1280)</td><td>17 checagens, 0 falhas: sem corte nos níveis 1-3,
+entra no 4, sai sozinho, pausa recolhe, não entra durante cartas, segue "reduzir movimento", não recebe toque.</td></tr>
+<tr><td>A mesma sonda gravando o vídeo (Movie Maker, 60 fps fixos)</td><td>0 falhas</td></tr>
+<tr><td>test_board · test_sequence · test_spells · test_drawing</td><td>106 · 63 · 66 · 37 ok, 0 falhas</td></tr>
+<tr><td>test_journey_3d · test_intro · test_coin_block · test_elastic_ui · test_hud_digits · test_pack_part2 ·
+test_relics_new · test_resume · test_ui_sfx · test_wave0 · test_wave1</td><td>todas com 0 falhas</td></tr>
+<tr><td>test_text_layout</td><td>684 violações, idênticas na base sem a mudança (pré-existente)</td></tr>
+</table>
+<p class="lead">Renderizado em Vulkan por software (llvmpipe) num contêiner Linux; não foi medido em aparelho.
+O corte desenha uns 10 polígonos por quadro durante ~1 s.</p>
+
+<h2>7. Arquivos</h2>
+<table>
+<tr><th>Arquivo</th><th>O que é</th></tr>
+<tr><td><code>scripts/fx/god_cutin.gd</code></td><td>o corte (Control na camada do HUD, sem input)</td></tr>
+<tr><td><code>scripts/game_3d.gd</code></td><td>+50 linhas: cria o corte em <code>_build_hud</code>, dispara em
+<code>_on_cleared</code> ao lado de <code>_god_voice</code>, recolhe na pausa, cartas, fim e resultados;
+<code>--no-cutin</code> desliga</td></tr>
+<tr><td><code>assets/ui/nilo/cutin_{ra,isis,anubis,set}.webp</code></td><td>faixas da prancha (cabeça + gesto) com
+transparência por cor-para-alfa contra o branco do papel</td></tr>
+<tr><td><code>tools/art/god_cutin_assets.py</code></td><td>gera as faixas a partir dos mestres do kit
+(<code>Egistone-Kit-Nilo/Arte</code>, mesmo lugar do <code>nilo_ui_assets.py</code>)</td></tr>
+<tr><td><code>tests/probe_god_cutin.gd</code></td><td>sonda com checagens, quadros e modo <code>--video</code></td></tr>
+</table>
+
+<div class="decision">
+<h3>Para você decidir</h3>
+<ol>
+<li><b>Gatilho:</b> nível 4 (junto com a voz, como está) ou nível 5 (como o texto de 06/12)?</li>
+<li><b>Duração:</b> 1,08 s cobre os cartões do HUD B por esse tempo (o II continua tocável). Mais curto?</li>
+<li><b>Moldura:</b> cor do campo do retrato (turquesa em Rá) ou o destaque laranja do deus?</li>
+<li><b>Manter ligado por padrão</b> ou deixar só atrás de uma flag até a escolha?</li>
+</ol>
+</div>
+</div>
+</body>
+</html>

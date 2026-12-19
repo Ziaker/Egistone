@@ -21,6 +21,10 @@ Tile-swapping puzzle with an Egyptian theme, made in Godot 4.7, for phones in po
 - Swiping up on one of the pillars raises the stack one row smoothly (+1 point). Tapping a symbol on the left
   pillar shows the matching ability.
 - Matches charge the god's power; when the bar is full, tap it to use it.
+- At chain 4+ (and on the 4th step of a sequence), together with the god's voice, the god crosses the top of the
+  screen on a slanted paper band: the approved illustration, its disc / horns / ears breaking the top edge, name and
+  title from the catalogue. No number, no input, gone on pause, cards and results (`scripts/fx/god_cutin.gd`;
+  `-- --no-cutin` turns it off for comparison).
 - Every 25–40 s one of the god's items falls from the sky: tap it before it reaches the stack. Each god has 3
   items that act on the board (see [docs/adjustments-v2.md](docs/adjustments-v2.md)).
 - The phase goes up by score (500, then +50% per phase): the stack speeds up and you pick 1 of 3 relics on cards
@@ -45,6 +49,7 @@ Open the folder in Godot 4.7 and press F5, or run:
     godot --headless --path . -s res://tests/test_spells.gd -- --fresh     # spells + drawing grades (66 checks)
     godot --headless --path . -s res://tests/test_drawing.gd -- --fresh    # drawing grades in the 3D run (37 checks)
     godot --path . --resolution 540x960 -- --capture --fresh      # full flow + captures in captures/
+    godot --path . --resolution 720x1280 -s res://tests/probe_god_cutin.gd -- --fresh --out DIR   # god cut-in (17 checks + frames)
 
 ## Tile effects rule
 Effects are animations of the tile itself (it turns into flame, a drop, a shard, etc.), never drawings on top of
