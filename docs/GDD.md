@@ -70,7 +70,7 @@ in Endless, from phase 4 on (periodic attacks, announced by a tremor and the ser
 |---|---|---|---|
 | **Ra** | Solar Fury — clears the most common symbol | +15% score | Sun Ray (column), Flaming Disk (row), Fire Rain (6 tiles at the top) |
 | **Isis** | Transmutation — the rarest symbol becomes the most common | chains charge +50% power | Tyet Knot (neighbors become the tapped symbol), Nile Water (top row), Wings of Isis (levels the stack) |
-| **Anubis** | Judgment — clears the top 3 rows and freezes the rise for 6 s | rise −10% | Flail (3×3), Scale of Maat (tallest column), Canopic Jar (absorbs the most common symbol at the top) |
+| **Anubis** | *zeroed on 2026-12-19 — power, passive and sky items removed to be rebuilt from scratch* | — | — |
 | **Horus** | Falcon's Flight — clears the 2 tallest columns | items fall 25% more often | Falcon Feather (column), Wedjat Eye (cross), Talon (2×2 + neighbors) |
 | **Thoth** | Word of Thoth — freezes 10 s and cracks every scale | combos freeze +50% longer | Crescent Moon (freeze 6 s), Ibis (cracks scales), Scribe's Reed (tapped row) |
 | **Sekhmet** | Roar — clears 12 tiles in the upper half | 4+ combos score +50% | Flame (3×3), Spear (column), Hot Breath (top 2 rows) |
@@ -92,7 +92,8 @@ Ra starts unlocked. Each completed Journey region frees the next god.
 
 - **Gold** (single currency) → **Altar of Thoth** (relic draws; never bought with real money).
 - **Relics**: 18 normal + 2 cursed, rarities Common / Rare / Legendary, synergies.
-- **Achievements**: exactly **888**, data-driven, with gold rewards, filters and unlock toasts
+- **Achievements**: **870** currently — 888 originally, minus the 12 item and 6 power entries of
+  Anubis, zeroed on 2026-12-19 — data-driven, with gold rewards, filters and unlock toasts
   (spec in [settings-and-app-basics.md](settings-and-app-basics.md) §5).
 - **Codex**: illustrated entries for gods, items, relics and Apep, unlocked on discovery.
 - **Statistics** and run history.

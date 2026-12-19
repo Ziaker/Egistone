@@ -66,7 +66,7 @@ A limpeza de 3 dura 0,55 s contra ≈ 1,5 s no original e a parada é invisível
 ### Melhorias
 | ID | Decisão |
 |---|---|
-| D-30 | Sim |
+| D-30 | Não (revogado em 19/12: parada original, sem 1,5× perto do topo) |
 | D-31 | Sim, 1 ponto por linha |
 | D-32 | Sim, 3-2-1 curto (1,5 s) |
 | D-33 | Sim |
@@ -74,10 +74,10 @@ A limpeza de 3 dura 0,55 s contra ≈ 1,5 s no original e a parada é invisível
 | D-35 | Sim, na Onda 3: uma dica curta por região, na voz de Rá, sem arte nova |
 | D-36 | Sim: superfície granulada com areia escorrendo, mesmo bloco |
 | D-81 | Sim |
-| D-82 | Sim: ≈ 1,1 s para 3 pedras, uma a uma |
-| D-83 | Sim, 0,18 s |
+| D-82 | Não (revogado em 19/12: limpeza original de 0,45 s + 0,05 s por pedra) |
+| D-83 | Não (revogado em 19/12: flutuar original de 0,25 s) |
 | D-84 | Sim: 14 s por linha na fase 1, 2,5 s no fim |
-| D-85 | Sim |
+| D-85 | Não (revogado em 19/12: o pilar sobe só por swipe; segurar não sobe) |
 | D-86 | Sim, jogáveis |
 | D-87 | Sim, nos últimos 10 s |
 
@@ -114,3 +114,7 @@ Mudaram D-01, D-02, D-09, D-23 e D-35: o original oferece velocidade inicial e d
 
 ## Cancelado pelo criador (2026-12-17)
 D-03 (contagem da parada), D-32 (3-2-1), D-33 (linha que chega), D-71 e D-72 (marcadores de corrente e parada): nenhuma opção aprovável, itens considerados inúteis. Não construir nem propor de novo.
+
+Em 19/12 o criador revogou também D-30 (parada mais longa perto do topo), D-82/D-83 (limpeza longa e flutuar curto) e D-85 (segurar o pilar): a limpeza e a parada voltam à fórmula original (sem 1,5× perto do topo; 0,45 s + 0,05 s por pedra; flutuar 0,25 s) e o pilar direito sobe só por swipe, sem segurar.
+
+Em 19/12 o criador mandou zerar o Anúbis (poder, passiva e 3 itens removidos; refazer do zero): as conquistas fixas caíram de 888 para 870 (−12 de itens, −6 de poder) até decidir se repõem.

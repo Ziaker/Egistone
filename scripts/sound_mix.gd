@@ -1,0 +1,160 @@
+extends RefCounted
+## Advanced sound options (creator, 2026-12-19): every sound heard during a run, grouped, each with its own
+## volume stored in Settings as "snd_<id>" (0..1, default 1.0 = the sound's own base mix). Families share one
+## channel: the 12 match notes, the coin ching/clinks, and the four drawing grades. The UI channels use the
+## UiSfx keys (scripts/ui/ui_sfx.gd). Settings > Advanced sound options renders groups() as sliders with a search
+## field. There will be more than one character: every entry in CHARACTER_VOICES gets its own voice channel and
+## slider automatically (labelled with Data.god_name); add new characters' WAVs to that map.
+
+const PREFIX := "snd_"
+
+## Per-character signature voices (character/god id -> WAV). One entry per character; `groups()` turns each into
+## its own "voice_<id>" channel, so new characters need no changes in the menu or Settings catalog.
+const CHARACTER_VOICES := {
+	"ra": "res://assets/audio/gods/ra/Ra-Ancestral-Falcon.wav",
+}
+
+## Group label key -> [[channel id, label key], ...], in the order shown in Settings.
+const GROUPS := [
+	{"key": "SET_SND_GROUP_BOARD", "items": [
+		["match_notes", "SND_MATCH_NOTES"],
+		["swap", "SND_SWAP"],
+		["land", "SND_LAND"],
+		["raise", "SND_RAISE"],
+		["impact", "SND_IMPACT"],
+		["shatter", "SND_SHATTER"],
+		["slam", "SND_SLAM"],
+		["heart", "SND_HEART"],
+	]},
+	{"key": "SET_SND_GROUP_COINS", "items": [
+		["coin_ching", "SND_COIN_CHING"],
+		["coin_clink", "SND_COIN_CLINK"],
+	]},
+	{"key": "SET_SND_GROUP_SPELLS", "items": [
+		["divine_light", "SND_DIVINE_LIGHT"],
+		["phase", "SND_PHASE"],
+		["sun_full", "SND_SUN_FULL"],
+		["sun_ding", "SND_SUN_DING"],
+		["cutin", "SND_CUTIN"],
+		["sun_beam_charge", "SND_SUN_BEAM_CHARGE"],
+		["sun_beam_fire", "SND_SUN_BEAM_FIRE"],
+		["sun_beam_impact", "SND_SUN_BEAM_IMPACT"],
+		["grade_perfect", "SND_GRADE_PERFECT"],
+		["grade_good", "SND_GRADE_GOOD"],
+		["grade_nice", "SND_GRADE_NICE"],
+		["grade_miss", "SND_GRADE_MISS"],
+	]},
+	{"key": "SET_SND_GROUP_UI", "items": [
+		["ui_charge", "SND_UI_CHARGE"],
+		["ui_stroke", "SND_UI_STROKE"],
+		["ui_ready", "SND_UI_READY"],
+		["ui_chain_end", "SND_UI_CHAIN_END"],
+		["ui_cards", "SND_UI_CARDS"],
+		["ui_pause", "SND_UI_PAUSE"],
+		["ui_resume", "SND_UI_RESUME"],
+		["ui_settings", "SND_UI_SETTINGS"],
+		["ui_control", "SND_UI_CONTROL"],
+	]},
+	{"key": "SET_SND_GROUP_SHOP", "items": [
+		["shop_open", "SND_SHOP_OPEN"],
+		["shop_enter", "SND_SHOP_ENTER"],
+		["shop_card", "SND_SHOP_CARD"],
+		["shop_select", "SND_SHOP_SELECT"],
+		["shop_buy", "SND_SHOP_BUY"],
+		["shop_tick", "SND_SHOP_TICK"],
+		["shop_reroll", "SND_SHOP_REROLL"],
+		["shop_deny", "SND_SHOP_DENY"],
+		["shop_exit", "SND_SHOP_EXIT"],
+	]},
+	{"key": "SET_SND_GROUP_MUSIC", "items": [
+		["music_calm", "SND_MUSIC_CALM"],
+		["music_tension", "SND_MUSIC_TENSION"],
+	]},
+	{"key": "SET_SND_GROUP_RESULT", "items": [
+		["gameover", "SND_GAMEOVER"],
+	]},
+]
+
+## game_3d `_sfx(name)` -> channel id. The note, coin and grade families are matched by name in `sfx_channel`.
+const SFX_CHANNELS := {
+	"swap": "swap", "land": "land", "raise": "raise", "impact": "impact", "shatter": "shatter",
+	"slam": "slam", "heart": "heart", "phase": "phase", "sun_full": "sun_full", "sun_ding": "sun_ding",
+	"cutin": "cutin", "divine_light": "divine_light", "sun_beam_charge": "sun_beam_charge",
+	"sun_beam_fire": "sun_beam_fire", "sun_beam_impact": "sun_beam_impact", "gameover": "gameover",
+	"music_calm": "music_calm", "music_tension": "music_tension",
+}
+
+
+## All groups in display order: the static families plus the character voices group built from CHARACTER_VOICES.
+## A character voice item is [channel id, "SND_VOICE_FMT", character id]; the label is the format applied to the
+## character's localized name.
+static func groups() -> Array:
+	var out := []
+	for g in GROUPS:
+		out.append(g)
+		if String(g["key"]) == "SET_SND_GROUP_SPELLS":
+			var voices := []
+			for cid in CHARACTER_VOICES:
+				voices.append(["voice_" + String(cid), "SND_VOICE_FMT", String(cid)])
+			if not voices.is_empty():
+				out.append({"key": "SET_SND_GROUP_CHARACTERS", "items": voices})
+	return out
+
+
+## Every channel id, in display order.
+static func ids() -> Array:
+	var out := []
+	for g in groups():
+		for it in g["items"]:
+			out.append(it[0])
+	return out
+
+
+## Maps a WAV basename from assets/audio/duat (as passed to game_3d `_sfx`) to its channel. Empty if unknown.
+static func sfx_channel(n: String) -> String:
+	if n.begins_with("note_"):
+		return "match_notes"
+	if n.begins_with("coin_"):
+		return "coin_ching" if n.ends_with("ching") else "coin_clink"
+	if n.begins_with("grade_"):
+		var g := n.trim_prefix("grade_")
+		return "grade_" + g if g in ["perfect", "good", "nice", "miss"] else ""
+	return String(SFX_CHANNELS.get(n, ""))
+
+
+static func ui_channel(key: String) -> String:
+	return "ui_" + key
+
+
+## Channel id for a character's signature voice ("voice_<character id>").
+static func voice_channel(character_id: String) -> String:
+	return "voice_" + character_id
+
+
+static func setting(id: String) -> String:
+	return PREFIX + id
+
+
+static func _settings() -> Node:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return null
+	return tree.root.get_node_or_null("Settings")
+
+
+## Linear gain (0..1) for a channel. Unknown/empty channels (and future characters not yet in DEFAULTS) stay at 1.0.
+static func gain(id: String) -> float:
+	if id == "":
+		return 1.0
+	var st := _settings()
+	if st == null:
+		return 1.0
+	var key := PREFIX + id
+	if not st.DEFAULTS.has(key) and not st.values.has(key):
+		return 1.0
+	return clampf(float(st.get_value(key)), 0.0, 1.0)
+
+
+## dB offset added on top of the channel's own base mix (0 at 100%, -80 dB at 0%).
+static func db(id: String) -> float:
+	return linear_to_db(maxf(0.0001, gain(id)))

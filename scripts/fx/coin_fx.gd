@@ -1,182 +1,444 @@
-## Coin block payout (screen space, over the board): the detonation flash with gold sparkles, then one gold
-## ribbon per coin that loops once ("laço") on its way up to the coin counter under the score. Each ribbon that
-## lands calls `on_land(index)`, so the counter, the slot-machine clink and the count move one coin at a time.
-## Additive blending, procedural star glint texture; reduce motion keeps the payout but drops the loop and flash.
+extends "res://scripts/fx/vfx_kit.gd"
 class_name CoinFx
-extends Control
+## Coin block payout in 3D (vfx_kit + vfx_master): the detonation (flare, eroding ring, gold sparkles) and one
+## small bright streak per coin that flies straight to the coin counter under the score. No big loop.
+## Three looks behind `--coin-fx=a|b|c` (default c, the creator's choice, 2026-12-19):
+##   a  short comet brush stroke: curved short tail fading behind a pulsing head + a few glow sparkles
+##   b  chisel tracer: a thin taut line drawn fast from the coin to the counter, then eaten away by erosion
+##   c  travelling spark: a small twinkling glint on a random arc (each coin bows its own way) with a short
+##      tail and a denser sparkle trail
+## Core is white-hot gold, edges/tail dim through the dark->hot gradient so the streak never blows out to a
+## flat white line. Each streak that reaches the counter calls `on_land(i)` (counter, clink, pop).
+## Reduce motion keeps the payout but drops curves, flare, ring and bursts (short straight stroke).
 
-const RIBBON_DUR := 0.82          # seconds from the coin to the counter
-const RIBBON_STAGGER := 0.055     # launch gap between two ribbons (the payout's tempo)
-const TRAIL_N := 22               # samples kept per ribbon trail
-const GOLD_HOT := Color(1.0, 0.95, 0.72)
-const GOLD := Color(1.0, 0.76, 0.26)
-const GOLD_DEEP := Color(0.85, 0.45, 0.08)
+const STAGGER := 0.055
+const Z_FX := 1.30                       # in front of the stone plane (Z_PIECE + 1.30 = 1.60): in front of the pillars
+const LOOKS := ["a", "b", "c"]
+## Warm gold for the streaks/sparkles: the kit's GOLD ends almost white and additive over the sunset sky
+## washes it out; this ramp keeps the orange/gold body and only the hot core goes pale.
+const GOLD_STREAK := [Color("6e2404"), Color("d96a0e"), Color("ffab24"), Color("ffe08c")]
 
-var ribbons: Array = []
-var glints: Array = []
-var flashes: Array = []
+var look := "c"
 var reduce := false
-var _star: Texture2D
-var _soft: Texture2D
+var ribbons: Array = []
+var _rng := RandomNumberGenerator.new()
+var _star_mat_gold: ShaderMaterial
+var _star_mat_hot: ShaderMaterial
 
 
 func _init() -> void:
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_preset(Control.PRESET_FULL_RECT)
-	var m := CanvasItemMaterial.new()
-	m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	material = m
-	_star = _make_star(64)
-	_soft = _make_soft(64)
+	_rng.randomize()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--coin-fx="):
+			var v := a.trim_prefix("--coin-fx=").to_lower()
+			if v in LOOKS:
+				look = v
+	set_process(false)
 
 
-## A 4-point glint: soft core plus two thin crossed rays (the sparkle of struck gold).
-static func _make_star(n: int) -> Texture2D:
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	var c := (n - 1) * 0.5
-	for y in n:
-		for x in n:
-			var dx := (x - c) / c
-			var dy := (y - c) / c
-			var r := sqrt(dx * dx + dy * dy)
-			var core := exp(-r * r * 22.0)
-			var rays := exp(-absf(dx) * 26.0) * maxf(0.0, 1.0 - absf(dy)) + exp(-absf(dy) * 26.0) * maxf(0.0, 1.0 - absf(dx))
-			var a := clampf(core + rays * 0.85, 0.0, 1.0)
-			img.set_pixel(x, y, Color(1, 1, 1, a))
-	return ImageTexture.create_from_image(img)
+func set_look(v: String) -> void:
+	if v in LOOKS:
+		look = v
 
 
-static func _make_soft(n: int) -> Texture2D:
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	var c := (n - 1) * 0.5
-	for y in n:
-		for x in n:
-			var r := Vector2(x - c, y - c).length() / c
-			img.set_pixel(x, y, Color(1, 1, 1, clampf(exp(-r * r * 4.0) - 0.02, 0.0, 1.0)))
-	return ImageTexture.create_from_image(img)
+## Coin block itself: a twinkling star glint on the struck gold (called by the game while the coin sits on the
+## board / rises in the incoming row; `hot` while it is clearing). Additive 4-point star + one or two specks.
+func coin_twinkle(at: Vector3, hot := false) -> void:
+	if reduce:
+		return
+	if _star_mat_gold == null:
+		_star_mat_gold = material(T_FLARE, GOLD_STREAK, {"billboard": true})
+		_star_mat_hot = material(T_FLARE, CORE, {"billboard": true})
+	var sz := _rng.randf_range(0.36, 0.56) * (1.28 if hot else 1.0)
+	var q := quad(Vector2(sz, sz), _star_mat_hot if hot else _star_mat_gold, at)
+	setp(q, "intensity", 0.0)
+	var seed_a := _rng.randf() * TAU
+	anim(0.36, func(k: float) -> void:
+		if not is_instance_valid(q):
+			return
+		var rise := sin(k * PI)
+		q.scale = Vector3.ONE * lerpf(0.32, 1.14, pow(k, 0.45))
+		setp(q, "intensity", (3.6 if hot else 3.0) * rise * (0.82 + 0.18 * sin(k * 26.0 + seed_a)))
+	, 0.0, Tween.EASE_OUT, Tween.TRANS_CUBIC)
+	free_after(q, 0.40)
+	if _rng.randf() < (0.85 if hot else 0.6):
+		_twinkle(at + Vector3(_rng.randf_range(-0.1, 0.1), _rng.randf_range(-0.08, 0.12), 0.02),
+			2 if hot else 1, 0.13 if hot else 0.10, 0.18)
 
 
-## Starts a payout of `count` ribbons from `from` (screen px) to `target.call()` (re-read every frame, the
-## counter can move with the HUD). `on_land.call(i)` fires as ribbon i arrives.
-func payout(from: Vector2, target: Callable, count: int, on_land: Callable) -> void:
-	if not reduce:
-		flashes.append({"p": from, "t": 0.0, "dur": 0.42})
-		for i in 26:
-			var a := randf() * TAU
-			var sp := randf_range(120.0, 420.0)
-			glints.append({"p": from + Vector2(cos(a), sin(a)) * randf_range(0.0, 18.0), "v": Vector2(cos(a), sin(a)) * sp,
-				"life": randf_range(0.35, 0.7), "max": 0.0, "s": randf_range(10.0, 26.0), "tw": randf() * TAU,
-				"c": GOLD_HOT if i % 3 == 0 else GOLD})
-			glints[-1].max = glints[-1].life
-	var side := -1.0 if from.x > get_viewport_rect().size.x * 0.4 else 1.0
+func busy() -> bool:
+	return not ribbons.is_empty()
+
+
+func payout(from: Vector3, target: Callable, count: int, on_land: Callable) -> void:
+	var to: Vector3 = target.call()
+	var side0 := 1.0 if from.x < to.x else -1.0
+	_detonate(from)
 	for i in count:
-		var spread := (float(i) / maxf(1.0, float(count - 1)) - 0.5) if count > 1 else 0.0
+		var frac := (float(i) / float(count - 1) - 0.5) if count > 1 else 0.0
 		ribbons.append({
-			"from": from, "target": target, "t": -float(i) * RIBBON_STAGGER, "dur": RIBBON_DUR + randf_range(-0.06, 0.08),
-			# first bow: out to the side and up, fanned so the ribbons do not stack into one line
-			"bow": Vector2(side * randf_range(90.0, 200.0) + spread * 160.0, randf_range(-260.0, -120.0)),
-			"loop_r": 0.0 if reduce else randf_range(34.0, 58.0),
-			"loop_dir": side * (1.0 if i % 2 == 0 else -1.0),
-			"loop_at": randf_range(0.36, 0.52),
-			"trail": [], "i": i, "on_land": on_land, "landed": false,
+			"i": i, "t": -float(i) * STAGGER, "from": from, "target": target, "on_land": on_land,
+			"landed": false, "launched": false, "mode": look, "node": null, "head": null,
+			"dur": 0.0, "draw": 0.0, "retract": 0.22, "kind": look,
+			"side": (1.0 if i % 2 == 0 else -1.0) * side0, "spread": frac,
+			"path": PackedVector3Array(), "cum": PackedFloat32Array(), "total": 1.0,
+			"tail": 1.0, "w_head": 0.08, "w_tail": 0.012, "head_size": 0.2,
+			"emit": 0.0, "trail_interval": 0.08, "seed": _rng.randf() * TAU, "arrived": false,
 		})
 	set_process(true)
 
 
-func busy() -> bool:
-	return not (ribbons.is_empty() and glints.is_empty() and flashes.is_empty())
+# =====================================================================================================
+# Detonation (shared by every look)
+# =====================================================================================================
+
+func _detonate(at: Vector3) -> void:
+	if reduce:
+		return
+	var fl := quad(Vector2(2.6, 1.1), material(T_FLARE, CORE, {"billboard": true}), at + Vector3(0, 0, 0.28))
+	setp(fl, "intensity", 3.0)
+	anim(0.30, func(k: float) -> void:
+		if is_instance_valid(fl):
+			fl.scale = Vector3(lerpf(1.35, 0.35, k), lerpf(1.0, 0.3, k), 1.0)
+			setp(fl, "intensity", lerpf(3.0, 0.0, k * k)))
+	free_after(fl, 0.34)
+	var core := quad(Vector2(1.15, 1.15), material(T_FLARE, CORE, {"billboard": true}), at + Vector3(0, 0, 0.30))
+	setp(core, "intensity", 2.6)
+	anim(0.24, func(k: float) -> void:
+		if is_instance_valid(core):
+			core.scale = Vector3.ONE * lerpf(0.55, 1.55, k)
+			setp(core, "intensity", 2.6 * (1.0 - k)))
+	free_after(core, 0.28)
+	var r := quad(Vector2(2.1, 2.1), material(T_RING, GOLD_STREAK, {}), at + Vector3(0, 0, 0.18))
+	setp(r, "intensity", 2.3)
+	anim(0.40, func(k: float) -> void:
+		if is_instance_valid(r):
+			r.scale = Vector3.ONE * lerpf(0.3, 1.0, k)
+			setp(r, "intensity", lerpf(2.3, 0.0, k))
+			setp(r, "erode", k * 0.85))
+	free_after(r, 0.45)
+	# gold sparkle burst: soft glows + velocity-stretched streaks + a few slow embers
+	burst(at + Vector3(0, 0, 0.22), 28, {
+		"kind": "glow", "grad": GOLD, "size": 0.20, "radius": 0.16, "v0": 1.0, "v1": 4.2,
+		"life": 0.55, "gravity": Vector3(0, -2.2, 0), "damp": 2.4, "spread": 180.0, "s0": 0.7, "s1": 1.35})
+	burst(at + Vector3(0, 0, 0.22), 18, {
+		"kind": "spark", "grad": CORE, "quad": Vector2(0.055, 0.42), "radius": 0.10, "v0": 2.6, "v1": 6.2,
+		"life": 0.42, "gravity": Vector3(0, -5.0, 0), "damp": 2.8, "spread": 180.0, "s0": 0.6, "s1": 1.2})
+	burst(at + Vector3(0, 0, 0.22), 10, {
+		"kind": "glow", "grad": GOLD, "size": 0.13, "radius": 0.15, "v0": 0.25, "v1": 1.3,
+		"life": 0.70, "gravity": Vector3(0, 0.4, 0), "damp": 1.0, "spread": 180.0, "s0": 0.5, "s1": 1.0})
 
 
-func _ribbon_pos(R: Dictionary, k: float) -> Vector2:
-	var a: Vector2 = R.from
-	var d: Vector2 = (R.target as Callable).call()
-	var b: Vector2 = a + R.bow
-	var c: Vector2 = d + Vector2(0.0, 150.0)
-	var u := 1.0 - k
-	var p := a * u * u * u + b * 3.0 * u * u * k + c * 3.0 * u * k * k + d * k * k * k
-	# the loop: one full turn around the travelling point, opening and closing smoothly
-	var lr: float = R.loop_r
-	if lr > 0.0:
-		var w := clampf((k - (R.loop_at - 0.2)) / 0.4, 0.0, 1.0)
-		var env := sin(w * PI)
-		var ang := w * TAU * float(R.loop_dir) - PI * 0.5
-		p += (Vector2(cos(ang), sin(ang)) + Vector2(0.0, 1.0)) * lr * env
-	return p
+func _landing_pop(at: Vector3) -> void:
+	if reduce:
+		return
+	var fl := quad(Vector2(0.9, 0.9), material(T_FLARE, CORE, {"billboard": true}), at + Vector3(0, 0, 0.10))
+	setp(fl, "intensity", 2.8)
+	anim(0.20, func(k: float) -> void:
+		if is_instance_valid(fl):
+			fl.scale = Vector3.ONE * lerpf(0.45, 1.4, k)
+			setp(fl, "intensity", 2.8 * (1.0 - k)))
+	free_after(fl, 0.24)
+	burst(at + Vector3(0, 0, 0.10), 4, {
+		"kind": "glow", "grad": CORE, "size": 0.16, "radius": 0.05, "v0": 0.6, "v1": 2.0,
+		"life": 0.32, "gravity": Vector3(0, -0.6, 0), "damp": 2.0, "spread": 180.0, "s0": 0.6, "s1": 1.2})
+
+
+func _twinkle(at: Vector3, n: int, size: float, rise: float) -> void:
+	burst(at + Vector3(0, 0, 0.08), n, {
+		"kind": "glow", "grad": GOLD_STREAK, "size": size, "radius": 0.05, "v0": 0.15, "v1": 0.9,
+		"life": _rng.randf_range(0.32, 0.50), "gravity": Vector3(0, rise, 0), "damp": 1.6,
+		"spread": 180.0, "s0": 0.7, "s1": 1.3})
+
+
+# =====================================================================================================
+# Streaks
+# =====================================================================================================
+
+func _sample_quad(a: Vector3, ctrl: Vector3, b: Vector3, n: int) -> PackedVector3Array:
+	var pts := PackedVector3Array()
+	for i in n:
+		var t := float(i) / float(n - 1)
+		var u := 1.0 - t
+		pts.append(a * u * u + ctrl * 2.0 * u * t + b * t * t)
+	return pts
+
+
+func _set_path(R: Dictionary, pts: PackedVector3Array) -> void:
+	var cum := PackedFloat32Array([0.0])
+	for j in range(1, pts.size()):
+		cum.append(cum[j - 1] + pts[j].distance_to(pts[j - 1]))
+	R.path = pts
+	R.cum = cum
+	R.total = maxf(0.001, cum[cum.size() - 1])
+
+
+func _at_arc(R: Dictionary, s: float) -> Vector3:
+	var pts: PackedVector3Array = R.path
+	var cum: PackedFloat32Array = R.cum
+	s = clampf(s, 0.0, R.total)
+	var lo := 0
+	var hi := cum.size() - 1
+	while hi - lo > 1:
+		var mid := (lo + hi) >> 1
+		if cum[mid] <= s:
+			lo = mid
+		else:
+			hi = mid
+	var span := maxf(0.0001, cum[hi] - cum[lo])
+	return pts[lo].lerp(pts[hi], (s - cum[lo]) / span)
+
+
+## Builds a camera-facing ribbon mesh (same layout as vfx_kit.ribbon) from points tail -> head.
+func _ribbon_mesh(pts: PackedVector3Array, widths: PackedFloat32Array) -> ArrayMesh:
+	var n := pts.size()
+	var verts := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	for i in n:
+		var u := float(i) / float(maxi(1, n - 1))
+		var a: Vector3 = pts[maxi(i - 1, 0)]
+		var b: Vector3 = pts[mini(i + 1, n - 1)]
+		var t := b - a
+		t.z = 0.0
+		t = t.normalized() if t.length() > 0.00001 else Vector3.RIGHT
+		var nrm := Vector3(-t.y, t.x, 0.0)
+		var w: float = widths[i]
+		verts.append(pts[i] + nrm * w)
+		verts.append(pts[i] - nrm * w)
+		uvs.append(Vector2(0.0, u))
+		uvs.append(Vector2(1.0, u))
+		var c := Color(nrm.x * 0.5 + 0.5, nrm.y * 0.5 + 0.5, 0.0, 1.0)
+		cols.append(c)
+		cols.append(c)
+		if i > 0:
+			var k := (i - 1) * 2
+			idx.append_array(PackedInt32Array([k, k + 2, k + 1, k + 1, k + 2, k + 3]))
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return mesh
+
+
+func _launch(R: Dictionary) -> void:
+	R.launched = true
+	var from: Vector3 = R.from
+	var to: Vector3 = (R.target as Callable).call()
+	var kind: String = "simple" if reduce else String(R.kind)
+	R.mode = kind
+	var side: float = R.side
+	var spread: float = R.spread
+	if kind == "simple":
+		# Reduce motion: short straight stroke, no extras
+		R.dur = 0.26
+		_set_path(R, _sample_quad(from, from.lerp(to, 0.5), to, 20))
+		var sm := material(T_STREAK, GOLD_STREAK, {"uv_scale": Vector2(1.0, 3.0), "pan": Vector2(0.0, -4.0),
+			"across_pow": 1.3, "mask_boost": 2.0})
+		var sline := ribbon(R.path, func(_u: float) -> float: return 0.04, sm)
+		setp(sline, "clip_a", 0.0)
+		setp(sline, "clip_b", 0.0)
+		setp(sline, "intensity", 1.8)
+		R.node = sline
+		return
+	if kind == "b":
+		# Chisel tracer: thin taut line drawn fast, then retracted by erosion
+		R.draw = 0.20
+		R.dur = R.draw
+		var ctrl := from.lerp(to, 0.5) + Vector3(0.0, 0.10 * side, 0.0)
+		_set_path(R, _sample_quad(from, ctrl, to, 28))
+		var bm := material(T_STREAK, GOLD_STREAK, {"uv_scale": Vector2(1.0, 3.6), "pan": Vector2(0.0, -5.0),
+			"across_pow": 1.2, "mask_boost": 2.0})
+		var line := ribbon(R.path, func(u: float) -> float: return lerpf(0.032, 0.062, sin(u * PI)), bm)
+		setp(line, "clip_a", 0.0)
+		setp(line, "clip_b", 0.0)
+		setp(line, "intensity", 2.0)
+		R.node = line
+		var hq := quad(Vector2(0.26, 0.26), material(T_FLARE, CORE, {"billboard": true}), from)
+		setp(hq, "intensity", 2.8)
+		R.head = hq
+		return
+	if kind == "c":
+		# Travelling spark: small twinkling glint, short tail, denser trail. Every coin gets its own random
+		# arc (side bow + height + timing) so a payout of several coins fans out instead of tracing one line.
+		R.dur = 0.55 + _rng.randf_range(0.0, 0.22)
+		R.tail = 0.65 + _rng.randf_range(0.0, 0.20)
+		R.w_head = 0.072
+		R.w_tail = 0.012
+		R.head_size = 0.40
+		R.trail_interval = 0.065
+		var dir := to - from
+		var perp := Vector3(-dir.y, dir.x, 0.0)
+		perp = perp.normalized() if perp.length() > 0.001 else Vector3.RIGHT
+		var bend := _rng.randf_range(0.45, 1.55) * (1.0 if _rng.randf() < 0.5 else -1.0)
+		var bend2 := bend * _rng.randf_range(-0.8, -0.15) + spread * 1.5
+		var cp1 := from + dir * _rng.randf_range(0.18, 0.34) + perp * (bend + spread * 1.1) + Vector3(0.0, _rng.randf_range(0.05, 0.45), 0.0)
+		var cp2 := to - dir * _rng.randf_range(0.16, 0.34) + perp * bend2 + Vector3(0.0, -_rng.randf_range(0.15, 0.75), 0.0)
+		_set_path(R, _sample_bezier(cp1, cp2, from, to))
+	else:
+		# Comet brush stroke: short curved tail behind a pulsing head
+		R.dur = 0.46 + _rng.randf_range(-0.03, 0.04)
+		R.tail = 1.12 + _rng.randf_range(-0.08, 0.14)
+		R.w_head = 0.105
+		R.w_tail = 0.014
+		R.head_size = 0.24
+		R.trail_interval = 0.095
+		var ap1 := from + Vector3(side * (0.28 + 0.22 * absf(spread)) + spread * 0.55, 0.58, 0.0)
+		var ap2 := to + Vector3(spread * 0.65 - side * 0.10, -0.48, 0.0)
+		_set_path(R, _sample_bezier(ap1, ap2, from, to))
+	var tmat := material(T_STREAK, GOLD_STREAK, {"uv_scale": Vector2(1.0, 2.2), "pan": Vector2(0.0, -3.2),
+		"across_pow": 1.05, "mask_boost": 1.9})
+	R.mat = tmat
+	var mi := MeshInstance3D.new()
+	mi.material_override = tmat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	setp(mi, "time_off", _rng.randf() * 8.0)
+	setp(mi, "intensity", 1.9)
+	R.node = mi
+	var hq2 := quad(Vector2(R.head_size, R.head_size), material(T_FLARE, CORE, {"billboard": true}), from)
+	setp(hq2, "intensity", 2.8)
+	R.head = hq2
+	R.emit = 0.0
+
+
+func _sample_bezier(p1: Vector3, p2: Vector3, p0: Vector3, p3: Vector3) -> PackedVector3Array:
+	var pts := PackedVector3Array()
+	for i in 48:
+		var t := float(i) / 47.0
+		var u := 1.0 - t
+		pts.append(p0 * u * u * u + p1 * 3.0 * u * u * t + p2 * 3.0 * u * t * t + p3 * t * t * t)
+	return pts
 
 
 func _process(delta: float) -> void:
+	var keep: Array = []
 	for R in ribbons:
 		R.t += delta
 		if R.t < 0.0:
+			keep.append(R)
 			continue
-		var k := clampf(R.t / R.dur, 0.0, 1.0)
-		var e := k * k * (3.0 - 2.0 * k)
-		var p := _ribbon_pos(R, e)
-		R.trail.push_front(p)
-		if R.trail.size() > TRAIL_N:
-			R.trail.pop_back()
-		if not reduce and randf() < delta * 26.0:
-			glints.append({"p": p + Vector2(randf_range(-6, 6), randf_range(-6, 6)), "v": Vector2(randf_range(-30, 30), randf_range(10, 60)),
-				"life": randf_range(0.25, 0.45), "max": 0.4, "s": randf_range(7.0, 14.0), "tw": randf() * TAU, "c": GOLD})
-		if k >= 1.0 and not R.landed:
-			R.landed = true
-			R.end_t = 0.0
-			(R.on_land as Callable).call(int(R.i))
-			if not reduce:
-				for j in 6:
-					var a := randf() * TAU
-					glints.append({"p": p, "v": Vector2(cos(a), sin(a)) * randf_range(60.0, 160.0), "life": 0.3, "max": 0.3,
-						"s": randf_range(8.0, 16.0), "tw": randf() * TAU, "c": GOLD_HOT})
-		if R.landed:
-			R.end_t += delta
-			if R.trail.size() > 0:
-				R.trail.pop_back()
-	ribbons = ribbons.filter(func(R): return not (R.landed and R.trail.is_empty()))
-	for g in glints:
-		g.life -= delta
-		g.p += g.v * delta
-		g.v *= exp(-3.2 * delta)
-		g.tw += delta * 18.0
-	glints = glints.filter(func(g): return g.life > 0.0)
-	for f in flashes:
-		f.t += delta
-	flashes = flashes.filter(func(f): return f.t < f.dur)
-	queue_redraw()
-	if not busy():
+		if not R.launched:
+			_launch(R)
+		var mode: String = R.mode
+		if mode == "simple":
+			if _update_simple(R):
+				keep.append(R)
+		elif mode == "b":
+			if _update_tracer(R):
+				keep.append(R)
+		else:
+			if _update_curve(R, delta):
+				keep.append(R)
+	ribbons = keep
+	if ribbons.is_empty():
 		set_process(false)
 
 
-func _draw() -> void:
-	for f in flashes:
-		var k: float = f.t / f.dur
-		var a := 1.0 - k
-		var r := lerpf(40.0, 150.0, sqrt(k))
-		draw_texture_rect(_soft, Rect2(f.p - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(GOLD, 0.75 * a))
-		var s := lerpf(90.0, 230.0, k)
-		draw_set_transform(f.p, k * 0.6, Vector2.ONE)
-		draw_texture_rect(_star, Rect2(-Vector2(s, s) * 0.5, Vector2(s, s)), false, Color(GOLD_HOT, a))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		draw_arc(f.p, r * 0.9, 0.0, TAU, 48, Color(GOLD, 0.5 * a), 5.0 * a + 1.0, true)
-	for R in ribbons:
-		var tr: Array = R.trail
-		var n := tr.size()
-		for i in range(n - 1):
-			var q := 1.0 - float(i) / float(TRAIL_N)
-			var col := GOLD_DEEP.lerp(GOLD, q).lerp(GOLD_HOT, q * q)
-			col.a = q * 0.95
-			draw_line(tr[i], tr[i + 1], col, lerpf(1.5, 9.0, q), true)
-		if n > 0 and not R.landed:
-			var hs := 30.0 + 6.0 * sin(R.t * 30.0)
-			draw_texture_rect(_soft, Rect2(tr[0] - Vector2(hs, hs) * 0.6, Vector2(hs, hs) * 1.2), false, Color(GOLD, 0.6))
-			draw_set_transform(tr[0], R.t * 4.0, Vector2.ONE)
-			draw_texture_rect(_star, Rect2(-Vector2(hs, hs) * 0.5, Vector2(hs, hs)), false, GOLD_HOT)
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	for g in glints:
-		var k: float = g.life / maxf(0.001, g.max)
-		var tw := 0.55 + 0.45 * sin(g.tw)
-		var s: float = g.s * (0.4 + 0.6 * k) * tw
-		var c: Color = g.c
-		c.a = k
-		draw_set_transform(g.p, PI * 0.25 * float(int(g.tw) % 2), Vector2.ONE)
-		draw_texture_rect(_star, Rect2(-Vector2(s, s) * 0.5, Vector2(s, s)), false, c)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+func _finish(R: Dictionary) -> void:
+	if R.landed:
+		return
+	R.landed = true
+	var to: Vector3 = _at_arc(R, R.total)
+	(R.on_land as Callable).call(int(R.i))
+	if String(R.mode) != "simple":
+		_landing_pop(to)
+
+
+func _update_simple(R: Dictionary) -> bool:
+	var node: MeshInstance3D = R.node
+	if R.landed:
+		if is_instance_valid(node):
+			node.queue_free()
+		return false
+	var k := clampf(float(R.t) / float(R.dur), 0.0, 1.0)
+	if is_instance_valid(node):
+		setp(node, "clip_b", k * 1.03)
+	if k >= 1.0:
+		_finish(R)
+		return true
+	return true
+
+
+func _update_tracer(R: Dictionary) -> bool:
+	if R.arrived:
+		return false
+	var node: MeshInstance3D = R.node
+	var head: MeshInstance3D = R.head
+	var k := clampf(R.t / R.draw, 0.0, 1.0)
+	var e := 1.0 - pow(1.0 - k, 2.2)
+	if is_instance_valid(node):
+		setp(node, "clip_b", e * 1.03)
+	var hp := _at_arc(R, e * R.total)
+	if is_instance_valid(head):
+		head.position = hp
+		var tw := 0.82 + 0.18 * sin(R.t * 46.0 + R.seed)
+		head.scale = Vector3.ONE * tw
+		setp(head, "intensity", 2.8 * tw)
+	if k >= 1.0:
+		R.arrived = true
+		_finish(R)
+		anim(0.22, func(q: float) -> void:
+			if is_instance_valid(node):
+				setp(node, "clip_a", q * 1.03)
+				setp(node, "erode", q * 0.55)
+				setp(node, "alpha", 1.0 - q)
+			if is_instance_valid(head):
+				setp(head, "intensity", 2.8 * (1.0 - q))
+				head.scale = Vector3.ONE * (1.0 + 0.6 * q))
+		free_after(node, 0.28)
+		free_after(head, 0.28)
+		return true
+	return true
+
+
+func _update_curve(R: Dictionary, delta: float) -> bool:
+	if R.landed:
+		return false
+	var node: MeshInstance3D = R.node
+	var head: MeshInstance3D = R.head
+	var k := clampf(float(R.t) / float(R.dur), 0.0, 1.0)
+	var e := k * k * (3.0 - 2.0 * k)
+	var s_head: float = e * float(R.total)
+	if is_instance_valid(node):
+		var span: float = minf(float(R.tail), s_head)
+		var s0: float = s_head - span
+		if span < 0.04:
+			node.visible = false
+		else:
+			node.visible = true
+			var pts := PackedVector3Array()
+			var widths := PackedFloat32Array()
+			var n := 12
+			for j in n:
+				var f := float(j) / float(n - 1)
+				pts.append(_at_arc(R, lerpf(s0, s_head, f)))
+				var w: float = lerpf(float(R.w_tail), float(R.w_head), pow(f, 0.8)) * minf(1.0, span / 0.22)
+				widths.append(w)
+			node.mesh = _ribbon_mesh(pts, widths)
+	if is_instance_valid(head):
+		var hp := _at_arc(R, s_head)
+		head.position = hp
+		var pulse := 0.86 + 0.22 * sin(R.t * 34.0 + R.seed) + 0.08 * sin(R.t * 71.0)
+		head.scale = Vector3.ONE * pulse
+		setp(head, "intensity", 2.6 + 0.7 * pulse)
+		R.emit -= delta
+		if R.emit <= 0.0 and k < 0.95:
+			R.emit = R.trail_interval
+			if String(R.kind) == "c":
+				_twinkle(hp, 4, 0.15, 0.0)
+			else:
+				_twinkle(hp, 2, 0.11, 0.3)
+	if k >= 1.0:
+		_finish(R)
+		if is_instance_valid(node):
+			node.queue_free()
+		if is_instance_valid(head):
+			head.queue_free()
+		return true
+	return true

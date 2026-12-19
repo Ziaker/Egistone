@@ -7,6 +7,20 @@ signal changed(key: String)
 const DEFAULTS := {
 	# audio
 	"volume_master": 0.8, "volume_music": 0.7, "volume_sfx": 0.8, "mute": false, "keep_other_music": true,
+	# advanced sound options (scripts/sound_mix.gd): one 0..1 gain per in-game sound channel, 1.0 = its base mix
+	"snd_match_notes": 1.0, "snd_swap": 1.0, "snd_land": 1.0, "snd_raise": 1.0, "snd_impact": 1.0,
+	"snd_shatter": 1.0, "snd_slam": 1.0, "snd_heart": 1.0, "snd_coin_ching": 1.0, "snd_coin_clink": 1.0,
+	"snd_divine_light": 1.0, "snd_phase": 1.0, "snd_sun_full": 1.0, "snd_sun_ding": 1.0, "snd_cutin": 1.0,
+	"snd_sun_beam_charge": 1.0, "snd_sun_beam_fire": 1.0, "snd_sun_beam_impact": 1.0,
+	"snd_grade_perfect": 1.0, "snd_grade_good": 1.0, "snd_grade_nice": 1.0, "snd_grade_miss": 1.0,
+	"snd_voice_ra": 1.0, "snd_ui_charge": 1.0, "snd_ui_stroke": 1.0, "snd_ui_ready": 1.0,
+	"snd_ui_chain_end": 1.0, "snd_ui_cards": 1.0, "snd_ui_pause": 1.0, "snd_ui_resume": 1.0,
+	"snd_ui_settings": 1.0, "snd_ui_control": 1.0,
+	# shop (Feira do Nilo, Endless mode): scripts/ui/shop_feira_fx.gd
+	"snd_shop_open": 1.0, "snd_shop_enter": 1.0, "snd_shop_card": 1.0, "snd_shop_select": 1.0, "snd_shop_buy": 1.0,
+	"snd_shop_tick": 1.0, "snd_shop_reroll": 1.0, "snd_shop_deny": 1.0, "snd_shop_exit": 1.0,
+	"snd_music_calm": 1.0, "snd_music_tension": 1.0,
+	"snd_gameover": 1.0,
 	# gameplay and accessibility
 	"shake": 1.0, "reduce_motion": "auto", "reduce_flashes": false, "flash_mode": "normal", "haptics": true, "colorblind": false,
 	"text_size": 0,

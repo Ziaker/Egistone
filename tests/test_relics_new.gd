@@ -61,7 +61,7 @@ func _run() -> void:
 	_test_echo_sistrum()
 	_test_restless_sands()
 	_test_altar_and_offer()
-	check(root.get_node("Achievements").defs.size() == 888, "achievements stay at exactly 888")
+	check(root.get_node("Achievements").defs.size() == 870, "achievements stay at exactly 870 (888 minus Anubis's removed entries)")
 	print("RESULT: %d ok, %d failures" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -119,8 +119,8 @@ func _test_still_water() -> void:
 	for c in 4:
 		b.grid[11][c] = b.new_block(0)
 	b.step(DT)
-	check(absf(b.rise_pause - 0.5) < 0.01,
-		"still_water makes a 4-tile combo stop the rise 25% longer (%.2f s)" % b.rise_pause)
+	check(absf(b.rise_pause - (0.5 - DT)) < 0.01,
+		"still_water makes a 4-tile combo stop the rise 25%% longer (%.2f s)" % b.rise_pause)
 	b.free()
 
 

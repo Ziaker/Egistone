@@ -12,6 +12,7 @@ extends "res://scripts/fx/vfx_kit.gd"
 const Z := 0.3
 const FLOOR := -12.0
 
+const SoundMix = preload("res://scripts/sound_mix.gd")
 const CHARGE_DB := -6.0         # constant charge bed under the aim (chosen Option C)
 const CHARGE_LOOP_FROM := 0.7   # s: end of the rise; from here the body is a seamless 1.0 s loop
 const CHARGE_LOOP_TO := 1.7
@@ -30,13 +31,17 @@ var spin := 0.6
 var _t := 0.0
 
 
+func _charge_db() -> float:
+	return CHARGE_DB + SoundMix.db("sun_beam_charge")
+
+
 func setup(g) -> void:
 	game = g
 	speed = 1.35   # creator, 2026-12-08: the whole effect 1.35x faster
 	charge_player = AudioStreamPlayer.new()
 	if AudioServer.get_bus_index("SFX") >= 0:
 		charge_player.bus = "SFX"
-	charge_player.volume_db = CHARGE_DB
+	charge_player.volume_db = _charge_db()
 	add_child(charge_player)
 	var cpath := "res://assets/audio/duat/sun_beam_charge.wav"
 	if ResourceLoader.exists(cpath):
@@ -54,7 +59,7 @@ func charge_start() -> void:
 		return
 	if _charge_tw != null and _charge_tw.is_valid():
 		_charge_tw.kill()
-	charge_player.volume_db = CHARGE_DB
+	charge_player.volume_db = _charge_db()
 	if not charge_player.playing:
 		charge_player.play(0.0)
 
@@ -65,7 +70,7 @@ func charge_resume() -> void:
 		return
 	if _charge_tw != null and _charge_tw.is_valid():
 		_charge_tw.kill()
-	charge_player.volume_db = CHARGE_DB
+	charge_player.volume_db = _charge_db()
 	if not charge_player.playing:
 		charge_player.play(CHARGE_LOOP_TO - 0.01)
 
@@ -78,13 +83,13 @@ func charge_stop(fade := 0.06) -> void:
 		_charge_tw.kill()
 	if fade <= 0.0:
 		charge_player.stop()
-		charge_player.volume_db = CHARGE_DB
+		charge_player.volume_db = _charge_db()
 		return
 	_charge_tw = create_tween().set_ignore_time_scale(true)
 	_charge_tw.tween_property(charge_player, "volume_db", -40.0, fade)
 	_charge_tw.tween_callback(func() -> void:
 		charge_player.stop()
-		charge_player.volume_db = CHARGE_DB)
+		charge_player.volume_db = _charge_db())
 
 
 ## Centre x of the span that a beam aimed at column c will hit (same clamp as SpellController.sun_beam_cols).

@@ -17,6 +17,7 @@ const SpellFx = preload("res://scripts/fx/spell_fx.gd")
 const MummyBandFx = preload("res://scripts/fx/mummy_band_fx.gd")
 const CardChoiceFx = preload("res://scripts/ui/card_choice_fx.gd")
 const RunState = preload("res://scripts/run_state.gd")
+const SoundMix = preload("res://scripts/sound_mix.gd")
 
 const PIECE_SHADER = preload("res://prototypes/egistone/stone_piece.gdshader")
 const GHOST_SHADER = preload("res://prototypes/egistone/stone_ghost.gdshader")
@@ -49,11 +50,13 @@ const MAX_GLOWS := 256
 const CAM_D := 30.0
 const EYE_Y := -1.6
 const LADDER := [0, 2, 4, 5, 7, 9, 10, 11]
-## Per-god signature vocalization (one entry per god; add the others here later).
-const GOD_VOICES := {"ra": "res://assets/audio/gods/ra/Ra-Ancestral-Falcon.wav"}
+## Per-character signature vocalization lives in SoundMix.CHARACTER_VOICES (one entry per character, each gets its
+## own "voice_<id>" channel in the advanced sound options).
 const GOD_VOICE_MIN_CHAIN := 4   # creator: plays when the chain counter reaches 4 and on every level above
 const CHAIN_END_MIN_CHAIN := 2   # creator: the chain-finished sound plays for every real chain (2+)
 const GOD_VOICE_DB := 0.0        # unattenuated; relative level vs. stone notes (-3 dB) still awaits the creator
+## Base match note level: creator, 2026-12-19: 30% quieter than the old -3.0 dB (x0.70 amplitude = -3.1 dB).
+const MATCH_NOTE_DB := -6.1
 const SEQ_WINDOW := 2.0          # seconds to make the next matching move and keep the sequence (creator, 2026-12-16)
 const RISE_SPR_P1 := 14.0        # seconds per row to rise at phase 1
 const RISE_SPR_P8 := 2.5         # seconds per row to rise at phase 8 and after
@@ -62,7 +65,6 @@ const RISE_FAST_PHASE := 8
 const COIN_EVERY := [15, 12, 8, 5]
 const COIN_MIN := 2                # coins paid by one coin block, random in [COIN_MIN, COIN_MAX]
 const COIN_MAX := 15       # phase where the rise reaches its fastest rate
-const RAISE_HOLD_RATE := 3.0     # rows per second while the raise pillar is held
 
 var god_id := "ra"
 var daily := false
@@ -350,7 +352,7 @@ func _build_audio() -> void:
 		mp.stream = st
 		if AudioServer.get_bus_index("Music") >= 0:
 			mp.bus = "Music"
-		mp.volume_db = -9.0 if n == "music_calm" else -60.0
+		mp.volume_db = (-9.0 if n == "music_calm" else -60.0) + SoundMix.db("music_calm" if n == "music_calm" else "music_tension")
 		add_child(mp)
 		music_players.append(mp)
 		mp.play()
@@ -360,11 +362,11 @@ func _build_audio() -> void:
 			p.bus = "SFX"
 		add_child(p)
 		sfx_players.append(p)
-	god_voice_stream = load(GOD_VOICES[god_id]) if GOD_VOICES.has(god_id) else null
+	god_voice_stream = load(SoundMix.CHARACTER_VOICES[god_id]) if SoundMix.CHARACTER_VOICES.has(god_id) else null
 	god_voice_player = AudioStreamPlayer.new()
 	if AudioServer.get_bus_index("SFX") >= 0:
 		god_voice_player.bus = "SFX"
-	god_voice_player.volume_db = GOD_VOICE_DB
+	god_voice_player.volume_db = GOD_VOICE_DB + SoundMix.db(SoundMix.voice_channel(god_id))
 	god_voice_player.stream = god_voice_stream
 	add_child(god_voice_player)
 
@@ -374,7 +376,19 @@ func _build_audio() -> void:
 func _god_voice(chain_level: int) -> void:
 	if chain_level < GOD_VOICE_MIN_CHAIN or god_voice_stream == null or god_voice_player.playing:
 		return
+	god_voice_player.volume_db = GOD_VOICE_DB + SoundMix.db(SoundMix.voice_channel(god_id))
 	god_voice_player.play()
+
+
+## Coin payout sound set (audition): `--coin-sfx=a|b|c` picks coin_{a,b,c}_{ching,clink_N}.wav; without the
+## flag the shipped coin_ching / coin_clink_N sounds stay.
+func _coin_sfx_name(part: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--coin-sfx="):
+			var v := a.trim_prefix("--coin-sfx=").to_lower()
+			if v in ["a", "b", "c", "a1", "a2", "a3"] and sfx.has("coin_%s_%s" % [v, part]):
+				return "coin_%s_%s" % [v, part]
+	return "coin_" + part
 
 
 func _sfx(name: String, pitch := 1.0, db := 0.0, gap := 0.0) -> void:
@@ -393,7 +407,7 @@ func _sfx(name: String, pitch := 1.0, db := 0.0, gap := 0.0) -> void:
 		_sfx_rr += 1
 	best.stream = sfx[name]
 	best.pitch_scale = pitch
-	best.volume_db = db
+	best.volume_db = db + SoundMix.db(SoundMix.sfx_channel(name))
 	best.play()
 
 
@@ -530,6 +544,8 @@ func _build_world() -> void:
 	spell_fx.setup(self)
 	mummy_fx = MummyBandFx.new()
 	world.add_child(mummy_fx)
+	coin_fx = CoinFx.new()
+	world.add_child(coin_fx)
 
 
 func _build_well() -> void:
@@ -1023,7 +1039,8 @@ func _sync_pieces(delta: float) -> void:
 			if P == null:
 				P = {"mi": _take_piece(), "key": "", "state": -1, "phase": randf() * TAU, "land": 0.0, "land_amp": 1.0,
 					"fall_time": 0.0, "bump": 0.0, "born_total": 0.3, "clear_t": 0.0, "clear_total": 0.0,
-					"born": 0.0 if intro_active else 0.3, "t": int(b.t), "pos": Vector3.ZERO}
+					"born": 0.0 if intro_active else 0.3, "t": int(b.t), "pos": Vector3.ZERO,
+					"twinkle": randf_range(0.15, 0.7)}
 				pieces[b.uid] = P
 			P.seen = frame
 			_pose_piece(P, b, r, c, delta, dl_active and matchable_set.has(Vector2i(c, r)), dl_gilded)
@@ -1054,11 +1071,13 @@ func _sync_pieces(delta: float) -> void:
 		mi.scale = Vector3.ONE * PIECE_SCALE * 0.96
 		mi.rotation = Vector3.ZERO
 		_ip(mi, "dim", lerpf(0.9, 0.45, rise))
+		if c == board.next_coin_col and coin_fx != null and randf() < delta * 2.6:
+			coin_fx.coin_twinkle(mi.position + Vector3(randf_range(-0.26, 0.26), randf_range(-0.26, 0.26), 0.38), false)
 
 
-## Coin block: a glint sweeps the struck gold every few seconds (shader `shine` = band position, 0 = off).
+## Coin block: a glint sweeps the struck gold every ~1.7 s (shader `shine` = band position, 0 = off).
 func _coin_glint(mi: GeometryInstance3D, phase_off: float) -> void:
-	var k := fmod(time + phase_off * 0.37, 2.8) / 0.55
+	var k := fmod(time + phase_off * 0.37, 1.7) / 0.5
 	_ip(mi, "shine", k + 0.001 if k < 1.0 else 0.0)
 
 
@@ -1096,9 +1115,15 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 			_ip(mi, "shine", fmod(time * 2.6, 1.0) + 0.001)
 		else:
 			_coin_glint(mi, P.phase)
-		if randf() < delta * 1.6:
-			_spark(P.pos + Vector3(randf_range(-0.36, 0.36), randf_range(-0.36, 0.36), 0.3), Color(1.0, 0.86, 0.45),
-				Vector3(0, randf_range(0.1, 0.35), 0.1), randf_range(0.35, 0.6), 0.09)
+		# the coin itself twinkles: a star glint on the struck gold every ~0.7 s idle, faster while clearing
+		P.twinkle = float(P.get("twinkle", 0.3)) - delta
+		if P.twinkle <= 0.0 and coin_fx != null:
+			P.twinkle = (0.26 + randf_range(-0.05, 0.08)) if b.s == Board.S.CLEAR else (0.70 + randf_range(-0.12, 0.26))
+			var off := Vector3(randf_range(-0.28, 0.28), randf_range(-0.26, 0.28), 0.38)
+			coin_fx.coin_twinkle(pos + off, b.s == Board.S.CLEAR)
+		if randf() < delta * (4.0 if b.s == Board.S.CLEAR else 2.6):
+			_spark(pos + Vector3(randf_range(-0.36, 0.36), randf_range(-0.36, 0.36), 0.40), Color(1.0, 0.86, 0.45) * 1.4,
+				Vector3(randf_range(-0.1, 0.1), randf_range(0.15, 0.45), 0.1), randf_range(0.4, 0.7), randf_range(0.11, 0.17))
 	elif b.sp == "light_burst" and randf() < delta * 6.0:
 		_spark(P.pos + Vector3(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3), 0.3), Color(1.0, 0.92, 0.55),
 			Vector3(randf_range(-0.5, 0.5), randf_range(-0.5, 0.5), 0.4), 0.4, 0.2)
@@ -1352,7 +1377,7 @@ func _piece_gone(P: Dictionary) -> void:
 
 
 ## Coin block detonation in 3D: the coin flips on its axis and vaporizes in its symbol's colour edge while a
-## crown of gold sparks bursts out (the screen-space flash and ribbons are CoinFx).
+## crown of gold sparks bursts out (the payout flare, ring, sparkles and streaks are CoinFx in world space).
 func _coin_burst(xf: Transform3D, kind: String) -> void:
 	var at := xf.origin
 	var g := _ghost(meshes.get(kind, piece_mesh), kind, xf)
@@ -1871,7 +1896,7 @@ func _on_cleared(count: int, chain_level: int, from_power: bool, center: Vector2
 	var step: int = LADDER[clampi(sound_level - 1, 0, LADDER.size() - 1)]
 	if not from_power:
 		_god_voice(sound_level)   # the vocalization leaves BEFORE the stone note (creator's order)
-		_sfx("note_%02d" % step, 1.0, -3.0)
+		_sfx("note_%02d" % step, 1.0, MATCH_NOTE_DB)
 	var pts := float(count * 10)
 	if count > 3:
 		pts += float((count - 3) * 30) * (1.0 + float(relic_mods.combo_mult))
@@ -1977,23 +2002,38 @@ func _on_coins_cleared(cells: Array) -> void:
 		var n := randi_range(COIN_MIN, COIN_MAX)
 		run_coins += n
 		Save.stat_add("coin_blocks", 1)
-		var from := BOARD_POS + Vector2(cell.x * Board.CELL + 40.0, cell.y * Board.CELL + 40.0 - board.rise_offset)
-		_sfx("coin_ching", randf_range(0.98, 1.03), -3.0)
+		var at_px := BOARD_POS + Vector2(cell.x * Board.CELL + 40.0, cell.y * Board.CELL + 40.0 - board.rise_offset)
+		var from := _coin_fx_world(at_px)
+		_sfx(_coin_sfx_name("ching"), randf_range(0.98, 1.03), -3.0)
 		if coin_fx == null:
 			coin_shown += n
 			continue
 		coin_fx.reduce = Settings.reduce_motion()
-		coin_fx.payout(from, _coin_target, n, func(i: int) -> void:
+		coin_fx.payout(from, _coin_target_world, n, func(i: int) -> void:
 			coin_shown = mini(coin_shown + 1, run_coins)
 			coin_pop = 1.0
-			_sfx("coin_clink_%d" % (i % 4), 1.0 + 0.035 * float(mini(i, 14)), -7.0))
-		_popup_text("+%d" % n, from + Vector2(0, -46), 40, Color("ffd24a"))
+			_sfx(_coin_sfx_name("clink_%d" % (i % 4)), 1.0 + 0.035 * float(mini(i, 14)), -7.0))
+		_popup_text("+%d" % n, at_px + Vector2(0, -46), 40, Color("ffd24a"))
 
 
 func _coin_target() -> Vector2:
 	if coin_card == null:
 		return Vector2(60, 140)
 	return coin_card.get_global_transform_with_canvas() * Vector2(26, 26)
+
+
+## Canvas pixels -> world on the coin FX plane (in front of the pillars). The camera is calibrated at
+## 80 px/world unit on the Z_MAP plane, so the scale grows as the FX plane gets closer to the camera.
+func _coin_fx_world(px: Vector2) -> Vector3:
+	var vis := get_viewport().get_visible_rect().size
+	var centre_y := -((vis.y * 0.5) - BOARD_POS.y) / PX
+	var z := Z_PIECE + CoinFx.Z_FX
+	var px_per_unit := PX * CAM_D / (CAM_D + Z_MAP - z)
+	return Vector3(3.0 + (px.x - vis.x * 0.5) / px_per_unit, centre_y + (vis.y * 0.5 - px.y) / px_per_unit, z)
+
+
+func _coin_target_world() -> Vector3:
+	return _coin_fx_world(_coin_target())
 
 
 func _on_scales_cracked(count: int, _chain_level: int) -> void:
@@ -2158,6 +2198,13 @@ func _pick_upgrade(layer: Control, fx: CardChoiceFx, chosen_i: int, sid: String)
 	if not fx.pick(chosen_i, 1.40):
 		fx.closed.disconnect(finish)
 		finish.call()
+
+
+## Shop card "Coração Radiante" (shop prototype wiring): each of up to 3 copies adds +1x to the radiant charge
+## multiplier (base 1.5x in SpellController). Serialized with the run through SpellController.to_dict().
+func apply_shop_radiant_heart(stacks: int) -> void:
+	if spells != null:
+		spells.set_radiant_heart_stacks(stacks)
 
 
 # ---------------- Relics (roguelite layer) ----------------
@@ -2945,9 +2992,6 @@ void fragment() {
 	coin_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	coin_lbl.clip_text = true
 	coin_card.add_child(coin_lbl)
-	coin_fx = CoinFx.new()
-	coin_fx.z_index = 20
-	hud.add_child(coin_fx)
 
 	hudb_phase = _hudb_node(Vector2(470, 14), Vector2(184, 100), 2.0, _draw_hudb_phase)
 	phase_cap = _hudb_label("", 30, "serif")
@@ -3620,12 +3664,11 @@ func _on_left_pillar_input(ev: InputEvent) -> void:
 
 ## Right pillar = the raise control (rework, creator 2026-12-18: "not just arrows, easier to understand"). It reads as
 ## a lever: a carved rail with a round handle at its foot that carries the "push the stack up" sign (an arrow over a
-## row of stones) and the caption PUSH UP. Idle: the handle nudges upward and light flows up the rail. Dragging: the
-## handle follows the finger up the rail and the rail fills gold under it; every raise sends a ghost row of stones
-## up the rail and snaps the handle back. Holding still keeps raising: a ring around the handle fills per row.
+## row of stones) and the caption PUSH UP. Idle: the handle nudges upward and light flows up the rail. Swiping up:
+## the handle follows the finger up the rail and the rail fills gold under it; every 55 px up raises one row, sends
+## a ghost row of stones up the rail and snaps the handle back. Holding still does nothing (creator, 2026-12-19:
+## swipe only, no hold-to-raise button).
 var rp_y := -1.0          # finger y while dragging (pillar local), -1 when not
-var rp_hold_t := 0.0      # rows accumulated while the pillar is held
-var rp_clock_us := 0      # last real-time stamp for the hold accumulator
 var rp_pulse := 0.0       # 1 → 0 after a raise
 var rp_handle := 0.0      # drawn handle offset above its rest (px), eased toward the finger
 var rp_motes: Array = []
@@ -3700,7 +3743,6 @@ func _draw_right_pillar(ci: Control) -> void:
 	ci.draw_circle(hc, r - 5.0, Color("382532").lerp(Color("6a3b2c"), 0.6 * rp_pulse))
 	if holding:
 		ci.draw_arc(hc, r + 6.0, 0, TAU, 44, Color(1.0, 0.86, 0.5, 0.45), 5.0, true)
-		ci.draw_arc(hc, r - 2.5, -PI * 0.5, -PI * 0.5 + TAU * clampf(rp_hold_t, 0.0, 1.0), 40, Color("fff0ca"), 5.0, true)
 	_rp_sign(ci, hc + Vector2(0, 4), 1.0, Color("ffefbd"), 1.0)
 	# caption under the rail
 	var fnt := Ui.font("num")
@@ -3737,18 +3779,6 @@ func _rp_mote(at: Vector2, v: Vector2) -> void:
 		rp_motes.append({"p": at, "v": v, "life": life, "max": life, "r": randf_range(1.8, 3.4)})
 
 
-## Advances a held raise by `dt` real seconds: about RAISE_HOLD_RATE rows per second, one point each.
-func _pillar_hold_step(dt: float) -> void:
-	if dt <= 0.0:
-		return
-	rp_hold_t += dt * RAISE_HOLD_RATE
-	while rp_hold_t >= 1.0:
-		if _pillar_raise():
-			rp_hold_t -= 1.0
-		else:
-			break
-
-
 func _pillar_raise() -> bool:
 	if not board.raise_now():
 		return false
@@ -3766,24 +3796,13 @@ func _on_right_pillar_input(ev: InputEvent) -> void:
 	if paused or game_over or choosing_upgrade or spells.aiming_spell != "":
 		return
 	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
-		if ev.pressed:
-			right_pillar.set_meta("y0", ev.position.y)
-			rp_y = ev.position.y
-			rp_hold_t = 0.0
-			rp_clock_us = Time.get_ticks_usec()
-		else:
-			# credit the rows due up to the release instant, then stop
-			_pillar_hold_step(float(Time.get_ticks_usec() - rp_clock_us) / 1000000.0)
-			right_pillar.set_meta("y0", -1.0)
-			rp_y = -1.0
-			rp_hold_t = 0.0
-			rp_clock_us = Time.get_ticks_usec()
+		right_pillar.set_meta("y0", ev.position.y if ev.pressed else -1.0)
+		rp_y = ev.position.y if ev.pressed else -1.0
 	elif ev is InputEventMouseMotion and float(right_pillar.get_meta("y0")) >= 0.0:
 		rp_y = ev.position.y
 		if float(right_pillar.get_meta("y0")) - ev.position.y > 55.0:
 			right_pillar.set_meta("y0", ev.position.y)
-			if _pillar_raise():
-				rp_hold_t = 0.0
+			_pillar_raise()
 
 
 ## Probe helper: simulate a finger dragging up the pillar (pillar-local y), then lift.
@@ -4526,9 +4545,6 @@ func _banner(text: String, kind := "sand") -> void:
 
 func _process(delta: float) -> void:
 	var real_delta := delta / maxf(0.05, Engine.time_scale)
-	var now_us := Time.get_ticks_usec()
-	var hold_dt := float(now_us - rp_clock_us) / 1000000.0
-	rp_clock_us = now_us
 	time += delta
 	pylon_glow = maxf(0.0, pylon_glow - real_delta * 2.5)
 	for i in spell_pulse.size():
@@ -4537,10 +4553,6 @@ func _process(delta: float) -> void:
 		spell_tilt[i] = move_toward(spell_tilt[i], 0.0, real_delta * 5.0)
 
 	if not paused and not game_over and not choosing_upgrade:
-		if float(right_pillar.get_meta("y0")) >= 0.0:
-			_pillar_hold_step(hold_dt)
-		else:
-			rp_hold_t = 0.0
 		_update_sequence(real_delta)
 		_update_hint(delta)
 		if _draw_cast_t > 0.0 and spells.aiming_spell == "light_burst" and not aim_drawing and aim_strokes.size() == 1:
@@ -4651,8 +4663,8 @@ func _process(delta: float) -> void:
 	if music_players.size() == 2:
 		var tension := clampf(0.22 * float(phase - 1) + danger, 0.0, 1.0)
 		var dk := -12.0 * duck
-		music_players[0].volume_db = -9.0 + dk - 4.0 * danger
-		music_players[1].volume_db = (linear_to_db(maxf(tension, 0.001)) - 7.0) + dk
+		music_players[0].volume_db = -9.0 + dk - 4.0 * danger + SoundMix.db("music_calm")
+		music_players[1].volume_db = (linear_to_db(maxf(tension, 0.001)) - 7.0) + dk + SoundMix.db("music_tension")
 
 	gain_t = maxf(0.0, gain_t - delta)
 	if gain_lbl != null:

@@ -35,16 +35,12 @@ const COLS := 6
 const ROWS := 12
 const CELL := 80.0
 const SWAP_TIME := 0.08
-const CLEAR_FLASH := 0.45        # flash lock-in before the pop (tunable)
-const CLEAR_HOLD := 0.25         # short hold after the flash (tunable)
-const CLEAR_POP := 0.26          # stone popping: final shrink before removal (tunable)
-const CLEAR_TIME := CLEAR_FLASH + CLEAR_HOLD + CLEAR_POP
-const CLEAR_STAGGER := 0.07      # each next stone pops a little later; longer matches scale
+const CLEAR_TIME := 0.45
+const CLEAR_STAGGER := 0.05
 const FALL_STEP := 0.05
-const HANG_TIME := 0.18          # a block hangs before falling (tunable)
+const HANG_TIME := 0.25          # a block hangs before falling (tunable)
 const GRACE_TIME := 1.6
 const MAX_STOP := 4.0
-const DANGER_STOP_MULT := 1.5    # combos/chains stop the rise 1.5x longer near the top
 const DRAG_LEAN := 0.3           # how much the dragged block follows the finger (fraction of a cell)
 const POP_TIME := 0.22           # squash & stretch when clearing (tunable)
 const PUSH_TIME := 0.2           # smooth manual raise (tunable)
@@ -70,7 +66,6 @@ var push_from := 0.0
 var rise_speed := 10.0
 var rise_mult := 1.0
 var rise_pause := 0.0
-var rise_pause_new := false
 var freeze_mult := 1.0           # Thoth's passive: combos freeze the rise longer
 var no_stop := false             # Restless Sands: combos and chains give no stop time
 var rock_hits := ROCK_HITS       # taps that break Apep's rock (Mason's Chisel sets 6)
@@ -549,15 +544,12 @@ func _start_matches() -> void:
 	if not mummy_cells.is_empty():
 		_mark_mummy_clear(mummy_cells, "match")
 	var lvl := chain if is_chain else 1
+	# Original time stop: +0.4 s per tile above 3, +1 s per chain, cap 4 s x freeze_mult (no danger multiplier).
 	if not no_stop:
-		var stop_mult := DANGER_STOP_MULT if in_danger() else 1.0
-		var stop_cap := MAX_STOP * freeze_mult * stop_mult
 		if n > 3:
-			rise_pause = minf(stop_cap, rise_pause + 0.4 * (n - 3) * freeze_mult * stop_mult)
-			rise_pause_new = true
+			rise_pause = minf(MAX_STOP * freeze_mult, rise_pause + 0.4 * (n - 3) * freeze_mult)
 		if lvl > 1:
-			rise_pause = minf(stop_cap, rise_pause + 1.0 * freeze_mult * stop_mult)
-			rise_pause_new = true
+			rise_pause = minf(MAX_STOP * freeze_mult, rise_pause + 1.0 * freeze_mult)
 	blocks_cleared.emit(n, lvl, false, center, symbol)
 	cells_destroyed.emit(n, tally.symbol_counts, tally.radiant_counts, "", true, center)
 	if not tally.diag_bursts.is_empty():
@@ -717,12 +709,8 @@ func _update_rise(delta: float) -> void:
 	if push_active:
 		return
 	if rise_pause > 0.0:
-		if rise_pause_new:
-			rise_pause_new = false
-		else:
-			rise_pause = maxf(0.0, rise_pause - delta)
+		rise_pause = maxf(0.0, rise_pause - delta)
 		return
-	rise_pause_new = false
 	if any_clearing():
 		return
 	if row_occupied(0):
@@ -988,7 +976,7 @@ func mark_light_burst(count: int) -> Array:
 	return marked
 
 
-## Marks `count` idle normal blocks as `radiant` (gives 3x spell charge on clear).
+## Marks `count` idle normal blocks as `radiant` (gives 1.5x base spell charge on clear; see SpellController).
 func spawn_radiant(count: int = 1) -> int:
 	var pool := []
 	for r in ROWS:
@@ -1065,7 +1053,7 @@ func top_idle_row() -> int:
 	return -1
 
 
-## Anubis, Bastet (and the retry): clears the n highest rows that hold idle blocks.
+## Bastet (and the retry): clears the n highest rows that hold idle blocks.
 func power_clear_top(n: int, silent: bool = false, mode: String = "") -> int:
 	var top := top_idle_row()
 	if top < 0:
@@ -1560,18 +1548,8 @@ func apply_item(id: String, cell: Vector2i) -> int:
 			return power_clear_top(2)
 		"wings_of_isis":
 			return level_stack()
-		"flail", "flame":
+		"flame":
 			return _clear_area(tg, [-1, 0, 1], [-1, 0, 1])
-		"scale_of_maat":
-			var best := -1
-			for c in COLS:
-				if column_height(c) > 0 and (best < 0 or column_height(c) > column_height(best)):
-					best = c
-			if best < 0:
-				return 0
-			return _clear_column(Vector2i(best, column_top(best)))
-		"canopic_jar":
-			return _absorb_top_common()
 		"wedjat_eye":
 			if tg.x < 0:
 				return 0
@@ -1682,28 +1660,6 @@ func _convert_neighbours(tg: Vector2i) -> int:
 			grid[p.y][p.x].t = t
 			n += 1
 	return n
-
-
-func _absorb_top_common() -> int:
-	var top := top_idle_row()
-	if top < 0:
-		return 0
-	var counts := {}
-	for r in range(top, mini(ROWS, top + 4)):
-		for c in COLS:
-			if _is_idle(r, c) and grid[r][c].sp != "scale":
-				var t: int = grid[r][c].t
-				counts[t] = counts.get(t, 0) + 1
-	var most := -1
-	for t in counts:
-		if most < 0 or counts[t] > counts[most]:
-			most = t
-	var cells := []
-	for r in range(top, mini(ROWS, top + 4)):
-		for c in COLS:
-			if _is_idle(r, c) and grid[r][c].t == most and grid[r][c].sp != "scale":
-				cells.append(Vector2i(c, r))
-	return destroy_cells(cells)
 
 
 ## Wings of Isis: moves blocks from the top of the tallest columns to the lowest ones.
@@ -1959,8 +1915,8 @@ func _draw_block(pos: Vector2, t: int, b, seed_value: int) -> void:
 	var rect := Rect2(pos + Vector2(3, 3), Vector2(CELL - 6, CELL - 6))
 	var k := 1.0
 	# The tile stays visible while it transforms; it only shrinks at the end, slowly.
-	if b != null and b.s == S.CLEAR and b.timer < CLEAR_POP:
-		k = maxf(0.0, b.timer / CLEAR_POP)
+	if b != null and b.s == S.CLEAR and b.timer < 0.28:
+		k = maxf(0.0, b.timer / 0.28)
 		if k <= 0.02:
 			return
 		rect = rect.grow(-(1.0 - k) * rect.size.x * 0.42)

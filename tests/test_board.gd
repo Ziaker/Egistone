@@ -303,7 +303,8 @@ func test_combo() -> void:
 	place(b, 11, 0, 3); place(b, 11, 1, 3); place(b, 11, 2, 3)
 	place(b, 10, 0, 3); place(b, 9, 0, 3)
 	b.step(DT)
-	check(b.rise_pause > 0.5, "combo pauses the rise (%.2f s)" % b.rise_pause)
+	check(absf(b.rise_pause - (0.8 - DT)) < 0.01,
+		"combo pauses the rise 0.8 s: +0.4 s per extra stone (%.2f s)" % b.rise_pause)
 	run_for(b, 1.5)
 	check(got.size() == 1 and got[0] == 5, "L-shaped combo counts 5 tiles")
 	b.free()
@@ -376,7 +377,7 @@ func test_powers() -> void:
 	fill_no_match(b3, 5)
 	var cleared: int = b3.power_clear_top(3)
 	run_for(b3, 2.0)
-	check(cleared == 18, "Anubis marks 3 rows (18 tiles)")
+	check(cleared == 18, "power_clear_top marks 3 rows (18 tiles)")
 	check(not b3.row_occupied(5) and not b3.row_occupied(7) and b3.row_occupied(8), "top rows disappeared")
 	b3.free()
 
@@ -432,7 +433,7 @@ func test_hang() -> void:
 	var b = make()
 	place(b, 9, 0, 4); place(b, 10, 0, 4); place(b, 11, 0, 4)
 	place(b, 8, 0, 1)
-	run_for(b, 1.05)
+	run_for(b, 0.55)
 	check(b.grid[8][0] != null and b.grid[8][0].s == b.S.FALL, "block hangs after the trio disappears")
 	run_for(b, 1.0)
 	check(b.grid[11][0] != null and b.grid[11][0].t == 1, "after hanging, it falls to the bottom")
@@ -450,7 +451,7 @@ func test_slip_under_hover() -> void:
 	place(b, 11, 0, 1); place(b, 11, 1, 2); place(b, 11, 3, 4)
 	place(b, 10, 3, 0); place(b, 10, 4, 0)
 	place(b, 11, 4, 1); place(b, 11, 5, 2)
-	run_for(b, 1.15)
+	run_for(b, 0.62)
 	var hovering: bool = b.grid[8][2] != null and b.grid[8][2].s == b.S.FALL
 	check(hovering, "block above the trio is hanging")
 	# Push block (11,1) into the gap (11,2), under the hanging block.
@@ -531,7 +532,7 @@ func test_specials() -> void:
 
 func test_items() -> void:
 	var cases := {
-		"sun_ray": 6, "flaming_disk": 6, "flail": 9, "scale_of_maat": 6,
+		"sun_ray": 6, "flaming_disk": 6,
 	}
 	for id in cases:
 		var b = make()
@@ -564,13 +565,8 @@ func test_items() -> void:
 		hmin = mini(hmin, b4.column_height(c))
 	check(moved > 0 and hmax - hmin <= 1, "wings_of_isis levels the stack (%d moved, %d..%d)" % [moved, hmin, hmax])
 	b4.free()
-	var b5 = make()
-	fill_no_match(b5, 6)
-	var jar: int = b5.apply_item("canopic_jar", Vector2i(0, 0))
-	check(jar >= 4, "canopic_jar absorbs the most common symbol at the top (%d)" % jar)
-	b5.free()
 	var b6 = make()
 	fill_no_match(b6, 9)
-	var n6: int = b6.apply_item("flail", Vector2i(2, 2))
+	var n6: int = b6.apply_item("flame", Vector2i(2, 2))
 	check(n6 == 6, "item tapped above the stack uses the column's highest block (%d)" % n6)
 	b6.free()

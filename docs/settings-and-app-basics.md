@@ -37,6 +37,7 @@
 | Group | Option | Default | Godot implementation |
 |---|---|---|---|
 | **Audio** | Master / Music / Effects volume sliders | 80 / 70 / 80 % | `AudioServer.set_bus_volume_db` with `linear_to_db` on buses Master, Music, SFX |
+| | Advanced sound options: one slider (0–100%) for every sound heard in a run, one per character voice from `SoundMix.CHARACTER_VOICES`, with a search field filtering by name/group | 100 % each (base match note already 30% lower) | per-channel gain stored in Settings as `snd_<id>`, added on top of the sound's own base mix; Master / Music / Effects and Mute all still apply. The Shop group (9 channels `shop_*`, Feira do Nilo) comes from `scripts/ui/shop_feira_fx.gd` / `assets/audio/shop` |
 | | Mute all | off | `AudioServer.set_bus_mute(0, ...)` |
 | | Keep other apps' music (music off while another app plays) | on | Android/iOS audio session placeholder; in-game music bus muted when the flag is on and the OS reports external playback (export-time plugin) |
 | **Gameplay** | Screen shake intensity 0–100 % | 100 % | multiplies trauma |
@@ -77,10 +78,10 @@
 - **Save safety:** profile saved atomically (write temp file then rename); run state saved every 2 s while
   playing and on focus loss.
 
-## 5. Achievements — exactly 888
+## 5. Achievements — 870 currently (original target: 888)
 
-- Data-driven generator (`scripts/achievements.gd`) builds the list from families × tiers; **count must be
-  exactly 888** (test). Each entry: `id`, `name_key`, `desc_key`, `condition` (`stat`, `target`, optional
+- Data-driven generator (`scripts/achievements.gd`) builds the list from families × tiers; **count is pinned
+  by the test** (888 originally; 870 since Anubis was zeroed on 2026-12-19: −12 item, −6 power). Each entry: `id`, `name_key`, `desc_key`, `condition` (`stat`, `target`, optional
   `god`/`mode`/`region`), `reward_gold`, `tier`, `hidden` (secret).
 - Families (target counts):
 
@@ -91,8 +92,8 @@
 | Longest chain | per god (8) | 8 (x2…x9) | 64 |
 | Biggest combo | per god (8) | 6 (4…9 tiles) | 48 |
 | Tiles cleared per symbol | 6 symbols | 12 | 72 |
-| Sky items caught | per item (24) | 4 | 96 |
-| Powers used | per god (8) | 6 | 48 |
+| Sky items caught | per item (21; Anubis zeroed) | 4 | 84 |
+| Powers used | per god (7; Anubis zeroed) | 6 | 42 |
 | Journey stars | per region (9) | 6 (1…12 stars) | 54 |
 | Journey stages cleared | global | 33 stages | 33 |
 | Apep scales cracked | global | 16 | 16 |
@@ -104,13 +105,13 @@
 | Altar of Thoth spins | global | 10 | 10 |
 | Ascension levels cleared | 3 levels × phases | 3 × 4 | 12 |
 | Secrets (hidden) | special events (e.g. clear the board, chain while in danger) | — | 49 |
-| **Total** | | | **888** |
+| **Total** | | | **870** |
 
 - Progress lives in the profile save (`achievements: {id: unlocked_unix_time}` + the lifetime stats they read).
 - **Achievements screen:** filters (All / Unlocked / Locked / per god / per mode), overall progress bar
-  (`n / 888`), each row shows progress toward the target. Hidden ones show "???" until unlocked.
+  (`n / 870`), each row shows progress toward the target. Hidden ones show "???" until unlocked.
 - **Unlock toast:** non-blocking banner at the top (stacked, max 3 visible), sound cue, gold credited at once.
-- **Tests:** count == 888; ids unique; every name/description key exists in English; every condition targets a
+- **Tests:** count == 870; ids unique; every name/description key exists in English; every condition targets a
   stat that the game actually increments and a reachable value (target ≤ theoretical max per stat).
 
 ## 6. Out of scope until the Android/iOS export

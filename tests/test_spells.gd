@@ -76,10 +76,28 @@ func test_symbol_routing_and_radiant() -> void:
 	var before_sb := sc.get_charge("sun_beam")
 	sc.add_charge_from_clear({3: 3}, {}, "", true)
 	check(sc.get_charge("sun_beam") > before_sb, "ankh distributes charge to all spells")
-	# radiant block gives 3x charge (2 normal + 1 radiant = 5 units = 50 charge)
+	# radiant block gives 1.5x base charge (2 normal + 1 radiant * 1.5 = 3.5 units = 35 charge)
 	sc.reset()
 	sc.add_charge_from_clear({0: 3}, {0: 1}, "", true)
-	check(absf(sc.get_charge("sun_beam") - 50.0) < 0.01, "radiant block grants 3x spell charge")
+	check(absf(sc.get_charge("sun_beam") - 35.0) < 0.01, "radiant block grants 1.5x base spell charge (35)")
+	# Coração Radiante: each copy adds +1x, capped at 3 stacks (2.5x, 3.5x, 4.5x)
+	var expected := [35.0, 45.0, 55.0, 65.0, 65.0]
+	for n in 5:
+		sc.reset()
+		sc.set_radiant_heart_stacks(n)
+		sc.add_charge_from_clear({0: 3}, {0: 1}, "", true)
+		check(absf(sc.get_charge("sun_beam") - expected[n]) < 0.01,
+			"Coração Radiante %d cópia(s): %.1f carga radiante -> %.0f de carga (cap 3)" % [n, sc.radiant_charge_mult(), expected[n]])
+	# stacks survive run save round-trip and cap at 3
+	sc.reset()
+	sc.set_radiant_heart_stacks(2)
+	var sc2 := SpellCtrl.new()
+	sc2.from_dict(sc.to_dict())
+	check(sc2.radiant_heart_stacks == 2 and absf(sc2.radiant_charge_mult() - 3.5) < 0.001,
+		"Coração Radiante stacks persist in the run save (2 -> 3.5x)")
+	sc2.set_radiant_heart_stacks(9)
+	check(sc2.radiant_heart_stacks == 3 and absf(sc2.radiant_charge_mult() - 4.5) < 0.001,
+		"Coração Radiante caps at 3 stacks (4.5x)")
 
 
 func test_unit_destroy_balance_and_scales() -> void:

@@ -1,5 +1,5 @@
 extends SceneTree
-## Wave 1 tuning: clear timing, fall hover, phase rise speed, danger stop, held raise pillar.
+## Wave 1 tuning: clear timing, fall hover, phase rise speed, original time stop, swipe-only raise pillar.
 
 const TIMEOUT_S := 60.0
 const DT := 1.0 / 60.0
@@ -53,8 +53,8 @@ func _run() -> void:
 	_test_clear_timing()
 	_test_hover_time()
 	_test_rise_speed()
-	_test_danger_stop()
-	await _test_pillar_hold()
+	_test_time_stop()
+	await _test_pillar_swipe()
 	print("RESULT: %d ok, %d failures" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -88,7 +88,7 @@ func _clear_secs(count: int) -> float:
 func _test_clear_timing() -> void:
 	var t3 := _clear_secs(3)
 	var t4 := _clear_secs(4)
-	check(absf(t3 - 1.1) < 0.1, "clear of 3 stones takes about 1.1 s (%.2f)" % t3)
+	check(absf(t3 - 0.55) < 0.08, "clear of 3 stones takes about 0.55 s, the original timing (%.2f)" % t3)
 	check(t4 > t3 + 0.03, "longer matches take longer to clear (%.2f vs %.2f)" % [t4, t3])
 
 
@@ -107,8 +107,8 @@ func _test_hover_time() -> void:
 			started = t
 		elif started >= 0.0 and b.grid[8][2] == null:
 			break
-	check(started >= 0.0 and t - started > 0.15 and t - started < 0.28,
-		"block hangs before falling (~0.18 s, measured %.2f)" % (t - started))
+	check(started >= 0.0 and t - started > 0.21 and t - started < 0.34,
+		"block hangs before falling (~0.25 s, the original timing; measured %.2f)" % (t - started))
 	b.free()
 
 
@@ -151,14 +151,24 @@ func _combo_pause(close_to_top: bool) -> float:
 	return p
 
 
-func _test_danger_stop() -> void:
+func _test_time_stop() -> void:
 	var safe := _combo_pause(false)
 	var danger := _combo_pause(true)
-	check(absf(danger / maxf(safe, 0.001) - 1.5) < 0.01,
-		"combos pause the rise 1.5x longer near the top (%.2f vs %.2f)" % [danger, safe])
+	check(absf(safe - (0.8 - DT)) < 0.01,
+		"original time stop: 5-tile combo stops the rise 0.8 s (0.4 s per extra tile, %.2f s)" % safe)
+	check(absf(danger - safe) < 0.01,
+		"original time stop: no 1.5x danger multiplier near the top (%.2f vs %.2f)" % [danger, safe])
+	# chain +1 s and the original 4 s cap (over several chains)
+	var b = _make_board()
+	b.rise_pause = 3.8
+	b.grid[11][0] = b.new_block(1); b.grid[11][1] = b.new_block(1); b.grid[11][1].chain = true
+	b.grid[11][2] = b.new_block(1)
+	b._start_matches()
+	check(absf(b.rise_pause - 4.0) < 0.01, "original time stop: chain adds +1 s and the cap stays 4 s (%.2f s)" % b.rise_pause)
+	b.free()
 
 
-func _test_pillar_hold() -> void:
+func _test_pillar_swipe() -> void:
 	game.score = 0
 	game.paused = false
 	game.game_over = false
@@ -172,9 +182,8 @@ func _test_pillar_hold() -> void:
 	b.rng.seed = 42
 	b.rise_pause = 1e9
 	b._empty_grid()
-	game.rp_hold_t = 0.0
 	# let a couple of frames pass first: the 1.05 s timer below otherwise eats the long delta left by the synchronous
-	# setup above (it fired after 19 ms in some runs, so the hold looked like 0 rows)
+	# setup above
 	await process_frame
 	await process_frame
 	var down := InputEventMouseButton.new()
@@ -184,10 +193,17 @@ func _test_pillar_hold() -> void:
 	game._on_right_pillar_input(down)
 	var base: int = game.score
 	await _wait(1.05)
+	var held: int = game.score - base
+	check(held == 0, "holding the raise pillar without dragging raises nothing (got %d in 1.05 s)" % held)
+	# swipe up: each 55 px of upward drag raises one row
+	for y in [140.0, 146.0, 82.0]:
+		var mv := InputEventMouseMotion.new()
+		mv.position = Vector2(50, y)
+		game._on_right_pillar_input(mv)
+	var raised: int = game.score - base
+	check(raised == 2, "swiping up the pillar raises one row per 55 px (got %d for two swipes)" % raised)
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
-	up.position = Vector2(50, 200)
+	up.position = Vector2(50, 82)
 	game._on_right_pillar_input(up)
-	var raised: int = game.score - base
-	check(raised >= 2 and raised <= 4, "holding the raise pillar raises ~3 rows/s (got %d in 1.05 s)" % raised)

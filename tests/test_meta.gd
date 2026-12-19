@@ -1,5 +1,5 @@
 extends SceneTree
-## Meta tests: achievements (exactly 888), localization, settings, save migration, Apep's scales,
+## Meta tests: achievements (exactly 870), localization, settings, save migration, Apep's scales,
 ## new gods' powers and items. Run:
 ## godot --headless --path . -s res://tests/test_meta.gd -- --fresh
 
@@ -44,7 +44,7 @@ func _run() -> void:
 # ---------------- achievements ----------------
 
 func test_achievements(ach, loc, data) -> void:
-	check(ach.defs.size() == 888, "exactly 888 achievements (%d)" % ach.defs.size())
+	check(ach.defs.size() == 870, "exactly 870 achievements (%d)" % ach.defs.size())
 	var ids := {}
 	var dup := 0
 	for d in ach.defs:
@@ -134,11 +134,19 @@ func test_locale(loc) -> void:
 			unknown.append(k)
 	check(unknown.is_empty(), "every tr() key used in the scripts exists %s" % str(unknown))
 	# data-driven keys (gods, items, relics, symbols)
-	var data_keys := []
-	for g in ["ra", "isis", "anubis", "horus", "thoth", "sekhmet", "set", "bastet"]:
-		for pat in ["GOD_%s_NAME", "GOD_%s_TITLE", "POWER_%s_NAME", "POWER_%s_DESC", "PASSIVE_%s"]:
-			data_keys.append(pat % g.to_upper())
 	var data = root.get_node("Data")
+	var data_keys := []
+	for g in data.GOD_IDS:
+		data_keys.append("GOD_%s_NAME" % g.to_upper())
+		data_keys.append("GOD_%s_TITLE" % g.to_upper())
+		if data.has_power(g):
+			for pat in ["POWER_%s_NAME", "POWER_%s_DESC"]:
+				data_keys.append(pat % g.to_upper())
+		if data.has_passive(g):
+			data_keys.append("PASSIVE_%s" % g.to_upper())
+	check(data.ITEMS["anubis"].is_empty() and not data.has_power("anubis") and not data.has_passive("anubis")
+		and data.symbol_info("anubis").is_empty() and data.pick_item("anubis", 5, RandomNumberGenerator.new()) == "",
+		"Anubis is zeroed: no power, passive or items")
 	for id in data.all_item_ids():
 		data_keys.append("ITEM_%s_NAME" % id.to_upper())
 		data_keys.append("ITEM_%s_DESC" % id.to_upper())
@@ -278,7 +286,7 @@ func test_scales() -> void:
 	var b4 = make()
 	fill_no_match(b4, 6)
 	b4.grid[8][2].sp = "scale"
-	var hit: int = b4.apply_item("flail", Vector2i(2, 8))
+	var hit: int = b4.apply_item("flame", Vector2i(2, 8))
 	check(hit == 8 and b4.grid[8][2].sp == "", "an item hit cracks a scale instead of destroying it (%d)" % hit)
 	b4.free()
 

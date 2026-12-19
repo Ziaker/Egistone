@@ -7,6 +7,11 @@ const DataScript = preload("res://scripts/data.gd")
 const SPELL_ORDER := ["line_cut", "sun_beam", "divine_light", "light_burst"]
 const BASE_CHARGE_PER_BLOCK := 10.0
 const UNIVERSAL_SHARE := 0.4
+## Radiant stones (creator, 2026-12-19): base charge 1.5x (was 3x). Shop card "Coração Radiante" stacks up to
+## 3 times; each copy adds +1x (1.5x base -> 2.5x -> 3.5x -> 4.5x at 3 copies).
+const RADIANT_BASE_MULT := 1.5
+const RADIANT_HEART_MAX_STACKS := 3
+const RADIANT_HEART_STACK_BONUS := 1.0
 ## Drawing spells (divine_light triangle, light_burst X): the stencil is also the grading guide. A wrong or
 ## incomplete drawing still casts the spell; the drawing earns a grade and adds bonus points (creator, 2026-12-16).
 const STENCIL_TOL := 28.0          # px (720x1280 layout) a stroke may stray from the stencil and still count
@@ -36,6 +41,7 @@ var beam_extra_cols := 0   # run relic (Sun Lens): +1 column on the Sun Beam
 var divine_light_left := 0.0
 var next_upgrade_score := DataScript.SPELL_UPGRADE_SCORE_STEP
 var charge_mult := 1.0   # run relics (Djed Pillar, Ankh Amulet, Double Crown)
+var radiant_heart_stacks := 0   # shop card "Coração Radiante": 0..3 extra +1x on the radiant multiplier
 
 
 func _init() -> void:
@@ -126,6 +132,15 @@ static func grade_drawing(spell_id: String, strokes: Array, mid: Vector2) -> Str
 	return GRADE_TRY_AGAIN
 
 
+## Multiplier applied to a radiant stone's charge: 1.5x base + 1x per Coração Radiante stack (max 3).
+func radiant_charge_mult() -> float:
+	return RADIANT_BASE_MULT + float(clampi(radiant_heart_stacks, 0, RADIANT_HEART_MAX_STACKS)) * RADIANT_HEART_STACK_BONUS
+
+
+func set_radiant_heart_stacks(stacks: int) -> void:
+	radiant_heart_stacks = clampi(stacks, 0, RADIANT_HEART_MAX_STACKS)
+
+
 func reset() -> void:
 	spells.clear()
 	for sp in DataScript.RA_SPELLS:
@@ -144,6 +159,7 @@ func reset() -> void:
 	ink_bonus = 0.0
 	divine_light_left = 0.0
 	next_upgrade_score = DataScript.SPELL_UPGRADE_SCORE_STEP
+	radiant_heart_stacks = 0
 
 
 func spell_for_symbol(symbol: int) -> String:
@@ -200,7 +216,7 @@ func add_charge_from_clear(symbol_counts: Dictionary, radiant_counts: Dictionary
 		var sym := int(sym_key)
 		var count := int(symbol_counts[sym_key])
 		var rad := mini(count, int(radiant_counts.get(sym_key, 0)))
-		var units := float(count - rad) + float(rad) * 3.0
+		var units := float(count - rad) + float(rad) * radiant_charge_mult()
 		var targets := spell_targets_for_symbol(sym)
 		var share := 1.0 if targets.size() == 1 else UNIVERSAL_SHARE
 		var raw_amount := units * BASE_CHARGE_PER_BLOCK * share * mult
@@ -358,6 +374,7 @@ func to_dict() -> Dictionary:
 		"divine_light_left": divine_light_left,
 		"next_upgrade_score": next_upgrade_score,
 		"ink_bonus": ink_bonus,
+		"radiant_heart_stacks": radiant_heart_stacks,
 	}
 
 
@@ -374,3 +391,4 @@ func from_dict(d: Dictionary) -> void:
 	divine_light_left = float(d.get("divine_light_left", 0.0))
 	next_upgrade_score = int(d.get("next_upgrade_score", DataScript.SPELL_UPGRADE_SCORE_STEP))
 	ink_bonus = float(d.get("ink_bonus", 0.0))
+	set_radiant_heart_stacks(int(d.get("radiant_heart_stacks", 0)))

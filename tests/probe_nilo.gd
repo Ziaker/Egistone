@@ -151,8 +151,6 @@ func _run() -> void:
 			g.board.rise_pause = 1e9
 			for k in 40:
 				g.rp_y = 640.0 - (150.0 if state == "raise_drag" else 260.0) * minf(1.0, k / 20.0)
-				if state == "raise_hold":
-					g.rp_hold_t = 0.55
 				await process_frame
 		"gain", "gain_big":
 			var pts := 150 if state == "gain" else 12500
