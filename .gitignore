@@ -1,6 +1,8 @@
 # Cache e importação do Godot
 .godot/
 *.import
+# saída do importador do strings.csv (o autoload Locale lê o CSV direto)
+locale/*.translation
 export_presets.cfg
 
 # Executável do Godot usado pelo JOGAR.bat (180 MB): não versionar
