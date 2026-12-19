@@ -85,32 +85,34 @@
   `god`/`mode`/`region`), `reward_gold`, `tier`, `hidden` (secret).
 - Families (target counts):
 
-| Family | Scope | Tiers | Count |
+| Family | Scope | Tiers (targets after the 2026-12-19 rebalance) | Count |
 |---|---|---|---|
-| Best score in one run | per mode (Endless, Daily) × per god (8) | 12 | 192 |
-| Total score (lifetime) | global | 24 | 24 |
-| Longest chain | per god (8) | 8 (x2…x9) | 64 |
-| Biggest combo | per god (8) | 6 (4…9 tiles) | 48 |
-| Tiles cleared per symbol | 6 symbols | 12 | 72 |
-| Sky items caught | per item (21; Anubis zeroed) | 4 | 84 |
-| Powers used | per god (7; Anubis zeroed) | 6 | 42 |
-| Journey stars | per region (9) | 6 (1…12 stars) | 54 |
-| Journey stages cleared | global | 33 stages | 33 |
-| Apep scales cracked | global | 16 | 16 |
-| Relics collected (distinct) / picked (total) | global | 10 + 16 | 26 |
-| Phases reached in Endless | per god (8) | 10 | 80 |
-| Daily run streak / daily runs played | global | 12 + 12 | 24 |
-| Runs played | global | 20 | 20 |
-| Gold earned (lifetime) | global | 20 | 20 |
-| Altar of Thoth spins | global | 10 | 10 |
-| Ascension levels cleared | 3 levels × phases | 3 × 4 | 12 |
-| Secrets (hidden) | special events (e.g. clear the board, chain while in danger) | — | 49 |
+| Best score in one run | per mode (Endless, Daily) × per god (8) | 12 (1,500 → 110,000) | 192 |
+| Total score (lifetime) | global | 24 (8,000 → 22,000,000) | 24 |
+| Longest chain | per god (8) | 8 (x3 → x10) | 64 |
+| Biggest combo | per god (8) | 6 (6 → 18 tiles) | 48 |
+| Tiles cleared per symbol | 6 symbols | 12 (100 → 11,000) | 72 |
+| Sky items caught | per item (21; Anubis zeroed) | 4 (5 / 20 / 60 / 150) | 84 |
+| Powers used | per god (7; Anubis zeroed) | 6 (3 / 10 / 25 / 50 / 90 / 150) | 42 |
+| Journey stars | per region (9) | 6 (2 → 12 stars) | 54 |
+| Journey stages cleared | global | 33 stages (one per stage) | 33 |
+| Apep scales cracked | global | 16 (10 → 15,000) | 16 |
+| Relics collected (distinct) / picked (total) | global | 10 (3 → 28) + 16 (10 → 2,600) | 26 |
+| Phases reached in Endless | per god (8) | 10 (4 → 32) | 80 |
+| Daily run streak / daily runs played | global | 12 (3 → 180 days) + 12 (5 → 550) | 24 |
+| Runs played | global | 20 (5 → 2,500) | 20 |
+| Gold earned (lifetime) | global | 20 (250 → 360,000) | 20 |
+| Altar of Thoth spins | global | 10 (5 → 350) | 10 |
+| Ascension levels cleared | 3 levels × phases | 4 (phases 5 / 8 / 11 / 14) | 12 |
+| Secrets (hidden) | special events (e.g. clear the board, chain while in danger) | — (still instant: one-shot feats) | 49 |
 | **Total** | | | **870** |
+
+- **Rebalance (2026-12-19, creator):** "any little thing" was unlocking an achievement — first tiers used to be 1 item / 1 power / 1 scale / 1 relic / first run / phase 2 / 1-star etc. The tier arrays in `scripts/achievements.gd` now start a few sessions in (see the table) and scale up; counts, ids pattern, texts and rewards are unchanged. Secret one-shot feats still unlock at once on purpose.
 
 - Progress lives in the profile save (`achievements: {id: unlocked_unix_time}` + the lifetime stats they read).
 - **Achievements screen:** filters (All / Unlocked / Locked / per god / per mode), overall progress bar
   (`n / 870`), each row shows progress toward the target. Hidden ones show "???" until unlocked.
-- **Unlock toast:** non-blocking banner at the top (stacked, max 3 visible), sound cue, gold credited at once.
+- **Unlock toast:** non-blocking banner at the top (stacked, max 3 visible), sound cue, gold credited at once. During play an unlock appears only as this toast; when a free run ends and the summary opens, any toast still in flight is cleared and the run's achievements are listed in the summary as gold **ribbons** below the record line (tier seal with Roman level, title, reward): a compact ribbon deck with a second ribbon peeking plus a bouncing down-arrow that opens a scrollable stone panel with every ribbon of the run (wheel / drag / touch). Single achievement → centred ribbon, no arrow. `scripts/ui/results_achievements.gd`, hooked in `game_3d._show_results()`; tests `tests/test_ach_ribbons.gd` (33 ok).
 - **Tests:** count == 870; ids unique; every name/description key exists in English; every condition targets a
   stat that the game actually increments and a reachable value (target ≤ theoretical max per stat).
 

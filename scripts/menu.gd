@@ -473,7 +473,14 @@ func _build_gods() -> Control:
 	var desc := Label.new()
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if unlocked:
-		desc.text = "%s · %s\n%s · %s" % [Data.power_name(g), Data.power_desc(g), tr("GODS_PASSIVE"), Data.passive_desc(g)]
+		if Data.has_power(g) and Data.has_passive(g):
+			desc.text = "%s · %s\n%s · %s" % [Data.power_name(g), Data.power_desc(g), tr("GODS_PASSIVE"), Data.passive_desc(g)]
+		else:
+			# kit with spells only (Anubis, 2026-12-19): list the 4 spell names instead of power/passive
+			var spell_names := []
+			for sp in Data.spell_list(g):
+				spell_names.append(tr(String(sp.name_key)))
+			desc.text = " · ".join(spell_names)
 	else:
 		desc.text = _unlock_hint(g)
 	desc.add_theme_font_override("font", Ui.font("body"))

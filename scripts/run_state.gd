@@ -2,10 +2,10 @@ extends RefCounted
 ## Serializes/restores a 3D run for Resume: every block field of the board grid, board/relic RNG
 ## states, score, phase, spells, relics and the run counters. Static helpers only.
 
-const INT_BLOCK := ["t", "s", "seed", "hits"]
-const FLOAT_BLOCK := ["timer", "sx", "sx0", "fy", "fall", "sy", "sy0", "pop", "fx_t", "fx_total", "crack_t", "mummy_t"]
+const INT_BLOCK := ["t", "s", "seed", "hits", "walk"]
+const FLOAT_BLOCK := ["timer", "sx", "sx0", "fy", "fall", "sy", "sy0", "pop", "fx_t", "fx_total", "crack_t", "mummy_t", "walk_t"]
 const STR_BLOCK := ["sp", "mode", "mummy_cause"]
-const BOOL_BLOCK := ["chain", "throw_armed"]
+const BOOL_BLOCK := ["chain", "throw_armed", "burn"]
 const COUNTER_I := ["chain_peak", "max_combo", "chains_made", "scales_run", "free_retries", "chain_gold", "tile_gold", "relic_offers_pending", "run_coins"]
 const COUNTER_F := ["seq_timer", "run_time", "time", "hour", "apep_timer", "apep_interval", "mummy_timer",
 	"mummy_interval"]
@@ -37,8 +37,9 @@ static func _block_from_dict(board, d: Dictionary) -> Dictionary:
 		b[k] = String(d.get(k, ""))
 	for k in BOOL_BLOCK:
 		b[k] = bool(d.get(k, false))
-	b["uid"] = int(d.get("uid", b.uid))
-	board._uid = maxi(board._uid, int(b.uid))
+	b["uid"] = int(d.get("uid", b.get("uid", 0)))
+	if board.get("_uid") != null:
+		board.set("_uid", maxi(int(board.get("_uid")), int(b.get("uid", 0))))
 	var mt = d.get("mummy_target", [-1, -1])
 	if mt is Array and mt.size() >= 2:
 		b["mummy_target"] = Vector2i(int(mt[0]), int(mt[1]))
@@ -64,7 +65,7 @@ static func serialize(game) -> Dictionary:
 		"mummy_next_count": game.mummy_next_count,
 	}
 	return {
-		"version": 1, "board_seed": game.board_seed, "daily": game.daily,
+		"version": 1, "god": game.god_id, "board_seed": game.board_seed, "daily": game.daily,
 		"score": game.score, "phase": game.phase, "relics": game.relics.duplicate(),
 		"spells": game.spells.to_dict(), "grid": grid,
 		"next_row": game.board.next_row.duplicate(), "next_seeds": game.board.next_seeds.duplicate(),
@@ -73,6 +74,7 @@ static func serialize(game) -> Dictionary:
 		"rise_pause": game.board.rise_pause, "grace": game.board.grace, "chain": game.board.chain,
 		"board_rng": [str(game.board.rng.seed), str(game.board.rng.state)],
 		"relic_rng": [str(game.rng_relics.seed), str(game.rng_relics.state)],
+		"history": game.board.destroyed_history.duplicate(true),
 		"counters": ct,
 	}
 
@@ -123,6 +125,15 @@ static func restore(game, d: Dictionary) -> void:
 	game.board.rise_pause = float(d.get("rise_pause", 0.0))
 	game.board.grace = float(d.get("grace", 0.0))
 	game.board.chain = maxi(1, int(d.get("chain", 1)))
+	var hist = d.get("history", [])
+	if hist is Array:
+		game.board.destroyed_history = []
+		for rec in hist:
+			if rec is Dictionary:
+				game.board.destroyed_history.append({"t": int(rec.get("t", 0)), "sp": String(rec.get("sp", ""))})
+		while game.board.destroyed_history.size() > Board.HISTORY_MAX:
+			game.board.destroyed_history.pop_front()
+	game.board.top_wrap = game.spells.is_wrap_active()
 	_restore_rng(game.board.rng, d.get("board_rng", []))
 	_restore_rng(game.rng_relics, d.get("relic_rng", []))
 	var ct = d.get("counters", {})

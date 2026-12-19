@@ -118,3 +118,4 @@ D-03 (contagem da parada), D-32 (3-2-1), D-33 (linha que chega), D-71 e D-72 (ma
 Em 19/12 o criador revogou também D-30 (parada mais longa perto do topo), D-82/D-83 (limpeza longa e flutuar curto) e D-85 (segurar o pilar): a limpeza e a parada voltam à fórmula original (sem 1,5× perto do topo; 0,45 s + 0,05 s por pedra; flutuar 0,25 s) e o pilar direito sobe só por swipe, sem segurar.
 
 Em 19/12 o criador mandou zerar o Anúbis (poder, passiva e 3 itens removidos; refazer do zero): as conquistas fixas caíram de 888 para 870 (−12 de itens, −6 de poder) até decidir se repõem.
+No mesmo dia o criador definiu as 4 magias do Anúbis (sistema igual ao de Rá, sem desenhar-para-destruir): Múmia Viajante, Amarras de Linho, Ankh do Retorno e Chamas do Duat; Anúbis voltou a ser jogável.

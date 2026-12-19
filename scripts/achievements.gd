@@ -10,26 +10,29 @@ const ROMAN := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI
 	"XV", "XVI", "XVII", "XVIII", "XIX", "XX", "XXI", "XXII", "XXIII", "XXIV", "XXV", "XXVI", "XXVII",
 	"XXVIII", "XXIX", "XXX", "XXXI", "XXXII", "XXXIII"]
 
-const SCORE_BEST := [500, 1000, 2000, 3500, 5000, 7500, 10000, 15000, 20000, 30000, 45000, 60000]
-const SCORE_TOTAL := [1000, 2500, 5000, 10000, 20000, 35000, 50000, 75000, 100000, 150000, 200000, 300000,
-	400000, 500000, 650000, 800000, 1000000, 1250000, 1500000, 2000000, 2500000, 3000000, 4000000, 5000000]
-const CHAIN := [2, 3, 4, 5, 6, 7, 8, 9]
-const COMBO := [4, 5, 6, 7, 8, 9]
-const CLEARED := [25, 50, 100, 200, 350, 500, 750, 1000, 2000, 3500, 5000, 10000]
-const ITEM_TIERS := [1, 5, 15, 40]
-const POWER_TIERS := [1, 5, 15, 30, 60, 100]
-const STARS := [1, 2, 4, 6, 9, 12]
-const SCALES := [1, 5, 10, 25, 50, 75, 100, 150, 200, 300, 400, 500, 750, 1000, 1500, 2000]
-const RELICS_DISTINCT := [1, 2, 3, 5, 7, 9, 11, 13, 16, 20]
-const RELICS_PICKED := [1, 3, 5, 10, 15, 25, 40, 60, 80, 100, 150, 200, 300, 400, 500, 750]
-const PHASES := [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
-const STREAK := [2, 3, 4, 5, 7, 10, 14, 21, 30, 45, 60, 100]
-const DAILY_PLAYED := [1, 3, 5, 10, 15, 25, 40, 60, 80, 100, 150, 200]
-const RUNS := [1, 3, 5, 10, 15, 20, 30, 40, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000, 1500]
-const GOLD := [50, 100, 250, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000, 15000, 20000, 30000,
-	40000, 50000, 75000, 100000]
-const ALTAR := [1, 3, 5, 10, 15, 20, 30, 40, 50, 75]
-const ASC_PHASES := [3, 5, 7, 9]
+## Targets rebalanced on 2026-12-19 (creator: achievements were unlocking too fast, "any little thing" gave one):
+## first tiers no longer trigger on the first run / first item / first power; every family starts a few sessions in.
+const SCORE_BEST := [1500, 3000, 5000, 8000, 12000, 17000, 24000, 33000, 45000, 60000, 80000, 110000]
+const SCORE_TOTAL := [8000, 18000, 35000, 60000, 100000, 150000, 220000, 310000, 430000, 580000, 780000,
+	1050000, 1400000, 1850000, 2400000, 3100000, 4000000, 5100000, 6500000, 8200000, 10500000, 13500000,
+	17000000, 22000000]
+const CHAIN := [3, 4, 5, 6, 7, 8, 9, 10]
+const COMBO := [6, 8, 10, 12, 15, 18]
+const CLEARED := [100, 250, 500, 900, 1400, 2000, 2800, 3800, 5000, 6500, 8500, 11000]
+const ITEM_TIERS := [5, 20, 60, 150]
+const POWER_TIERS := [3, 10, 25, 50, 90, 150]
+const STARS := [2, 4, 6, 8, 10, 12]
+const SCALES := [10, 30, 75, 150, 300, 500, 750, 1000, 1500, 2200, 3200, 4500, 6000, 8000, 11000, 15000]
+const RELICS_DISTINCT := [3, 6, 9, 12, 15, 17, 19, 21, 24, 28]
+const RELICS_PICKED := [10, 25, 45, 75, 110, 150, 200, 270, 350, 450, 600, 800, 1050, 1400, 1900, 2600]
+const PHASES := [4, 6, 8, 10, 13, 16, 19, 23, 27, 32]
+const STREAK := [3, 5, 7, 10, 14, 21, 30, 45, 60, 90, 130, 180]
+const DAILY_PLAYED := [5, 12, 25, 45, 70, 100, 140, 190, 250, 330, 430, 550]
+const RUNS := [5, 12, 25, 45, 70, 100, 140, 190, 250, 320, 400, 500, 620, 760, 920, 1100, 1350, 1650, 2050, 2500]
+const GOLD := [250, 600, 1200, 2200, 3800, 6000, 9000, 13000, 18000, 25000, 34000, 46000, 62000, 82000, 108000,
+	140000, 180000, 230000, 290000, 360000]
+const ALTAR := [5, 12, 25, 45, 70, 100, 140, 190, 260, 350]
+const ASC_PHASES := [5, 8, 11, 14]
 ## Secret families: one per god each, plus one global (48 + 1 = 49).
 const SECRET_FAMILIES := ["danger_chain", "empty_board", "pacifist", "collector", "phoenix", "scale_breaker"]
 const REGIONS := ["ra", "isis", "anubis", "horus", "thoth", "sekhmet", "set", "bastet", "duat"]

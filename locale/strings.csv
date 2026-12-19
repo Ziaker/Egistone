@@ -156,6 +156,9 @@ ITEM_YARN_DESC,Clears the tapped row.,Destrói a fileira tocada.
 ITEM_FELINE_GAZE_NAME,Feline Gaze,Olhar Felino
 ITEM_FELINE_GAZE_DESC,Clears every tile of the rarest symbol.,Destrói todos os blocos do símbolo mais raro.
 ACH_HIDDEN_DESC,A secret of the sands. Keep playing.,Um segredo das areias. Continue jogando.
+ACH_RESULT_TITLE,Achievements of the run,Conquistas da partida
+ACH_RESULT_COUNT,%d achievements,%d conquistas
+ACH_RESULT_LEVEL,Level %s,Nível %s
 ACH_SCORE_ENDLESS_NAME,Eternal Sands of %s %s,Areias Eternas de %s %s
 ACH_SCORE_ENDLESS_DESC,Score %s points in one Endless run as %s.,Faça %s pontos em uma partida Infinita com %s.
 ACH_SCORE_DAILY_NAME,Day of %s %s,Dia de %s %s
@@ -181,7 +184,7 @@ ACH_SCALES_DESC,Crack %s scales of Apep.,Rache %s escamas de Apep.
 ACH_RELICS_DISTINCT_NAME,Treasury %s,Tesouro %s
 ACH_RELICS_DISTINCT_DESC,Pick %d different relics.,Escolha %d relíquias diferentes.
 ACH_RELICS_PICKED_NAME,Offerings %s,Oferendas %s
-ACH_RELICS_PICKED_DESC,Pick %d relics in total.,Escolha %d relíquias no total.
+ACH_RELICS_PICKED_DESC,Pick %s relics in total.,Escolha %s relíquias no total.
 ACH_PHASE_NAME,Descent of %s %s,Descida de %s %s
 ACH_PHASE_DESC,Reach phase %d in Endless as %s.,Chegue à fase %d no Infinito com %s.
 ACH_STREAK_NAME,Daily Devotion %s,Devoção Diária %s
@@ -552,3 +555,25 @@ SND_SHOP_EXIT,Leaving the shop,Sair da loja
 SND_MUSIC_CALM,Calm music,Música calma
 SND_MUSIC_TENSION,Tension music,Música tensa
 SND_GAMEOVER,Game over,Fim de jogo
+SPELL_MUMMY_PATH_NAME,Wandering Mummy,Múmia Viajante
+SPELL_LINEN_WRAP_NAME,Linen Bindings,Amarras de Linho
+SPELL_ANKH_RETURN_NAME,Ankh of Return,Ankh do Retorno
+SPELL_DUAT_FLAMES_NAME,Duat Flames,Chamas do Duat
+SPELL_HOW_mummy_path,Pick a block: it becomes a mummy in its own colour and walks by itself to the nearest match. A wildcard becomes a white universal mummy; coins and negative blocks cannot be picked.,Escolha um bloco: ele vira uma múmia da própria cor e anda sozinha até o match mais próximo. Um coringa vira uma múmia universal branca; moedas e blocos negativos não podem ser escolhidos.
+SPELL_NEXT_mummy_path_2,Lv.2: pick 2 blocks.,Nv.2: escolha 2 blocos.
+SPELL_NEXT_mummy_path_3,Lv.3: pick 3 blocks; up to 3 negative blocks on the board also become white universal mummies.,Nv.3: escolha 3 blocos; até 3 blocos negativos no tabuleiro também viram múmias universais brancas.
+SPELL_HOW_linen_wrap,"Draw three loops together: linen wraps the top for 5 s, locking the rise there so reaching the top never ends the run. It only recharges after the wraps end.","Desenhe três laços juntos: faixas de linho envolvem o topo por 5 s, travando a subida ali para que encostar no topo não termine a partida. Só recarrega depois que as faixas acabam."
+SPELL_NEXT_linen_wrap_2,Lv.2: 10 seconds.,Nv.2: 10 segundos.
+SPELL_NEXT_linen_wrap_3,Lv.3: 15 seconds.,Nv.3: 15 segundos.
+SPELL_HOW_ankh_return,"Draw an ankh: within 3 s pick one of the last 3 destroyed blocks, then tap a board block to replace it with it.",Desenhe um ankh: em até 3 s escolha um dos últimos 3 blocos destruídos e toque num bloco do tabuleiro para colocá-lo no lugar.
+SPELL_NEXT_ankh_return_2,Lv.2: last 5 destroyed blocks.,Nv.2: últimos 5 blocos destruídos.
+SPELL_NEXT_ankh_return_3,"Lv.3: last 5 destroyed blocks, special blocks included.","Nv.3: últimos 5 blocos destruídos, incluindo especiais."
+SPELL_HOW_duat_flames,Draw a scale: dark flames burn 1 bottom block. Matching a burned block detonates every block of its symbol on the board.,Desenhe uma balança: chamas escuras queimam 1 bloco no fundo. Fazer match com um bloco queimado detona todos os blocos do mesmo símbolo no tabuleiro.
+SPELL_NEXT_duat_flames_2,Lv.2: 2 burned blocks.,Nv.2: 2 blocos queimados.
+SPELL_NEXT_duat_flames_3,Lv.3: 3 burned blocks.,Nv.3: 3 blocos queimados.
+SPELL_HOW_RULES_ANUBIS,"Each spell charges when you match its symbol (shown on the left): scarab, lotus, ankh and eye. Sun and pyramid charge all spells a little. When a spell is full, tap it: time slows for %d seconds to draw its glyph or pick its targets. If you fail, it keeps its charge but rests for %d seconds. Every %s points you pick one spell to raise a level.","Cada magia carrega quando você combina o símbolo dela (mostrado à esquerda): escaravelho, lótus, ankh e olho. Sol e pirâmide carregam um pouco todas as magias. Quando a magia estiver cheia, toque nela: o tempo desacelera por %d segundos para desenhar o glifo ou escolher os alvos. Se errar, ela mantém a carga mas descansa por %d segundos. A cada %s pontos você escolhe uma magia para subir de nível."
+SPELL_ANKH_PICK,Pick a destroyed block,Escolha um bloco destruído
+SPELL_ANKH_PLACE,Tap a block to replace it,Toque num bloco para substituí-lo
+SPELL_ANKH_NONE,No recent block,Nenhum bloco recente
+SPELL_ANKH_LOST,Charge lost!,Carga perdida!
+SPELL_MUMMY_PICK,Pick %d block(s),Escolha %d bloco(s)

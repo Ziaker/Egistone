@@ -217,18 +217,26 @@ func test_save(save, data, ach) -> void:
 		and save.unlocked.has("double_crown"), "v1 save migrates relic ids to English")
 	check(save.stat("runs") == 4 and save.stat("score_total") == 5000, "v1 counters seed the lifetime stats")
 	check(not FileAccess.file_exists(save.path + ".tmp"), "atomic write leaves no temp file")
-	# a run record feeds the stats and the achievements
+	# a run record feeds the stats and the achievements (targets rebalanced: no instant first-run unlocks)
 	save.reset_progress()
 	var gold_before: int = save.coins
-	save.record_run(2600, 3, "horus", 4, 99, false)
-	check(save.stat("score_best_endless_horus") == 2600 and save.stat("phase_best_horus") == 3, "run record writes the best score and phase")
+	save.record_run(9000, 8, "horus", 6, 99, false)
+	check(save.stat("score_best_endless_horus") == 9000 and save.stat("phase_best_horus") == 8, "run record writes the best score and phase")
 	var news: Array = ach.check()
 	var ids := []
 	for d in news:
 		ids.append(d.id)
-	check(ids.has("runs_1") and ids.has("score_endless_horus_3") and ids.has("phase_horus_3"), "achievements unlock from the stats")
+	check(ids.has("score_endless_horus_3") and ids.has("phase_horus_4"), "achievements unlock from the stats")
+	check(not ids.has("runs_1") and not ids.has("altar_1"), "a single run no longer unlocks the first runs/altar tiers")
 	check(save.coins > gold_before, "unlocked achievements credit gold")
 	check(ach.check().is_empty(), "an achievement unlocks only once")
+	for i in 4:
+		save.record_run(10, 1, "horus", 1, 200 + i, false)
+	var later: Array = ach.check()
+	var later_ids := []
+	for d in later:
+		later_ids.append(d.id)
+	check(later_ids.has("runs_1"), "the first runs tier unlocks on the 5th run")
 	save.record_run(500, 1, "ra", 1, 1, true)
 	check(save.stat("daily_played") == 1 and save.daily_streak == 1, "daily run counts and starts a streak")
 	save.reset_progress()

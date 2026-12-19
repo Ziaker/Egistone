@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conquistas no resumo da partida — faixas sob o recorde + seta animada — 2026-12-19</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 28px; background: #14110f; color: #f3e7d3; font: 15px/1.55 system-ui, sans-serif; }
+  h1 { margin: 0 0 4px; font-size: 24px; color: #ffd58a; }
+  h2 { margin: 30px 0 10px; font-size: 19px; color: #ffd58a; border-bottom: 1px solid #3a2c21; padding-bottom: 6px; }
+  h3 { margin: 14px 0 6px; font-size: 16px; color: #ffd58a; }
+  p { max-width: 1000px; margin: 6px 0; }
+  .sub { color: #bfb09a; max-width: 1040px; }
+  code { background: #2a211b; padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  .top { display: flex; gap: 22px; flex-wrap: wrap; align-items: flex-start; margin-top: 14px; }
+  .top video { width: 320px; max-width: 100%; border: 1px solid #4b3a2c; border-radius: 10px; background: #000; display: block; }
+  .top .txt { flex: 1 1 460px; max-width: 700px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; margin-top: 12px; }
+  figure { margin: 0; background: #1f1915; border: 1px solid #3a2c21; border-radius: 8px; overflow: hidden; }
+  figure img { width: 100%; display: block; }
+  figcaption { padding: 6px 8px; font-size: 12.5px; color: #d8c7ab; line-height: 1.4; }
+  ul { margin: 6px 0; padding-left: 20px; }
+  li { max-width: 1000px; margin: 3px 0; }
+  .note { background: #1d1713; border-left: 3px solid #b64332; padding: 8px 12px; margin: 12px 0; max-width: 1000px; font-size: 13.5px; }
+  .tag { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 11.5px; font-weight: 600; margin-right: 4px; background: #3a2a1d; color: #ffd58a; }
+</style>
+</head>
+<body>
+  <h1>Conquistas no resumo da partida — faixas sob o recorde, seta animada e lista rolável</h1>
+  <p class="sub">Egistone · 2026-12-19 · pedido do criador: na partida a conquista aparece <b>só como a notificação in-game</b> (toast); no resumo (“Fim de jogo / Novo recorde!”) as conquistas ganhas naquela partida aparecem como <b>faixas logo abaixo da linha do recorde</b>, mostrando o nível da conquista, <b>roláveis</b>, reveladas ao clicar numa <b>seta animada para baixo</b> que mostra todas as conquistas adquiridas. O visual e o movimento aguardam o julgamento do criador.</p>
+
+  <div class="top">
+    <video controls playsinline preload="auto" poster="img/3_resumo_faixas.jpg"><source src="video/resumo-conquistas.mp4" type="video/mp4"></video>
+    <div class="txt">
+      <h3>Vídeo (7,1 s, 450×800, sem áudio): notificação → resumo → seta → painel → rolagem → fechar</h3>
+      <ul>
+        <li><b>0–1,3 s</b> — partida viva: conquista desbloqueada entra <b>só como toast</b> dourado no topo direito (comportamento existente, sem mudança).</li>
+        <li><b>1,5–4,5 s</b> — fim da partida livre: o placar sobe até 14.206, “Novo recorde!” aparece e, ~1,35 s depois, a <b>faixa compacta</b> (“Mão de Rá I”, selo do nível <b>I</b> em carmim, +15 de ouro) desliza sob a linha do recorde com a <b>segunda faixa espiando atrás</b> e a <b>seta dourada quicando</b> ao lado; a contagem “6 conquistas” entra abaixo da faixa.</li>
+        <li><b>4,5–5,5 s</b> — clique na seta: o painel “Conquistas da partida · 6 conquistas” abre de baixo para cima (escala Y com volta) e a seta vira para cima; a lista mostra as faixas de duas linhas (selo romano, “CONQUISTA · +N de ouro · Nível X” e título).</li>
+        <li><b>5,5–6,7 s</b> — roda do mouse rola a lista (o indicador de rolagem à direita desce; chevrons nas pontas).</li>
+        <li><b>6,7–7,1 s</b> — segundo clique na seta: o painel fecha de cima para baixo, some, e a seta volta para baixo.</li>
+      </ul>
+      <p>O vídeo foi gravado no Movie Maker com o jogo real rodando em <code>tests/probe_ach_results.gd</code> (partida demonstrativa real; o resumo e as conquistas são injetados no mesmo ponto em que o jogo real os produz).</p>
+    </div>
+  </div>
+
+  <h2>Stills do fluxo principal (6 conquistas na partida)</h2>
+  <div class="grid">
+    <figure><img src="img/1_toast_ingame.jpg" alt="Notificação in-game de conquista durante a partida"><figcaption><b>1. Partida viva:</b> só o toast in-game, no canto superior direito, sobre o HUD.</figcaption></figure>
+    <figure><img src="img/2_resumo_entrando.jpg" alt="Resumo da partida entrando com o placar rolando"><figcaption><b>2. Resumo entrando:</b> o painel desce e o placar rola; as faixas ainda não apareceram.</figcaption></figure>
+    <figure><img src="img/3_resumo_faixas.jpg" alt="Faixa compacta abaixo de Novo recorde com seta e contagem"><figcaption><b>3. Faixas (fechado):</b> “Novo recorde!” sobe; faixa compacta “Mão de Rá I +15” com a 2ª faixa espiando, seta quicante à direita e “6 conquistas” abaixo.</figcaption></figure>
+    <figure><img src="img/4_painel_aberto.jpg" alt="Painel rolável de conquistas aberto"><figcaption><b>4. Painel aberto:</b> “Conquistas da partida · 6 conquistas”, seta do painel virada para cima, 3 faixas visíveis de 2 linhas e indicador de rolagem.</figcaption></figure>
+    <figure><img src="img/5_painel_rolado.jpg" alt="Painel rolado mostrando outras conquistas"><figcaption><b>5. Rolado (roda do mouse):</b> a lista desce e mostra as conquistas seguintes; o indicador desce junto.</figcaption></figure>
+    <figure><img src="img/6_painel_fechado.jpg" alt="Painel fechado, seta de volta para baixo"><figcaption><b>6. Fechado:</b> segundo clique na seta colapsa o painel; a laje e a faixa compacta permanecem, seta de volta para baixo.</figcaption></figure>
+  </div>
+
+  <h2>Casos de borda</h2>
+  <div class="grid">
+    <figure><img src="img/single_resumo.jpg" alt="Resumo com uma única conquista: faixa centrada, sem seta"><figcaption><b>1 conquista:</b> faixa compacta centralizada sob a linha do recorde, <b>sem seta e sem painel</b> (não há mais o que revelar).</figcaption></figure>
+    <figure><img src="img/eight_resumo.jpg" alt="Resumo com 8 conquistas"><figcaption><b>8 conquistas:</b> mesma faixa compacta + seta + contagem “8 conquistas”.</figcaption></figure>
+    <figure><img src="img/eight_painel_fim.jpg" alt="Painel com 8 conquistas rolado até o fim"><figcaption><b>8 conquistas, rolado até o fim:</b> as 3 últimas faixas aparecem inteiras; o indicador de rolagem chega à base (sem chevron de baixo).</figcaption></figure>
+  </div>
+
+  <h2>O que mudou na prática</h2>
+  <ul>
+    <li><span class="tag">novo</span> <code>scripts/ui/results_achievements.gd</code> (<code>class_name ResultsAchievements</code>): camada do resumo com as faixas. Montada por <code>game_3d._show_results()</code> como filha da laje (608×440), somente quando <code>run_achievements</code> não está vazio. A linha do recorde sobe de y 340 para 286 para abrir espaço.</li>
+    <li><span class="tag">faixa</span> Faixa compacta: pontas em cauda de andorinha, face dourada com brilho superior e trama de pontos de meio-tom embaixo, contorno de tinta, selo carmim com o <b>nível em algarismo romano</b> (estrela para conquista secreta), título e recompensa “+N” com moeda. A 2ª faixa (se houver) fica atrás, inclinada +2,4°, espiando abaixo/à direita; a 1ª inclina −1,3°.</li>
+    <li><span class="tag">seta</span> Botão redondo dourado 44×44 com halo pulsante, quicando suave (para com “Reduzir movimento”); gira para cima quando o painel abre. Só existe quando há 2+ conquistas; a contagem “N conquistas” fica logo abaixo da faixa, à esquerda.</li>
+    <li><span class="tag">painel</span> Laje “sand” 608×296 em (56, 566) sobre os quadros de status (z-index acima deles): cabeçalho “Conquistas da partida”, contagem à direita e seta de fechar (para cima). Lista em <code>ScrollContainer</code> (552×222) com faixas de duas linhas (500×60, inclinação alternada ±1,1°): “CONQUISTA · +N de ouro · Nível X” + título.</li>
+    <li><span class="tag">rolagem</span> Roda do mouse, arrastar com o mouse e arrastar com o dedo (<code>InputEventScreenDrag</code>) rolam a lista; indicador próprio à direita (trilho + polegar) com chevrons que quicam nas pontas quando ainda há conteúdo antes/depois. O <code>ScrollContainer</code> nativo não captura o mouse; um catcher invisível traduz os eventos.</li>
+    <li><span class="tag">abertura</span> Abre com escala Y 0,06 → 1 (volta, 0,28 s) + fade 0,16 s a partir do topo; fecha ao contrário (0,15 s) + fade 0,14 s. Com “Reduzir movimento” ligado, só faz fade (sem escala nem quique).</li>
+    <li><span class="tag">game_3d</span> <code>run_achievements</code> registra toda conquista desbloqueada em <code>_on_achievement()</code>; ao encerrar a partida (<code>_on_topped_out</code>) marca <code>_summary_pending</code> antes de finalizar, então conquistas que estouram no fechamento entram na lista sem virar toast; <code>_show_results()</code> limpa qualquer toast ainda na tela (<code>_clear_ach_toasts()</code>) e monta as faixas. Resultados de fase da Jornada (sem resumo) seguem com toast. <code>demo_reset</code> limpa a lista.</li>
+    <li><span class="tag">textos</span> <code>ACH_RESULT_TITLE</code> (“Conquistas da partida” / “Achievements of the run”), <code>ACH_RESULT_COUNT</code> (“%d conquistas” / “%d achievements”) e <code>ACH_RESULT_LEVEL</code> (“Nível %s” / “Level %s”) em <code>locale/strings.csv</code>.</li>
+    <li><span class="tag">testes</span> <code>tests/test_ach_ribbons.gd</code> — 33 ok, 0 falhas (faixa única sem seta/painel, registro no meio da partida, toast só durante a partida, limpeza de toasts no resumo, montagem da laje, linha do recorde elevada, abertura do painel com 3 conquistas, rolagem etc.). <code>tests/test_meta.gd</code> 65 ok (metas de conquistas remanejadas). <code>tests/probe_ach_results.gd</code> gera as stills/vídeo (<code>--mode=main|single|eight</code>).</li>
+  </ul>
+  <div class="note">Julgamento do criador pendente para o visual e o movimento das faixas, da seta e do painel. Ajustes de posição, tamanho, cor, inclinação ou timing serão feitos conforme a sua avaliação.</div>
+</body>
+</html>
