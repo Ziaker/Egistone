@@ -17,6 +17,7 @@ const SpellFx = preload("res://scripts/fx/spell_fx.gd")
 const MummyBandFx = preload("res://scripts/fx/mummy_band_fx.gd")
 const CardChoiceFx = preload("res://scripts/ui/card_choice_fx.gd")
 const RunState = preload("res://scripts/run_state.gd")
+const GodCutin = preload("res://scripts/fx/god_cutin.gd")
 
 const PIECE_SHADER = preload("res://prototypes/egistone/stone_piece.gdshader")
 const GHOST_SHADER = preload("res://prototypes/egistone/stone_ghost.gdshader")
@@ -106,6 +107,7 @@ var ghost_mats := {}           # transparent twins of the stone materials, fragm
 var raw_ghosts := {}
 var last_break := -1
 var spell_fx                   # scripts/fx/spell_fx.gd
+var god_cutin                  # scripts/fx/god_cutin.gd: the god crosses the top on chain 4+ (with its voice)
 var mummy_fx                   # scripts/fx/mummy_band_fx.gd: crimson bands thrown before a mummy swap
 var _frame_throws: Array = []  # throws handed to mummy_fx this frame
 var _throw_p := {}             # mummy cell -> p (0..1) inside its MUMMY_THROW window this frame
@@ -367,6 +369,32 @@ func _build_audio() -> void:
 	god_voice_player.volume_db = GOD_VOICE_DB
 	god_voice_player.stream = god_voice_stream
 	add_child(god_voice_player)
+
+
+## Corte do deus on the same ladder as the voice (chain 4+, sequence steps included). Never over a modal, the
+## entrance, the pause or the end of the run.
+func _god_cutin(level: int) -> void:
+	if god_cutin == null or level < GOD_VOICE_MIN_CHAIN:
+		return
+	if intro_active or paused or game_over or choosing_upgrade or "--no-cutin" in OS.get_cmdline_user_args():
+		return
+	god_cutin.god_name = Data.god_name(god_id)     # the language can change in the pause settings
+	god_cutin.god_title = Data.god_title(god_id)
+	god_cutin.reduce_motion = Settings.reduce_motion()
+	god_cutin.reduce_flashes = Settings.reduce_flashes()
+	god_cutin.play(level)
+
+
+## Frame colour of the cut-in: the colour field behind each approved portrait (HUD B uses the same for Ra, Anubis
+## and Set); the god's accent for gods without an approved sheet.
+func _cutin_field() -> Color:
+	var fields := {"ra": Color("6ea9ad"), "isis": Color("5fb3ad"), "anubis": Color("8a4d65"), "set": Color("5bb5b0")}
+	if fields.has(god_id):
+		return fields[god_id]
+	for g in Data.GODS:
+		if g.id == god_id:
+			return g.accent
+	return accent
 
 
 ## God signature vocalization on consecutive chains. Played unmodified (pitch 1.0, full length) on the SFX bus.
@@ -1871,6 +1899,7 @@ func _on_cleared(count: int, chain_level: int, from_power: bool, center: Vector2
 	var step: int = LADDER[clampi(sound_level - 1, 0, LADDER.size() - 1)]
 	if not from_power:
 		_god_voice(sound_level)   # the vocalization leaves BEFORE the stone note (creator's order)
+		_god_cutin(sound_level)
 		_sfx("note_%02d" % step, 1.0, -3.0)
 	var pts := float(count * 10)
 	if count > 3:
@@ -2051,6 +2080,8 @@ func _check_upgrade_milestone() -> void:
 
 func _open_upgrade_modal(eligible: Array) -> void:
 	choosing_upgrade = true
+	if god_cutin != null:
+		god_cutin.dismiss()
 	board.running = false
 	Engine.time_scale = 1.0
 	upgrade_layer = Control.new()
@@ -2271,6 +2302,8 @@ func _try_open_choices() -> void:
 ## crack and break into chunks of their own texture (scripts/ui/card_choice_fx.gd).
 func _open_relic_modal(offer: Array) -> void:
 	choosing_upgrade = true
+	if god_cutin != null:
+		god_cutin.dismiss()
 	board.running = false
 	Engine.time_scale = 1.0
 	var layer := Control.new()
@@ -2670,6 +2703,8 @@ func _fire_sun_beam(col: int) -> void:
 func _on_topped_out() -> void:
 	if game_over:
 		return
+	if god_cutin != null:
+		god_cutin.dismiss()
 	_end_sequence()
 	if free_retries > 0:
 		free_retries -= 1
@@ -2733,6 +2768,8 @@ func _collapse_step(delta: float) -> void:
 ## Results in carved stone (option B): the big sandstone slab drops and the score rolls up on it, the three stat
 ## tiles flip in, then the two slab buttons thud down.
 func _show_results() -> void:
+	if god_cutin != null:
+		god_cutin.dismiss()
 	results = Control.new()
 	results.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	hud.add_child(results)
@@ -3109,6 +3146,13 @@ void fragment() {
 	impact_rect.material = impact_mat
 	impact_rect.visible = false
 	top.add_child(impact_rect)
+
+	# Corte do deus: drawn over the HUD B cards (it crosses the top band, above the well), under the pause slab and
+	# the choice modals, which dismiss it when they open.
+	god_cutin = GodCutin.new()
+	god_cutin.setup(god_id, _cutin_field(), Data.god_name(god_id), Data.god_title(god_id))
+	god_cutin.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	hud.add_child(god_cutin)
 
 
 ## ---- HUD B top helpers ------------------------------------------------------------------------------------
@@ -4206,6 +4250,8 @@ func _toggle_pause() -> void:
 		UiSfx.stroke_stop(true)
 		UiSfx.play("pause")
 		_save_run()
+		if god_cutin != null:
+			god_cutin.dismiss()
 		pause_layer = _build_pause()
 		hud.add_child(pause_layer)
 	else:
@@ -6073,6 +6119,8 @@ func _stage_continue() -> void:
 
 
 func _show_stage_won(stars: int, reward: int, first: bool) -> void:
+	if god_cutin != null:
+		god_cutin.dismiss()
 	_close_results()
 	results = Control.new()
 	results.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -6175,6 +6223,8 @@ func _show_stage_won(stars: int, reward: int, first: bool) -> void:
 
 
 func _show_stage_lost() -> void:
+	if god_cutin != null:
+		god_cutin.dismiss()
 	_close_results()
 	results = Control.new()
 	results.set_anchors_and_offsets_preset(PRESET_FULL_RECT)

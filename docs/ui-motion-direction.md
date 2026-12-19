@@ -68,3 +68,20 @@ Second round (creator: "Me da mais opções diferentes"): D "Areia Viva" (type a
 - **Wired** into both choice modals (spell upgrade and phase relics, including the wide cursed carnelian tablet) through `scripts/ui/card_choice_fx.gd`, called from `scripts/game_3d.gd`; the head slab stays at `z_index 100` above the beam, dust and shards. With **Reduce motion** on, the entrance becomes a short fade and the pick a smooth rise.
 - **Destruction wired with Option C**: the chosen card presses in, rises to the centre (1.40× spells, 1.15× relics) with a warm halo, gold pulse ring and sheen; each rejected card is nudged away and trembles while gold cracks spread over a Voronoi mesh, then breaks into textured chunks of its own snapshot (glyph/icon, name, level and description stay on the shards) with stone powder, sand chips and gold sparks; layer fade 1.20–1.42 s. Implementation: `scripts/ui/card_choice_fx.gd`.
 - **Sound still pending**: `UiSfx.cards()` / `Cards-A` keeps its old timing (knocks at 0.5 / 0.68 / 0.86 s), which was aligned to the old flip and has not been re-timed to the light sweep. The old `StoneUi.shatter` is no longer used by these two modals.
+
+## God cut-in (2026-12-19)
+
+- Built from the reward-loop line above ("chain 5+ triggers a god cut-in"), on the same ladder as the god's voice
+  (`GOD_VOICE_MIN_CHAIN = 4`, sequence steps included) so image and call land together. `scripts/fx/god_cutin.gd`,
+  hooked in `Game3D._on_cleared` next to `_god_voice`.
+- A slanted cream paper band (kit `paper.webp`, ragged edges like the ribbons, two inner rules) crosses the HUD B band,
+  above the well, framed in the colour field of the god's portrait; the approved illustration (head + gesture, cut from
+  the 5016 px masters by `tools/art/god_cutin_assets.py`, colour-to-alpha against the paper white, nothing redrawn)
+  slides in and its salient element (Ra's disc, Isis's horns, the ears of Anubis and Set) breaks the top edge, as the
+  kit's portrait rule asks. Name in Cormorant, functional title in spaced Barlow, from `Data.god_name/god_title`.
+- In 0.20 s (back-out), hold 0.62 s, out 0.26 s; a higher level during the cut-in holds it 0.45 s more and punches the
+  art. Real time (hitstop does not freeze it). No number, no input, no sound of its own, no new strings; dismissed on
+  pause, card modals, top-out and results. Reduce motion: fade only; reduce flashes: no sheen.
+- Review page: `docs/art-previews/corte-do-deus-2026-12-19/` (real-run video with audio, frames, previews of Isis,
+  Anubis and Set). Awaiting the creator: trigger level 4 or 5, duration, frame colour, on by default or behind a flag
+  (`-- --no-cutin` turns it off today).
