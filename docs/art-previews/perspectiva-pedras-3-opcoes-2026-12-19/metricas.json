@@ -1,0 +1,68 @@
+{
+  "referencia_kit": {
+    "D": "1020 = 2,361 x largura visivel",
+    "campo": "h 23,92 / v 41,26 graus",
+    "horizonte": "y=180 de 768 (23,44%), 1,19 celula acima do poço",
+    "angulos": "5,0 -> 26,7 graus (centros)",
+    "plano_1_1": "z=0 = face da frente",
+    "repouso": "z=0; giro no plano +-0,011 rad",
+    "pick": "z +23 (2,25% D; +2,31%), yaw 0,12, pitch 0,08",
+    "troca": "frente z +42 (4,12% D; +4,29%), tras z -40 (-3,92% D; -3,77%), yaw +-0,24",
+    "limpeza": "z +30 (2,94% D), rot X 1,6 rad, escala->0"
+  },
+  "opcoes": {
+    "A": {
+      "nome": "Fiel ao kit",
+      "CAM_D": 21.25,
+      "EYE_Y": 1.1875,
+      "Z_PIECE": 0.1912,
+      "horizonte_linha": 115,
+      "horizonte_pct": 8.984,
+      "campo": "h 23,92 / v 41,26 graus",
+      "D_sobre_largura": 2.3611,
+      "plano_1_1": "z=0,4 = face da frente (corpo para tras)",
+      "angulos_centros": "4,54 -> 30,84 graus",
+      "repouso": "sem balanco X/Y; giro no plano sin((r*6+c)*17)*0,011 rad; face no plano 1:1",
+      "pick": "z +0,478 (2,25% D; +2,31%), yaw 0,12, pitch 0,08; sem escala",
+      "troca": "frente (arrastada) z +0,875 (4,12% D; +4,29%) yaw +0,24; tras z -0,833 (-3,92% D; -3,77%) yaw -0,24",
+      "limpeza": "atual (fragmentos) - igual nas 3"
+    },
+    "B": {
+      "nome": "Lente e movimento do kit, repouso vivo",
+      "CAM_D": 21.25,
+      "EYE_Y": -1.6,
+      "Z_PIECE": 0.3,
+      "horizonte_linha": 338,
+      "horizonte_pct": 26.406,
+      "campo": "h 23,92 / v 41,26 graus",
+      "D_sobre_largura": 2.3611,
+      "plano_1_1": "z=0,4 (pedra centrada em z=0,3; frente em z=0,509, como hoje)",
+      "angulos_centros": "-2,96 -> 24,98 graus",
+      "repouso": "balanco continuo atual rot X +-0,035 rad (+-2,0 graus) e rot Y +-0,045 rad (+-2,6 graus)",
+      "pick": "z +0,478 (2,25% D; +2,31%), yaw 0,12, pitch 0,08; sem escala",
+      "troca": "frente (arrastada) z +0,875 yaw +0,24; tras z -0,833 yaw -0,24",
+      "limpeza": "atual (fragmentos) - igual nas 3"
+    },
+    "C": {
+      "nome": "Atual (manter)",
+      "CAM_D": 30.0,
+      "EYE_Y": -1.6,
+      "Z_PIECE": 0.3,
+      "horizonte_linha": 338,
+      "horizonte_pct": 26.406,
+      "campo": "h 17,06 / v 29,86 graus",
+      "D_sobre_largura": 3.3333,
+      "plano_1_1": "z=0,4 (pedra centrada em z=0,3; frente em z=0,509)",
+      "angulos_centros": "2,1 acima (vista por baixo) -> 18,3 abaixo",
+      "repouso": "balanco continuo atual +-2,0 / +-2,6 graus",
+      "pick": "hover: z +0,38 + escala x1,10 + yaw = lean*0,5 rad (0,1875 no still) + rot Z -0,045 rad",
+      "troca": "as duas vao a frente z +0,55 e yaw +-0,55 rad; rot Z +-0,12",
+      "limpeza": "escala 1,24 + fragmentos (atual)"
+    }
+  },
+  "captura": {
+    "stills": "720x1280, janela sem borda, --fresh, semente 11, demo_reset(11, 9), rise_pause travado; par (fileira 11, colunas 0-1): sol + escaravelho; troca congelada em k=0,5 (timer=SWAP_TIME/2)",
+    "video": "Movie Maker 450x800 @ 60 fps, 422 quadros = 7,03 s (entrada natural 83 quadros -> repouso -> pick no sol (fileira 11, coluna 0) -> troca -> repouso -> troca inversa -> repouso); arrasto pelas funcoes board.press()/board.drag() (as mesmas do _gui_input)",
+    "duracao_troca": "0,08 s (Board.SWAP_TIME) nas 3 - nao alterada; o HTML do kit usa 260 ms"
+  }
+}
