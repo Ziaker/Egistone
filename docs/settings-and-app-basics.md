@@ -1,0 +1,119 @@
+# Egistone — Settings, localization and mobile app basics (spec)
+
+> Creator requirements (2026-12-06, relayed from a side chat):
+> 1. *"deixe absolutamente tudo em inglês e implemente também outras coisas básicas de configuração que um
+>    aplicativo jogo de celular tem como idioma automático e outras coisas, pesquisa por elas"*
+> 2. *"adicione também 888 achievements"*
+>
+> **English is the source language** of the project: UI text, data, docs, code comments, identifiers, test
+> messages and captured screens. Other languages are translations of the English strings.
+
+## 1. Research summary (what platform guidance says)
+
+| Source | Rule we adopt |
+|---|---|
+| [Apple HIG — Designing for games](https://developer.apple.com/design/human-interface-guidelines/designing-for-games.md) | Ship good defaults: a player must be able to start without touching Settings. |
+| [Apple HIG — Settings](https://developer.apple.com/design/human-interface-guidelines/settings.md), [Accessibility](https://developer-rno.apple.com/design/human-interface-guidelines/foundations/accessibility) | Respect system-wide settings (Reduce Motion, larger text, language); don't duplicate them needlessly — in-game options *follow* the system value by default. |
+| [Apple HIG — Playing audio](https://developer.apple.com/design/human-interface-guidelines/playing-audio.md) | Use the system interruption behavior; decide whether to resume after an interruption (we pause and wait for the player); pause when headphones disconnect. |
+| [Apple HIG — Playing haptics](https://developer-mdn.apple.com/design/human-interface-guidelines/patterns/playing-haptics) | Use haptics consistently and sparingly, only for significant moments; always allow turning them off. |
+| [Android — Per-app language preferences](https://developer.android.com/guide/topics/resources/app-languages) | Declare supported locales (`localeConfig`) so the system per-app language picker works on Android 13+; keep an in-app picker for older versions. |
+| [Google Play — Account/data deletion](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en) | If accounts ever exist, a deletion path is mandatory; today we have no accounts, but offer "Delete all local data". |
+| [Game Accessibility Guidelines — basic](https://gameaccessibilityguidelines.com/basic/), [Xbox Accessibility Guidelines](https://learn.microsoft.com/en-us/gaming/accessibility/guidelines), [Unity accessibility basics](https://unity.com/blog/video-game-accessibility-basics) | Readable default text + text size option; never convey information by color alone (symbols differ by shape); option to reduce/disable screen shake; avoid flashing patterns (photosensitivity, XAG 118). |
+
+## 2. Language (auto + manual)
+
+- **First launch:** `OS.get_locale_language()` → if it is a supported language, use it; otherwise **English**.
+- Setting **Language**: `System default` (follows the device) / `English` / `Português (Brasil)`. Changing it
+  applies immediately (`TranslationServer.set_locale`) and re-labels every screen.
+- Implementation: every user-facing string is a key looked up through Godot `tr()`; translations live in
+  `locale/strings.csv` (columns `keys,en,pt_BR`). The CSV is kept as a plain file (`strings.csv.import` uses the
+  `keep` importer) and parsed at startup by `scripts/locale.gd`, so it works the same in the editor, headless
+  tests and exports. English column is mandatory; `tests/test_meta.gd` fails if any key misses a column or if a
+  `tr("KEY")` in the scripts has no row.
+- Numbers use the locale's digit grouping; no text baked into images.
+
+## 3. Settings screen (grouped)
+
+| Group | Option | Default | Godot implementation |
+|---|---|---|---|
+| **Audio** | Master / Music / Effects volume sliders | 80 / 70 / 80 % | `AudioServer.set_bus_volume_db` with `linear_to_db` on buses Master, Music, SFX |
+| | Mute all | off | `AudioServer.set_bus_mute(0, ...)` |
+| | Keep other apps' music (music off while another app plays) | on | Android/iOS audio session placeholder; in-game music bus muted when the flag is on and the OS reports external playback (export-time plugin) |
+| **Gameplay** | Screen shake intensity 0–100 % | 100 % | multiplies trauma |
+| | Reduce motion (no shake, shorter transitions) | follows system | |
+| | Reduce flashes (no full-screen flash, ≤ 3 flashes/s always) | off | |
+| | Haptics / vibration | on | `Input.vibrate_handheld(ms, amplitude)` |
+| | Colorblind-safe tiles (stronger symbol contrast, patterns per symbol) | off | tile texture variant |
+| | Text size: Normal / Large / Extra large | Normal | theme font size multiplier 1.0 / 1.15 / 1.3 |
+| **Performance** | Frame rate: 30 / 60 FPS | 60 | `Engine.max_fps` |
+| | Battery saver (30 FPS, fewer particles, no paper-grain shader) | off | |
+| | Keep screen awake during a run | on | `DisplayServer.screen_set_keep_on(true)` while playing |
+| **Notifications** | Daily run reminder | off | placeholder until export (local notification plugin) |
+| **Language** | System default / English / Português (Brasil) | System default | see §2 |
+| **Privacy & data** | Personalized ads (consent) | asked on first launch where required | GDPR/UMP consent placeholder; ads stay rewarded-only |
+| | Privacy policy, Terms of service | links | `OS.shell_open(url)` |
+| | Age gate (birth year on first launch, for ad personalization) | — | placeholder screen |
+| | Backup progress (export save to a file) / Restore | — | copies `user://save.json` |
+| | Cloud save | placeholder | Play Games Services / Game Center at export |
+| | Reset progress | — | two-step confirm |
+| | Delete all local data | — | two-step confirm, then quits to title |
+| **Support** | Replay tutorial | — | |
+| | Rate the game | — | store page link placeholder |
+| | Contact support | — | `mailto:` placeholder |
+| | Restore purchases | placeholder | no purchases in this version |
+| | Credits & licenses | — | game credits, OFL font licenses, GitHub skill licenses (`.claude/skills/SOURCES.md`), museum CC0 image credits |
+| | Version and build number | — | `ProjectSettings application/config/version` + build date |
+
+## 4. App lifecycle and device
+
+- **Portrait lock** (`display/window/handheld/orientation = portrait`).
+- **Safe areas / notches:** HUD root gets margins from `DisplayServer.get_display_safe_area()` (fallback 0);
+  the board never sits under a cutout.
+- **Back button (Android) / `ui_cancel`:** `NOTIFICATION_WM_GO_BACK_REQUEST` → in a run: pause menu; in a
+  sub-screen: go back one screen; on the title screen: "Quit Egistone?" confirm. Project setting
+  `application/config/quit_on_go_back = false`.
+- **Interruptions:** `NOTIFICATION_APPLICATION_FOCUS_OUT` / `PAUSED` → pause the run, duck/mute audio;
+  on return the pause menu is shown (never auto-resume a run).
+- **Save safety:** profile saved atomically (write temp file then rename); run state saved every 2 s while
+  playing and on focus loss.
+
+## 5. Achievements — exactly 888
+
+- Data-driven generator (`scripts/achievements.gd`) builds the list from families × tiers; **count must be
+  exactly 888** (test). Each entry: `id`, `name_key`, `desc_key`, `condition` (`stat`, `target`, optional
+  `god`/`mode`/`region`), `reward_gold`, `tier`, `hidden` (secret).
+- Families (target counts):
+
+| Family | Scope | Tiers | Count |
+|---|---|---|---|
+| Best score in one run | per mode (Endless, Daily) × per god (8) | 12 | 192 |
+| Total score (lifetime) | global | 24 | 24 |
+| Longest chain | per god (8) | 8 (x2…x9) | 64 |
+| Biggest combo | per god (8) | 6 (4…9 tiles) | 48 |
+| Tiles cleared per symbol | 6 symbols | 12 | 72 |
+| Sky items caught | per item (24) | 4 | 96 |
+| Powers used | per god (8) | 6 | 48 |
+| Journey stars | per region (9) | 6 (1…12 stars) | 54 |
+| Journey stages cleared | global | 33 stages | 33 |
+| Apep scales cracked | global | 16 | 16 |
+| Relics collected (distinct) / picked (total) | global | 10 + 16 | 26 |
+| Phases reached in Endless | per god (8) | 10 | 80 |
+| Daily run streak / daily runs played | global | 12 + 12 | 24 |
+| Runs played | global | 20 | 20 |
+| Gold earned (lifetime) | global | 20 | 20 |
+| Altar of Thoth spins | global | 10 | 10 |
+| Ascension levels cleared | 3 levels × phases | 3 × 4 | 12 |
+| Secrets (hidden) | special events (e.g. clear the board, chain while in danger) | — | 49 |
+| **Total** | | | **888** |
+
+- Progress lives in the profile save (`achievements: {id: unlocked_unix_time}` + the lifetime stats they read).
+- **Achievements screen:** filters (All / Unlocked / Locked / per god / per mode), overall progress bar
+  (`n / 888`), each row shows progress toward the target. Hidden ones show "???" until unlocked.
+- **Unlock toast:** non-blocking banner at the top (stacked, max 3 visible), sound cue, gold credited at once.
+- **Tests:** count == 888; ids unique; every name/description key exists in English; every condition targets a
+  stat that the game actually increments and a reachable value (target ≤ theoretical max per stat).
+
+## 6. Out of scope until the Android/iOS export
+
+Real ad SDK + UMP consent, local notifications, cloud save, store rating API, IAP restore. Each has a
+placeholder entry point so wiring it later does not change the UI.

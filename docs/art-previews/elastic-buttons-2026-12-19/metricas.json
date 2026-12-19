@@ -1,0 +1,154 @@
+{
+ "parametros": {
+  "press_duration_ms": 128.0,
+  "press_overshoot": 0.22,
+  "press_frequency_per_ms": 0.035,
+  "press_damping_ms": 200.0,
+  "spatial_falloff": 15.0,
+  "deformation_amplitude": 41.0,
+  "edge_lift": 10.0,
+  "local_compression": 0.22,
+  "hold_amplitude": 1.8,
+  "hold_frequency_per_ms": 0.009,
+  "release_frequency": 25.0,
+  "release_damping": 6.0,
+  "release_duration_ms": 720.0,
+  "cancel_duration_ms": 160.0,
+  "minimum_effective_tap_ms": 65.0,
+  "ink_press_ms": 255.0,
+  "ink_release_size_ms": 92.0,
+  "ink_return_delay_ms": 80.0,
+  "ink_return_ms": 305.0,
+  "ink_cancel_ms": 185.0,
+  "ink_edge_base_px": 36.0
+ },
+ "titulo_identidade_quadro0": {
+  "max_sum_rgb": 3,
+  "mean_sum_rgb": 0.011957,
+  "px_gt0": 8576,
+  "px_gt12": 0,
+  "px_gt60": 0
+ },
+ "titulo_repouso_apos_jornada": {
+  "max_sum_rgb": 0,
+  "mean_sum_rgb": 0.0,
+  "px_gt0": 0,
+  "px_gt12": 0,
+  "px_gt60": 0
+ },
+ "titulo_repouso_apos_arrasto_toque_cancelar": {
+  "max_sum_rgb": 0,
+  "mean_sum_rgb": 0.0,
+  "px_gt0": 0,
+  "px_gt12": 0,
+  "px_gt60": 0
+ },
+ "titulo_repouso_apos_infinito": {
+  "max_sum_rgb": 0,
+  "mean_sum_rgb": 0.0,
+  "px_gt0": 0,
+  "px_gt12": 0,
+  "px_gt60": 0
+ },
+ "titulo_repouso_apos_desafio": {
+  "max_sum_rgb": 0,
+  "mean_sum_rgb": 0.0,
+  "px_gt0": 0,
+  "px_gt12": 0,
+  "px_gt60": 0
+ },
+ "pausa_identidade_quadro0": {
+  "PAUSE_RESUME": {
+   "max_sum_rgb": 3,
+   "mean_sum_rgb": 0.065088,
+   "px_gt0": 2716,
+   "px_gt12": 0,
+   "px_gt60": 0
+  },
+  "PAUSE_RESTART": {
+   "max_sum_rgb": 3,
+   "mean_sum_rgb": 0.066733,
+   "px_gt0": 2891,
+   "px_gt12": 0,
+   "px_gt60": 0
+  },
+  "PAUSE_POWERS": {
+   "max_sum_rgb": 3,
+   "mean_sum_rgb": 0.067842,
+   "px_gt0": 2972,
+   "px_gt12": 0,
+   "px_gt60": 0
+  },
+  "PAUSE_SETTINGS": {
+   "max_sum_rgb": 3,
+   "mean_sum_rgb": 0.065495,
+   "px_gt0": 2813,
+   "px_gt12": 0,
+   "px_gt60": 0
+  },
+  "PAUSE_QUIT": {
+   "max_sum_rgb": 3,
+   "mean_sum_rgb": 0.064182,
+   "px_gt0": 2846,
+   "px_gt12": 0,
+   "px_gt60": 0
+  }
+ },
+ "pausa_repouso_apos_cada_botao": {
+  "PAUSE_RESUME": {
+   "max_sum_rgb": 0,
+   "mean_sum_rgb": 0.0,
+   "px_gt0": 0,
+   "px_gt12": 0,
+   "px_gt60": 0
+  },
+  "PAUSE_RESTART": {
+   "max_sum_rgb": 0,
+   "mean_sum_rgb": 0.0,
+   "px_gt0": 0,
+   "px_gt12": 0,
+   "px_gt60": 0
+  },
+  "PAUSE_POWERS": {
+   "max_sum_rgb": 0,
+   "mean_sum_rgb": 0.0,
+   "px_gt0": 0,
+   "px_gt12": 0,
+   "px_gt60": 0
+  },
+  "PAUSE_SETTINGS": {
+   "max_sum_rgb": 0,
+   "mean_sum_rgb": 0.0,
+   "px_gt0": 0,
+   "px_gt12": 0,
+   "px_gt60": 0
+  },
+  "PAUSE_QUIT": {
+   "max_sum_rgb": 0,
+   "mean_sum_rgb": 0.0,
+   "px_gt0": 0,
+   "px_gt12": 0,
+   "px_gt60": 0
+  }
+ },
+ "testes": {
+  "test_board": "(sem RESULT)",
+  "test_drawing": "(sem RESULT)",
+  "test_elastic_button": "(sem RESULT)",
+  "test_elastic_ui": "(sem RESULT)",
+  "test_hud_digits": "(sem RESULT)",
+  "test_intro": "(sem RESULT)",
+  "test_journey_3d": "(sem RESULT)",
+  "test_meta": "(sem RESULT)",
+  "test_mummy": "(sem RESULT)",
+  "test_relics_new": "(sem RESULT)",
+  "test_resume": "(sem RESULT)",
+  "test_sequence": "(sem RESULT)",
+  "test_spells": "(sem RESULT)",
+  "test_text_layout": "(sem RESULT)",
+  "test_ui_motion": "(sem RESULT)",
+  "test_ui_sfx": "(sem RESULT)",
+  "test_wave0": "(sem RESULT)",
+  "test_wave1": "(sem RESULT)"
+ }
+}

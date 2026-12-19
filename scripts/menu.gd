@@ -1,0 +1,1264 @@
+extends Control
+## Title and every menu screen. Layout rules from docs/ui-motion-direction.md: the selected god's region
+## painting behind, diagonal composition, stele-cut panels (no rounded boxes), one accent color (the god's),
+## every element enters with overshoot, screen changes are "cuts" (a diagonal ink wipe).
+
+signal play_pressed(god_id: String, is_daily: bool)
+signal continue_pressed(data: Dictionary)
+signal stage_pressed(stage_id: String, god_id: String)
+
+
+const REGION_DIR := "res://assets/art/regions/bg_%s.png"
+const DrawBox = preload("res://scripts/draw_box.gd")
+const Motion = preload("res://scripts/ui/ui_motion.gd")
+const Elastic = preload("res://scripts/ui/elastic_button.gd")
+const W := 720.0
+const H := 1280.0
+
+var selected := "ra"
+var accent := Ui.GOLD
+var bg: TextureRect
+var veil: ColorRect
+var screen: Control
+var stack: Array = []
+var wipe: Polygon2D
+var _confirm := {}
+var _rebuilding := false
+var ach_filter := "all"
+var ach_shown := 0
+var ach_list: VBoxContainer
+var ach_more: Button
+var altar_last := ""
+var altar_won_id := ""   # the relic just won at the Altar: its tablet greets the player once in the collection
+var title_shade: TextureRect     # Nilo title: the kit's dusk gradient under the menu ribbons
+var gods_view := ""              # Nilo gallery: the god shown (browsing never equips a god)
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	selected = Save.selected_god
+	if not (selected in Data.ACTIVE_GOD_IDS) or not Save.is_god_unlocked(selected):
+		selected = Data.ACTIVE_GOD_IDS[0]
+	bg = TextureRect.new()
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
+	veil = ColorRect.new()
+	veil.color = Color(Ui.INK, 0.35)
+	veil.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(veil)
+	title_shade = TextureRect.new()
+	var gt := GradientTexture2D.new()
+	var gr := Gradient.new()
+	gr.offsets = PackedFloat32Array([0.0, 0.49, 0.59, 0.94, 1.0])
+	gr.colors = PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color("18162733"), Color("122432e8"), Color("122432e8")])
+	gt.gradient = gr
+	gt.fill_from = Vector2(0, 0)
+	gt.fill_to = Vector2(0, 1)
+	title_shade.texture = gt
+	title_shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	title_shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	title_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(title_shade)
+	wipe = Polygon2D.new()
+	wipe.color = Ui.INK
+	wipe.z_index = 10
+	wipe.visible = false
+	add_child(wipe)
+	Locale.changed.connect(func(_l): _rebuild())
+	_apply_god()
+	_show(_build_title())
+
+
+func _apply_god() -> void:
+	accent = Data.god(selected).accent
+	theme = Ui.make_theme(accent)
+	_backdrop(stack.back() if not stack.is_empty() else "title")
+
+
+## Nilo backdrops: the opening painting on the title, the Nile map on the Journey, paper on the book screens.
+func _backdrop(name: String) -> void:
+	veil.color = Color(0, 0, 0, 0)
+	title_shade.visible = name == "title"
+	bg.self_modulate = Color.WHITE
+	match name:
+		"title":
+			bg.texture = Nilo.tex("bg_title.webp")
+			bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		"journey":
+			bg.texture = Nilo.tex("bg_journey.webp")
+			bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		_:
+			bg.texture = Nilo.tex("paper.webp")
+			bg.stretch_mode = TextureRect.STRETCH_TILE
+			bg.self_modulate = Nilo.PAPER.lightened(0.2)
+
+
+func _rebuild() -> void:
+	theme = Ui.make_theme(accent)
+	var top: String = stack.back() if not stack.is_empty() else "title"
+	_rebuilding = true   # a language change redraws the open screen: that is not "opening" the settings panel
+	_show(_build(top), false)
+	_rebuilding = false
+
+
+func _build(name: String) -> Control:
+	match name:
+		"gods":
+			return _build_gods()
+		"journey":
+			return _build_journey()
+		"achievements":
+			return _build_achievements()
+		"altar":
+			return _build_altar()
+		"settings":
+			return _build_settings()
+		"credits":
+			return _build_credits()
+	return _build_title()
+
+
+func open(name: String) -> void:
+	stack.append(name)
+	_cut(func(): _show(_build(name)), "forward")
+
+
+func back() -> bool:
+	if stack.is_empty():
+		return false
+	stack.pop_back()
+	var name: String = stack.back() if not stack.is_empty() else "title"
+	_cut(func(): _show(_build(name)), "back")
+	return true
+
+
+func _show(c: Control, animate: bool = true) -> void:
+	_backdrop(stack.back() if not stack.is_empty() else "title")
+	if screen != null:
+		screen.queue_free()
+	screen = c
+	add_child(c)
+	for n in c.find_children("*", "PanelContainer", true, false):
+		if n.has_meta("stone"):
+			StoneUi.engrave_all(n)
+	move_child(wipe, -1)
+	if not animate:
+		for n in c.find_children("*", "", true, false):
+			if n is CanvasItem:
+				(n as CanvasItem).modulate.a = 1.0
+
+
+## A screen change is a "cut": an ink parallelogram sweeps across, the screen swaps under it.
+## With --ui-motion=a|b|c the pilot's own transition language runs instead (scripts/ui/ui_motion.gd).
+func _cut(swap: Callable, dir := "forward") -> void:
+	if Motion.active():
+		Motion.transition(self, swap, dir)
+		return
+	if Settings.reduce_motion():
+		swap.call()
+		return
+	wipe.polygon = PackedVector2Array([Vector2(-200, 0), Vector2(W + 40, 0), Vector2(W + 240, H), Vector2(0, H)])
+	wipe.position = Vector2(-W - 300, 0)
+	wipe.visible = true
+	var tw := create_tween()
+	tw.tween_property(wipe, "position:x", 0.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(swap)
+	tw.tween_property(wipe, "position:x", W + 300.0, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func(): wipe.visible = false)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if not back():
+			_quit_confirm()
+
+
+# ---------------- shared pieces ----------------
+
+func _root() -> Control:
+	var r := Control.new()
+	r.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+
+func _button(text: String, size_px: Vector2, font_size: int = 30) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = size_px
+	b.add_theme_font_size_override("font_size", Ui.fs(font_size))
+	b.pressed.connect(func(): Settings.haptic(12, 0.3))
+	return b
+
+
+func _fit_button(b: Button, font_kind: String, max_w: float) -> void:
+	var f := Ui.font(font_kind)
+	var sz := b.get_theme_font_size("font_size")
+	while sz > 12 and f.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > max_w:
+		sz -= 1
+	b.add_theme_font_size_override("font_size", sz)
+
+
+## Screen header: one carved-stone language for the whole game (creator, 2026-12-12).
+func _header(r: Control, title: String, kind := "sand") -> void:
+	_stone_header(r, title, "", kind)
+
+
+
+## A scrolling list straight on the scene: no dark backing (creator, 2026-12-12); `_backing` is kept for callers.
+func _scroll(r: Control, top: float = 170.0, backing: bool = false) -> VBoxContainer:
+	top = maxf(top, 210.0)   # clear of the stone header slab and its shadow
+	if backing:
+		# text-heavy screens (altar, credits) sit on one sandstone page, their text cut into it
+		var page := StoneUi.panel("sand", Vector2(14, top - 14), Vector2(W - 28, H - top - 40))
+		r.add_child(page)
+		StoneUi.drop(page, 0.08)
+	var sc := ScrollContainer.new()
+	sc.position = Vector2(24, top)
+	sc.size = Vector2(W - 48, H - top - 30)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	r.add_child(sc)
+	var vb := VBoxContainer.new()
+	vb.custom_minimum_size = Vector2(W - 64, 0)
+	vb.add_theme_constant_override("separation", 48)   # room for each slab's extruded side and shadow
+	sc.add_child(vb)
+	if backing:
+		vb.ready.connect(func(): StoneUi.engrave_all(vb), CONNECT_ONE_SHOT)
+		vb.child_entered_tree.connect(func(n): if n is Label or n is Control: StoneUi.engrave_all(n))
+	return vb
+
+
+func _card(bg_color: Color = Color(Ui.INK, 0.92), border: Color = Ui.PAPYRUS_DIM) -> PanelContainer:
+	# a sandstone slab; _show() recolours its labels so they read on the stone
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", StoneUi.style("sand", 18))
+	p.set_meta("stone", true)
+	p.ready.connect(func(): StoneUi.engrave_all(p), CONNECT_ONE_SHOT)
+	return p
+
+
+func _gold_tab(r: Control) -> void:
+	var tab := PanelContainer.new()
+	tab.add_theme_stylebox_override("panel", StoneUi.style("gold", 10))
+	var l := Ui.label(tr("MENU_GOLD") % Achievements.group_digits(Save.coins), 28, StoneUi.ENGRAVE, "num")
+	tab.add_child(l)
+	tab.position = Vector2(W - 270, 26)
+	tab.custom_minimum_size = Vector2(240, 0)
+	r.add_child(tab)
+	Ui.enter(tab, 0.05, Vector2(60, 0))
+
+
+# ---------------- title ----------------
+
+func _build_title() -> Control:
+	# Nilo opening (screen 00): the painting end to end, EGISTONE in Cormorant with a burnt red O, the god's rule,
+	# three ribbons (Journey red, Endless petrol, Daily paper) and a dark footer with four pictograms.
+	var r := _root()
+	var logo := RichTextLabel.new()
+	logo.bbcode_enabled = true
+	logo.scroll_active = false
+	logo.fit_content = true
+	var fv := FontVariation.new()
+	fv.base_font = Ui.font("title")
+	fv.spacing_glyph = -8
+	logo.add_theme_font_override("normal_font", fv)
+	logo.add_theme_font_size_override("normal_font_size", 138)
+	logo.add_theme_color_override("default_color", Color("382131"))
+	logo.add_theme_color_override("font_shadow_color", Color("ffe5ac"))
+	logo.add_theme_constant_override("shadow_offset_x", 0)
+	logo.add_theme_constant_override("shadow_offset_y", 3)
+	logo.text = "[center]EGIST[color=#b23c22]O[/color]NE[/center]"
+	logo.position = Vector2(0, 30)
+	logo.size = Vector2(W, 160)
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.add_child(logo)
+	var who := Button.new()
+	who.flat = true
+	for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		who.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	who.position = Vector2(40, 172)
+	who.size = Vector2(640, 46)
+	who.tooltip_text = tr("MENU_GODS")
+	who.pressed.connect(func(): open("gods"))
+	var rule := Nilo.rule("%s · %s" % [Data.god_name(selected), Data.god_title(selected)], 640.0)
+	who.add_child(rule)
+	r.add_child(who)
+	var coin := Nilo.coin(Vector2(W - 200, 236), 172, Color("6c361c"))
+	r.add_child(coin)
+	var modes := [["MENU_JOURNEY", "carnelian", "mountains", func(): open("journey")],
+		["MENU_ENDLESS", "lapis", "infinity", func(): play_pressed.emit(selected, false)],
+		["MENU_DAILY", "sand", "calendar", func():
+			var d := Data.daily_run()
+			play_pressed.emit(String(d.god), true)]]
+	if Save.has_run():
+		modes.push_front(["MENU_RESUME", "gold", "next", func(): continue_pressed.emit(Save.load_run())])
+	var ys := [800.0, 917.0, 1012.0]
+	if modes.size() == 4:
+		ys = [690.0, 800.0, 917.0, 1012.0]
+	var ribbon_infos := []
+	for i in modes.size():
+		var first: bool = modes[i][0] == "MENU_JOURNEY"
+		var sz := Vector2(547, 103) if first else Vector2(483, 87)
+		var b := Nilo.ribbon(StoneUi.sentence(tr(modes[i][0])), modes[i][1], sz, 52 if first else 43, modes[i][2])
+		b.position = Vector2((W - sz.x) * 0.5, ys[i])
+		b.pressed.connect(modes[i][3])
+		r.add_child(b)
+		ribbon_infos.append({"b": b, "kind": modes[i][1]})
+		if not Motion.active():
+			StoneUi.drop(b, 0.15 + 0.08 * i)
+	var daily_hint := StoneUi.outlined(tr("MENU_DAILY_HINT") % Data.god_name(String(Data.daily_run().god)), 22, "num")
+	daily_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	daily_hint.position = Vector2(110, 1106)
+	daily_hint.size = Vector2(500, 34)
+	r.add_child(daily_hint)
+	# footer (.bottom): night blue, a gold hairline, four pictograms with Barlow labels
+	var foot := ColorRect.new()
+	foot.color = Color("122536db")
+	foot.position = Vector2(0, 1154)
+	foot.size = Vector2(W, 126)
+	r.add_child(foot)
+	var hair := ColorRect.new()
+	hair.color = Color("dbac66")
+	hair.position = Vector2(0, 1154)
+	hair.size = Vector2(W, 2)
+	r.add_child(hair)
+	var row := [["MENU_GODS", "gods", "eye"], ["MENU_ACHIEVEMENTS", "achievements", "trophy"],
+		["MENU_ALTAR", "altar", "altar"], ["MENU_SETTINGS", "settings", "settings"]]
+	var foot_btns := []
+	for i in row.size():
+		var b := Nilo.foot_button(tr(row[i][0]), row[i][2])
+		b.position = Vector2(6 + 177 * i, 1166)
+		var target: String = row[i][1]
+		b.pressed.connect(func():
+			Settings.haptic(12, 0.3)
+			open(target))
+		r.add_child(b)
+		foot_btns.append(b)
+	if Motion.active():
+		# pre-game motion pilot (2026-12-18): title choreography, press feedback and idle for --ui-motion=a|b|c
+		Motion.prepare_title(self, r, {
+			"logo": logo, "who": who, "rule": rule, "coin": coin, "ribbons": ribbon_infos,
+			"daily_hint": daily_hint, "foot": foot, "hair": hair, "foot_buttons": foot_btns,
+			"bg": bg, "title_shade": title_shade,
+		})
+	return r
+
+
+# ---------------- gods ----------------
+
+func _build_gods() -> Control:
+	# Nilo gallery (kit screen 01): the full figure on paper, arrows outside the silhouette, name and title, a row
+	# of portraits, the god's power and passive (or the real unlock condition) and one main action.
+	var r := _root()
+	_header(r, tr("MENU_GODS"))
+	if not (gods_view in Data.GOD_IDS):
+		gods_view = selected
+	var g: String = gods_view
+	var unlocked := Save.is_god_unlocked(g) and g in Data.ACTIVE_GOD_IDS
+	var hero := Control.new()
+	hero.position = Vector2(0, 140)
+	hero.size = Vector2(W, 660)
+	hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.add_child(hero)
+	var grad := GradientTexture2D.new()
+	var gr := Gradient.new()
+	gr.colors = PackedColorArray([Color("cc8c4726"), Color(0, 0, 0, 0)])
+	gr.offsets = PackedFloat32Array([0.0, 0.3])
+	grad.gradient = gr
+	grad.fill_from = Vector2(0, 1)
+	grad.fill_to = Vector2(0, 0)
+	var shade_t := TextureRect.new()
+	shade_t.texture = grad
+	shade_t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade_t.size = hero.size
+	shade_t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero.add_child(shade_t)
+	var fig := Nilo.full(g)
+	if fig != null:
+		var img := TextureRect.new()
+		img.texture = fig
+		img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		img.position = Vector2(14, 6)
+		img.size = Vector2(W - 28, 643)
+		var mul := CanvasItemMaterial.new()
+		mul.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
+		img.material = mul
+		img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hero.add_child(img)
+	else:
+		# no approved art for this god yet: the earlier drawn portrait stays (gap recorded in the Nilo matrix)
+		var por := Nilo.portrait(g, 320.0)
+		por.position = Vector2((W - 320) * 0.5, 160)
+		hero.add_child(por)
+	var ids: Array = Data.GOD_IDS
+	var idx := ids.find(g)
+	for k in 2:
+		var arrow := Nilo.round_button("prev" if k == 0 else "next", 72)
+		arrow.position = Vector2(27 if k == 0 else W - 99, 140 + 560)
+		var step := -1 if k == 0 else 1
+		arrow.pressed.connect(func():
+			gods_view = ids[(idx + step + ids.size()) % ids.size()]
+			_show(_build_gods(), false))
+		r.add_child(arrow)
+	var name_l := Label.new()
+	name_l.text = Data.god_name(g)
+	name_l.add_theme_font_override("font", Ui.font("head"))
+	name_l.add_theme_font_size_override("font_size", Ui.fs(57))
+	name_l.add_theme_color_override("font_color", Nilo.BROWN)
+	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_l.position = Vector2(110, 790)
+	name_l.size = Vector2(W - 220, 70)
+	name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.add_child(name_l)
+	var rl := Nilo.rule(Data.god_title(g), 640.0)
+	rl.position = Vector2(40, 860)
+	r.add_child(rl)
+	# portraits row (scrolls when the catalogue is wider than the screen)
+	var sc := ScrollContainer.new()
+	sc.position = Vector2(20, 900)
+	sc.size = Vector2(W - 40, 146)
+	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	r.add_child(sc)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	sc.add_child(row)
+	for gid in ids:
+		var b := Button.new()
+		b.flat = true
+		b.custom_minimum_size = Vector2(107, 140)
+		b.tooltip_text = Data.god_name(gid)
+		for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		var hd := Nilo.head(gid)
+		if hd != null:
+			var hi := TextureRect.new()
+			hi.texture = hd
+			hi.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			hi.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			hi.size = Vector2(107, 130)
+			var mul2 := CanvasItemMaterial.new()
+			mul2.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
+			hi.material = mul2
+			hi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(hi)
+		else:
+			var pp := Nilo.portrait(gid, 92.0)
+			pp.position = Vector2(7, 20)
+			b.add_child(pp)
+		b.modulate.a = 1.0 if gid == g else 0.68
+		if gid == g:
+			var bar := ColorRect.new()
+			bar.color = Color("aa3627")
+			bar.position = Vector2(4, 134)
+			bar.size = Vector2(99, 6)
+			bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(bar)
+		var gid2: String = gid
+		b.pressed.connect(func():
+			gods_view = gid2
+			_show(_build_gods(), false))
+		row.add_child(b)
+	var desc := Label.new()
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if unlocked:
+		desc.text = "%s · %s\n%s · %s" % [Data.power_name(g), Data.power_desc(g), tr("GODS_PASSIVE"), Data.passive_desc(g)]
+	else:
+		desc.text = _unlock_hint(g)
+	desc.add_theme_font_override("font", Ui.font("body"))
+	desc.add_theme_font_size_override("font_size", Ui.fs(22))
+	desc.add_theme_color_override("font_color", Nilo.BROWN)
+	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	desc.position = Vector2(46, 1050)
+	desc.size = Vector2(W - 92, 100)
+	desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.add_child(desc)
+	var label := ""
+	if not unlocked:
+		label = tr("GODS_LOCKED_SHORT") if tr("GODS_LOCKED_SHORT") != "GODS_LOCKED_SHORT" else "🔒"
+	elif g == selected:
+		label = tr("GODS_PLAY_WITH") % Data.god_name(g)
+	else:
+		label = tr("GODS_SELECT")
+	var act := Nilo.ribbon(label, "carnelian" if unlocked else "granite", Vector2(483, 87), 40)
+	act.position = Vector2((W - 483) * 0.5, 1162)
+	act.disabled = not unlocked
+	act.pressed.connect(func():
+		if g == selected:
+			play_pressed.emit(selected, false)
+		else:
+			selected = g
+			Save.selected_god = g
+			Save.save_data()
+			_apply_god()
+			_show(_build_gods(), false))
+	r.add_child(act)
+	return r
+
+
+func _unlock_hint(g: String) -> String:
+	var idx := Journey.REGIONS.find(g)
+	var prev: String = Journey.REGIONS[idx - 1] if idx > 0 else "ra"
+	return tr("GODS_LOCKED") % [Data.god_name(prev), int(Data.GOD_UNLOCK.get(g, 0))]
+
+
+# ---------------- journey ----------------
+
+func _build_journey() -> Control:
+	# Journey, option A (creator's pick 2026-12-12): a map that scrolls upward. Each region opens with a stone gate
+	# (name, glyph, stars); its stages are round stone tablets on a dotted sand path; the next stage to play pulses in
+	# lapis; locked ones are dulled.
+	var r := _root()
+	var regions: Array = Journey.REGIONS.duplicate()
+	regions.append("duat")
+	var total := 0
+	var got := 0
+	for rg in regions:
+		for st in Journey.region_stages(rg):
+			total += 3
+			got += int(Save.journey.get(st.id, 0))
+	_stone_header(r, tr("MENU_JOURNEY"), tr("JOURNEY_STARS") % [got, total], "emerald")
+	var sc := ScrollContainer.new()
+	sc.position = Vector2(0, 200)
+	sc.size = Vector2(W, H - 200)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	r.add_child(sc)
+	var map := Control.new()
+	sc.add_child(map)
+	var pts := PackedVector2Array()
+	var y := 30.0
+	var focus_y := -1.0
+	var k := 0
+	for ri in regions.size():
+		var rg: String = regions[ri]
+		var stages: Array = Journey.region_stages(rg)
+		var rstars := 0
+		for st in stages:
+			rstars += int(Save.journey.get(st.id, 0))
+		var any_open := false
+		for st in stages:
+			if Journey.is_open(st.id, Save.journey):
+				any_open = true
+		var gate := StoneUi.panel("sand", Vector2(96, y), Vector2(528, 128))
+		if not any_open:
+			gate.modulate = Color(0.55, 0.5, 0.48)
+		map.add_child(gate)
+		var gl := TextureRect.new()
+		gl.texture = StoneUi.tex("glyph_" + _region_glyph(rg))
+		gl.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		gl.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		gl.position = Vector2(20, 36)
+		gl.size = Vector2(56, 56)
+		gl.modulate = Data.god(rg).accent if rg != "duat" else Color("9898b8")
+		gl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		gate.add_child(gl)
+		var gn := StoneUi.engraved(tr("REGION_TITLE_" + rg.to_upper()), 30, "head")
+		gn.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		gn.position = Vector2(92, 12)
+		gn.size = Vector2(420, 52)
+		StoneUi.fit(gn, 416)
+		gate.add_child(gn)
+		var gs := StoneUi.engraved(tr("JOURNEY_STARS") % [rstars, stages.size() * 3], 24, "num")
+		gs.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		gs.position = Vector2(92, 72)
+		gs.size = Vector2(420, 40)
+		gate.add_child(gs)
+		StoneUi.drop(gate, 0.2 + mini(k, 9) * 0.06)
+		k += 1
+		y += 184.0
+		for si in stages.size():
+			var st: Dictionary = stages[si]
+			var n := int(Save.journey.get(st.id, 0))
+			var open_ok := Journey.is_open(st.id, Save.journey)
+			var g: String = st.god if st.god != "" else selected
+			var playable := open_ok and Save.is_god_unlocked(g)
+			var is_next := playable and n == 0 and focus_y < 0.0
+			var x: float = [176.0, 480.0, 176.0, 480.0][si % 4] + (48.0 if ri % 2 == 1 else 0.0)
+			pts.append(Vector2(x + 54, y + 50))
+			var b := TextureButton.new()
+			b.texture_normal = StoneUi.tex("disc_lapis" if is_next else "disc_sand")
+			b.ignore_texture_size = true
+			b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+			b.position = Vector2(x, y)
+			b.size = Vector2(108, 108)
+			b.disabled = not playable
+			if not playable:
+				b.modulate = Color(0.5, 0.46, 0.44, 0.85)   # locked: clearly dulled
+			b.tooltip_text = Journey.goal_text(st)
+			var sid: String = st.id
+			b.pressed.connect(func():
+				Settings.haptic(12, 0.3)
+				stage_pressed.emit(sid, g))
+			map.add_child(b)
+			var label := ("%d" % st.index) if st.index < 4 else tr("STAGE_TRIAL").substr(0, 1)
+			if rg == "duat":
+				label = tr("STAGE_FINALE").substr(0, 1)
+			var nl := StoneUi.engraved(label, 40, "num", is_next)
+			nl.position = Vector2(0, 8)
+			nl.size = Vector2(108, 50)
+			b.add_child(nl)
+			var stl := StoneUi.engraved("★".repeat(n) + "☆".repeat(3 - n), 22, "body", is_next)
+			stl.position = Vector2(0, 54)
+			stl.size = Vector2(108, 30)
+			b.add_child(stl)
+			if is_next:
+				focus_y = y
+				var pulse := b.create_tween()
+				pulse.set_loops()
+				b.pivot_offset = Vector2(54, 54)
+				pulse.tween_property(b, "scale", Vector2(1.07, 1.07), 0.6).set_trans(Tween.TRANS_SINE)
+				pulse.tween_property(b, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_SINE)
+			StoneUi.drop(b, 0.2 + mini(k, 9) * 0.06)
+			k += 1
+			y += 138.0
+		y += 30.0
+	# the dotted sand path under the stages
+	var path: Control = DrawBox.new(func(ci: Control):
+		for i in range(1, pts.size()):
+			var a: Vector2 = pts[i - 1]
+			var bb: Vector2 = pts[i]
+			var n := int(a.distance_to(bb) / 26.0)
+			for j in n:
+				ci.draw_circle(a.lerp(bb, float(j) / maxf(1.0, n)), 6.0, Color(0.98, 0.86, 0.66, 0.9))
+				ci.draw_circle(a.lerp(bb, float(j) / maxf(1.0, n)) + Vector2(0, 2), 6.0, Color(0.3, 0.16, 0.06, 0.35)), Vector2(W, y + 60))
+	path.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	map.add_child(path)
+	map.move_child(path, 0)
+	map.custom_minimum_size = Vector2(W, y + 60)
+	if focus_y > 0.0:
+		var fy := focus_y
+		sc.ready.connect(func(): sc.set_deferred("scroll_vertical", int(maxf(0.0, fy - 380.0))), CONNECT_ONE_SHOT)
+	return r
+
+
+func _region_glyph(rg: String) -> String:
+	return {"ra": "sun", "isis": "lotus", "anubis": "ankh", "horus": "eye", "thoth": "scarab", "sekhmet": "sun",
+		"set": "pyramid", "bastet": "lotus", "duat": "eye"}.get(rg, "sun")
+
+
+# ---------------- achievements ----------------
+
+## Achievements, option C (creator's pick 2026-12-12): the three closest to done on gold slabs at the top, then the
+## full record by category on thin sandstone rows (dulled until done) with the gold reward medal on the right.
+const ACH_CATS := {
+	"score": ["score_endless", "score_daily", "score_total", "gold", "runs"],
+	"chain": ["chain", "phase", "streak", "daily_played"],
+	"combo": ["combo", "cleared", "scales", "power", "item"],
+	"journey": ["stars", "stages", "relics_distinct", "relics_picked", "altar", "ascension"],
+}
+
+
+func _ach_glyph(d: Dictionary) -> String:
+	var f: String = d.family
+	if f.begins_with("score") or f == "gold" or f == "runs":
+		return "sun"
+	if f == "chain" or f == "phase" or f == "streak":
+		return "ankh"
+	if f == "combo" or f == "power" or f == "item":
+		return "scarab"
+	if f == "stars" or f == "stages" or f == "ascension":
+		return "pyramid"
+	if f == "scales":
+		return "eye"
+	return "lotus"
+
+
+func _build_achievements() -> Control:
+	var r := _root()
+	_stone_header(r, tr("MENU_ACHIEVEMENTS"), "%d / %d" % [Achievements.unlocked_count(), Achievements.TOTAL],
+		"gold")
+	if not ach_filter in ACH_CATS and ach_filter != "other":
+		ach_filter = "score"
+	# "almost there": the three locked, visible achievements with the most progress
+	var near: Array = Achievements.defs.filter(func(d): return not d.hidden and not Achievements.is_unlocked(d.id) and Achievements.progress(d) > 0.0)
+	near.sort_custom(func(a, b): return Achievements.progress(a) > Achievements.progress(b))
+	var nl := _ink(tr("ACH_NEAR"), 34, "head")
+	nl.position = Vector2(28, 196)
+	nl.size = Vector2(500, 40)
+	r.add_child(nl)
+	var ny := 240.0
+	for i in mini(3, near.size()):
+		var d: Dictionary = near[i]
+		var p := StoneUi.panel("gold", Vector2(24, ny), Vector2(672, 96))
+		r.add_child(p)
+		_ach_glyph_rect(p, d, Vector2(20, 22), 52, StoneUi.ENGRAVE)
+		var t := StoneUi.engraved(Achievements.title(d), 26, "head")
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		t.position = Vector2(88, 8)
+		t.size = Vector2(560, 40)
+		p.add_child(t)
+		_ach_bar(p, Vector2(88, 58), 360.0, Achievements.progress(d))
+		var gw := StoneUi.engraved(tr("ACH_REWARD") % int(d.reward), 24, "num")
+		gw.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		gw.position = Vector2(540, 46)
+		gw.size = Vector2(110, 34)
+		p.add_child(gw)
+		var pct := StoneUi.engraved("%d%%" % int(Achievements.progress(d) * 100.0), 24, "num")
+		pct.position = Vector2(456, 44)
+		pct.size = Vector2(80, 34)
+		p.add_child(pct)
+		StoneUi.drop(p, 0.25 + i * 0.08)
+		ny += 116.0
+	if near.is_empty():
+		var none := _ink(tr("ACH_NEAR_NONE"), 22, "body")
+		none.position = Vector2(28, 244)
+		none.size = Vector2(660, 60)
+		r.add_child(none)
+		ny = 320.0
+	var rl := _ink(tr("ACH_RECORD"), 34, "head")
+	rl.position = Vector2(28, ny + 4)
+	rl.size = Vector2(500, 40)
+	r.add_child(rl)
+	var cats := [["score", "ACH_CAT_SCORE"], ["chain", "ACH_CAT_CHAIN"], ["combo", "ACH_CAT_COMBO"], ["journey", "ACH_CAT_JOURNEY"], ["other", "ACH_CAT_OTHER"]]
+	for i in cats.size():
+		var key: String = cats[i][0]
+		var kind: String = "lapis" if ach_filter == key else "sand"
+		var b := StoneUi.button(tr(cats[i][1]), kind, 22)
+		for st in ["normal", "hover", "disabled"]:
+			b.add_theme_stylebox_override(st, StoneUi.style(kind, 8))
+		for st in ["pressed", "hover_pressed"]:
+			b.add_theme_stylebox_override(st, StoneUi.style_pressed(kind, 8))
+		b.position = Vector2(24 + i * 136, ny + 52)
+		b.size = Vector2(128, 58)
+		_fit_button(b, "body", 112.0)
+		b.pressed.connect(func():
+			ach_filter = key
+			_show(_build_achievements(), false))
+		r.add_child(b)
+		StoneUi.drop(b, 0.5 + i * 0.04)
+	ach_list = _scroll(r, ny + 140.0)
+	ach_list.add_theme_constant_override("separation", 26)
+	ach_shown = 0
+	_more_achievements()
+	return r
+
+
+func _ach_glyph_rect(parent: Control, d: Dictionary, pos: Vector2, s: float, col: Color) -> void:
+	var g := TextureRect.new()
+	g.texture = StoneUi.tex("glyph_" + _ach_glyph(d))
+	g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	g.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	g.position = pos
+	g.size = Vector2(s, s)
+	g.modulate = col
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(g)
+
+
+func _ach_bar(parent: Control, pos: Vector2, w: float, k: float) -> void:
+	var track := ColorRect.new()
+	track.color = Color("6b3a18")
+	track.position = pos
+	track.size = Vector2(w, 12)
+	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(track)
+	var fill := ColorRect.new()
+	fill.color = Color("24407a")   # a lapis fill reads on the gold slab
+	fill.position = Vector2.ZERO
+	fill.size = Vector2(w * clampf(k, 0.0, 1.0), 12)
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	track.add_child(fill)
+
+
+func _ach_filtered() -> Array:
+	var known: Array = []
+	for c in ACH_CATS:
+		known.append_array(ACH_CATS[c])
+	return Achievements.defs.filter(func(d):
+		if ach_filter == "other":
+			return not (d.family in known)
+		return d.family in ACH_CATS.get(ach_filter, []))
+
+
+## Rows are created 40 at a time: 888 rows at once would be wasteful on a phone.
+func _more_achievements() -> void:
+	if ach_more != null and is_instance_valid(ach_more):
+		ach_more.queue_free()
+	var list := _ach_filtered()
+	var end := mini(list.size(), ach_shown + 40)
+	for i in range(ach_shown, end):
+		var d: Dictionary = list[i]
+		var done := Achievements.is_unlocked(d.id)
+		var row := Panel.new()
+		row.add_theme_stylebox_override("panel", StoneUi.style("sand"))
+		row.custom_minimum_size = Vector2(0, 86)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if not done:
+			row.self_modulate = Color(0.78, 0.74, 0.7)
+		var hidden: bool = d.hidden and not done
+		var t := StoneUi.engraved("???" if hidden else Achievements.title(d), 24, "head")
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		t.position = Vector2(20, 6)
+		t.size = Vector2(450, 36)
+		StoneUi.fit(t, 450)
+		row.add_child(t)
+		var ds := StoneUi.engraved(tr("ACH_HIDDEN_DESC") if hidden else Achievements.description(d), 19, "body")
+		ds.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		ds.position = Vector2(20, 42)
+		ds.size = Vector2(450, 30)
+		StoneUi.fit(ds, 450)
+		row.add_child(ds)
+		# the reward, written plainly: "+X ouro" (creator, 2026-12-12: no gold block, no coin)
+		var rw := StoneUi.engraved(tr("ACH_REWARD") % int(d.reward), 26, "num")
+		rw.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		rw.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(rw)
+		rw.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+		rw.offset_left = -150.0
+		rw.offset_right = -22.0
+		rw.offset_bottom = -12.0
+		ach_list.add_child(row)
+		StoneUi.slide(row, 0.6 + mini(i - ach_shown, 6) * 0.05, 1.0, -720.0 if i % 2 == 0 else 720.0)
+	ach_shown = end
+	if ach_shown < list.size():
+		ach_more = StoneUi.button(tr("ACH_MORE") % (list.size() - ach_shown), "lapis", 26)
+		ach_more.custom_minimum_size = Vector2(0, 72)
+		ach_more.pressed.connect(_more_achievements)
+		ach_list.add_child(ach_more)
+
+
+# ---------------- altar ----------------
+
+func _build_altar() -> Control:
+	# The Altar in carved stone (creator, 2026-12-12: the old text list was "extremamente mal feito"): an offering
+	# slab with the odds as three coloured stones and one big gold spin slab, then the collection as a grid of relic
+	# tablets coloured by rarity (dulled with a "?" until found). Tapping a tablet shows what the relic does.
+	var r := _root()
+	_stone_header(r, tr("MENU_ALTAR"), tr("MENU_GOLD") % Achievements.group_digits(Save.coins), "lapis")
+	var shrine := StoneUi.panel("sand", Vector2(24, 196), Vector2(672, 368))
+	r.add_child(shrine)
+	StoneUi.drop(shrine, 0.15)
+	var head := StoneUi.engraved(tr("ALTAR_ODDS"), 28, "head")
+	head.position = Vector2(0, 12)
+	head.size = Vector2(672, 48)
+	shrine.add_child(head)
+	var kinds := {"common": "sand_hot", "rare": "lapis", "legendary": "gold"}
+	var i := 0
+	for k in Data.RARITIES:
+		var t := StoneUi.panel(kinds[k], Vector2(24 + i * 212, 70), Vector2(196, 122))
+		shrine.add_child(t)
+		var lapis: bool = kinds[k] == "lapis"
+		var n := StoneUi.engraved(Data.rarity_name(k), 22, "body", lapis)
+		n.position = Vector2(0, 10)
+		n.size = Vector2(196, 38)
+		t.add_child(n)
+		var p := StoneUi.engraved("%d%%" % Data.RARITY_WEIGHTS[k], 34, "num", lapis)
+		p.position = Vector2(0, 56)
+		p.size = Vector2(196, 56)
+		t.add_child(p)
+		i += 1
+	var spin := StoneUi.button(tr("ALTAR_SPIN") % Data.ALTAR_COST, "gold", 34)
+	spin.position = Vector2(24, 212)
+	spin.size = Vector2(624, 96)
+	spin.disabled = Save.coins < Data.ALTAR_COST
+	if spin.disabled:
+		spin.modulate = Color(0.62, 0.58, 0.54)
+	spin.pressed.connect(func():
+		var rng := RandomNumberGenerator.new()
+		rng.randomize()
+		var res := Save.spin_altar(rng)
+		if not res.ok:
+			return
+		altar_won_id = "" if res.repeat else String(res.id)
+		if res.repeat:
+			altar_last = tr("ALTAR_REPEAT") % [Data.rarity_name(res.rarity), Data.ALTAR_REFUND]
+		else:
+			altar_last = tr("ALTAR_WON") % [Data.relic_name(res.id), Data.rarity_name(res.rarity)]
+		Achievements.check()
+		Settings.haptic(30, 0.5)
+		_cut(func(): _show(_build_altar())))
+	shrine.add_child(spin)
+	var note := StoneUi.engraved(tr("ALTAR_REFUND_NOTE") % Data.ALTAR_REFUND, 20, "body")
+	note.position = Vector2(0, 318)
+	note.size = Vector2(672, 40)
+	shrine.add_child(note)
+	var y := 586.0
+	if altar_last != "":
+		var won := StoneUi.panel("carnelian", Vector2(24, y), Vector2(672, 74))
+		r.add_child(won)
+		var wl := StoneUi.engraved(altar_last, 26, "head", true)
+		wl.size = Vector2(672, 70)
+		StoneUi.fit(wl, 630)
+		won.add_child(wl)
+		StoneUi.drop(won, 0.3)
+		StoneUi.sheen(won, 0.35, 2.4)
+		altar_last = ""
+		y += 92.0
+	var coll := _ink(tr("ALTAR_COLLECTION") % [Save.unlocked.size(), Data.RELICS.size()], 34, "head")
+	coll.position = Vector2(28, y)
+	coll.size = Vector2(660, 42)
+	r.add_child(coll)
+	var sc := ScrollContainer.new()
+	sc.position = Vector2(0, y + 52)
+	sc.size = Vector2(W, H - y - 52)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	r.add_child(sc)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 52)
+	var pad := MarginContainer.new()
+	pad.add_theme_constant_override("margin_left", 30)
+	pad.add_theme_constant_override("margin_top", 6)
+	pad.add_theme_constant_override("margin_bottom", 60)
+	pad.add_child(grid)
+	sc.add_child(pad)
+	var j := 0
+	for rl in Data.RELICS:
+		var has: bool = rl.id in Save.unlocked
+		var kind: String = {"common": "sand", "rare": "lapis", "legendary": "gold"}[rl.rarity]
+		var tile := Button.new()
+		tile.custom_minimum_size = Vector2(208, 196)
+		for st in ["normal", "hover", "focus", "disabled"]:
+			tile.add_theme_stylebox_override(st, StoneUi.style(kind, 8))
+		tile.add_theme_stylebox_override("pressed", StoneUi.style_pressed(kind, 8))
+		if not has:
+			tile.self_modulate = Color(0.55, 0.52, 0.5)   # dull the stone only, keep its text readable
+		var id: String = rl.id
+		var icon := DrawBox.new(func(ci: Control):
+			ci.draw_circle(Vector2(104, 70), 50.0, Color(0.14, 0.07, 0.03, 0.85))
+			if has:
+				Art.draw_relic_icon(ci, Vector2(104, 70), 32.0, id), Vector2(208, 140))
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tile.add_child(icon)
+		if not has:
+			var q := StoneUi.outlined("?", 56, "head", Color("ffd678"))
+			q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			q.position = Vector2(0, 30)
+			q.size = Vector2(208, 80)
+			tile.add_child(q)
+		var nm := StoneUi.engraved(Data.relic_name(id) if has else Data.rarity_name(rl.rarity), 20, "head", kind == "lapis")
+		nm.position = Vector2(6, 128)
+		nm.size = Vector2(196, 50)
+		StoneUi.fit(nm, 190)
+		tile.add_child(nm)
+		tile.pressed.connect(func():
+			Settings.haptic(10, 0.2)
+			_toast(("%s: %s" % [Data.relic_name(id), Data.relic_desc(id)]) if has else tr("ALTAR_LOCKED_TIP") % Data.rarity_name(rl.rarity)))
+		grid.add_child(tile)
+		var tile_delay := 0.35 + mini(j, 8) * 0.05
+		StoneUi.drop(tile, tile_delay)
+		if id == altar_won_id:
+			# the relic just won: its tablet swells once after landing (1 → 1.1 → 1)
+			StoneUi.sheen(tile, 0.45, 2.2)
+			if not Settings.reduce_motion():
+				tile.tree_entered.connect(func():
+					var wtw := tile.create_tween().set_ignore_time_scale(true)
+					wtw.tween_interval(tile_delay + 0.6)
+					wtw.tween_callback(func(): tile.offset_transform_pivot_ratio = Vector2(0.5, 0.5))
+					wtw.tween_property(tile, "offset_transform_scale", Vector2(1.1, 1.1), 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+					wtw.tween_property(tile, "offset_transform_scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT), CONNECT_ONE_SHOT)
+		j += 1
+	altar_won_id = ""
+	return r
+
+
+# ---------------- settings ----------------
+
+## Settings in carved stone (option B, creator's pick 2026-12-11), entering 1.6x faster at his request: the title
+## slab drops, each row is a sandstone slab sliding in from alternating sides, sliders are a carved groove with a
+## gold knob, choices are lapis buttons.
+func _build_settings() -> Control:
+	if not _rebuilding:
+		UiSfx.play("settings")   # once for the panel; the staggered rows share it
+	var r := _root()
+	r.theme = StoneUi.theme()
+	_stone_header(r, tr("MENU_SETTINGS"))
+	var vb := _scroll(r, 200.0, false)
+	vb.add_theme_constant_override("separation", 48)
+	vb.custom_minimum_size.x = W - 84
+	r.ready.connect(func():
+		var i := 0
+		for c in vb.get_children():
+			if c is Control:
+				StoneUi.slide(c, 0.25 + mini(i, 12) * 0.06, StoneUi.FAST, -720.0 if i % 2 == 0 else 720.0)
+				i += 1, CONNECT_ONE_SHOT)
+	_group(vb, "SET_AUDIO")
+	_slider(vb, "SET_VOLUME_MASTER", "volume_master")
+	_slider(vb, "SET_VOLUME_MUSIC", "volume_music")
+	_slider(vb, "SET_VOLUME_SFX", "volume_sfx")
+	_toggle(vb, "SET_MUTE", "mute")
+	_toggle(vb, "SET_KEEP_OTHER_MUSIC", "keep_other_music")
+	_group(vb, "SET_GAMEPLAY")
+	_slider(vb, "SET_SHAKE", "shake")
+	_option(vb, "SET_REDUCE_MOTION", "reduce_motion", [["auto", "SET_FOLLOW_SYSTEM"], ["on", "SET_ON"], ["off", "SET_OFF"]])
+	_option(vb, "SET_FLASH_MODE", "flash_mode", [["normal", "SET_FLASH_NORMAL"], ["reduced", "SET_FLASH_REDUCED"], ["off", "SET_FLASH_OFF"]])
+	_filter_picker(vb)
+	_toggle(vb, "SET_HAPTICS", "haptics")
+	_toggle(vb, "SET_COLORBLIND", "colorblind")
+	_option(vb, "SET_TEXT_SIZE", "text_size", [[0, "SET_TEXT_NORMAL"], [1, "SET_TEXT_LARGE"], [2, "SET_TEXT_XL"]])
+	_group(vb, "SET_PERFORMANCE")
+	_option(vb, "SET_FPS", "fps", [[30, "SET_FPS_30"], [60, "SET_FPS_60"]])
+	_toggle(vb, "SET_BATTERY", "battery_saver")
+	_toggle(vb, "SET_KEEP_AWAKE", "keep_awake")
+	_group(vb, "SET_GRAPHICS")
+	_option(vb, "SET_GFX_QUALITY", "gfx_quality", [["low", "SET_GFX_LOW"], ["medium", "SET_GFX_MEDIUM"], ["high", "SET_GFX_HIGH"], ["custom", "SET_GFX_CUSTOM"]])
+	_option(vb, "SET_RENDER_SCALE", "render_scale", [[0.7, "SET_RS_70"], [0.85, "SET_RS_85"], [1.0, "SET_RS_100"]])
+	_toggle(vb, "SET_SHADOWS", "gfx_shadows")
+	_toggle(vb, "SET_ANTIALIAS", "gfx_aa")
+	_toggle(vb, "SET_GLOW", "gfx_glow")
+	_toggle(vb, "SET_AMBIENT_FX", "gfx_ambient")
+	_option(vb, "SET_MODEL_DETAIL", "gfx_detail", [["low", "SET_DETAIL_LOW"], ["medium", "SET_GFX_MEDIUM"], ["high", "SET_GFX_HIGH"]])
+	_option(vb, "SET_PILLAR_STYLE", "pillar_style", [["rock", "SET_PILLAR_ROCK"], ["papiro", "SET_PILLAR_PAPIRO"], ["pilone", "SET_PILLAR_PILONE"], ["djed", "SET_PILLAR_DJED"]])
+	_option(vb, "SET_MAP_STYLE", "map_style", [["deserto", "SET_MAP_DESERTO"], ["nilo", "SET_MAP_NILO"], ["piramide", "SET_MAP_PIRAMIDE"], ["vila", "SET_MAP_VILA"], ["templo", "SET_MAP_TEMPLO"], ["oasis", "SET_MAP_OASIS"]])
+	_toggle(vb, "SET_RELIC_ANIM", "relic_anim")
+	_group(vb, "SET_LANGUAGE")
+	var langs := [["auto", "SET_FOLLOW_SYSTEM"]]
+	for l in Locale.SUPPORTED:
+		langs.append([l, "@" + Locale.NATIVE_NAMES[l]])
+	_option(vb, "SET_LANGUAGE", "language", langs)
+	_group(vb, "SET_NOTIFICATIONS")
+	_toggle(vb, "SET_DAILY_REMINDER", "daily_reminder")
+	_note(vb, "SET_PLACEHOLDER_EXPORT")
+	_group(vb, "SET_PRIVACY")
+	_toggle(vb, "SET_PERSONALIZED_ADS", "personalized_ads")
+	_action(vb, "SET_PRIVACY_POLICY", func(): OS.shell_open("https://egistone.example/privacy"))
+	_action(vb, "SET_TERMS", func(): OS.shell_open("https://egistone.example/terms"))
+	_action(vb, "SET_BACKUP", func():
+		var p := Save.export_backup()
+		_toast(tr("SET_BACKUP_DONE") % p))
+	_action(vb, "SET_RESTORE", func():
+		_toast(tr("SET_RESTORE_DONE") if Save.import_backup() else tr("SET_RESTORE_NONE")))
+	_note(vb, "SET_CLOUD_PLACEHOLDER")
+	_danger(vb, "SET_RESET_PROGRESS", func():
+		Save.reset_progress()
+		_toast(tr("SET_RESET_DONE")))
+	_danger(vb, "SET_DELETE_DATA", func():
+		Save.delete_all_local_data()
+		stack.clear()
+		selected = "ra"
+		_apply_god()
+		_cut(func(): _show(_build_title())))
+	_group(vb, "SET_SUPPORT")
+	_action(vb, "SET_REPLAY_TUTORIAL", func():
+		Save.tutorial_done = false
+		Save.save_data()
+		_toast(tr("SET_TUTORIAL_RESET")))
+	_action(vb, "SET_RATE", func(): OS.shell_open("https://egistone.example/store"))
+	_action(vb, "SET_CONTACT", func(): OS.shell_open("mailto:support@egistone.example"))
+	_action(vb, "SET_RESTORE_PURCHASES", func(): _toast(tr("SET_NO_PURCHASES")))
+	_action(vb, "SET_CREDITS", func(): open("credits"))
+	var ver := Ui.label(tr("SET_VERSION") % ProjectSettings.get_setting("application/config/version", "0"), 20, Ui.PAPYRUS_DIM, "num")
+	vb.add_child(ver)
+	return r
+
+
+func _group(vb: VBoxContainer, key: String) -> void:
+	vb.add_child(Nilo.rule(tr(key), W - 84))   # Nilo: the kit's rule title (.rule)
+
+
+## The screen title on a carved slab that drops in (sandstone unless `kind` tints the screen), with a lapis back
+## button.
+## `sub` (optional) is a second, smaller line cut into the same slab (the Altar shows the player's gold there, so no
+## separate gold tablet covers the title: creator, 2026-12-12).
+func _stone_header(r: Control, title: String, sub := "", _kind := "sand", _sub_color := Color(0, 0, 0, 0)) -> void:
+	# Nilo header bar (.top): paper, round back button, title, gold
+	Nilo.header(r, StoneUi.sentence(title), func(): back(), sub)
+
+
+## One setting = one sandstone slab with its name cut into it and the control on the right.
+func _row(vb: VBoxContainer, key: String) -> HBoxContainer:
+	var slab := PanelContainer.new()
+	slab.add_theme_stylebox_override("panel", StoneUi.style("sand", 18))
+	slab.custom_minimum_size = Vector2(0, 92)
+	slab.material = StoneUi.sheen_material(Vector2(W - 84, 92))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var l := StoneUi.engraved(tr(key), 26, "head")
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(l)
+	slab.add_child(row)
+	vb.add_child(slab)
+	return row
+
+
+func _slider(vb: VBoxContainer, key: String, setting: String) -> void:
+	var row := _row(vb, key)
+	var s := HSlider.new()
+	s.min_value = 0.0
+	s.max_value = 1.0
+	s.step = 0.05
+	s.value = float(Settings.get_value(setting))
+	s.custom_minimum_size = Vector2(260, 40)
+	s.value_changed.connect(func(v):
+		UiSfx.control()   # user steps only: the initial value is assigned before this is connected
+		Settings.set_value(setting, v))
+	row.add_child(s)
+
+
+func _toggle(vb: VBoxContainer, key: String, setting: String) -> void:
+	var row := _row(vb, key)
+	var b := _button(tr("SET_ON") if bool(Settings.get_value(setting)) else tr("SET_OFF"), Vector2(140, 56), 22)
+	b.pressed.connect(func():
+		UiSfx.control()
+		var v := not bool(Settings.get_value(setting))
+		Settings.set_value(setting, v)
+		b.text = tr("SET_ON") if v else tr("SET_OFF"))
+	row.add_child(b)
+	_follow_settings(b, func(k): _sync_toggle(k, b, setting))   # a graphics preset flips these switches
+
+
+## Keeps a widget in step with Settings while it lives; the link goes away with the widget.
+func _follow_settings(w: Control, cb: Callable) -> void:
+	Settings.changed.connect(cb)
+	w.tree_exiting.connect(func():
+		if Settings.changed.is_connected(cb):
+			Settings.changed.disconnect(cb))
+
+
+func _sync_toggle(key: String, b: Button, setting: String) -> void:
+	if is_instance_valid(b) and (key == setting or key == ""):
+		b.text = tr("SET_ON") if bool(Settings.get_value(setting)) else tr("SET_OFF")
+
+
+func _option(vb: VBoxContainer, key: String, setting: String, choices: Array) -> void:
+	var row := _row(vb, key)
+	var ob := OptionButton.new()
+	ob.custom_minimum_size = Vector2(260, 56)
+	for i in choices.size():
+		var lbl: String = choices[i][1]
+		ob.add_item(lbl.substr(1) if lbl.begins_with("@") else tr(lbl), i)
+		if str(choices[i][0]) == str(Settings.get_value(setting)):
+			ob.select(i)
+	ob.item_selected.connect(func(i):
+		UiSfx.control()
+		Settings.set_value(setting, choices[i][0]))
+	row.add_child(ob)
+	_follow_settings(ob, func(k): _sync_option(k, ob, setting, choices))
+
+
+func _sync_option(key: String, ob: OptionButton, setting: String, choices: Array) -> void:
+	if not is_instance_valid(ob) or not (key == setting or key == ""):
+		return
+	for i in choices.size():
+		if str(choices[i][0]) == str(Settings.get_value(setting)):
+			ob.select(i)
+
+
+func _filter_picker(vb: VBoxContainer) -> void:
+	var row := _row(vb, "SET_VISUAL_FILTER")
+	var unlocked := Save.has_filter(Save.INK_FILTER_ID)
+	var ob := OptionButton.new()
+	ob.custom_minimum_size = Vector2(260, 56)
+	ob.add_item(tr("FILTER_NONE"), 0)
+	ob.add_item(tr("FILTER_INK_PAPYRUS") if unlocked else tr("FILTER_LOCKED_CHAIN15"), 1)
+	ob.set_item_disabled(1, not unlocked)
+	ob.select(1 if unlocked and Save.active_filter == Save.INK_FILTER_ID else 0)
+	ob.item_selected.connect(func(i):
+		UiSfx.control()
+		Save.set_active_filter(Save.INK_FILTER_ID if (i == 1 and Save.has_filter(Save.INK_FILTER_ID)) else "none"))
+	row.add_child(ob)
+
+
+func _action(vb: VBoxContainer, key: String, fn: Callable) -> void:
+	var b := _button(tr(key), Vector2(0, 64), 24)
+	Elastic.wire(b, "lapis")     # theme slab button of the settings list (band family)
+	b.pressed.connect(fn)
+	vb.add_child(b)
+
+
+## Destructive actions need two taps: the first arms the button, the second within 4 s confirms.
+func _danger(vb: VBoxContainer, key: String, fn: Callable) -> void:
+	var b := _button(tr(key), Vector2(0, 64), 24)
+	b.add_theme_stylebox_override("normal", StoneUi.style("carnelian", 12))
+	b.add_theme_stylebox_override("hover", StoneUi.style("carnelian", 12))
+	b.add_theme_stylebox_override("pressed", StoneUi.style_pressed("carnelian", 12))
+	Elastic.wire(b, "carnelian")
+	b.pressed.connect(func():
+		var now := Time.get_ticks_msec()
+		if int(_confirm.get(key, -100000)) > now - 4000:
+			_confirm.erase(key)
+			fn.call()
+		else:
+			_confirm[key] = now
+			b.text = tr("SET_CONFIRM_AGAIN"))
+	vb.add_child(b)
+
+
+func _note(vb: VBoxContainer, key: String) -> void:
+	var l := _ink(tr(key), 22, "body", Nilo.RULE)
+	vb.add_child(l)
+
+
+func _toast(text: String) -> void:
+	# Nilo toast (kit .toast): dark petrol card with a gold hairline, warm text, bottom 14% of the screen
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", Nilo.toast_style())
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := Ui.label(text, 24, Color("ffdfa1"), "body")
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(600, 0)
+	box.add_child(l)
+	add_child(box)
+	box.reset_size()
+	box.position = Vector2((W - box.size.x) * 0.5, H * 0.86 - box.size.y)
+	Ui.enter(box, 0.0, Vector2(0, 80))
+	var tw := box.create_tween()
+	tw.tween_interval(2.3)
+	tw.tween_property(box, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(box.queue_free)
+
+
+## Text on the paper page (Nilo book screens): brown ink, no outline, wraps.
+func _ink(text: String, font_size: int, kind := "body", color := Nilo.BROWN) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_override("font", Ui.font(kind))
+	l.add_theme_font_size_override("font_size", Ui.fs(font_size))
+	l.add_theme_color_override("font_color", color)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+# ---------------- credits ----------------
+
+func _build_credits() -> Control:
+	var r := _root()
+	_header(r, tr("SET_CREDITS"))
+	var vb := _scroll(r, 170.0, true)
+	for key in ["CREDITS_GAME", "CREDITS_FONTS", "CREDITS_MUSEUMS", "CREDITS_SKILLS", "CREDITS_ENGINE"]:
+		var l := Ui.label(tr(key), 22, Ui.CREAM)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		vb.add_child(l)
+	return r
+
+
+# ---------------- quit ----------------
+
+func _quit_confirm() -> void:
+	# Nilo (kit screen 17): the title stays under a dark veil, a paper sheet asks; "Stay" holds the first focus
+	if has_node("QuitBox"):
+		return
+	var shade := ColorRect.new()
+	shade.name = "QuitBox"
+	shade.color = Color("160f23b9")
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(shade)
+	var sheet := PanelContainer.new()
+	sheet.add_theme_stylebox_override("panel", Nilo.modal_style())
+	sheet.draw.connect(func(): Nilo.modal_frame(sheet))
+	sheet.position = Vector2(46, 430)
+	sheet.custom_minimum_size = Vector2(628, 0)
+	shade.add_child(sheet)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 22)
+	sheet.add_child(vb)
+	var q := Ui.label(tr("QUIT_ASK"), 50, Nilo.BROWN, "head")
+	q.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(q)
+	var no := Nilo.ribbon(StoneUi.sentence(tr("QUIT_NO")), "lapis", Vector2(540, 87), 40)
+	no.pressed.connect(shade.queue_free)
+	vb.add_child(no)
+	var yes := Nilo.ribbon(StoneUi.sentence(tr("QUIT_YES")), "carnelian", Vector2(540, 87), 40)
+	yes.pressed.connect(func(): get_tree().quit())
+	vb.add_child(yes)
+	Ui.enter(sheet, 0.0, Vector2(0, 60))
+	no.call_deferred("grab_focus")

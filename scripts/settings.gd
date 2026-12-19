@@ -1,0 +1,235 @@
+extends Node
+## Player settings (docs/settings-and-app-basics.md §3). Stored apart from the profile in user://settings.cfg,
+## written atomically. Every change is applied at once and announced with `changed`.
+
+signal changed(key: String)
+
+const DEFAULTS := {
+	# audio
+	"volume_master": 0.8, "volume_music": 0.7, "volume_sfx": 0.8, "mute": false, "keep_other_music": true,
+	# gameplay and accessibility
+	"shake": 1.0, "reduce_motion": "auto", "reduce_flashes": false, "flash_mode": "normal", "haptics": true, "colorblind": false,
+	"text_size": 0,
+	# performance
+	"fps": 60, "battery_saver": false, "keep_awake": true,
+	# graphics (creator: options that lower the game's load). The preset sets the individual switches below.
+	"gfx_quality": "high", "render_scale": 1.0, "gfx_shadows": true, "gfx_aa": true, "gfx_glow": true, "gfx_ambient": true,
+	# model detail (level of detail of the 3D pillars) and the pillar option under test (creator, 2026-12-18)
+	"gfx_detail": "high", "pillar_style": "rock", "map_style": "deserto",
+	# animated relic badges (creator: the relic icons are GIF loops, with an option to turn them off)
+	"relic_anim": true,
+	# notifications (placeholder until export)
+	"daily_reminder": false,
+	# language: "auto" follows the device
+	"language": "auto",
+	# privacy (placeholders until the ad SDK exists)
+	"personalized_ads": false, "consent_asked": false, "birth_year": 0,
+}
+const TEXT_SCALES := [1.0, 1.15, 1.3]
+## Graphics presets: what each one switches. Low is for the weakest phones.
+const GFX_PRESETS := {
+	"low": {"render_scale": 0.7, "gfx_shadows": false, "gfx_aa": false, "gfx_glow": false, "gfx_ambient": false, "gfx_detail": "low"},
+	"medium": {"render_scale": 0.85, "gfx_shadows": true, "gfx_aa": false, "gfx_glow": true, "gfx_ambient": true, "gfx_detail": "medium"},
+	"high": {"render_scale": 1.0, "gfx_shadows": true, "gfx_aa": true, "gfx_glow": true, "gfx_ambient": true, "gfx_detail": "high"},
+}
+const BUSES := ["Music", "SFX"]
+
+var path := "user://settings.cfg"
+var values := {}
+var _playing := false
+
+
+func _ready() -> void:
+	values = DEFAULTS.duplicate(true)
+	if "--fresh" in OS.get_cmdline_user_args():
+		path = "user://test_settings.cfg"
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	else:
+		_load()
+	if "--capture" in OS.get_cmdline_user_args():
+		values["language"] = "en"   # captures document the English source text
+	_ensure_buses()
+	apply_all()
+
+
+func get_value(key: String):
+	return values.get(key, DEFAULTS.get(key))
+
+
+func set_value(key: String, v) -> void:
+	if key == "flash_mode":
+		var mode := String(v)
+		if not (mode in ["normal", "reduced", "off"]):
+			mode = "normal"
+		values["flash_mode"] = mode
+		values["reduce_flashes"] = mode != "normal"
+	elif key == "gfx_quality":
+		var q := String(v)
+		if not (GFX_PRESETS.has(q) or q == "custom"):
+			q = "high"
+		values["gfx_quality"] = q
+		for k in (GFX_PRESETS[q] if GFX_PRESETS.has(q) else {}):
+			values[k] = GFX_PRESETS[q][k]
+			_apply(k)
+			changed.emit(k)
+	elif key == "reduce_flashes":
+		var rf := bool(v)
+		values["reduce_flashes"] = rf
+		if rf:
+			if String(values.get("flash_mode", "normal")) == "normal":
+				values["flash_mode"] = "reduced"
+		else:
+			values["flash_mode"] = "normal"
+	else:
+		values[key] = v
+		if key in ["render_scale", "gfx_shadows", "gfx_aa", "gfx_glow", "gfx_ambient", "gfx_detail"]:
+			values["gfx_quality"] = "custom"   # a switch changed by hand leaves the preset
+			changed.emit("gfx_quality")
+	_apply(key)
+	save()
+	changed.emit(key)
+
+
+func reset_to_defaults() -> void:
+	values = DEFAULTS.duplicate(true)
+	apply_all()
+	save()
+	changed.emit("")
+
+
+func apply_all() -> void:
+	for k in values:
+		_apply(k)
+
+
+func _apply(key: String) -> void:
+	match key:
+		"volume_master", "volume_music", "volume_sfx", "mute":
+			_apply_audio()
+		"fps", "battery_saver":
+			Engine.max_fps = 30 if bool(get_value("battery_saver")) else int(get_value("fps"))
+		"keep_awake":
+			_apply_keep_awake()
+		"render_scale", "gfx_aa":
+			_apply_viewport()
+		"language":
+			Locale.apply(String(get_value("language")))
+
+
+## Resolution of the 3D render and multisampling are viewport-wide; shadows, glow and ambient effects are read
+## by the run (game_3d.gd) through gfx(), which follows `changed`.
+func _apply_viewport() -> void:
+	if not is_inside_tree():
+		return   # _ready() applies everything once the autoload is in the tree
+	var vp := get_tree().root
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale = clampf(float(get_value("render_scale")), 0.5, 1.0)
+	vp.msaa_3d = Viewport.MSAA_2X if bool(get_value("gfx_aa")) else Viewport.MSAA_DISABLED
+
+
+func gfx(key: String) -> bool:
+	return bool(get_value(key))
+
+
+func _ensure_buses() -> void:
+	for b in BUSES:
+		if AudioServer.get_bus_index(b) < 0:
+			AudioServer.add_bus()
+			var i := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, b)
+			AudioServer.set_bus_send(i, "Master")
+
+
+func _apply_audio() -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, float(get_value("volume_master")))))
+	AudioServer.set_bus_mute(0, bool(get_value("mute")))
+	for pair in [["Music", "volume_music"], ["SFX", "volume_sfx"]]:
+		var i := AudioServer.get_bus_index(pair[0])
+		if i >= 0:
+			AudioServer.set_bus_volume_db(i, linear_to_db(maxf(0.0001, float(get_value(pair[1])))))
+
+
+## Called by the game when a run starts or stops: the screen stays awake only while playing.
+func set_playing(on: bool) -> void:
+	_playing = on
+	_apply_keep_awake()
+
+
+func _apply_keep_awake() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	DisplayServer.screen_set_keep_on(_playing and bool(get_value("keep_awake")))
+
+
+## "auto" follows the system "reduce motion" setting.
+func reduce_motion() -> bool:
+	var v = get_value("reduce_motion")
+	if v is bool:
+		return v
+	if String(v) == "on":
+		return true
+	if String(v) == "off":
+		return false
+	return DisplayServer.accessibility_should_reduce_animation()
+
+
+func flash_mode() -> String:
+	var mode := String(get_value("flash_mode"))
+	if mode in ["normal", "reduced", "off"]:
+		return mode
+	return "reduced" if bool(get_value("reduce_flashes")) else "normal"
+
+
+func flash_scale() -> float:
+	match flash_mode():
+		"off":
+			return 0.0
+		"reduced":
+			return 0.35
+	return 1.0
+
+
+func reduce_flashes() -> bool:
+	return flash_mode() != "normal"
+
+
+## Multiplier for screen shake (0 when motion is reduced).
+func shake_scale() -> float:
+	return 0.0 if reduce_motion() else clampf(float(get_value("shake")), 0.0, 1.0)
+
+
+func text_scale() -> float:
+	return TEXT_SCALES[clampi(int(get_value("text_size")), 0, TEXT_SCALES.size() - 1)]
+
+
+func battery_saver() -> bool:
+	return bool(get_value("battery_saver"))
+
+
+## Short vibration for significant moments only (Apple HIG: sparingly). `strength` 0..1.
+func haptic(ms: int, strength: float = 0.6) -> void:
+	if not bool(get_value("haptics")) or not OS.has_feature("mobile"):
+		return
+	Input.vibrate_handheld(ms, clampf(strength, 0.0, 1.0))
+
+
+func _load() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(path) != OK:
+		return
+	for k in DEFAULTS:
+		if cf.has_section_key("settings", k):
+			values[k] = cf.get_value("settings", k)
+	if not cf.has_section_key("settings", "flash_mode") and bool(values.get("reduce_flashes", false)):
+		values["flash_mode"] = "reduced"
+	values["reduce_flashes"] = flash_mode() != "normal"
+
+
+func save() -> void:
+	var cf := ConfigFile.new()
+	for k in values:
+		cf.set_value("settings", k, values[k])
+	var tmp := path + ".tmp"
+	if cf.save(tmp) == OK:
+		Save.replace_file(tmp, path)
