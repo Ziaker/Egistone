@@ -1,0 +1,9 @@
+{
+  "tap": "res://docs/art-previews/bloco-selo-som-3-opcoes-2026-12-20/audio/a_tap.wav",
+  "break": "res://docs/art-previews/bloco-selo-som-3-opcoes-2026-12-20/audio/a_break.wav",
+  "wave_wav": "res://docs/art-previews/bloco-selo-som-3-opcoes-2026-12-20/audio/a_wave.wav",
+  "wave": "137",
+  "taps": "[208, 219, 230, 241, 252]",
+  "break_frame": "267",
+  "end": "307"
+}

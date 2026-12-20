@@ -18,7 +18,8 @@
   .note { background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--gold); padding:10px 14px; margin:12px 0; font-size:14px; }
   .note.wait { border-left-color:#8d63d6; }
   .note.blue { border-left-color:var(--blue2); }
-  .cols { display:grid; grid-template-columns:1.25fr 1fr; gap:22px; align-items:start; }
+  .note.fix { border-left-color:#6fd08c; }
+  .cols { display:grid; grid-template-columns:1.3fr 1fr; gap:22px; align-items:start; }
   .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px; }
   .card video { width:100%; display:block; background:#000; border:1px solid var(--line); border-radius:6px; }
   .wide { max-width:1250px; width:100%; display:block; border:1px solid var(--line); border-radius:4px; }
@@ -30,9 +31,6 @@
   .ok { color:#9fe0b0; }
   .read { background:#101a2a; border:1px solid #26405f; border-radius:6px; padding:8px 10px; margin:8px 0 4px; font-size:13.5px; }
   .read b { color:var(--blue); }
-  table { border-collapse:collapse; width:100%; font-size:13.5px; margin:8px 0 12px; }
-  th, td { text-align:left; border-bottom:1px solid var(--line); padding:5px 7px; vertical-align:top; }
-  th { color:var(--gold); font-weight:normal; }
   .gallery { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:6px; }
   .gallery img { width:100%; display:block; border:1px solid var(--line); border-radius:4px; }
 </style>
@@ -40,46 +38,54 @@
 <body>
 <header>
   <h1>Amarras de Linho: <em>Op&ccedil;&atilde;o C refinada &mdash; Talism&atilde; em Linhas</em></h1>
-  <div class="sub">Egistone &middot; 2026-12-19 &middot; Op&ccedil;&atilde;o C (Talism&atilde; Pendurado, selos em fogo azul sobre a Op&ccedil;&atilde;o B) com a distribui&ccedil;&atilde;o definida pelo criador: <b>Lv.1 = 1 linha de 5 selos, Lv.2 = 2 linhas de 5, Lv.3 = 3 linhas de 5</b> &mdash; uma linha queima inteira (de baixo para cima, em fogo azul) antes de acender a pr&oacute;xima. Flag: <code>--wrap-fx=7</code>. V&iacute;deo real do jogo (Movie Maker 30 fps, 450&times;800, 37,2 s): Lv.1 (5 s) &rarr; Lv.2 (10 s) &rarr; Lv.3 (15 s), todas com o gesto da mola de 3 la&ccedil;os.</div>
+  <div class="sub">Egistone &middot; 2026-12-19 &middot; Op&ccedil;&atilde;o C (Talism&atilde; Pendurado, selos em fogo azul sobre a Op&ccedil;&atilde;o B) com a distribui&ccedil;&atilde;o definida pelo criador: <b>Lv.1 = 1 linha de 5 selos, Lv.2 = 2 linhas de 5, Lv.3 = 3 linhas de 5</b> &mdash; uma linha queima inteira (de baixo para cima, em fogo azul) antes de acender a pr&oacute;xima. V&iacute;deo real do jogo (Movie Maker 30 fps, 450&times;800, <b>35,3 s</b>, cortado sem tempos mortos, com p&ocirc;ster): Lv.1 (5 s) &rarr; Lv.2 (10 s) &rarr; Lv.3 (15 s), todas com o gesto da mola de 3 la&ccedil;os e com a <b>pilha subindo de verdade at&eacute; o topo</b>.</div>
 </header>
 <div class="wrap">
 
-<div class="note wait"><b>Status:</b> prot&oacute;tipo &uacute;nico refinando a Op&ccedil;&atilde;o C escolhida. As faixas 3D continuam sendo a Op&ccedil;&atilde;o B (Pilares Enfaixados, GLB <code>linen_wrap_2.glb</code> feito no Blender via MCP); os selos de linho com fogo azul s&atilde;o desenhados no overlay projetados sobre as faixas. O padr&atilde;o do jogo segue a faixa discreta (<code>--wrap-fx=0</code>); as op&ccedil;&otilde;es anteriores continuam em <code>--wrap-fx=1..6</code> (sendo <code>6</code> a Op&ccedil;&atilde;o C antiga, de uma tira s&oacute;).</div>
+<div class="note fix"><b>Corrigido nesta rodada (a partir do print e do aviso do criador):</b>
+<ul>
+  <li><b>Transi&ccedil;&atilde;&nbsp;de&nbsp;entrada&nbsp;sem&nbsp;HUD:</b> o cart&atilde;o de <b>moedas</b> e os cart&otilde;es de amea&ccedil;a (<b>areia</b>, Apep, m&uacute;mia e <b>selo</b>) n&atilde;o eram tratados pela entrada &ldquo;Vento do Nilo&rdquo; e ficavam vis&iacute;veis sobre a transi&ccedil;&atilde;o. Agora s&atilde;o escondidos no frame 0 (alfa 0, fora da tela) e entram com a rajada como os outros elementos do HUD; ao final (ou no toque para pular) voltam exatamente para o lugar. Arquivos: <code>scripts/ui/intro_base.gd</code>, <code>scripts/ui/intro_wind.gd</code>, <code>tests/test_intro.gd</code> (22 ok).</li>
+  <li><b>A fila n&atilde;o para durante as Amarras:</b> o probe antigo congelava a subida (<code>rise_speed = 0</code>), o que parecia a magia parando a pilha. Agora o v&iacute;deo mostra a pilha <b>subindo durante a magia at&eacute; chegar no topo</b> (sem espa&ccedil;o); s&oacute; ent&atilde;o ela trava ali e <b>n&atilde;o d&aacute; top-out</b> enquanto a magia durar. No Lv.1 ela alcan&ccedil;a o topo ~3,4 s ap&oacute;s o lan&ccedil;amento, no Lv.2 ~6,6 s e no Lv.3 ~11,8 s, e segura no topo at&eacute; o fim das Amarras (depois o jogo segue normal, com a car&ecirc;ncia de 1,6 s antes do top-out). A regra do jogo sempre foi essa; o staging do probe &eacute; que estava errado (<code>tests/probe_wrap_seal_lines.gd</code>).</li>
+  <li><b>V&iacute;deo limpo:</b> o v&iacute;deo foi cortado para come&ccedil;ar direto no gesto de cada n&iacute;vel e terminar quando as Amarras expiram (35,3 s no total: Lv.1 6,8 s + Lv.2 11,7 s + Lv.3 16,8 s), sem a tela de entrada, e tem <code>poster</code> (frame do Lv.3 com as 3 linhas) &mdash; o player parado nunca mostra um frame vazio.</li>
+</ul></div>
+
+<div class="note wait"><b>Status:</b> prot&oacute;tipo &uacute;nico refinando a Op&ccedil;&atilde;o C escolhida. As faixas 3D continuam sendo a Op&ccedil;&atilde;o B (Pilares Enfaixados, GLB <code>linen_wrap_2.glb</code> feito no Blender via MCP); os selos de linho com fogo azul s&atilde;o desenhados no overlay projetados sobre as faixas. O padr&atilde;o do jogo segue a faixa discreta (<code>--wrap-fx=0</code>); as op&ccedil;&otilde;es anteriores continuam em <code>--wrap-fx=1..6</code>.</div>
 
 <div class="cols">
   <div class="card">
     <h3>Op&ccedil;&atilde;o C refinada &mdash; Talism&atilde; em Linhas <span class="tag">--wrap-fx=7</span></h3>
-    <video src="videos/opcao_c_talisma_em_linhas.mp4" controls playsinline preload="metadata"></video>
-    <div class="cap">Um &uacute;nico v&iacute;deo com os tr&ecirc;s n&iacute;veis: Lv.1 (1 linha, 5 s) &middot; Lv.2 (2 linhas, 10 s &mdash; mostra a troca da 1&ordf; para a 2&ordf; linha aos 5 s) &middot; Lv.3 (3 linhas, 15 s &mdash; mostra a 1&ordf; apagar aos 5 s e a 2&ordf; aos 10 s, restando a 3&ordf; linha).</div>
+    <video src="videos/opcao_c_talisma_em_linhas_v2.mp4" poster="poster_v2.jpg" controls autoplay muted loop playsinline preload="auto"></video>
+    <div class="cap">Lv.1 (1 linha, 5 s) &middot; Lv.2 (2 linhas, 10 s &mdash; mostra a 1&ordf; apagar aos 5 s e a 2&ordf; acender) &middot; Lv.3 (3 linhas, 15 s &mdash; 1&ordf; apaga aos 5 s, 2&ordf; aos 10 s, sobra a 3&ordf;). Em cada trecho a pilha sobe at&eacute; o topo e fica segurada ali at&eacute; as Amarras expirarem.</div>
   </div>
   <div class="card">
     <h3>Como ler o tempo</h3>
     <div class="read"><b>Contagem:</b> cada selo = 1 segundo. A linha ativa (a da esquerda entre as que restam) tem o <b>selo de baixo pegando fogo azul</b> e vai <b>encurtando</b> a cada segundo; quando seus 5 selos acabam, ela some (borda chamuscada com brasa azul) e a <b>pr&oacute;xima linha acende</b> com uma pequena explos&atilde;o de chama na base. As linhas &agrave; direita ficam inteiras, com 5 selos cada, balan&ccedil;ando de leve.</div>
     <ul>
-      <li><b>Lv.1 (5 s):</b> 1 linha de 5 selos &mdash; 1 selo aceso embaixo (chama maior), 4 intactos acima; o comprimento da tira &eacute; o tempo.</li>
+      <li><b>Lv.1 (5 s):</b> 1 linha de 5 selos &mdash; 1 selo aceso embaixo, 4 intactos acima.</li>
       <li><b>Lv.2 (10 s):</b> 2 linhas de 5 &mdash; a 1&ordf; queima at&eacute; acabar (5 s), depois a 2&ordf; acende e queima sozinha.</li>
       <li><b>Lv.3 (15 s):</b> 3 linhas de 5 &mdash; 1&ordf;, depois 2&ordf;, depois 3&ordf;, uma ap&oacute;s a outra.</li>
       <li><b>&Uacute;ltimo segundo:</b> s&oacute; resta o &uacute;ltimo selo da &uacute;ltima linha, com a chama azul bem maior.</li>
+      <li><b>Pilha:</b> continua subindo durante as Amarras; para s&oacute; quando chega no topo (sem espa&ccedil;o) e fica segurada ali sem top-out at&eacute; a magia acabar.</li>
     </ul>
-    <div class="read"><b>Por que assim:</b> antes a tira &uacute;nica do Lv.3 descia at&eacute; ~y 500 l&oacute;gicos (4&ordf; fileira, coluna central). Agora cada tira tem sempre 5 selos (142 px de comprimento, de y ~248 at&eacute; ~390): 1, 2 ou 3 tiras lado a lado (largura total 35 / 78 / 121 px l&oacute;gicos), penduradas sob a faixa central (H1) e balan&ccedil;ando com fases diferentes.</div>
+    <div class="read"><b>Tamanho:</b> cada tira tem sempre 5 selos (142 px de comprimento, de y ~248 a ~390 l&oacute;gicos): 1, 2 ou 3 tiras lado a lado (largura total 35 / 78 / 121 px l&oacute;gicos), penduradas sob a faixa central (H1) e balan&ccedil;ando com fases diferentes.</div>
   </div>
 </div>
 
 <h2>Os tr&ecirc;s n&iacute;veis (frames do v&iacute;deo)</h2>
-<img class="wide" src="contato_talisma_linhas.jpg" alt="contato Lv.1 Lv.2 Lv.3 do talisma em linhas">
-<div class="cap">Linhas: Lv.1 (5 s), Lv.2 (10 s), Lv.3 (15 s). Colunas: in&iacute;cio (linha ativa queimando + linhas cheias &agrave; direita), meio/fim da linha ativa, pr&oacute;xima linha queimando sozinha (ou &uacute;ltimo selo).</div>
+<img class="wide" src="contato_talisma_linhas.jpg" alt="contato Lv.1 Lv.2 Lv.3 do talisma em linhas com a pilha subindo">
+<div class="cap">Linhas: Lv.1 (5 s), Lv.2 (10 s), Lv.3 (15 s). Colunas: linha ativa queimando com a pilha ainda subindo &middot; segundo selo/segunda linha (ou &uacute;ltimo selo) &middot; <b>topo travado</b>: pilha cheia encostada nas faixas, ainda sem top-out, com a &uacute;ltima linha queimando.</div>
 
 <h2>Detalhe ampliado (zona do topo)</h2>
 <img class="mid" src="contato_talisma_zoom.jpg" alt="zoom dos selos e chamas azuis nas linhas">
 <div class="cap">D&aacute; para contar os selos restantes em cada tira e ver o selo de baixo da linha ativa em chamas azuis, a borda chamuscada e a chama de igni&ccedil;&atilde;o quando a pr&oacute;xima linha assume.</div>
 
-<h2>Detalhe r&aacute;pido por n&iacute;vel</h2>
+<h2>Um frame de cada n&iacute;vel</h2>
 <div class="gallery">
-  <img src="img/lv1_1_linha_unica.jpg" alt="Lv.1 1 linha">
-  <img src="img/lv2_1_duas_linhas.jpg" alt="Lv.2 2 linhas">
-  <img src="img/lv3_1_tres_linhas.jpg" alt="Lv.3 3 linhas">
+  <img src="img/lv1_1_linha_subindo.jpg" alt="Lv.1 1 linha queimando e pilha subindo">
+  <img src="img/lv2_1_duas_linhas.jpg" alt="Lv.2 2 linhas: 1a queimando e 2a cheia">
+  <img src="img/lv3_1_tres_linhas.jpg" alt="Lv.3 3 linhas: 1a queimando e 2 cheias">
 </div>
-<div class="cap">Lv.1 (1 linha) &middot; Lv.2 (2 linhas: 1&ordf; queimando + 2&ordf; cheia) &middot; Lv.3 (3 linhas: 1&ordf; queimando + 2 cheias).</div>
+<div class="cap">Lv.1 (1 linha, pilha subindo) &middot; Lv.2 (2 linhas: 1&ordf; queimando + 2&ordf; cheia) &middot; Lv.3 (3 linhas: 1&ordf; queimando + 2 cheias).</div>
 
 <h2>Base 3D (Op&ccedil;&atilde;o B &mdash; Pilares Enfaixados, Blender via MCP)</h2>
 <img class="mid" src="base_pilares_blender.jpg" alt="render no Blender da opcao B">
@@ -88,12 +94,12 @@
 <h2>Como testar no jogo</h2>
 <ul>
   <li><code>Godot_v4.7.2-stable_win64.exe --path . --wrap-fx=7</code>. Sem a flag (<code>0</code>) continua a faixa discreta; <code>1|2|3</code> s&atilde;o as faixas 3D; <code>4|5|6</code> s&atilde;o as op&ccedil;&otilde;es de selo anteriores.</li>
-  <li><b>No c&oacute;digo:</b> <code>scripts/game_3d.gd</code>, se&ccedil;&atilde;o &ldquo;TIME SEALS&rdquo;: <code>_draw_wrap_seals_4</code> (variante 4, chamada por <code>_draw_wrap_top</code> com <code>wrap_fx_style - 3</code>); <code>_parse_wrap_fx_style</code> agora aceita <code>0..7</code> e <code>_build_wrap_fx</code> carrega o GLB da Op&ccedil;&atilde;o B para 4&ndash;7.</li>
-  <li><b>Grava&ccedil;&atilde;o:</b> <code>tests/probe_wrap_seal_lines.gd -- --fresh --wrap-fx=7</code> (Lv.1, Lv.2 e Lv.3 no mesmo v&iacute;deo; espera 6,7 s no Lv.2 e 11,7 s no Lv.3 para atravessar as trocas de linha).</li>
+  <li><b>No c&oacute;digo:</b> <code>scripts/game_3d.gd</code>, se&ccedil;&atilde;o &ldquo;TIME SEALS&rdquo;: <code>_draw_wrap_seals_4</code> (variante 4, chamada por <code>_draw_wrap_top</code> com <code>wrap_fx_style - 3</code>); <code>_parse_wrap_fx_style</code> aceita <code>0..7</code> e <code>_build_wrap_fx</code> carrega o GLB da Op&ccedil;&atilde;o B para 4&ndash;7. A entrada &ldquo;Vento do Nilo&rdquo; mexe em <code>scripts/ui/intro_base.gd</code> e <code>scripts/ui/intro_wind.gd</code>.</li>
+  <li><b>Grava&ccedil;&atilde;o:</b> <code>tests/probe_wrap_seal_lines.gd -- --fresh --wrap-fx=7</code> (Lv.1, Lv.2 e Lv.3 com a pilha subindo de verdade; o corte do v&iacute;deo &eacute; feito pelos marcadores <code>MARK aim/cast/end</code> impressos pelo probe).</li>
 </ul>
-<div class="note blue"><b>Comportamento da magia inalterado:</b> trava a subida no topo por 5/10/15 s, sem recarregar enquanto ativa; selos = <code>spells.wrap_left</code> (5/10/15 selos, 5 por linha, tira ativa &agrave; esquerda).</div>
-<div class="note ok"><b>Testes:</b> <code>test_anubis_spells</code> 109 ok &middot; <code>test_anubis_run</code> 56 ok. Nada commitado nem enviado por mim.</div>
-<div class="note wait"><b>Julgamento do criador:</b> aguardo o veredito sobre esta vers&atilde;o (ou ajustes: por exemplo ordem das linhas, tamanho das tiras, quantidade por linha).</div>
+<div class="note blue"><b>Comportamento da magia inalterado:</b> trava a subida no topo por 5/10/15 s, sem recarregar enquanto ativa; selos = <code>spells.wrap_left</code> (5/10/15 selos, 5 por linha, tira ativa &agrave; esquerda); a pilha sobe normalmente at&eacute; encostar no topo e s&oacute; ent&atilde;o &eacute; segurada (<code>board.top_wrap</code>).</div>
+<div class="note ok"><b>Testes:</b> <code>test_intro</code> 22 ok (inclui moeda, areia e selo escondidos no frame 0 e no lugar ao final) &middot; <code>test_anubis_spells</code> 109 ok &middot; <code>test_anubis_run</code> 56 ok. Nada commitado nem enviado por mim.</div>
+<div class="note wait"><b>Julgamento do criador:</b> aguardo o veredito sobre esta vers&atilde;o (ou ajustes).</div>
 
 </div>
 </body>

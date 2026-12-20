@@ -8,10 +8,14 @@ extends RefCounted
 
 const PREFIX := "snd_"
 
-## Per-character signature voices (character/god id -> WAV). One entry per character; `groups()` turns each into
-## its own "voice_<id>" channel, so new characters need no changes in the menu or Settings catalog.
+## Per-character signature voices (character/god id -> WAV path, or an Array of WAV paths for equal-chance variants).
+## One entry per character; `groups()` turns each into its own "voice_<id>" channel, so new characters need no changes
+## in the menu or Settings catalog.
 const CHARACTER_VOICES := {
 	"ra": "res://assets/audio/gods/ra/Ra-Ancestral-Falcon.wav",
+	# Anubis (creator's pick 2026-12-20, round 3): A "Uivo do Lobo" and B "Uivo do Guardiao", 50/50 on every play
+	"anubis": ["res://assets/audio/gods/anubis/Anubis-Uivo-do-Lobo.wav",
+		"res://assets/audio/gods/anubis/Anubis-Uivo-do-Guardiao.wav"],
 }
 
 ## Group label key -> [[channel id, label key], ...], in the order shown in Settings.
@@ -59,6 +63,11 @@ const GROUPS := [
 		["anubis_ankh_place", "SND_ANUBIS_ANKH_PLACE"],
 		["anubis_ankh_warn", "SND_ANUBIS_ANKH_WARN"],
 		["anubis_ankh_expire", "SND_ANUBIS_ANKH_EXPIRE"],
+		["anubis_duat_aim", "SND_ANUBIS_DUAT_AIM"],
+		["anubis_duat_cast", "SND_ANUBIS_DUAT_CAST"],
+		["anubis_duat_loop", "SND_ANUBIS_DUAT_LOOP"],
+		["anubis_duat_detonate", "SND_ANUBIS_DUAT_DETONATE"],
+		["anubis_duat_out", "SND_ANUBIS_DUAT_OUT"],
 	]},
 	{"key": "SET_SND_GROUP_UI", "items": [
 		["ui_charge", "SND_UI_CHARGE"],
@@ -96,6 +105,8 @@ const SFX_CHANNELS := {
 	"swap": "swap", "land": "land", "raise": "raise", "impact": "impact", "shatter": "shatter",
 	"slam": "slam", "heart": "heart", "phase": "phase", "sun_full": "sun_full", "card_pick": "sun_full",
 	"sand_wear": "swap", "sand_crumble": "shatter",   # negative sand block SFX (option B "Ampulheta")
+	# negative seal block SFX (option A "Barro Seco", creator's pick 2026-12-20): tap / break / wave on the shatter channel
+	"seal_tap": "shatter", "seal_break": "shatter", "seal_wave": "shatter",
 	"sun_ding": "sun_ding",
 	"cutin": "cutin", "divine_light": "divine_light", "sun_beam_charge": "sun_beam_charge",
 	"sun_beam_fire": "sun_beam_fire", "sun_beam_impact": "sun_beam_impact", "gameover": "gameover",
@@ -112,6 +123,10 @@ const SFX_CHANNELS := {
 	"anubis_ankh_aim": "anubis_ankh_aim", "anubis_ankh_cast": "anubis_ankh_cast",
 	"anubis_ankh_pick": "anubis_ankh_pick", "anubis_ankh_place": "anubis_ankh_place",
 	"anubis_ankh_warn": "anubis_ankh_warn", "anubis_ankh_expire": "anubis_ankh_expire",
+	# Anubis spell 4 "Duat Flames": creator's kit A "Brasa Azul" (2026-12-20)
+	"anubis_duat_aim": "anubis_duat_aim", "anubis_duat_cast": "anubis_duat_cast",
+	"anubis_duat_loop": "anubis_duat_loop", "anubis_duat_detonate": "anubis_duat_detonate",
+	"anubis_duat_out": "anubis_duat_out",
 }
 
 

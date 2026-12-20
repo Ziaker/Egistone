@@ -59,13 +59,12 @@ func _hud_home(g) -> bool:
 	ok = ok and g.hudb_phase.scale.is_equal_approx(Vector2.ONE) and is_equal_approx(g.hudb_phase.modulate.a, 1.0)
 	ok = ok and g.hudb_portrait_slot.position.is_equal_approx(Vector2(284, 4)) and absf(g.hudb_portrait_slot.rotation) < 0.0001
 	ok = ok and g.hudb_portrait_slot.scale.is_equal_approx(Vector2.ONE) and is_equal_approx(g.hudb_portrait_slot.modulate.a, 1.0)
-	ok = ok and g.apep_widget.position.is_equal_approx(Vector2(560, 122)) and is_equal_approx(g.apep_widget.rotation, deg_to_rad(-3.0))
-	ok = ok and is_equal_approx(g.apep_widget.modulate.a, 1.0) and is_equal_approx(g.mummy_widget.modulate.a, 1.0)
-	ok = ok and g.mummy_widget.position.is_equal_approx(Vector2(638, 128)) and is_equal_approx(g.mummy_widget.rotation, deg_to_rad(4.0))
+	# the threat cards are not parked on the HUD: hidden outside the last 10 s before their wave (creator, 2026-12-20)
+	ok = ok and not g.sand_widget.visible and not g.apep_widget.visible and not g.mummy_widget.visible and not g.seal_widget.visible
+	ok = ok and is_equal_approx(g.sand_widget.rotation, deg_to_rad(-4.5)) and is_equal_approx(g.apep_widget.rotation, deg_to_rad(-3.0))
+	ok = ok and is_equal_approx(g.mummy_widget.rotation, deg_to_rad(4.0)) and is_equal_approx(g.seal_widget.rotation, deg_to_rad(3.5))
 	ok = ok and g.coin_card.position.is_equal_approx(Vector2(18, 118)) and is_equal_approx(g.coin_card.rotation, deg_to_rad(1.5))
 	ok = ok and g.coin_card.scale.is_equal_approx(Vector2.ONE) and is_equal_approx(g.coin_card.modulate.a, 1.0)
-	ok = ok and g.sand_widget.position.is_equal_approx(Vector2(482, 126)) and is_equal_approx(g.sand_widget.rotation, deg_to_rad(-4.5))
-	ok = ok and g.sand_widget.scale.is_equal_approx(Vector2.ONE) and is_equal_approx(g.sand_widget.modulate.a, 1.0)
 	ok = ok and g.hudb_pause.position.is_equal_approx(Vector2(651, 3)) and absf(g.hudb_pause.rotation) < 0.0001
 	ok = ok and g.hudb_pause.scale.is_equal_approx(Vector2.ONE) and is_equal_approx(g.hudb_pause.modulate.a, 1.0)
 	ok = ok and g.left_pillar.position.is_equal_approx(Vector2(0, 220)) and is_equal_approx(g.left_pillar.modulate.a, 1.0)
@@ -81,9 +80,9 @@ func _hud_home(g) -> bool:
 func _hud_hidden_at_start(g) -> bool:
 	if g.hudb_score_slot.modulate.a > 0.001 or g.hudb_phase.modulate.a > 0.001 or g.hudb_portrait_slot.modulate.a > 0.001:
 		return false
-	if g.apep_widget.modulate.a > 0.001 or g.mummy_widget.modulate.a > 0.001 or g.hudb_pause.modulate.a > 0.001:
+	if g.apep_widget.visible or g.mummy_widget.visible or g.sand_widget.visible or g.seal_widget.visible or g.hudb_pause.modulate.a > 0.001:
 		return false
-	if g.coin_card.modulate.a > 0.001 or g.sand_widget.modulate.a > 0.001:
+	if g.coin_card.modulate.a > 0.001:
 		return false
 	if g.right_pillar.modulate.a > 0.001:
 		return false

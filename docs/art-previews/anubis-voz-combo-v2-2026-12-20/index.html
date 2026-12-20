@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Egistone - An&uacute;bis: som de combo &mdash; rodada 2 (uivos reais, mais impacto) &mdash; 3 op&ccedil;&otilde;es (A/B/C)</title>
+<style>
+  :root { --bg:#0d0b09; --panel:#1b1611; --line:#3a2d1e; --ink:#f0e6d2; --dim:#b7a78d; --gold:#ffc24a; --hot:#fff3d0; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:Georgia,'Times New Roman',serif; line-height:1.45; }
+  header { padding:26px 32px 16px; border-bottom:1px solid var(--line); background:linear-gradient(180deg,#1a130b,#0d0b09); }
+  h1 { margin:0 0 6px; font-size:27px; color:var(--gold); font-weight:normal; }
+  h1 em { color:var(--hot); }
+  h2 { margin:32px 0 10px; font-size:22px; color:var(--gold); font-weight:normal; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  h3 { margin:0 0 4px; font-size:18px; color:var(--hot); font-weight:normal; }
+  p { margin:6px 0; }
+  .wrap { padding:0 32px 60px; max-width:1440px; }
+  .sub { color:var(--dim); font-size:14px; }
+  .note { background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--gold); padding:10px 14px; margin:12px 0; font-size:14px; }
+  .videos { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-top:12px; }
+  .look { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; }
+  .look video { width:100%; height:auto; display:block; background:#000; border:1px solid #000; border-radius:4px; }
+  .opts { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-top:12px; }
+  .opt { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px; }
+  audio { width:100%; margin-top:6px; display:block; }
+  .cap { color:var(--dim); font-size:12px; margin-top:3px; }
+  ul { margin:4px 0 6px 18px; padding:0; }
+  li { margin:2px 0; }
+  code { background:#120e0a; border:1px solid var(--line); border-radius:3px; padding:1px 5px; font-family:Consolas,monospace; font-size:13px; color:#ffe0a0; }
+  table.m { border-collapse:collapse; width:100%; font-size:14px; margin:8px 0 12px; max-width:1100px; }
+  table.m th, table.m td { text-align:left; border-bottom:1px solid var(--line); padding:5px 8px; vertical-align:top; }
+  table.m th { color:var(--gold); font-weight:normal; }
+  .wide { max-width:1250px; width:100%; display:block; border:1px solid var(--line); border-radius:4px; margin-bottom:6px; }
+  a { color:var(--gold); }
+  @media (max-width:1150px) { .videos { grid-template-columns:repeat(2,1fr); } .opts { grid-template-columns:repeat(2,1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>An&uacute;bis &middot; som de combo &mdash; <em>rodada 2: uivos reais para impacto (A/B/C)</em></h1>
+  <div class="sub">Egistone &middot; 2026-12-20 &middot; v&iacute;deos do jogo real (Movie Maker: PNG + WAV, 30 fps, 450&times;800) com &aacute;udio real do jogo + audi&ccedil;&otilde;es isoladas. A <b>rodada 1</b> (3 vozes sintetizadas do zero, 0,70&ndash;0,86 s, RMS 0,185) foi rejeitada pelo criador: <b>&ldquo;nenhum &eacute; bom, eu preciso de um uivo mais impactante&rdquo;</b>. A rodada 2 parte de <b>uivos reais de lobo gravados</b> (dom&iacute;nio p&uacute;blico / CC BY, em <code>sources/</code>) editados para impacto: A uivo real pr&oacute;ximo; B o mesmo uivo 4 semitons mais grave com sub-graves e eco; C um coro de alcateia com o uivo l&iacute;der e impacto grave. <b>Nada foi ligado ao jogo</b> at&eacute; a sua escolha.</div>
+</header>
+<div class="wrap">
+
+<div class="note"><b>Por que a rodada 1 n&atilde;o ficou impactante (causa raiz):</b> as 3 eram s&iacute;ntese aditiva + filtros de formante fixos &mdash; um tom sustentado e macio (0,70&ndash;0,86 s, RMS 0,185), sem ataque real, sem rugido, sem o &ldquo;arranhado&rdquo; de bicho; soavam como buzina/vaso, n&atilde;o como uivo. A rodada 2 usa grava&ccedil;&otilde;es reais de lobo (harm&ocirc;nicos, vibrato e rugosidade naturais), dura <b>2,6&ndash;3,0 s</b> (o arco inteiro do uivo: ataque, corpo, queda), sobe o RMS para <b>0,26&ndash;0,28</b> (+3,4 a +3,9 dB sobre o Ra, contra 0,185 da rodada 1) e soma peso (sub-graves, eco, coro) onde precisa. <a href="../anubis-voz-combo-2026-12-20/index.html">P&aacute;gina da rodada 1 (rejeitada)</a>.</div>
+
+<h2>Os 5 v&iacute;deos (mesmo chain real de 5, semente 20, altura 8, troca em (8,0))</h2>
+<div class="note">Roteiro igual ao da rodada 1: tabuleiro determin&iacute;stico (passo de 1/30 s), a corrente faz 5 limpa&ccedil;as; em <b>1,00 s</b> de v&iacute;deo o chain chega a 4 e a voz entra pela pr&oacute;pria <code>_god_voice()</code> (pitch 1.0, 0 dB). No Ra &eacute; o falc&atilde;o aprovado (0,65 s); no An&uacute;bis atual &eacute; sil&ecirc;ncio; em A/B/C &eacute; o uivo candidato, agora bem mais longo (2,6&ndash;3,0 s) &mdash; o <code>ChainEnd-D</code> espera a voz terminar, ent&atilde;o a nota de fim de corrente demora o tamanho do uivo.</div>
+<div class="videos">
+
+  <div class="look">
+    <h3>Ra · Ancestral Falcon (referência aprovada)</h3>
+    <video src="video/ingame_ra.mp4" controls playsinline preload="metadata"></video>
+    <div class="cap">V&iacute;deo no jogo (2,70 s, 450&times;800) &middot; a voz entra em 1,00 s</div>
+    <p class="sub" style="font-size:13px">Ra, como j&aacute; est&aacute; no jogo: a voz aprovada <b>Ancestral Falcon</b> (0,65 s) entra no chain 4 (1,00 s no v&iacute;deo) e o <code>ChainEnd-D</code> espera ela terminar.</p>
+  </div>
+
+  <div class="look">
+    <h3>An&uacute;bis hoje · <b>sem voz de combo</b></h3>
+    <video src="video/ingame_ref.mp4" controls playsinline preload="metadata"></video>
+    <div class="cap">V&iacute;deo no jogo (4,63 s, 450&times;800) &middot; a voz entra em 1,00 s</div>
+    <p class="sub" style="font-size:13px">Hoje: <code>CHARACTER_VOICES</code> s&oacute; tem Ra; no chain 4+ de An&uacute;bis n&atilde;o toca nada (s&oacute; as notas e o resto da mixagem).</p>
+  </div>
+
+  <div class="look">
+    <h3>A · Uivo do Lobo (real, 2,60 s)</h3>
+    <video src="video/ingame_a_uivo_lobo.mp4" controls playsinline preload="metadata" poster="img/poster_voice.jpg"></video>
+    <div class="cap">V&iacute;deo no jogo (4,63 s, 450&times;800) &middot; a voz entra em 1,00 s</div>
+    <p class="sub" style="font-size:13px">O uivo de lobo real e pr&oacute;ximo (11wolf.wav) do come&ccedil;o ao fim: ataque/choramingo, uivo longo com vibrato natural e queda. S&oacute; high-pass 90 Hz, presen&ccedil;a 1,3&ndash;3,6 kHz e fades. O mais cru e imediato.</p>
+  </div>
+
+  <div class="look">
+    <h3>B · Uivo do Guardi&atilde;o (grave + sub, 2,97 s)</h3>
+    <video src="video/ingame_b_guardiao.mp4" controls playsinline preload="metadata"></video>
+    <div class="cap">V&iacute;deo no jogo (5,03 s, 450&times;800) &middot; a voz entra em 1,00 s</div>
+    <p class="sub" style="font-size:13px">O mesmo uivo 4 semitons abaixo (mais peito, mais tempo) + boom de sub-graves (40&ndash;62 Hz), ronco grave seguindo o uivo, eco escuro de sal&atilde;o e presen&ccedil;a 0,7&ndash;2,6 kHz. O mais cinematogr&aacute;fico e pesado.</p>
+  </div>
+
+  <div class="look">
+    <h3>C · Alcateia do Duat (coro + impacto, 3,05 s)</h3>
+    <video src="video/ingame_c_alcateia.mp4" controls playsinline preload="metadata"></video>
+    <div class="cap">V&iacute;deo no jogo (5,10 s, 450&times;800) &middot; a voz entra em 1,00 s</div>
+    <p class="sub" style="font-size:13px">Uivo l&iacute;der (11wolf) + matilha europeia em coro (Rallying.ogg, 2 semitons abaixo) + coro do USFWS (Wolf_howls.ogg, sem o zumbido) + resposta do l&iacute;der 2 semitons acima + boom de sub-graves. O mais gigantesco: um muro de uivos.</p>
+  </div>
+</div>
+
+<h2>As op&ccedil;&otilde;es + refer&ecirc;ncia (audi&ccedil;&otilde;es isoladas)</h2>
+<div class="opts">
+  <div class="opt">
+    <h3>Ra &middot; Ancestral Falcon (refer&ecirc;ncia)</h3>
+    <div class="cap">A voz aprovada que j&aacute; existe no jogo (n&atilde;o &eacute; candidata)</div>
+    <audio controls preload="none" src="audio/reference_ra.wav"></audio>
+    <p class="sub" style="font-size:13px">Chamado de falc&atilde;o peregrino + resson&acirc;ncia ancestral; 0,65 s, RMS 0,176, centro 819 Hz. &Eacute; a r&eacute;gua de presen&ccedil;a que o An&uacute;bis precisa superar.</p>
+  </div>
+  <div class="opt">
+    <h3>A &middot; Uivo do Lobo (real)</h3>
+    <div class="cap">Ficha: 2,60 s &middot; RMS 0,275 &middot; pico 0,65 &middot; centro 894 Hz</div>
+    <audio controls preload="none" src="audio/option_a_uivo_lobo.wav"></audio>
+    <p class="sub" style="font-size:13px"><b>Como soa:</b> o uivo de lobo real e pr&oacute;ximo (<code>11wolf.wav</code>) do come&ccedil;o ao fim &mdash; o ataque/choramingo, o uivo longo com vibrato natural e a queda, com os harm&ocirc;nicos n&iacute;tidos at&eacute; ~3 kHz. S&oacute; high-pass 90 Hz, presen&ccedil;a 1,3&ndash;3,6 kHz e fades. <b>O mais cru e imediato.</b></p>
+  </div>
+  <div class="opt">
+    <h3>B &middot; Uivo do Guardi&atilde;o</h3>
+    <div class="cap">Ficha: 2,97 s &middot; RMS 0,261 &middot; pico 0,85 &middot; centro 688 Hz</div>
+    <audio controls preload="none" src="audio/option_b_uivo_guardiao.wav"></audio>
+    <p class="sub" style="font-size:13px"><b>Como soa:</b> o mesmo uivo 4 semitons abaixo (mais peito, mais tempo), com boom de sub-graves (40&ndash;62 Hz) no ataque, ronco grave seguindo o uivo, eco escuro de sal&atilde;o (2 repeti&ccedil;&otilde;es filtradas) e presen&ccedil;a 0,7&ndash;2,6 kHz para n&atilde;o embolar. <b>O mais cinematogr&aacute;fico e pesado.</b></p>
+  </div>
+  <div class="opt">
+    <h3>C &middot; Alcateia do Duat</h3>
+    <div class="cap">Ficha: 3,05 s &middot; RMS 0,275 &middot; pico 0,79 &middot; centro 878 Hz</div>
+    <audio controls preload="none" src="audio/option_c_alcateia_duat.wav"></audio>
+    <p class="sub" style="font-size:13px"><b>Como soa:</b> o uivo l&iacute;der (11wolf) + a matilha europeia em coro (<code>Rallying.ogg</code>, 2 semitons abaixo, entra 0,14 s depois) + o coro de lobos do USFWS (<code>Wolf_howls.ogg</code>, sem o zumbido grave, entra 0,30 s depois) + resposta do l&iacute;der 2 semitons acima em 0,95 s + boom de sub-graves. <b>O mais gigantesco: um muro de uivos.</b></p>
+  </div>
+</div>
+
+<h2>Formas de onda e espectrogramas (Ra, A, B, C &mdash; mesma escala)</h2>
+<img class="wide" src="audio/chart_voices.png" alt="Formas de onda e espectrogramas 0-6 kHz da voz do Ra e das op&ccedil;&otilde;es A, B e C">
+<div class="cap">Ra &eacute; um chamado curto e brilhante. Agora as 3 op&ccedil;&otilde;es s&atilde;o uivos reais: <b>A</b> mant&eacute;m os harm&ocirc;nicos n&iacute;tidos do lobo (centro 894 Hz, quase nenhum grave &lt;250 Hz); <b>B</b> desce o centro para 688 Hz com faixa de sub-graves (4,3% &lt;250 Hz) e cauda at&eacute; ~3 s; <b>C</b> soma v&aacute;rias vozes (centro 878 Hz) com ataque de sub-graves. RMS 0,26&ndash;0,28 contra 0,176 do Ra e 0,185 da rodada 1. Nada acima de 3,5 kHz (0,0&ndash;0,1%).</div>
+
+<h2>Medi&ccedil;&otilde;es dos WAVs puros (44,1 kHz mono 16-bit)</h2>
+<table class="m">
+  <tr><th>Voz</th><th>Dura&ccedil;&atilde;o</th><th>RMS</th><th>Pico</th><th>Crista</th><th>Centro espectral</th><th>&gt;2,5 kHz</th><th>&lt;250 Hz</th><th>50% do envelope</th></tr>
+  <tr><td>Ra · Ancestral Falcon (referência aprovada)</td><td>0,65 s</td><td>0,176</td><td>0,84</td><td>13,6 dB</td><td>819 Hz</td><td>2,4%</td><td>5,1%</td><td>80 ms</td></tr>
+<tr><td>A · Uivo do Lobo (real)</td><td>2,60 s</td><td>0,275</td><td>0,65</td><td>7,5 dB</td><td>894 Hz</td><td>0,2%</td><td>0,0%</td><td>61 ms</td></tr>
+<tr><td>B · Uivo do Guardião</td><td>2,97 s</td><td>0,261</td><td>0,85</td><td>10,3 dB</td><td>688 Hz</td><td>0,1%</td><td>4,3%</td><td>60 ms</td></tr>
+<tr><td>C · Alcateia do Duat</td><td>3,05 s</td><td>0,275</td><td>0,79</td><td>9,2 dB</td><td>878 Hz</td><td>0,4%</td><td>1,3%</td><td>62 ms</td></tr>
+</table>
+<div class="cap">A e C equalizados em RMS 0,275 (A com pico 0,65); B limitado ao pico 0,85 (RMS 0,261); todos ~+3,4 a +3,9 dB acima do Ra. Tocando a 0 dB, a voz do An&uacute;bis tem mais peso que a do Ra, e o limitador do Master segura os picos da mixagem.</div>
+
+<h2>Contato dos v&iacute;deos</h2>
+<img class="wide" src="img/contato_voice.jpg" alt="Folha de contato: Ra, An&uacute;bis sem voz, A, B e C em 5 quadros ao redor da voz">
+<div class="cap">Linhas = Ra (refer&ecirc;ncia) / An&uacute;bis hoje / A / B / C; colunas = início, voz entra (1,0 s), voz +0,47 s, voz +1,2 s, voz +2,0 s (quadros f130, f160, f174, f196, f220). O visual &eacute; o mesmo roteiro de tabuleiro; s&oacute; o som muda entre A/B/C.</div>
+
+<h2>Fontes, processo e confer&ecirc;ncia</h2>
+<table class="m">
+  <tr><th>Item</th><th>Detalhe</th></tr>
+  <tr><td>Fontes (sources/) e cr&eacute;ditos</td><td><b>11wolf.wav</b> &mdash; &ldquo;11wolf.wav&rdquo; por Data Clock (2022-10-04), <b>CC BY 4.0</b>, Wikimedia Commons: <a href="https://commons.wikimedia.org/wiki/File:11wolf.wav">File:11wolf.wav</a>. <b>Rallying.ogg</b> &mdash; &ldquo;Rallying.ogg&rdquo; (lobos europeus em coro, gravado pelo autor em julho/2005) por Retron, <b>dom&iacute;nio p&uacute;blico</b> (PD-user-en): <a href="https://commons.wikimedia.org/wiki/File:Rallying.ogg">File:Rallying.ogg</a>. <b>Wolf_howls.ogg</b> &mdash; &ldquo;Wolf howls.ogg&rdquo;, U.S. Fish and Wildlife Service, <b>dom&iacute;nio p&uacute;blico</b> (PD-USGov-FWS): <a href="https://commons.wikimedia.org/wiki/File:Wolf_howls.ogg">File:Wolf_howls.ogg</a>. Os originais e as decodifica&ccedil;&otilde;es 44,1 kHz mono est&atilde;o em <code>sources/</code>.</td></tr>
+  <tr><td>Processamento</td><td><code>tools/audio/anubis_voice_v2_sfx.py</code> (NumPy/SciPy; ffmpeg s&oacute; para decodificar as fontes): high-pass/low-pass Butterworth, <code>resample_poly</code> para pitch com fra&ccedil;&atilde;o exata (B: 127/160 = &minus;4 semitons; coro &minus;2 semitons; resposta +2 semitons), sub boom (seno 40&ndash;68 Hz), ronco (ru&iacute;do 45&ndash;130 Hz seguindo o envelope), eco escuro (c&oacute;pias 120/250 ms com passa-baixa), presen&ccedil;a por banda, <code>fit_level</code> (RMS alvo 0,275, teto de pico 0,85) e satura&ccedil;&atilde;o suave tanh em C. WAVs 44,1 kHz mono 16-bit: <code>option_a_uivo_lobo.wav</code>, <code>option_b_uivo_guardiao.wav</code>, <code>option_c_alcateia_duat.wav</code>; <code>metrics.json</code>; <code>chart_voices.png</code>; <code>reference_ra.wav</code>.</td></tr>
+  <tr><td>Probe no jogo real</td><td><code>tests/probe_anubis_voice_v2.gd</code> (mesmo da rodada 1): chain real de 5 (4 tipos, semente 20, altura 8, troca (8,0), passo fixo 1/30 s) com <code>game_3d</code> de An&uacute;bis; com <code>--set=A|B|C</code> carrega o WAV do disco e o entrega &agrave; <code>god_voice_stream</code>/<code>god_voice_player</code> do pr&oacute;prio jogo, ent&atilde;o <code>_god_voice(4)</code> dispara no chain 4; <code>--set=ref</code> = An&uacute;bis sem voz; <code>--set=ra</code> = Ra aprovado.</td></tr>
+  <tr><td>Capturas e v&iacute;deos</td><td><code>captures/anubis_voice_v2/{ra,ref,A,B,C}/f%08d.png + f.wav + cues.txt</code> (fora do git; 450&times;800). <code>tools/art/make_anubis_voice_v2_review.py</code> corta 5 v&iacute;deos (a voz em 1,00 s; <code>-ss</code> do &aacute;udio compensa os 23 ms medidos do Movie Maker), gera a folha de contato, o p&ocirc;ster e esta p&aacute;gina.</td></tr>
+  <tr><td>Confer&ecirc;ncia do &aacute;udio nos MP4s</td><td>Correla&ccedil;&atilde;o (NCC) contra o WAV da voz em 1,00 s &mdash; no &aacute;udio decodificado do pr&oacute;prio MP4 (com m&uacute;sica/notas) e na diferen&ccedil;a bruta <code>voz &minus; An&uacute;bis sem voz</code> (isola a voz): <table style="margin-top:4px"><tr><th>Voz</th><th>WAV</th><th>MP4 direto</th><th>ganho MP4</th><th>diferen&ccedil;a vs sem voz</th><th>ganho (dif.)</th></tr>
+  <tr><td>Ra (refer&ecirc;ncia)</td><td><code>reference_ra.wav</code></td><td>NCC 0,37 &middot; -5 ms</td><td>0,298</td><td>NCC 0,92 &middot; -6 ms</td><td>0,408</td></tr>
+  <tr><td>A &middot; Uivo do Lobo</td><td><code>option_a_uivo_lobo.wav</code></td><td>NCC 0,81 &middot; -5 ms</td><td>0,424</td><td>NCC 0,96 &middot; -6 ms</td><td>0,455</td></tr>
+  <tr><td>B &middot; Uivo do Guardi&atilde;o</td><td><code>option_b_uivo_guardiao.wav</code></td><td>NCC 0,83 &middot; -5 ms</td><td>0,418</td><td>NCC 0,96 &middot; -6 ms</td><td>0,438</td></tr>
+  <tr><td>C &middot; Alcateia do Duat</td><td><code>option_c_alcateia_duat.wav</code></td><td>NCC 0,81 &middot; -5 ms</td><td>0,424</td><td>NCC 0,96 &middot; -6 ms</td><td>0,456</td></tr></table>No v&iacute;deo <b>An&uacute;bis hoje</b>, a maior correla&ccedil;&atilde;o contra qualquer candidato/Ra na janela da voz &eacute; -0,11 (s&oacute; mixagem, sem voz). Ganho de barramento nesta m&aacute;quina: Master 0,60 &times; SFX 0,80 = <b>0,480</b>; o limitador do Master (teto &minus;0,8 dBFS) apara os picos &mdash; pico da mixagem gravada 0,559 = 0,60 &times; 0,912. Por isso o ganho aparente da voz fica abaixo de 0,480 (A 0,46 / B 0,44 / C 0,46 / Ra 0,41 na diferen&ccedil;a).</td></tr>
+  <tr><td>Integra&ccedil;&atilde;o (depois da escolha)</td><td>Copiar o WAV escolhido para <code>assets/audio/gods/anubis/Anubis-&lt;Nome&gt;.wav</code>; adicionar <code>"anubis": "res://assets/audio/gods/anubis/Anubis-&lt;Nome&gt;.wav"</code> a <code>SoundMix.CHARACTER_VOICES</code> (o canal <code>voice_anubis</code> e o slider &ldquo;Voz - An&uacute;bis&rdquo; aparecem sozinhos em Op&ccedil;&otilde;es &gt; Som avan&ccedil;ado) e <code>"snd_voice_anubis": 1.0</code> a <code>Settings.DEFAULTS</code>; registrar o cr&eacute;dito em <code>docs/audio-credits.md</code> (11wolf: Data Clock, CC BY 4.0) e atualizar <code>tests/test_sound_mix.gd</code> (a busca &ldquo;character&rdquo; passa a achar 2 sliders). Se o comprimento de 2,6&ndash;3,0 s atrapalhar o <code>ChainEnd-D</code>, &eacute; s&oacute; aparar o WAV. Nada disso foi feito ainda.</td></tr>
+  <tr><td>Git</td><td>&Uacute;ltimo commit: <code>4187909</code>. Ainda n&atilde;o commitados: integra&ccedil;&atilde;o do kit A das Chamas do Duat, som do bloco de selo (op&ccedil;&atilde;o A), card_pick na melhoria de magia, prot&oacute;tipos de voz do An&uacute;bis (rodadas 1 e 2) e o trabalho de selo/talism&atilde; da outra sess&atilde;o.</td></tr>
+</table>
+
+<div class="note">O julgamento &eacute; seu: escolha <b>A</b> (Uivo do Lobo, real e cru), <b>B</b> (Uivo do Guardi&atilde;o, grave e cinematogr&aacute;fico) ou <b>C</b> (Alcateia do Duat, coro gigantesco) &mdash; ou pe&ccedil;a ajustes (mais grave, mais seco, mais longo/curto, mais alto, mais coro). Nada ser&aacute; ligado ao jogo antes da sua escolha.</div>
+</div>
+</body>
+</html>

@@ -136,8 +136,6 @@ func _start() -> void:
 	puffs.append([318.0, 212.0, 0.926])
 	puffs.append([520.0, 128.0, 1.002])
 	puffs.append([700.0, 92.0, 1.008])
-	puffs.append([588.0, 202.0, 0.972])
-	puffs.append([666.0, 208.0, 1.022])
 	puffs.append([582.0, 834.0, 0.944])
 
 
@@ -184,9 +182,7 @@ func _apply(tt: float) -> void:
 	_fly(game.hudb_portrait_slot, h_portrait, 0.0, 0.51, 0.52, -540.0, 180.0, -0.40, 50.0, 1.7)
 	_fly(game.hudb_phase, h_phase, r_phase, 0.57, 0.54, -740.0, 200.0, 0.36, 44.0, 2.6)
 	_fly(game.hudb_pause, h_pause, 0.0, 0.64, 0.46, -800.0, 160.0, 0.46, 28.0, 3.2)
-	_fly(game.sand_widget, h_sand, r_sand, 0.60, 0.44, -700.0, 170.0, -0.44, 26.0, 3.7)
-	_fly(game.apep_widget, h_apep, r_apep, 0.62, 0.44, -720.0, 170.0, -0.48, 26.0, 4.1)
-	_fly(game.mummy_widget, h_mummy, r_mummy, 0.67, 0.44, -800.0, 170.0, 0.48, 26.0, 5.0)
+	# the four threat cards stay out of the entrance: each one only appears in the last 10 s before its wave drops
 
 	# raise pillar slides up with the last of the diagonal gust
 	var rk := span(0.56, 1.04)

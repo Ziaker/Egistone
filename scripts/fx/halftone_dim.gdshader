@@ -5,10 +5,12 @@ uniform vec4 ink : source_color = vec4(0.032, 0.028, 0.062, 0.92);
 uniform float strength = 0.0;
 uniform float cell = 10.5;
 uniform float dot_radius = 0.455;
-// Creator (2026-12-19): the veil is 50% lighter over the block field so the blocks stay readable while picking.
-// Rect in 720x1280 design pixels: x, y, width, height (board at (120, 210), 6x80 by 12x80).
-uniform vec4 block_rect = vec4(120.0, 210.0, 480.0, 960.0);
-uniform float block_opacity = 0.5;
+// Creator (2026-12-20): NO halftone over the block field at all while choosing - the blocks stay crisp and
+// undimmed; only the environment around the board gets the dark halftone veil.
+// Rect in 720x1280 design pixels: x, y, width, height. The board cells sit at x 120.7..599.3, y 211.4..1168.6
+// at Z_PIECE (slightly smaller than the 120,210,480,960 board plane): the rect below leaves mask=1 over them.
+uniform vec4 block_rect = vec4(116.0, 207.0, 488.0, 966.0);
+uniform float block_opacity = 0.0;
 
 float block_mask(vec2 px) {
 	vec2 lo = smoothstep(block_rect.xy - 4.0, block_rect.xy + 4.0, px);
