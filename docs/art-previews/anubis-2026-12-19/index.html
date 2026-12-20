@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Egistone - Anubis: as 4 magias (do zero) implementadas; aguardando julgamento do criador</title>
+<title>Egistone - Anubis: 4 magias v3 (desenhos grandes, pausa+halftone no Ankh, fogo em 2 fileiras com preto); aguardando julgamento do criador</title>
 <style>
   :root { --bg:#0d0b09; --panel:#1b1611; --line:#3a2d1e; --ink:#f0e6d2; --dim:#b7a78d; --gold:#ffc24a; --hot:#fff3d0; --red:#b64332; --blue:#3f6fd6; --violet:#8d63d6; }
   * { box-sizing:border-box; }
@@ -20,136 +20,90 @@
   .note.wait { border-left-color:var(--violet); }
   .cols { display:grid; grid-template-columns:minmax(300px,400px) 1fr; gap:22px; align-items:start; }
   .mainvideo { width:100%; display:block; background:#000; border:1px solid var(--line); border-radius:6px; }
-  .stills { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-top:8px; }
+  .stills { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; margin-top:8px; }
   .stills img { width:100%; display:block; border:1px solid var(--line); border-radius:4px; }
-  .gallery { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; }
+  .gallery { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
   .gallery figure { margin:0; }
   .gallery img { width:100%; display:block; border:1px solid var(--line); border-radius:4px; }
   .wide { max-width:1200px; width:100%; display:block; border:1px solid var(--line); border-radius:4px; }
-  .emblems { max-width:220px; width:100%; display:block; border:1px solid var(--line); border-radius:4px; }
   ul { margin:4px 0 6px 18px; padding:0; }
-  li { margin:2px 0; }
+  li { margin:3px 0; }
   code { background:#120e0a; border:1px solid var(--line); border-radius:3px; padding:1px 5px; font-family:Consolas,monospace; font-size:13px; color:#ffe0a0; }
   table { border-collapse:collapse; width:100%; font-size:13.5px; margin:8px 0 12px; }
   th, td { text-align:left; border-bottom:1px solid var(--line); padding:5px 7px; vertical-align:top; }
   th { color:var(--gold); font-weight:normal; }
-  .pill { display:inline-block; padding:0 8px; border-radius:10px; font-family:Consolas,monospace; font-size:12px; color:#1a0d06; font-weight:bold; }
-  .b1 { background:#62b071; } .b2 { background:#e8dcc0; } .b3 { background:#45c2b9; } .b4 { background:#4f86e3; color:#fff; }
   .ok { color:#9fe0b0; }
 </style>
 </head>
 <body>
 <header>
-  <h1>An&uacute;bis: <em>as 4 magias</em> (feitas do zero)</h1>
-  <div class="sub">Egistone &middot; 2026-12-19 &middot; v&iacute;deo do jogo real em 720&times;1280 (Movie Maker 30 fps, 450&times;800) com o An&uacute;bis jog&aacute;vel; testes headless ao lado. O julgamento visual e de sensa&ccedil;&atilde;o &eacute; do criador.</div>
+  <h1>An&uacute;bis: <em>as 4 magias &mdash; v3 (corre&ccedil;&otilde;es: desenhos grandes, pausa + halftone no Ankh, fogo em 2 fileiras com preto)</em></h1>
+  <div class="sub">Egistone &middot; 2026-12-19 &middot; v&iacute;deo novo do jogo real em Movie Maker 30 fps (450&times;800) &middot; o julgamento visual e de sensa&ccedil;&atilde;o &eacute; do criador.</div>
 </header>
 <div class="wrap">
 
-<div class="note wait"><b>Status:</b> as 4 magias do An&uacute;bis foram implementadas do zero (o kit antigo &mdash; Julgamento, passiva e 3 itens &mdash; j&aacute; tinha sido removido). <b>Nada foi commitado nem enviado.</b> Os nomes, o emblema da magia 1, o mapa de s&iacute;mbolos e as decis&otilde;es de detalhe que voc&ecirc; delegou est&atilde;o listados abaixo para confer&ecirc;ncia.</div>
+<div class="note"><b>Corre&ccedil;&otilde;es desta rodada:</b> (2) os tr&ecirc;s desenhos do An&uacute;bis ficaram <b>grandes</b> (mola dos 3 la&ccedil;os ~405&times;188 px, ankh ~300&times;486 px, balan&ccedil;a ~448&times;420 px &mdash; antes eram ~180&times;60, ~128&times;232 e ~184&times;200); (3) no Ankh o <b>mundo fica pausado</b> durante as duas sele&ccedil;&otilde;es (escolher o destru&iacute;do e escolher o bloco do tabuleiro) e, durante a escolha do bloco destru&iacute;do, aparece um <b>overlay escuro em halftone sobre o ambiente</b> (camada abaixo do HUD; some ao escolher o bloco); o efeito de transformar o bloco escolhido segue simples por ora, aguardando seu prot&oacute;tipo visual; (4) o fogo do Duat encolheu para as <b>duas &uacute;ltimas fileiras</b> (n&atilde;o sobe mais que isso), ganhou <b>tons de preto</b> no shader e <b>part&iacute;culas pretas de fuligem</b> subindo da base; o shader de chamas de baixa opacidade no bloco queimado continua. <b>Nada commitado.</b></div>
 
-<div class="note"><b>Suas respostas usadas como especifica&ccedil;&atilde;o:</b> mesmo sistema das magias de R&aacute; (4 cartas, carga por s&iacute;mbolo, n&iacute;veis 1&ndash;3, upgrade a cada 5.000 pontos, 4 s de slow-mo, 10 s de descanso ao falhar) &middot; os desenhos s&atilde;o <b>emblema e gesto</b> (exceto a magia 1, s&oacute; alvos) &middot; s&oacute; R&aacute; mant&eacute;m o &ldquo;desenhar na tela para destruir&rdquo; &middot; A m&uacute;mia anda <b>casa a casa</b> &middot; n&iacute;veis 1&ndash;2: tudo menos moeda e negativo &middot; negativo = m&uacute;mia vermelha + rocha de Apep &middot; n&iacute;vel 3: <b>3 blocos + 1 a 3 negativos</b> (conforme quantos existem) &middot; faixas: <b>subida trava no topo</b> &middot; ankh: <b>escolhe destru&iacute;do &rarr; clica bloco</b>, <b>3 / 5 / 5+especiais</b>, <b>3 s sem escolha perde a carga</b> &middot; chamas: duram <b>at&eacute; serem detonados</b> e detonam <b>todo o tabuleiro</b>.</div>
-
-<h2>V&iacute;deo: as 4 magias no jogo real</h2>
+<h2>V&iacute;deo v3 (33 s): as 4 magias no jogo real</h2>
 <div class="cols">
   <div>
     <video class="mainvideo" src="videos/anubis_4_magias.mp4" controls playsinline preload="metadata"></video>
-    <div class="cap">0&ndash;1 s entrada &middot; 1,6&ndash;5,5 s <b>M&uacute;mia Viajante Lv.3</b> (3 alvos + m&uacute;mia vermelha e rocha viram m&uacute;mias brancas) &middot; 6,5&ndash;12 s <b>Amarras de Linho</b> (3 la&ccedil;os, topo envolvido por 5 s) &middot; 13,5&ndash;19,5 s <b>Ankh do Retorno Lv.2</b> (desenho do ankh, escolha entre os &uacute;ltimos 5 destru&iacute;dos em 3 s, substitui&ccedil;&atilde;o de um bloco) &middot; 20&ndash;26 s <b>Chamas do Duat</b> (balan&ccedil;a, bloco queimado no fundo, match for&ccedil;ado no v&iacute;deo para mostrar a detona&ccedil;&atilde;o de todos os blocos do s&iacute;mbolo).</div>
+    <div class="cap">1&ndash;9 s <b>M&uacute;mia Viajante Lv.3</b>: enfaixamento de 1,5 s, m&uacute;mias andando s&oacute; nas paradas (COMBO &times;5 e depois &times;4) &middot; 9&ndash;17 s <b>Amarras de Linho</b>: mola de 3 la&ccedil;os grande, um tra&ccedil;o s&oacute;, indicador discreto na borda do po&ccedil;o &middot; 18&ndash;25 s <b>Ankh do Retorno Lv.2</b>: ankh grande, mundo pausado + halftone escuro na escolha, seletor no topo do tabuleiro, coloca&ccedil;&atilde;o ainda com o mundo pausado &middot; 25&ndash;33 s <b>Chamas do Duat</b>: balan&ccedil;a grande, fogo nas 2 fileiras de baixo (atr&aacute;s da areia, na frente dos blocos) com preto + part&iacute;culas de fuligem, bloco queimado com chamas, detona&ccedil;&atilde;o (match no queimado encenado pelo probe).</div>
     <div class="stills">
-      <img src="img/01_mummy_aim.jpg" alt="mira da mumia"><img src="img/02_mummy_walk.jpg" alt="mumias andando"><img src="img/03_mummy_white.jpg" alt="mumias brancas"><img src="img/04_linen_wrap.jpg" alt="faixas no topo"><img src="img/05_ankh_draw.jpg" alt="ankh desenhado">
-      <img src="img/06_ankh_pick.jpg" alt="escolher destruido"><img src="img/07_ankh_place.jpg" alt="colocar no bloco"><img src="img/08_duat_draw.jpg" alt="balanca desenhada"><img src="img/09_duat_flames.jpg" alt="chamas e bloco queimado"><img src="img/10_duat_detonate.jpg" alt="detonacao">
+      <img src="img/01_mummy_wrap.jpg" alt="enfaixando"><img src="img/02_mummy_white_stop.jpg" alt="mumias brancas"><img src="img/03_mummy_walk_stop.jpg" alt="andando na parada"><img src="img/04_linen_coil_stencil.jpg" alt="mola grande"><img src="img/05_linen_coil_drawn.jpg" alt="mola desenhada"><img src="img/06_linen_indicator.jpg" alt="indicador">
+      <img src="img/07_ankh_draw_big.jpg" alt="ankh grande"><img src="img/08_ankh_picker_halftone.jpg" alt="seletor halftone"><img src="img/09_ankh_place.jpg" alt="colocar"><img src="img/10_duat_scales.jpg" alt="balanca grande"><img src="img/11_duat_flames_black.jpg" alt="fogo 2 fileiras"><img src="img/12_duat_detonation.jpg" alt="detonacao">
     </div>
   </div>
   <div>
-    <h3>O que entrou</h3>
+    <h3>O que mudou em cada ponto</h3>
     <ul>
-      <li><b>An&uacute;bis jog&aacute;vel</b> no modo 3D (<code>Data.ACTIVE_GOD_IDS = ["ra", "anubis"]</code>); desbloqueio continua o mesmo (Fase 3 ou jornada). O retrato, as cores do HUD e o save/retomada (&iacute;ncluindo <code>god</code> no run save) funcionam para ele.</li>
-      <li><b>4 cartas no pilar</b> com os emblemas desenhados: m&uacute;mia (magia 1), 3 la&ccedil;os (2), ankh (3), balan&ccedil;a (4); carga por s&iacute;mbolo, n&iacute;veis 1&ndash;3 com pips, upgrade a cada 5.000 pontos, slow-mo de 4 s e descanso de 10 s ao falhar (iguais a R&aacute;).</li>
-      <li><b>S&iacute;mbolos:</b> <span class="pill b1">escaravelho &rarr; 1</span> <span class="pill b2">l&oacute;tus &rarr; 2</span> <span class="pill b3">ankh &rarr; 3</span> <span class="pill b4">olho &rarr; 4</span> &middot; <b>sol e pir&acirc;mide</b> s&atilde;o universais (carregam as quatro a 40% cada, como ankh/l&oacute;tus em R&aacute;).</li>
-      <li><b>R&aacute; intacto:</b> as 4 magias de R&aacute; (incluindo desenhar para destruir) continuam como estavam; <code>test_spells</code> 73 ok e <code>test_drawing</code> 37 ok.</li>
-      <li><b>&Iacute;cones/emblemas:</b> as cartas, o modal de upgrade e a lista &ldquo;Poderes&rdquo; do pause mostram o emblema da magia &mdash; veja <a href="img/11_emblems.jpg" style="color:#ffc24a">img/11_emblems.jpg</a>.</li>
+      <li><b>2 &mdash; Desenhos grandes:</b> os stencils do An&uacute;bis foram reescalados para gestos de m&atilde;o inteira:
+        <ul>
+          <li><b>3 la&ccedil;os (Amarras de Linho):</b> mola cont&iacute;nua de <b>~405&times;188 px</b> (3 voltas grandes, um tra&ccedil;o s&oacute;), antes ~182&times;60 px.</li>
+          <li><b>Ankh (Ankh do Retorno):</b> <b>~300&times;486 px</b> (la&ccedil;o 132&times;192, barra 300 px, haste 294 px), antes ~128&times;232 px.</li>
+          <li><b>Balan&ccedil;a (Chamas do Duat):</b> <b>~448&times;420 px</b> (haste 420 px, barra 320 px, dois pratos de 148 px), antes ~184&times;200 px.</li>
+        </ul>
+        Toler&acirc;ncia de tra&ccedil;o continua 28 px e a magia sai com qualquer gesto (&ge; 90 px e o n&uacute;mero de tra&ccedil;os 1/2/3); a nota s&oacute; d&aacute; b&ocirc;nus.</li>
+      <li><b>3 &mdash; Ankh com o mundo pausado + halftone:</b> ao abrir a oferta dos destru&iacute;dos, <code>board.running = false</code> e os timers de jogo (subida, Apep, m&uacute;mias/areia, sequ&ecirc;ncia, run_time, save) congelam at&eacute; o jogador colocar o bloco ou os 3 s expirarem &mdash; s&oacute; o rel&oacute;gio real dos 3 s corre. Durante a escolha do bloco destru&iacute;do, um <b>overlay escuro em halftone</b> (<code>scripts/fx/halftone_dim.gdshader</code>, camada 4, abaixo do HUD) cobre o ambiente/mundo; ao escolher o bloco o overlay some e a fase de colocar continua com o mundo pausado; ao colocar (ou expirar) o mundo volta. O banner de nota do Ankh continua suprimido. O efeito de transformar o bloco escolhido &eacute; s&oacute; o brilho/faíscas atual &mdash; aguardando seu prot&oacute;tipo visual.</li>
+      <li><b>4 &mdash; Fogo do Duat em 2 fileiras, com preto:</b> o plano de chamas foi reduzido para <b>6,6 &times; 2,2 unidades</b> na base do po&ccedil;o (y &minus;12,16 a &minus;9,96 = s&oacute; as duas &uacute;ltimas fileiras; antes 4,6 de altura), continua na frente dos blocos e atr&aacute;s da duna de areia (z 0,70; opacidade 0,52). O shader ganhou <b>manchas/tons de preto</b> (fuligem por ruído fbm misturada at&eacute; 88% preto) e foi criado um emissor de <b>part&iacute;culas pretas de fuligem</b> (GPUParticles3D, 54 billboards pretos subindo da base, solidos, n&atilde;o aditivos), ativo enquanto h&aacute; bloco queimado. O bloco queimado mant&eacute;m o shader de chamas de baixa opacidade (~40%) sobre a face carv&atilde;o azul-preta.</li>
     </ul>
   </div>
 </div>
 
-<h2>As 4 magias &mdash; especifica&ccedil;&atilde;o e implementa&ccedil;&atilde;o</h2>
-<table>
-  <tr><th>#</th><th>Nome (PT / EN)</th><th>N&iacute;veis</th><th>Como funciona no jogo</th></tr>
-  <tr>
-    <td>1</td>
-    <td><b>M&uacute;mia Viajante</b> / Wandering Mummy<br><span class="cap">emblema: m&uacute;mia enrolada</span></td>
-    <td>Lv.1: 1 bloco<br>Lv.2: 2 blocos<br>Lv.3: 3 blocos + 1 a 3 negativos</td>
-    <td>Sem gesto: toca na carta e escolhe os blocos (pips acima do tabuleiro mostram quantos faltam). O bloco vira uma m&uacute;mia com faixas da cor dele e <b>anda casa a casa</b> (troca com os vizinhos, caminho mais curto por BFS) at&eacute; fechar um match; ao chegar, o match resolve normalmente. Alvos nos n&iacute;veis 1&ndash;2: qualquer bloco menos <b>moeda</b>, <b>m&uacute;mia vermelha</b> e <b>rocha de Apep</b> (coringa universal pode). Coringa universal vira <b>m&uacute;mia branca universal</b> (comporta-se como coringa e anda at&eacute; completar qualquer par). No Lv.3, al&eacute;m dos 3 blocos, at&eacute; 3 blocos negativos presentes no tabuleiro (m&uacute;mia vermelha e rocha de Apep) viram m&uacute;mias brancas universais automaticamente.</td>
-  </tr>
-  <tr>
-    <td>2</td>
-    <td><b>Amarras de Linho</b> / Linen Bindings<br><span class="cap">desenho: 3 la&ccedil;os juntos (3 tra&ccedil;os)</span></td>
-    <td>Lv.1: 5 s<br>Lv.2: 10 s<br>Lv.3: 15 s</td>
-    <td>Desenha os 3 la&ccedil;os na tela (stencil com nota NICE/GOOD/PERFECT como em R&aacute;). As faixas de linho envolvem o topo da tela durante a dura&ccedil;&atilde;o e a <b>subida trava no topo sem derrota</b>; quando o tempo acaba, a subida volta e s&oacute; se perde se a pilha continuar no topo (gra&ccedil;a normal). <b>N&atilde;o recarrega enquanto ativa</b> (nem por s&iacute;mbolo, nem por carga universal); s&oacute; depois que as faixas acabam. O overlay de faixas fica na frente do HUD (cobre o topo da tela).</td>
-  </tr>
-  <tr>
-    <td>3</td>
-    <td><b>Ankh do Retorno</b> / Ankh of Return<br><span class="cap">desenho: ankh (2 tra&ccedil;os)</span></td>
-    <td>Lv.1: &uacute;ltimos 3<br>Lv.2: &uacute;ltimos 5<br>Lv.3: &uacute;ltimos 5 + especiais</td>
-    <td>Desenha o ankh; ao completar, abre uma janela de <b>3 segundos</b> com os blocos destru&iacute;dos recentemente (mais antigo &rarr; mais novo, barra de tempo). Escolhe um e depois <b>toca num bloco do tabuleiro</b>: o escolhido substitui esse bloco (o clicado some, sem contar como destru&iacute;do). Sem escolha em 3 s, a carga &eacute; perdida. Especiais (moeda, coringa, radiante, m&uacute;mia, rocha, ouro, areia...) s&oacute; aparecem no Lv.3. O hist&oacute;rico guarda os &uacute;ltimos 24 blocos destru&iacute;dos e vai para o save.</td>
-  </tr>
-  <tr>
-    <td>4</td>
-    <td><b>Chamas do Duat</b> / Duat Flames<br><span class="cap">desenho: balan&ccedil;a (3 tra&ccedil;os)</span></td>
-    <td>Lv.1: 1 bloco<br>Lv.2: 2 blocos<br>Lv.3: 3 blocos</td>
-    <td>Desenha a balan&ccedil;a. Chamas azul-escuras/negras sobem no fundo (camada atr&aacute;s das pedras) e 1/2/3 blocos normais do fundo (o bloco mais baixo de colunas aleat&oacute;rias) ficam <b>queimados</b> (material pr&oacute;prio: corpo carv&atilde;o azul-preto com brasas/glifos em azul). <b>Fazer match com um bloco queimado detona todos os blocos normais do mesmo s&iacute;mbolo no tabuleiro inteiro</b> (blocos especiais intactos). Chamas e marcas duram at&eacute; serem detonadas; se o bloco queimado for destru&iacute;do por outro meio, n&atilde;o detona e as chamas somem quando n&atilde;o resta nenhum queimado.</td>
-  </tr>
-</table>
-
-<h2>Todas as evid&ecirc;ncias visuais</h2>
+<h2>Todas as evid&ecirc;ncias visuais (frames do v&iacute;deo v3)</h2>
 <div class="gallery">
-  <figure><img src="img/01_mummy_aim.jpg" alt="1 mira"><figcaption class="cap">1 &middot; mira da M&uacute;mia Viajante (Lv.3, 3 alvos)</figcaption></figure>
-  <figure><img src="img/02_mummy_walk.jpg" alt="1 andando"><figcaption class="cap">1 &middot; m&uacute;mias coloridas andando e fechando match</figcaption></figure>
-  <figure><img src="img/03_mummy_white.jpg" alt="1 brancas"><figcaption class="cap">1 &middot; m&uacute;mias brancas universais (de m&uacute;mia vermelha e rocha)</figcaption></figure>
-  <figure><img src="img/04_linen_wrap.jpg" alt="2 faixas"><figcaption class="cap">2 &middot; Amarras de Linho: topo envolvido + PERFECT</figcaption></figure>
-  <figure><img src="img/05_ankh_draw.jpg" alt="3 desenho"><figcaption class="cap">3 &middot; Ankh do Retorno: la&ccedil;o e corpo desenhados</figcaption></figure>
-  <figure><img src="img/06_ankh_pick.jpg" alt="3 escolha"><figcaption class="cap">3 &middot; oferta dos &uacute;ltimos destru&iacute;dos (3 s)</figcaption></figure>
-  <figure><img src="img/07_ankh_place.jpg" alt="3 colocar"><figcaption class="cap">3 &middot; fase de colocar: &ldquo;Toque num bloco para substitu&iacute;-lo&rdquo;</figcaption></figure>
-  <figure><img src="img/08_duat_draw.jpg" alt="4 desenho"><figcaption class="cap">4 &middot; Chamas do Duat: balan&ccedil;a sendo desenhada</figcaption></figure>
-  <figure><img src="img/09_duat_flames.jpg" alt="4 chamas"><figcaption class="cap">4 &middot; chamas azul-escuras no fundo + bloco queimado (canto inferior direito)</figcaption></figure>
-  <figure><img src="img/10_duat_detonate.jpg" alt="4 detonacao"><figcaption class="cap">4 &middot; detona&ccedil;&atilde;o: todos os blocos do s&iacute;mbolo do queimado</figcaption></figure>
+  <figure><img src="img/01_mummy_wrap.jpg" alt="1a"><figcaption class="cap">1a &middot; enfaixamento (1,5 s): faixas subindo pelos blocos escolhidos</figcaption></figure>
+  <figure><img src="img/02_mummy_white_stop.jpg" alt="1b"><figcaption class="cap">1b &middot; m&uacute;mias brancas + COMBO &times;5: andam na parada</figcaption></figure>
+  <figure><img src="img/03_mummy_walk_stop.jpg" alt="1c"><figcaption class="cap">1c &middot; passo lento durante a parada (SEQU&Ecirc;NCIA &times;2)</figcaption></figure>
+  <figure><img src="img/04_linen_coil_stencil.jpg" alt="2a"><figcaption class="cap">2a &middot; stencil GRANDE da mola de 3 la&ccedil;os (~405&times;188 px)</figcaption></figure>
+  <figure><img src="img/05_linen_coil_drawn.jpg" alt="2b"><figcaption class="cap">2b &middot; mola cont&iacute;nua desenhada (um tra&ccedil;o)</figcaption></figure>
+  <figure><img src="img/06_linen_indicator.jpg" alt="2c"><figcaption class="cap">2c &middot; indicador discreto: faixa fina na borda do po&ccedil;o + bolinhas</figcaption></figure>
+  <figure><img src="img/07_ankh_draw_big.jpg" alt="3a"><figcaption class="cap">3a &middot; ankh GRANDE (~300&times;486 px) sendo desenhado</figcaption></figure>
+  <figure><img src="img/08_ankh_picker_halftone.jpg" alt="3b"><figcaption class="cap">3b &middot; escolha do destru&iacute;do: mundo pausado + overlay escuro em halftone + seletor no topo do tabuleiro</figcaption></figure>
+  <figure><img src="img/09_ankh_place.jpg" alt="3c"><figcaption class="cap">3c &middot; colocar: mundo ainda pausado, halftone some, dica no topo do tabuleiro</figcaption></figure>
+  <figure><img src="img/10_duat_scales.jpg" alt="4a"><figcaption class="cap">4a &middot; balan&ccedil;a GRANDE (~448&times;420 px) sendo desenhada</figcaption></figure>
+  <figure><img src="img/11_duat_flames_black.jpg" alt="4b"><figcaption class="cap">4b &middot; fogo s&oacute; nas 2 fileiras de baixo, atr&aacute;s da areia e na frente dos blocos, com tons e part&iacute;culas pretas; bloco queimado</figcaption></figure>
+  <figure><img src="img/12_duat_detonation.jpg" alt="4c"><figcaption class="cap">4c &middot; detona&ccedil;&atilde;o do s&iacute;mbolo do queimado (COMBO &times;12)</figcaption></figure>
 </div>
 
-<h3 style="margin-top:18px">Contato geral (10 momentos)</h3>
-<img class="wide" src="contato_anubis.jpg" alt="contato geral do video do Anubis">
-<div class="cap">Os 10 quadros acima s&atilde;o frames do pr&oacute;prio v&iacute;deo (Movie Maker, 30 fps). O &uacute;nico momento encenado &eacute; o match no bloco queimado no fim do v&iacute;deo (o probe iguala vizinhos para disparar a detona&ccedil;&atilde;o dentro do clipe).</div>
+<h3 style="margin-top:18px">Contato geral (13 quadros)</h3>
+<img class="wide" src="contato_anubis.jpg" alt="contato geral v3 do video do Anubis">
+<div class="cap">Frames extra&iacute;dos do pr&oacute;prio v&iacute;deo v3 (Movie Maker, 30 fps). Momentos encenados pelo probe: os dois swaps (5 e 4 pe&ccedil;as) que abrem as paradas para as m&uacute;mias andarem e o match no bloco queimado no fim. O toast &ldquo;better drawings, more points!&rdquo; que aparece no fim &eacute; a dica de desenho do pr&oacute;prio jogo ao tirar nota baixa no gesto do probe.</div>
 
 <h3 style="margin-top:18px">Emblemas das 4 magias no pilar</h3>
-<img class="emblems" src="img/11_emblems.jpg" alt="emblemas das 4 magias">
-<div class="cap">De cima para baixo: M&uacute;mia Viajante (m&uacute;mia), Amarras de Linho (3 la&ccedil;os), Ankh do Retorno (ankh), Chamas do Duat (balan&ccedil;a). A cor de preenchimento de cada carta &eacute; a do s&iacute;mbolo que a carrega (escaravelho, l&oacute;tus, ankh, olho).</div>
+<img src="img/13_emblems.jpg" alt="emblemas" style="max-width:220px;width:100%;border:1px solid var(--line);border-radius:4px">
+<div class="cap">De cima para baixo: M&uacute;mia Viajante, Amarras de Linho (3 la&ccedil;os), Ankh do Retorno, Chamas do Duat (balan&ccedil;a).</div>
 
-<h2>Decis&otilde;es que voc&ecirc; delegou (confira se est&aacute; bom)</h2>
-<ul>
-  <li><b>Nomes:</b> 1 M&uacute;mia Viajante, 2 Amarras de Linho, 3 Ankh do Retorno, 4 Chamas do Duat (EN: Wandering Mummy, Linen Bindings, Ankh of Return, Duat Flames).</li>
-  <li><b>Emblema da magia 1:</b> a m&uacute;mia enrolada do estudo de glifos; os desenhos 3 la&ccedil;os / ankh / balan&ccedil;a foram feitos em c&oacute;digo vetorial e servem de emblema e de stencil do gesto.</li>
-  <li><b>S&iacute;mbolos:</b> escaravelho &rarr; 1, l&oacute;tus &rarr; 2, ankh &rarr; 3, olho &rarr; 4; sol e pir&acirc;mide universais (40% para cada magia).</li>
-  <li><b>Magia 1, Lv.3:</b> interpretei &ldquo;3 blocos + 1 a 3 negativos, baseado na quantidade que est&atilde;o&rdquo; como: os 3 alvos escolhidos + os negativos (m&uacute;mia vermelha/rocha) que existirem no tabuleiro na hora, at&eacute; 3, viram m&uacute;mias brancas automaticamente (sem clicar neles). Se preferir escolher os negativos, ajusto.</li>
-  <li><b>Magia 1, coringa universal:</b> como alvo vira m&uacute;mia branca universal; &ldquo;negativos&rdquo; = m&uacute;mia vermelha + rocha de Apep; radiantes, ouro, areia e coringas podem ser alvo nos n&iacute;veis 1&ndash;2.</li>
-  <li><b>Magia 2:</b> al&eacute;m de impedir a derrota, a subida trava no topo durante as faixas; a recarga s&oacute; volta depois que elas somem. As faixas cobrem o topo da tela na frente do HUD (cartas de pontos/fase ficam cobertas durante os 5/10/15 s).</li>
-  <li><b>Magia 3:</b> a janela de 3 s &eacute; em tempo real; depois de escolher o bloco destru&iacute;do n&atilde;o h&aacute; outro prazo para tocar o bloco do tabuleiro. Os blocos oferecidos s&atilde;o os &uacute;ltimos destru&iacute;dos eleg&iacute;veis (sem especiais no Lv.1&ndash;2; com especiais no Lv.3).</li>
-  <li><b>Magia 4:</b> &ldquo;no fundo&rdquo; = bloco mais baixo de colunas aleat&oacute;rias; s&oacute; blocos normais (sem especiais) podem ser queimados; a detona&ccedil;&atilde;o s&oacute; acontece quando o queimado entra num match (destruir o queimado por magia/poder n&atilde;o detona).</li>
-  <li><b>S&oacute; R&aacute; tem &ldquo;desenhar na tela para destruir&rdquo;:</b> as magias do An&uacute;bis usam o desenho como gesto de ativa&ccedil;&atilde;o quando t&ecirc;m glifo (2, 3, 4) e escolha de alvo na 1; nenhuma destr&oacute;i pelo tra&ccedil;o em si.</li>
-</ul>
-
-<h2>Arquivos e testes</h2>
+<h2>Testes e arquivos</h2>
+<div class="note ok"><b>Testes headless (todos verdes):</b> <code>test_anubis_spells</code> 109 ok &middot; <code>test_anubis_run</code> 56 ok &middot; <code>test_spells</code> 73 ok &middot; <code>test_drawing</code> 37 ok &middot; <code>test_board</code> 103 ok &middot; <code>test_meta</code> 65 ok &middot; <code>test_journey_3d</code> 810 ok &middot; <code>test_resume</code> 11 ok &middot; <code>test_sequence</code> 63 ok &middot; <code>test_shop_ui</code> 29 ok &middot; <code>test_relics_new</code> 22 ok &middot; <code>test_coin_block</code> 35 ok &middot; <code>test_mummy</code> 111 ok &middot; <code>test_wave1</code> 12 ok &middot; <code>test_pack_part2</code> 20 ok &middot; <code>test_elastic_ui</code> 56 ok.</div>
 <table>
-  <tr><th>Arquivo</th><th>O que mudou</th></tr>
-  <tr><td><code>scripts/data.gd</code></td><td><code>ANUBIS_SPELLS</code> / <code>ANUBIS_SPELL_ORDER</code>, helpers <code>spell_list</code>/<code>spell_order</code>, <code>spell_def</code> unificado, <code>ACTIVE_GOD_IDS</code> inclui <code>anubis</code>.</td></tr>
-  <tr><td><code>scripts/spells/spell_controller.gd</code></td><td>Controlador por deus (<code>SpellCtrl.new(god_id)</code>, <code>order</code>, <code>defs</code>); stencils e tra&ccedil;os de 3 la&ccedil;os/ankh/balan&ccedil;a; estado e casts do An&uacute;bis (m&uacute;mia, faixas, ankh em 2 fases, chamas); recarga bloqueada durante as faixas; save/restore.</td></tr>
-  <tr><td><code>scripts/board.gd</code></td><td>M&uacute;mias andarilhas (BFS casa a casa com simula&ccedil;&atilde;o de wildcard/match), alvos e negativos, hist&oacute;rico dos destru&iacute;dos, substitui&ccedil;&atilde;o de bloco, <code>top_wrap</code> (trava no topo sem derrota), marcas do Duat e detona&ccedil;&atilde;o do s&iacute;mbolo.</td></tr>
-  <tr><td><code>scripts/game_3d.gd</code></td><td>An&uacute;bis no run (spells, cartas/emblemas, miras e overlays: pips/aneis, ankh picker 3 s + coloca&ccedil;&atilde;o, faixas no topo, chamas), materiais de m&uacute;mia colorida/branca e bloco queimado, cartas e modais com emblema, regras por deus.</td></tr>
-  <tr><td><code>prototypes/egistone/stone_common.gdshaderinc</code>, <code>scripts/fx/duat_flames.gdshader</code></td><td>Uniformes <code>wrap</code> (tingir o corte de faixas) e <code>burn</code> (carv&atilde;o azul-preto com brasas azuis); shader das chamas escuras no fundo.</td></tr>
-  <tr><td><code>scripts/run_state.gd</code></td><td>Salva <code>god</code>, <code>walk</code>/<code>walk_t</code>/<code>burn</code> dos blocos, hist&oacute;rico de destru&iacute;dos e <code>wrap_left</code> das magias.</td></tr>
-  <tr><td><code>scripts/menu.gd</code></td><td>Descri&ccedil;&atilde;o do deus sem poder/passiva lista as 4 magias (An&uacute;bis).</td></tr>
-  <tr><td><code>locale/strings.csv</code></td><td>Nomes, descri&ccedil;&otilde;es, pr&oacute;ximos n&iacute;veis e regras do An&uacute;bis (EN/PT), textos do overlay do ankh.</td></tr>
-  <tr><td><code>tests/test_anubis_spells.gd</code>, <code>tests/test_anubis_run.gd</code>, <code>tests/probe_anubis_video.gd</code></td><td>Novos: l&oacute;gica das 4 magias (96 ok), fluxo real no jogo 3D (46 ok) e o probe que gravou este v&iacute;deo.</td></tr>
+  <tr><th>Arquivo</th><th>Mudan&ccedil;as desta rodada</th></tr>
+  <tr><td><code>scripts/spells/spell_controller.gd</code></td><td>Stencils grandes: coil da mola (a=11,5 / b=94, 60 segmentos, ~405&times;188), ankh (~300&times;486) e balan&ccedil;a (~448&times;420).</td></tr>
+  <tr><td><code>scripts/game_3d.gd</code></td><td>Pausa do mundo no Ankh (board.running + timers congelados durante choose/place; retoma ao colocar/expirar); overlay halftone escuro em CanvasLayer 4 abaixo do HUD durante a escolha; plano de fogo reduzido para 6,6&times;2,2 na base (2 fileiras); emissor de part&iacute;culas pretas de fuligem; atualiza&ccedil;&atilde;o de dim/soot no <code>_process</code>.</td></tr>
+  <tr><td><code>scripts/fx/duat_flames.gdshader</code>, <code>scripts/fx/halftone_dim.gdshader</code></td><td>Fogo espacial com tons de preto (fuligem fbm) para o campo de 2 fileiras; novo shader de overlay escuro em halftone (pontos com brilho/gaps).</td></tr>
+  <tr><td><code>tests/test_anubis_spells.gd</code>, <code>tests/test_anubis_run.gd</code>, <code>tests/probe_anubis_video.gd</code></td><td>Testes de tamanho dos stencils (109 ok), de pausa do mundo + halftone + retomada no Ankh (56 ok) e probe atualizado para o v&iacute;deo v3.</td></tr>
 </table>
-<div class="note ok"><b>Testes headless (todos verdes):</b> <code>test_anubis_spells</code> 96 ok &middot; <code>test_anubis_run</code> 46 ok &middot; <code>test_spells</code> 73 ok &middot; <code>test_drawing</code> 37 ok &middot; <code>test_board</code> 103 ok &middot; <code>test_meta</code> 65 ok &middot; <code>test_journey_3d</code> 810 ok &middot; <code>test_shop_ui</code> 29 ok &middot; <code>test_relics_new</code> 22 ok &middot; <code>test_resume</code> 11 ok &middot; <code>test_coin_block</code> 35 ok &middot; <code>test_sequence</code> 63 ok &middot; <code>test_wave0</code> 9 ok &middot; <code>test_wave1</code> 12 ok &middot; <code>test_pack_part2</code> 20 ok.</div>
-<div class="note wait"><b>O que fica com voc&ecirc;:</b> o julgamento do visual e da sensa&ccedil;&atilde;o (m&uacute;mias, faixas, picker do ankh, chamas, bloco queimado, emblemas) e as escolhas que delegou acima. Diga o que mudar.</div>
+<div class="note wait"><b>O que fica com voc&ecirc;:</b> o julgamento visual e de sensa&ccedil;&atilde;o desta v3 e, na sequ&ecirc;ncia, a prototipa&ccedil;&atilde;o dos efeitos visuais (incluindo os 3 prot&oacute;tipos das Amarras de Linho e o efeito de transformar o bloco escolhido no Ankh). Nada commitado nem enviado.</div>
 
 </div>
 </body>

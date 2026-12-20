@@ -93,29 +93,38 @@ static func stencil_segments(spell_id: String) -> Array:
 	if spell_id == "light_burst":
 		return [[STENCIL_X[0][0], STENCIL_X[0][1]], [STENCIL_X[1][0], STENCIL_X[1][1]]]
 	if spell_id == "linen_wrap":
-		# "3 laços juntos": three touching loops side by side
+		# "3 laços juntos" as ONE big continuous spring gesture (a prolate cycloid): the hand circles three
+		# times while drifting right, like a finger-drawn coil. Drawable in a single stroke, spans ~400 x 190 px.
 		var segs := []
-		segs.append_array(_ellipse_segments(Vector2(-78, 0), 46, 46, 16))
-		segs.append_array(_ellipse_segments(Vector2(0, 0), 46, 46, 16))
-		segs.append_array(_ellipse_segments(Vector2(78, 0), 46, 46, 16))
+		var a := 11.5
+		var b := 94.0
+		var turns := 3.0
+		var n := int(turns * 20.0)
+		var x_shift := a * turns * TAU * 0.5
+		var prev := Vector2(-x_shift, -b)
+		for i in range(1, n + 1):
+			var u := turns * TAU * float(i) / float(n)
+			var p := Vector2(a * u - b * sin(u) - x_shift, -b * cos(u))
+			segs.append([prev, p])
+			prev = p
 		return segs
 	if spell_id == "ankh_return":
-		# ankh: top loop, crossbar and stem
-		var segs := _ellipse_segments(Vector2(0, -70), 30, 46, 16)
-		segs.append([Vector2(-64, -6), Vector2(64, -6)])
-		segs.append([Vector2(0, -24), Vector2(0, 116)])
+		# big ankh (~300 x 486 px, finger-drawable): top loop, crossbar and stem
+		var segs := _ellipse_segments(Vector2(0, -150), 66, 96, 20)
+		segs.append([Vector2(-150, -20), Vector2(150, -20)])
+		segs.append([Vector2(0, -54), Vector2(0, 240)])
 		return segs
 	if spell_id == "duat_flames":
-		# scales: pole + base, beam, two chains and two pans
-		var segs := [[Vector2(0, -104), Vector2(0, 96)], [Vector2(-44, 96), Vector2(44, 96)],
-			[Vector2(-92, -76), Vector2(92, -76)], [Vector2(-86, -76), Vector2(-86, -28)],
-			[Vector2(86, -76), Vector2(86, -28)]]
+		# big scales (~448 x 420 px, finger-drawable): pole + base, beam, two chains and two pans
+		var segs := [[Vector2(0, -220), Vector2(0, 200)], [Vector2(-92, 200), Vector2(92, 200)],
+			[Vector2(-160, -158), Vector2(160, -158)], [Vector2(-150, -158), Vector2(-150, -60)],
+			[Vector2(150, -158), Vector2(150, -60)]]
 		for side in [-1.0, 1.0]:
-			var cx: float = side * 86.0
-			var prev := Vector2(cx - 42.0, -28.0)
+			var cx: float = side * 150.0
+			var prev := Vector2(cx - 74.0, -60.0)
 			for k in range(1, 9):
 				var a := PI * float(k) / 8.0
-				var p := Vector2(cx - cos(a) * 42.0, -28.0 + sin(a) * 34.0)
+				var p := Vector2(cx - cos(a) * 74.0, -60.0 + sin(a) * 70.0)
 				segs.append([prev, p])
 				prev = p
 		return segs
@@ -123,11 +132,11 @@ static func stencil_segments(spell_id: String) -> Array:
 
 
 ## How many strokes the drawing takes: the triangle is one continuous outline, the X is two diagonals.
-## Anubis: 3 loops = 3 strokes, ankh = 2 (loop + body), scales = 3 (frame + two pans).
+## Anubis: the 3 loops are one continuous coil stroke, ahnk = 2 (loop + body), scales = 3 (frame + two pans).
 static func stencil_strokes(spell_id: String) -> int:
 	if spell_id == "light_burst" or spell_id == "ankh_return":
 		return 2
-	if spell_id == "linen_wrap" or spell_id == "duat_flames":
+	if spell_id == "duat_flames":
 		return 3
 	return 1
 

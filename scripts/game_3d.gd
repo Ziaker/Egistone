@@ -48,6 +48,7 @@ const PIECE_SCALE := 0.9
 const SUN_ENERGY := 1.6
 const MAX_SHARDS := 384
 const MAX_GLOWS := 256
+const MAX_SAND_GRAINS := 200
 const CAM_D := 30.0
 const EYE_Y := -1.6
 const LADDER := [0, 2, 4, 5, 7, 9, 10, 11]
@@ -101,6 +102,9 @@ var shard_mm: MultiMesh
 var glow_mm: MultiMesh
 var shards: Array = []
 var glows: Array = []
+var sand_mm: MultiMesh
+var sand_grains: Array = []     # negative sand block particles: {p, v, life, max, s, c}
+var sand_break_cells := {}      # cell -> frame until which a crumbled sand block plays the sand dissolve break
 var souls: Array = []
 var chunk_src := {}
 var chunks: Array = []        # live breaking fragments (Item 1): {mi, style, t, dur, ...}
@@ -188,6 +192,11 @@ var apep_next_count := 2
 var mummy_timer := 22.0
 var mummy_interval := 30.0
 var mummy_next_count := 1
+
+# Negative sand block forecast and waves (values/curves documented in scripts/data.gd); burnt-yellow card
+var sand_timer := 34.0
+var sand_interval := 40.0
+var sand_next_count := 1
 var run_save_timer := 0.0       # 16. free-run autosave every 3 s
 var _active_power_score_mult := 1.0   # 12. Line Cut level 3 bonus while its clear is scored
 
@@ -223,6 +232,7 @@ var phase_bar: Control
 var seq_widget: Control
 var apep_widget: Control
 var mummy_widget: Control
+var sand_widget: Control
 var left_pillar: Control
 var right_pillar: Control
 var drag_marks: Control
@@ -239,6 +249,7 @@ var spell_ready_burst := [0.0, 0.0, 0.0, 0.0]   # 1 → 0: the ring that opens w
 var spell_tilt := [0.0, 0.0, 0.0, 0.0]          # ±1 → 0: the elastic lean of the card at that moment
 var apep_recoil := 0.0                          # 1 → 0 after an Apep drop: the threat card jumps back
 var mummy_recoil := 0.0
+var sand_recoil := 0.0
 var last_move := 0.0
 var hint_cells: Array = []
 var hint_check := 0.0
@@ -261,13 +272,27 @@ var sun_dragging := false
 
 # Anubis spell flows (2026-12-19)
 var mummy_pick: Array = []        # cells picked during the Wandering Mummy aim
+var _mummy_step_i := 0            # pitch cycle counter for walking-mummy steps (kit C)
+var linen_loop_player: AudioStreamPlayer   # Anubis spell 2: seamless 2.0 s loop bed under the 5/10/15 s wrap
+var _linen_was_active := false            # wrap timing/audio tracking (loop, per-second ticks, release)
+var _linen_prev_secs := 0
 var ankh_overlay: DrawBox        # Ankh of Return: destroyed-block picker + board target tap
 var ankh_rects: Array = []       # chip rects of the current Ankh offer (filled while drawing)
-var wrap_overlay: DrawBox        # Linen Bindings: bandages wrapping the top of the screen
+var wrap_overlay: DrawBox        # Linen Bindings: wrap effect indicator / prototypes (full-screen)
+var wrap_fx_style := 0           # 0 = discreet strip; 1/2/3 = visual prototypes (--wrap-fx=N)
+var wrap_fx_root: Node3D         # 3D Linen Bindings prototype root (GLB at the top of the well)
+var wrap_fx_items: Array = []    # per-mesh animation items {node, role, delay, phase, pos, rot, scale}
+var wrap_fx_mat: ShaderMaterial
+var wrap_fx_loaded := false
 var _wrap_was_active := false
-var flames: ColorRect            # Duat Flames: dark blue-black flames layer behind the world
+var flames: MeshInstance3D       # Duat Flames: low-opacity flame field at the foot of the well (in front of blocks, behind the sand)
 var flames_mat: ShaderMaterial
 var flame_amt := 0.0
+var soot_fx: GPUParticles3D      # Duat Flames: black soot particles rising from the foot of the well
+var ankh_dim_layer: CanvasLayer  # Ankh of Return: dark halftone overlay over the environment during the 3 s choice
+var ankh_dim_rect: ColorRect
+var ankh_dim_mat: ShaderMaterial
+var ankh_dim_amt := 0.0
 
 
 func _init(p_god_id: String = "ra", is_daily: bool = false, resume: Dictionary = {}, stage_id: String = "") -> void:
@@ -280,6 +305,7 @@ func _init(p_god_id: String = "ra", is_daily: bool = false, resume: Dictionary =
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap_fx_style = _parse_wrap_fx_style()
 	spells = SpellCtrl.new(god_id)
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
@@ -291,9 +317,11 @@ func _ready() -> void:
 	noise.frequency = 0.9
 	_build_audio()
 	_build_world()
+	_build_wrap_fx()
 	_build_board()
 	_build_fx()
 	_build_hud()
+	_build_ankh_dim()
 	if not stage.is_empty():
 		# Journey stages: only Apep trials/duat have Apep attacks; interval and count come from the stage data.
 		apep_widget.visible = stage.has("apep")
@@ -370,6 +398,18 @@ func _build_audio() -> void:
 		add_child(mp)
 		music_players.append(mp)
 		mp.play()
+	# Anubis spell 2 "Linen Bindings": seamless 2.0 s loop bed under the wrap (kit B, creator 2026-12-19)
+	var linen_st: AudioStreamWAV = sfx.get("anubis_linen_loop")
+	if linen_st != null:
+		linen_st.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		linen_st.loop_begin = 0
+		linen_st.loop_end = int(round(linen_st.get_length() * linen_st.mix_rate))
+		linen_loop_player = AudioStreamPlayer.new()
+		linen_loop_player.stream = linen_st
+		if AudioServer.get_bus_index("SFX") >= 0:
+			linen_loop_player.bus = "SFX"
+		linen_loop_player.volume_db = -80.0
+		add_child(linen_loop_player)
 	for i in 12:
 		var p := AudioStreamPlayer.new()
 		if AudioServer.get_bus_index("SFX") >= 0:
@@ -485,16 +525,6 @@ func _build_world() -> void:
 	nile_dusk.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	nile_dusk.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	back_layer.add_child(nile_dusk)
-	# Anubis Duat Flames: dark blue-black flames in the background, faded in while burned blocks remain
-	flames = ColorRect.new()
-	flames.position = Vector2.ZERO
-	flames.size = Vector2(720, 1280)
-	flames.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	flames_mat = ShaderMaterial.new()
-	flames_mat.shader = preload("res://scripts/fx/duat_flames.gdshader")
-	flames_mat.set_shader_parameter("amount", 0.0)
-	flames.material = flames_mat
-	back_layer.add_child(flames)
 
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("8378b0")
@@ -682,6 +712,21 @@ func _build_well() -> void:
 	for fmi in front.find_children("*", "MeshInstance3D", true, false):
 		fmi.material_override = fm
 		fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Anubis Duat Flames: low-opacity flame field at the foot of the well — in front of the lowest blocks
+	# (z > Z_PIECE) but behind the front sand dune, which occludes its base by depth.
+	var fq := QuadMesh.new()
+	fq.size = Vector2(6.6, 2.2)
+	flames = MeshInstance3D.new()
+	flames.mesh = fq
+	flames.position = Vector3(3.0, -11.06, 0.70)   # bottom two rows only (y -12.16 .. -9.96)
+	flames.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	flames_mat = ShaderMaterial.new()
+	flames_mat.shader = preload("res://scripts/fx/duat_flames.gdshader")
+	flames_mat.set_shader_parameter("amount", 0.0)
+	flames_mat.set_shader_parameter("opacity", 0.52)
+	flames.material_override = flames_mat
+	world.add_child(flames)
+	_build_soot_fx()
 	# spindrift: sand smoking off the two drift crests in gusts, blown downwind (the shader's wind_dir)
 	for at in [Vector3(-0.45, -11.55, 1.6), Vector3(6.5, -11.55, 1.6)]:
 		var sd := _spindrift(at)
@@ -947,6 +992,60 @@ func _spindrift(at: Vector3) -> GPUParticles3D:
 	return p
 
 
+## Anubis Duat Flames: black soot particles rising from the foot of the well with the blue flames (solid dark
+## billboards, not additive), active while flame_amt > 0.
+func _build_soot_fx() -> void:
+	var p := GPUParticles3D.new()
+	p.amount = 54
+	p.lifetime = 1.45
+	p.randomness = 0.5
+	p.position = Vector3(3.0, -11.38, 0.78)
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.visibility_aabb = AABB(Vector3(-3.6, -1.2, -0.6), Vector3(7.2, 3.4, 1.2))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(3.0, 0.22, 0.04)
+	pm.direction = Vector3(0.0, 1.0, 0.0)
+	pm.spread = 26.0
+	pm.initial_velocity_min = 0.35
+	pm.initial_velocity_max = 1.05
+	pm.gravity = Vector3(0.0, 0.25, 0.0)
+	pm.damping_min = 0.35
+	pm.damping_max = 0.8
+	pm.scale_min = 0.45
+	pm.scale_max = 1.25
+	var sc := Curve.new()
+	sc.add_point(Vector2(0.0, 0.25))
+	sc.add_point(Vector2(0.3, 1.0))
+	sc.add_point(Vector2(1.0, 0.35))
+	var sct := CurveTexture.new()
+	sct.curve = sc
+	pm.scale_curve = sct
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 0))
+	fade.set_color(1, Color(1, 1, 1, 0))
+	fade.add_point(0.14, Color(1, 1, 1, 0.85))
+	fade.add_point(0.62, Color(1, 1, 1, 0.5))
+	var gt := GradientTexture1D.new()
+	gt.gradient = fade
+	pm.color_ramp = gt
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.115, 0.115)
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = Color(0.015, 0.012, 0.018)
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	q.material = m
+	p.draw_pass_1 = q
+	p.emitting = false
+	world.add_child(p)
+	soot_fx = p
+
+
 func _build_board() -> void:
 	board = StoneBoard.new()
 	board.position = BOARD_POS
@@ -970,6 +1069,10 @@ func _build_board() -> void:
 	board.rock_hit.connect(_on_rock_hit)
 	board.mummy_hit.connect(_on_mummy_hit)
 	board.mummy_moved.connect(_on_mummy_moved)
+	board.sand_worn.connect(_on_sand_worn)
+	board.sand_crumbled.connect(_on_sand_crumbled)
+	board.walker_ready.connect(_on_walker_ready)
+	board.walker_stepped.connect(_on_walker_stepped)
 	board.topped_out.connect(_on_topped_out)
 	for c in Board.COLS:
 		var mi := _new_piece_node()
@@ -989,7 +1092,8 @@ func _new_piece_node() -> MeshInstance3D:
 func _take_piece() -> MeshInstance3D:
 	var mi: MeshInstance3D = free_mis.pop_back() if not free_mis.is_empty() else _new_piece_node()
 	mi.visible = true
-	for p in ["flash", "dim", "gilded", "wild", "crack", "dissolve", "hover", "heat", "glow"]:
+	for p in ["flash", "dim", "gilded", "wild", "crack", "dissolve", "hover", "heat", "glow", "wrap_anim", "wrap_white",
+			"sand_film", "sand_wear"]:
 		_ip(mi, p, 0.0)
 	return mi
 
@@ -1102,6 +1206,43 @@ func _on_mummy_moved(from: Vector2i, to: Vector2i) -> void:
 		mummy_fx.release_at(_cell_xy(from), _cell_xy(to))
 
 
+## Negative sand block: a player swap wore the filter — a puff of sand falls off the block and the wear step
+## reaches the shader on the next pose.
+func _on_sand_worn(cell: Vector2i, moves: int) -> void:
+	var p2 := Vector2(cell.x * Board.CELL + 40.0, cell.y * Board.CELL + 40.0 - board.rise_offset)
+	var at := Vector3(p2.x / PX, -p2.y / PX, Z_PIECE + 0.25)
+	_sand_burst(at, 7 + moves * 3, 0.85)
+	_sfx("sand_wear", 1.0, -3.0)   # option B "Ampulheta" wear (creator's pick, 2026-12-19)
+	Settings.haptic(6 + moves * 3, 0.2)
+
+
+## Negative sand block crumbled (third swap, a falling block crushed it, or a power hit it): sand bursts off the
+## cell and the piece's break plays the sand dissolve instead of stone chunks.
+func _on_sand_crumbled(cells: Array, _reason: String) -> void:
+	for cell in cells:
+		sand_break_cells[cell] = frame + 4
+		var p2 := Vector2(cell.x * Board.CELL + 40.0, cell.y * Board.CELL + 40.0 - board.rise_offset)
+		var at := Vector3(p2.x / PX, -p2.y / PX, Z_PIECE)
+		_sand_burst(at, 18, 1.1)
+		_shake(0.12)
+		_sfx("sand_crumble", 1.0, -1.0)   # option B "Ampulheta" crumble (creator's pick, 2026-12-19)
+
+
+func _sand_grain(at: Vector3, v: Vector3, life: float, s: float) -> void:
+	if sand_grains.size() >= MAX_SAND_GRAINS:
+		return
+	var c := Color(0.86, 0.56, 0.28) if randf() < 0.6 else Color(0.62, 0.36, 0.16)
+	sand_grains.append({"p": at, "v": v, "life": life, "max": life, "s": s, "c": c})
+
+
+func _sand_burst(at: Vector3, n: int, power := 1.0) -> void:
+	for i in n:
+		var a := randf() * TAU
+		var d := Vector3(cos(a), sin(a) * 0.7 + 0.45, randf_range(0.25, 0.9))
+		_sand_grain(at + Vector3(randf_range(-0.25, 0.25), randf_range(-0.25, 0.25), 0.2),
+			d * randf_range(0.8, 2.2) * power, randf_range(0.5, 0.95), randf_range(0.04, 0.085))
+
+
 func _sync_pieces(delta: float) -> void:
 	frame += 1
 	_scan_mummy_throws()
@@ -1172,7 +1313,23 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 		mi.mesh = meshes[key]
 		P.key = key
 	_ip(mi, "gilded", 1.0 if (b.sp == "gold" or (is_divine_lit and dl_gilded)) else 0.0)
-	_ip(mi, "wild", 1.0 if b.sp == "wild" else 0.0)
+	_ip(mi, "wild", 1.0 if (b.sp == "wild" and int(b.get("walk", 0)) != 2) else 0.0)
+	var wrap_to := int(b.get("wrap_to", 0))
+	if wrap_to != 0:
+		_ip(mi, "wrap_anim", clampf(1.0 - float(b.get("wrap_t", 0.0)) / Board.WRAP_TIME, 0.0, 1.0))
+		_ip(mi, "wrap_white", 1.0 if wrap_to == 2 else 0.0)
+	else:
+		_ip(mi, "wrap_anim", 0.0)
+		_ip(mi, "wrap_white", 0.0)
+	# negative sand block: sand veil filter (creator's pick "Véu de Areia"), worn by each player swap
+	var sand_wear := 0.0
+	if b.sp == "sand":
+		sand_wear = clampf(float(b.get("sand_moves", 0)) / float(Board.SAND_MOVES), 0.0, 1.0)
+		_ip(mi, "sand_film", 1.0)
+		_ip(mi, "sand_wear", sand_wear)
+	else:
+		_ip(mi, "sand_film", 0.0)
+		_ip(mi, "sand_wear", 0.0)
 	if b.sp != "coin":
 		_ip(mi, "shine", 0.0)
 	var p2: Vector2 = board.visual_pos(r, c, b) + Vector2(40, 40)
@@ -1180,13 +1337,22 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 	var rot := Vector3.ZERO
 	var sc := Vector3.ONE * PIECE_SCALE
 	var t: float = time + P.phase
-	if b.sp == "radiant" and randf() < delta * 5.0:
+	if b.sp == "sand" and randf() < delta * (5.0 + 4.0 * sand_wear + (10.0 if b.s == Board.S.SWAP else 0.0)):
+		# negative sand block: grains keep trickling off the face; faster while worn and while being swapped
+		var sgp := pos + Vector3(randf_range(-0.34, 0.34), randf_range(-0.34, 0.34), 0.30 + randf_range(0.0, 0.22))
+		_sand_grain(sgp, Vector3(randf_range(-0.28, 0.28), randf_range(-0.95, -0.35), randf_range(0.05, 0.32)),
+			randf_range(0.45, 0.85), randf_range(0.04, 0.085))
+	elif b.sp == "radiant" and randf() < delta * 5.0:
 		var col_r: Color = _sym_color(int(b.t))
 		_spark(P.pos + Vector3(randf_range(-0.35, 0.35), randf_range(-0.35, 0.35), 0.25), col_r.lightened(0.35),
 			Vector3(0, randf_range(0.4, 0.9), 0.2), 0.45, 0.15)
 	elif is_divine_lit and randf() < delta * 2.2:   # divine_motes: the lit stones breathe gold upward
 		_spark(P.pos + Vector3(randf_range(-0.35, 0.35), randf_range(-0.2, 0.3), 0.3), Color(1.0, 0.78, 0.32),
 			Vector3(randf_range(-0.15, 0.15), randf_range(0.7, 1.5), 0.2), randf_range(0.5, 0.9), 0.13)
+	elif wrap_to != 0 and randf() < delta * 12.0:   # bandaging: flecks of linen lift off the block being wrapped
+		var wcol: Color = Color(0.96, 0.93, 0.86) if wrap_to == 2 else _sym_color(int(b.t)).lightened(0.35)
+		_spark(P.pos + Vector3(randf_range(-0.36, 0.36), randf_range(-0.36, 0.36), 0.3), wcol,
+			Vector3(randf_range(-0.3, 0.3), randf_range(0.5, 1.1), 0.15), 0.42, 0.13)
 	elif bool(b.get("burn", false)) and randf() < delta * 3.2:   # Duat Flames: blue embers lift off the burned block
 		_spark(P.pos + Vector3(randf_range(-0.34, 0.34), randf_range(-0.34, 0.34), 0.3), Color(0.22, 0.5, 1.0),
 			Vector3(randf_range(-0.12, 0.12), randf_range(0.35, 0.85), 0.12), 0.5, 0.14)
@@ -1349,6 +1515,14 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 	if b.sp == "mummy":
 		# ember eyes smoulder (fx.r mask) and flare restless in the warning half of the cycle
 		glow = maxf(glow, (0.20 + 0.10 * sin(time * 3.1 + P.phase)) * (2.1 if board.mummy_shake(b) else 1.0))
+	if wrap_to != 0:
+		# bandaging: the block wobbles while the linen bands spiral up over its face (1.5 s)
+		var wpr := clampf(1.0 - float(b.get("wrap_t", 0.0)) / Board.WRAP_TIME, 0.0, 1.0)
+		var wsin := sin(wpr * PI)
+		rot.z += sin(time * 30.0 + P.phase) * 0.055 * wsin
+		pos.x += sin(time * 37.0 + P.phase) * 0.02 * wsin
+		rot.y += (wpr - 0.5) * 0.55 * wsin
+		sc *= 1.0 + 0.06 * wsin
 	if int(b.get("walk", 0)) != 0:
 		# walking mummies: a gentle sway while the bandages walk their block across the grid
 		rot.z += sin(time * 3.4 + P.phase) * 0.05
@@ -1456,6 +1630,13 @@ func _piece_gone(P: Dictionary) -> void:
 	free_mis.append(mi)
 	if String(P.key).begins_with("coin_"):
 		_coin_burst(mi.transform, P.key)   # the payout (ribbons, counter, ka-ching) comes from board.coins_cleared
+		return
+	var sand_break := sand_break_cells.has(cell) and int(sand_break_cells[cell]) >= frame
+	if sand_break:
+		# negative sand block: it does not break into stone chunks — it bursts into a cloud of sand grains
+		sand_break_cells.erase(cell)
+		_sand_burst(mi.transform.origin, 34, 1.35)
+		Settings.haptic(18, 0.35)
 		return
 	_break_stone(mi.transform, _chunk_kind(String(P.key)), int(plan.get("style", -1)), plan)
 	_sfx("shatter", randf_range(0.9, 1.15), -9.0, 0.05)
@@ -1628,6 +1809,29 @@ func _build_fx() -> void:
 	gmi.multimesh = glow_mm
 	gmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	world.add_child(gmi)
+
+	# Negative sand block particles: solid sand grains (not additive) falling off the block on screen.
+	var grain := SphereMesh.new()
+	grain.radius = 0.5
+	grain.height = 1.0
+	grain.radial_segments = 6
+	grain.rings = 3
+	var sand_mat := StandardMaterial3D.new()
+	sand_mat.albedo_color = Color(1, 1, 1, 1)
+	sand_mat.vertex_color_use_as_albedo = true
+	sand_mat.roughness = 1.0
+	sand_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	grain.material = sand_mat
+	sand_mm = MultiMesh.new()
+	sand_mm.transform_format = MultiMesh.TRANSFORM_3D
+	sand_mm.use_colors = true
+	sand_mm.mesh = grain
+	sand_mm.instance_count = MAX_SAND_GRAINS
+	sand_mm.visible_instance_count = 0
+	var sand_mi := MultiMeshInstance3D.new()
+	sand_mi.multimesh = sand_mm
+	sand_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(sand_mi)
 
 
 func _load_chunks() -> void:
@@ -1826,6 +2030,28 @@ func _update_fx(delta: float) -> void:
 			var p: Vector3 = (s.a as Vector3).lerp(s.b, e).lerp((s.b as Vector3).lerp(s.c, e), e)
 			_spark(p, s.col, Vector3.ZERO, 0.25, 0.14)
 		i += 1
+
+	i = 0
+	while i < sand_grains.size():
+		var sg = sand_grains[i]
+		sg.life -= delta
+		if sg.life <= 0.0:
+			sand_grains.remove_at(i)
+			continue
+		sg.v.y -= 7.5 * delta
+		sg.v *= 1.0 - 1.4 * delta
+		sg.p += sg.v * delta
+		i += 1
+	if sand_mm != null:
+		var sn := 0
+		for sg in sand_grains:
+			if sn >= MAX_SAND_GRAINS:
+				break
+			var ssz: float = float(sg.s) * clampf(float(sg.life) / float(sg.max) * 2.2, 0.0, 1.0)
+			sand_mm.set_instance_transform(sn, Transform3D(Basis().scaled(Vector3.ONE * ssz), sg.p))
+			sand_mm.set_instance_color(sn, sg.c)
+			sn += 1
+		sand_mm.visible_instance_count = sn
 
 	i = 0
 	while i < glows.size():
@@ -2506,7 +2732,8 @@ func _open_relic_modal(offer: Array) -> void:
 ## Option C pick for relics: the chosen tablet rises to the centre (1.15x) while the others crack and shatter into
 ## chunks of their own texture; the layer fades at 1.20-1.42 s and then the relic is applied.
 func _pick_relic(layer: Control, fx: CardChoiceFx, chosen_i: int, id: String) -> void:
-	_sfx("sun_full", 1.15, -4.0)
+	# Creator's pick (2026-12-19, option B "Pedra Rachando"): resonant stone crack + chips + A major ring.
+	_sfx("card_pick", 1.0, 0.0)
 	Settings.haptic(30, 0.6)
 	var finish := func():
 		relics.append(id)
@@ -2521,8 +2748,6 @@ func _pick_relic(layer: Control, fx: CardChoiceFx, chosen_i: int, id: String) ->
 		_recompute_relic_mods()
 		_apply_rise()
 		var r := Data.relic(id)
-		if r.has("spawn"):
-			board.spawn_special(r.spawn.kind, int(r.spawn.count))
 		if is_instance_valid(layer):
 			layer.queue_free()
 		choosing_upgrade = false
@@ -2551,13 +2776,21 @@ func _begin_spell_aim(spell_id: String) -> void:
 	aim_drawing = false
 	_draw_cast_t = -1.0
 	mummy_pick.clear()
+	_mummy_step_i = 0
 	sun_beam_col = 2
 	sun_dragging = false
 	aim_overlay.visible = true
 	aim_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	if spell_id == "sun_beam":
 		spell_fx.sun_aim_show(sun_beam_col, spells.sun_beam_cols(sun_beam_col).cols.size())
-	_sfx("cutin", 1.15, -4.0)
+	if spell_id == "mummy_path":
+		# Creator's pick 2026-12-19 (kit C "Sopro do Duat"): Mummy Path's own aim sound.
+		_sfx("anubis_mummy_aim", 1.0, -4.0)
+	elif spell_id == "linen_wrap":
+		# Creator's pick 2026-12-19 (kit B "Tranca do Sarcofago"): Linen Bindings' own aim sound.
+		_sfx("anubis_linen_aim", 1.0, -4.0)
+	else:
+		_sfx("cutin", 1.15, -4.0)
 
 
 func _end_aim_ui() -> void:
@@ -2633,7 +2866,7 @@ func _on_aim_input(ev: InputEvent) -> void:
 			var cell: Vector2i = board.pos_to_cell((ev.position as Vector2) - BOARD_POS)
 			if cell.x >= 0 and board.can_mummy_target(cell) and not (cell in mummy_pick):
 				mummy_pick.append(cell)
-				_sfx("land", 1.0 + 0.08 * float(mummy_pick.size()), -6.0)
+				_sfx("anubis_mummy_pick", 1.0 + 0.08 * float(mummy_pick.size() - 1), -5.0)
 				if mummy_pick.size() >= spells.mummy_target_count():
 					_cast_mummy_path()
 	else:
@@ -2739,7 +2972,8 @@ func _cast_drawing_spell(sid: String) -> void:
 		if wrap_overlay != null:
 			wrap_overlay.visible = true
 		_impact(2, 0.26, Vector2(360, 118))
-		_sfx("land", 0.72, -3.0)
+		# Creator's pick 2026-12-19 (kit B "Tranca do Sarcofago"): own cast sound; the grade sound plays on top.
+		_sfx("anubis_linen_cast", 1.0, -3.0)
 	elif sid == "duat_flames":
 		var df: Dictionary = spells.cast_duat_flames(board)
 		_duat_mark_fx(df.get("marked", []))
@@ -2747,12 +2981,15 @@ func _cast_drawing_spell(sid: String) -> void:
 	_end_aim_ui()
 	if sid == "ankh_return":
 		_begin_ankh_flow()
-	_award_drawing_grade(grade, mid)
+	_award_drawing_grade(grade, mid, sid != "ankh_return")
 
 
-func _award_drawing_grade(grade: String, at: Vector2) -> void:
+func _award_drawing_grade(grade: String, at: Vector2, show_callout: bool = true) -> void:
 	if grade == SpellCtrl.GRADE_TRY_AGAIN:
-		_grade_callout(grade, at)
+		if show_callout:
+			_grade_callout(grade, at)
+		else:
+			_sfx("grade_miss", 1.0, -3.0, 0.08)
 		return
 	var pts: int = int(SpellCtrl.GRADE_POINTS.get(grade, 0))
 	if pts <= 0:
@@ -2760,7 +2997,10 @@ func _award_drawing_grade(grade: String, at: Vector2) -> void:
 	score += pts
 	_gain(pts)
 	_popup(pts, at)
-	_grade_callout(grade, at)
+	if show_callout:
+		_grade_callout(grade, at)
+	else:
+		_sfx("grade_" + grade, 1.0, -3.0, 0.08)   # the offer panel takes the top of the board: no slab banner over it
 	_check_phase()
 	_check_upgrade_milestone()
 
@@ -2836,33 +3076,92 @@ func _is_anubis_spell(sid: String) -> bool:
 	return sid in ["mummy_path", "linen_wrap", "ankh_return", "duat_flames"]
 
 
-## Anubis spell 1: the picked cells become walking mummies. Lv.3 also turns up to 3 negatives into white
-## universal mummies (handled inside SpellController.cast_mummy_path).
+## Anubis spell 1: the picked cells start their 1.5 s bandaging (Board.make_walk_mummy -> wrap_to); they only
+## become walking mummies when the wrap ends (Board.walker_ready). Lv.3 also wraps up to 3 negative blocks as
+## white universal mummies (handled inside SpellController.cast_mummy_path).
 func _cast_mummy_path() -> void:
 	var picks: Array = mummy_pick.duplicate()
 	var res := spells.cast_mummy_path(board, picks)
 	_end_aim_ui()
 	if not bool(res.get("ok", false)):
 		return
+	var cells := {}
 	for p in res.get("made", []):
 		var c: Vector2i = p
-		var col: Color = _sym_color(int(board.grid[c.y][c.x].t))
-		if int(board.grid[c.y][c.x].get("walk", 0)) == 2:
-			col = Color("f4ecd9")
-		_mummy_make_fx(c, col)
+		var bb = board.grid[c.y][c.x]
+		cells[c] = (bb != null and int(bb.get("wrap_to", 0)) == 2)
 	for p in res.get("white", []):
-		_mummy_make_fx(p, Color("f7f0df"))
-	_shake(0.16)
-	_sfx("phase", 1.05, -4.0)
+		cells[p] = true
+	for p in cells.keys():
+		_wrap_start_fx(p, bool(cells[p]))
+	_shake(0.10)
+	_sfx("anubis_mummy_wrap", 1.0, -4.0)
 
 
-func _mummy_make_fx(cell: Vector2i, col: Color) -> void:
+## First beat of the 1.5 s bandaging: a tight ring of linen motes closes around the block.
+func _wrap_start_fx(cell: Vector2i, white: bool) -> void:
 	var xy := _cell_xy(cell)
 	var wp := Vector3(xy.x, xy.y, Z_PIECE + 0.12)
+	var col: Color = Color("f4ecd9") if white else _sym_color(int(board.grid[cell.y][cell.x].t)).lightened(0.2)
+	for k in 10:
+		var a := TAU * float(k) / 10.0
+		_spark(wp, col, Vector3(cos(a) * randf_range(1.1, 1.9), sin(a) * randf_range(1.1, 1.9), 0.3),
+			randf_range(0.28, 0.4), 0.14)
+
+
+## End of the bandaging (Board.walker_ready): the block is now a mummy — cream pop + a small knock.
+func _on_walker_ready(cell: Vector2i, white: bool) -> void:
+	var xy := _cell_xy(cell)
+	var wp := Vector3(xy.x, xy.y, Z_PIECE + 0.14)
+	var col: Color = Color("f7f0df") if white else Color("fbe9d2")
 	for k in 12:
-		var a := TAU * float(k) / 12.0 + randf() * 0.3
-		_spark(wp, col.lightened(0.25), Vector3(cos(a) * randf_range(0.7, 1.7), sin(a) * randf_range(0.7, 1.7), randf_range(0.1, 0.4)),
-			randf_range(0.32, 0.5), 0.16)
+		var a := TAU * float(k) / 12.0 + randf() * 0.25
+		_spark(wp, col, Vector3(cos(a) * randf_range(0.7, 1.7), sin(a) * randf_range(0.7, 1.7), randf_range(0.15, 0.4)),
+			randf_range(0.3, 0.48), 0.15)
+	_shake(0.08)
+	_sfx("anubis_mummy_ready", 0.82 if white else 1.0, -5.0)
+
+
+## Walking step of an Anubis Mummy Path mummy (Board.walker_stepped): kit C step, alternating soft pitch.
+func _on_walker_stepped(_cell: Vector2i, _white: bool) -> void:
+	var pitches := [1.0, 0.97, 1.02]
+	_sfx("anubis_mummy_step", pitches[_mummy_step_i % pitches.size()], -8.0)
+	_mummy_step_i += 1
+
+
+## Anubis spell 2 "Linen Bindings" audio (creator's kit B "Tranca do Sarcofago", 2026-12-19): a seamless 2.0 s loop
+## bed under the 5/10/15 s wrap (fade-in 0.2 s / fade-out 0.35 s, same envelope as the linen strip on the top lip),
+## one tick per second when a red pip goes out (the last second at pitch 1.16) and a release when the wrap expires.
+func _update_linen_audio(real_delta: float) -> void:
+	var left: float = float(spells.wrap_left)
+	if left > 0.0:
+		if not _linen_was_active:
+			_linen_was_active = true
+			_linen_prev_secs = int(ceil(left))
+		var total: float = maxf(0.01, float(spells.wrap_total))
+		var appear := clampf((total - left) / 0.2, 0.0, 1.0)
+		var fade := clampf(left / 0.35, 0.0, 1.0)
+		var frozen: bool = paused or game_over or choosing_upgrade or spells.ankh_phase != ""
+		if linen_loop_player != null:
+			if not frozen and not linen_loop_player.playing:
+				linen_loop_player.play()
+			linen_loop_player.stream_paused = frozen
+			linen_loop_player.volume_db = linear_to_db(maxf(appear * fade, 0.0001)) - 10.0 + SoundMix.db(SoundMix.sfx_channel("anubis_linen_loop"))
+		if not frozen:
+			var secs := int(ceil(left)) if left > 0.0005 else 0
+			if secs < _linen_prev_secs:
+				if secs >= 1:
+					_sfx("anubis_linen_tick", 1.16 if secs == 1 else 1.0, -7.0)
+				_linen_prev_secs = secs
+	else:
+		if linen_loop_player != null and linen_loop_player.playing:
+			linen_loop_player.stop()
+		if _linen_was_active:
+			_linen_was_active = false
+			# a natural expiry ends after the 1-second tick; resets (spell reset / new run) stay silent
+			if _linen_prev_secs == 1 and not paused and not game_over and not choosing_upgrade:
+				_sfx("anubis_linen_end", 1.0, -5.0)
+			_linen_prev_secs = 0
 
 
 func _duat_mark_fx(cells: Array) -> void:
@@ -2897,8 +3196,31 @@ func _update_ankh_overlay() -> void:
 	var show: bool = spells.ankh_phase != ""
 	ankh_overlay.visible = show
 	ankh_overlay.mouse_filter = Control.MOUSE_FILTER_STOP if show else Control.MOUSE_FILTER_IGNORE
+	if board != null:
+		# the world is paused while the destroyed-block picker and the placement selection are open
+		if show:
+			board.running = false
+		elif not paused and not choosing_upgrade and not game_over and not intro_active:
+			board.running = true
 	if show:
 		ankh_overlay.queue_redraw()
+
+
+## Ankh of Return: dark halftone overlay over the environment (below the HUD layer) during the 3 s choice.
+func _build_ankh_dim() -> void:
+	ankh_dim_layer = CanvasLayer.new()
+	ankh_dim_layer.layer = 4
+	add_child(ankh_dim_layer)
+	var rect := ColorRect.new()
+	rect.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ankh_dim_mat = ShaderMaterial.new()
+	ankh_dim_mat.shader = preload("res://scripts/fx/halftone_dim.gdshader")
+	ankh_dim_mat.set_shader_parameter("strength", 0.0)
+	rect.material = ankh_dim_mat
+	rect.visible = false
+	ankh_dim_layer.add_child(rect)
+	ankh_dim_rect = rect
 
 
 func _on_ankh_expired() -> void:
@@ -2930,123 +3252,280 @@ func _on_ankh_input(ev: InputEvent) -> void:
 
 
 func _ankh_chip_rects(n: int) -> Array:
-	var chip := 92.0
-	var gap := 14.0
+	var chip := 68.0
+	var gap := 11.0
 	var total := float(n) * chip + float(maxi(0, n - 1)) * gap
-	var x0 := (720.0 - total) * 0.5
-	var y0 := 884.0
+	var x0 := BOARD_POS.x + float(Board.COLS) * Board.CELL * 0.5 - total * 0.5
+	var y0 := BOARD_POS.y + 84.0   # inside the board, top threshold rows ("limiar final")
 	var out := []
 	for i in n:
 		out.append(Rect2(x0 + float(i) * (chip + gap), y0, chip, chip))
 	return out
 
 
+## Anubis spell 3 picker / target hint: lives INSIDE the board, on the top threshold ("limiar final"), carved
+## into the top of the well (no floating white panel over the play field, no full-screen dimming).
 func _draw_ankh_overlay(ci: Control) -> void:
 	var phase: String = spells.ankh_phase
 	if phase == "":
 		return
-	ci.draw_rect(Rect2(0, 0, 720, 1280), Color(0.03, 0.02, 0.05, 0.32))
+	var bx := BOARD_POS.x + 12.0
+	var bw := float(Board.COLS) * Board.CELL - 24.0
+	var boil := int(time / maxf(0.05, Engine.time_scale) * 8.0) % 3
 	if phase == "choose":
 		var n: int = spells.ankh_choices.size()
 		ankh_rects = _ankh_chip_rects(n)
-		var panel := Rect2(62, 804, 596, 190)
-		ci.draw_rect(panel.grow(6), Color(0.045, 0.03, 0.06, 0.55))
-		ci.draw_rect(panel, Color("f4dcc0"))
-		ci.draw_rect(panel.grow(-5), Color(0.23, 0.11, 0.09, 1.0), false, 3.0)
-		ci.draw_string(Ui.font("head"), Vector2(panel.position.x, panel.position.y + 36.0), tr("SPELL_ANKH_PICK"),
-			HORIZONTAL_ALIGNMENT_CENTER, panel.size.x, 28, Color("3a1c18"))
+		var panel := Rect2(bx, BOARD_POS.y + 34.0, bw, 136.0)
+		# carved sepia inset at the top of the well (part of the board, not a HUD panel)
+		ci.draw_rect(panel.grow(3.0), Color(0.05, 0.03, 0.03, 0.72))
+		ci.draw_rect(panel, Color(0.11, 0.075, 0.06, 0.88))
+		ci.draw_rect(panel.grow(-3.0), Color(0.62, 0.47, 0.28, 0.9), false, 2.0)
+		ci.draw_string(Ui.font("head"), Vector2(panel.position.x, panel.position.y + 29.0), tr("SPELL_ANKH_PICK"),
+			HORIZONTAL_ALIGNMENT_CENTER, panel.size.x, 23, Color("fbe9d2"))
 		var total := float(Data.spell_def("ankh_return").get("choose_time", 3.0))
 		var frac := clampf(spells.ankh_choose_left / maxf(0.1, total), 0.0, 1.0)
-		var bar := Rect2(panel.position.x + 46.0, panel.position.y + 48.0, panel.size.x - 92.0, 9.0)
-		ci.draw_rect(bar.grow(2), Color("3a1c18"))
+		var bar := Rect2(panel.position.x + 34.0, panel.position.y + 36.0, panel.size.x - 68.0, 7.0)
+		ci.draw_rect(bar.grow(2.0), Color("1c120c"))
 		ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * frac, bar.size.y)),
-			Color("aa3627") if frac < 0.34 else Color("3a1c18").lerp(Color("c8902e"), frac))
+			Color("d9452f") if frac < 0.34 else Color("c8902e").lerp(Color("ffd678"), frac))
 		for i in n:
 			var r: Rect2 = ankh_rects[i]
 			var rec: Dictionary = spells.ankh_choices[i]
 			var t := int(rec.get("t", 0))
 			var sp := String(rec.get("sp", ""))
 			var col: Color = _sym_color(t)
-			ci.draw_rect(r.grow(4), Color("3a1c18"))
-			ci.draw_rect(r, col.darkened(0.12))
-			ci.draw_rect(r.grow(-7), col.lightened(0.1))
-			_draw_hudb_glyph(ci, r.get_center(), t, r.size.x * 0.62, Color("fbe9d2"), int(time / maxf(0.05, Engine.time_scale) * 8.0) % 3)
+			ci.draw_rect(r.grow(4.0), Color(0.06, 0.035, 0.03, 0.9))
+			ci.draw_rect(r, col.darkened(0.18))
+			ci.draw_rect(r.grow(-5.0), col.lightened(0.08))
+			ci.draw_rect(r.grow(-5.0), Color(0.08, 0.05, 0.04, 0.8), false, 2.0)
+			_draw_hudb_glyph(ci, r.get_center(), t, r.size.x * 0.62, Color("fbe9d2"), boil)
 			if sp != "":
-				ci.draw_arc(r.get_center(), r.size.x * 0.43, 0.0, TAU, 28, Color("f2b84a"), 4.0, true)
-				ci.draw_circle(r.position + Vector2(r.size.x - 12.0, 12.0), 8.0, Color("f2b84a"))
+				ci.draw_arc(r.get_center(), r.size.x * 0.43, 0.0, TAU, 28, Color("f2b84a"), 3.5, true)
+				ci.draw_circle(r.position + Vector2(r.size.x - 11.0, 11.0), 6.5, Color("f2b84a"))
 	elif phase == "place":
 		ankh_rects.clear()
-		var panel2 := Rect2(86, 892, 548, 76)
-		ci.draw_rect(panel2.grow(5), Color(0.045, 0.03, 0.06, 0.5))
-		ci.draw_rect(panel2, Color("f4dcc0"))
-		ci.draw_rect(panel2.grow(-5), Color(0.23, 0.11, 0.09, 1.0), false, 3.0)
+		var panel2 := Rect2(bx, BOARD_POS.y + 48.0, bw, 92.0)
+		ci.draw_rect(panel2.grow(3.0), Color(0.05, 0.03, 0.03, 0.72))
+		ci.draw_rect(panel2, Color(0.11, 0.075, 0.06, 0.88))
+		ci.draw_rect(panel2.grow(-3.0), Color(0.62, 0.47, 0.28, 0.9), false, 2.0)
 		if spells.ankh_pick >= 0 and spells.ankh_pick < spells.ankh_choices.size():
 			var rec2: Dictionary = spells.ankh_choices[spells.ankh_pick]
 			var t2 := int(rec2.get("t", 0))
-			var cc := Vector2(panel2.position.x + 46.0, panel2.position.y + 38.0)
-			ci.draw_rect(Rect2(cc - Vector2(25, 25), Vector2(50, 50)), _sym_color(t2).darkened(0.12))
-			_draw_hudb_glyph(ci, cc, t2, 32.0, Color("fbe9d2"), int(time / maxf(0.05, Engine.time_scale) * 8.0) % 3)
-		ci.draw_string(Ui.font("head"), Vector2(panel2.position.x + 84.0, panel2.position.y + 48.0), tr("SPELL_ANKH_PLACE"),
-			HORIZONTAL_ALIGNMENT_CENTER, panel2.size.x - 100.0, 27, Color("3a1c18"))
+			var cc := Vector2(panel2.position.x + 58.0, panel2.position.y + panel2.size.y * 0.5)
+			var tr := Rect2(cc - Vector2(26.0, 26.0), Vector2(52.0, 52.0))
+			ci.draw_rect(tr.grow(4.0), Color(0.06, 0.035, 0.03, 0.9))
+			ci.draw_rect(tr, _sym_color(t2).darkened(0.18))
+			ci.draw_rect(tr.grow(-4.0), _sym_color(t2).lightened(0.08))
+			_draw_hudb_glyph(ci, cc, t2, 32.0, Color("fbe9d2"), boil)
+		var tx := panel2.position.x + 104.0
+		var tw := panel2.size.x - 120.0
+		ci.draw_string(Ui.font("head"), Vector2(tx, panel2.position.y + 53.0), tr("SPELL_ANKH_PLACE"),
+			HORIZONTAL_ALIGNMENT_CENTER, tw, 22, Color("fbe9d2"))
 
 
-## Anubis spell 2: linen bandages wrapped across the top of the screen while the rise is locked there.
+## Anubis spell 2: discreet placeholder indicator — a thin linen strip tied around the top lip of the well
+## (no HUD, no blocks covered). The final bandage visual will be picked from 3 prototypes later.
 func _draw_wrap_top(ci: Control) -> void:
 	if not spells.is_wrap_active():
 		return
+	if wrap_fx_style >= 1 and wrap_fx_style <= 3:
+		# 3D prototypes (Blender GLB) draw the bandages in the world; this HUD overlay carries only the beads
+		var left3 := spells.wrap_left
+		var total3 := spells.wrap_total
+		var fade3 := clampf(left3 / 0.3, 0.0, 1.0) * clampf((total3 - left3) / 0.25, 0.0, 1.0)
+		_draw_wrap_beads(ci, 360.0, float(WRAP_FX_BEAD_Y.get(wrap_fx_style, 380.0)), left3, total3, fade3, 15.0)
+		return
 	var left := spells.wrap_left
-	var fade := clampf(left / 0.5, 0.0, 1.0)
-	var tt := time * 2.2
-	for k in 3:
-		ci.draw_rect(Rect2(0, 92.0 + k * 16.0, 720, 34), Color(0.05, 0.03, 0.06, 0.10 * fade))
-	var strips := [
-		{"y": 4.0, "h": 58.0, "ph": 0.0, "col": Color("d8c39a")},
-		{"y": 42.0, "h": 54.0, "ph": 1.7, "col": Color("ead7b0")},
-		{"y": 78.0, "h": 46.0, "ph": 3.1, "col": Color("d2ba8e")},
-	]
-	var n := 24
-	for s in strips:
-		var top: float = float(s.y)
-		var bot: float = top + float(s.h)
-		var ph: float = float(s.ph)
-		var pts := PackedVector2Array()
-		for i in n + 1:
-			var x := 720.0 * float(i) / float(n)
-			var wave := sin(x * 0.016 + tt * 0.9 + ph) * 5.0 + sin(x * 0.031 - tt * 0.6 + ph * 2.0) * 2.5
-			pts.append(Vector2(x, top + wave * 0.45))
-		var rim := PackedVector2Array()
-		for i in n + 1:
-			var x2 := 720.0 - 720.0 * float(i) / float(n)
-			var tatter := 4.0 * absf(sin(float(i) * 1.9 + ph)) + sin(x2 * 0.022 + tt + ph) * 3.0
-			pts.append(Vector2(x2, bot + tatter + sin(x2 * 0.016 + tt * 0.9 + ph) * 4.0))
-			rim.append(pts[pts.size() - 1])
-		ci.draw_colored_polygon(pts, Color(s.col, 0.97 * fade))
-		ci.draw_polyline(rim, Color(0.23, 0.11, 0.09, 0.75 * fade), 3.0, true)
-		for k in 3:
-			var ly := top + float(s.h) * (0.28 + 0.22 * float(k))
-			var line := PackedVector2Array()
-			for i in n / 2 + 1:
-				var lx := 720.0 * float(i) / float(n / 2)
-				line.append(Vector2(lx, ly + sin(lx * 0.02 + k * 1.3 + ph + tt * 0.4) * 2.2))
-			ci.draw_polyline(line, Color(0.45, 0.31, 0.18, 0.45 * fade), 2.0, true)
-	# crossed linen tabs at the two upper corners
-	for side in [0.0, 1.0]:
-		var cx := 46.0 if side < 0.5 else 674.0
-		ci.draw_colored_polygon(PackedVector2Array([Vector2(cx - 34, 0), Vector2(cx + 34, 0), Vector2(cx + 22, 54), Vector2(cx - 20, 62)]),
-			Color("efe0bc", fade))
-		ci.draw_polyline(PackedVector2Array([Vector2(cx - 34, 0), Vector2(cx - 20, 62), Vector2(cx + 22, 54), Vector2(cx + 34, 0)]),
-			Color(0.23, 0.11, 0.09, 0.8 * fade), 3.0, true)
-		for k in 2:
-			ci.draw_line(Vector2(cx - 26.0 + k * 16.0, 6.0), Vector2(cx - 14.0 + k * 16.0, 56.0), Color(0.45, 0.31, 0.18, 0.5 * fade), 2.0, true)
-	# seconds left: a row of beads centred at the foot of the wraps
+	var appear := clampf((spells.wrap_total - left) / 0.2, 0.0, 1.0)
+	var fade := clampf(left / 0.35, 0.0, 1.0) * (0.35 + 0.65 * appear)
+	var x0 := BOARD_POS.x - 4.0
+	var x1 := BOARD_POS.x + float(Board.COLS) * Board.CELL + 4.0
+	var y0 := BOARD_POS.y - 9.0
+	var seam := PackedVector2Array()
+	for i in 21:
+		var u := float(i) / 20.0
+		seam.append(Vector2(lerpf(x0, x1, u), y0 + 4.5 + sin(u * 16.0 + time * 2.4) * 0.8))
+	for i in 21:
+		var u2 := 1.0 - float(i) / 20.0
+		seam.append(Vector2(lerpf(x0, x1, u2), y0 + 11.5 + sin(u2 * 13.0 - time * 2.0) * 0.8))
+	ci.draw_colored_polygon(seam, Color(0.89, 0.80, 0.62, 0.95 * fade))
+	ci.draw_line(Vector2(x0, y0 + 4.6), Vector2(x1, y0 + 4.6), Color(0.23, 0.11, 0.09, 0.68 * fade), 1.8, true)
+	for i in 24:
+		var fx := lerpf(x0 + 10.0, x1 - 10.0, float(i) / 23.0)
+		ci.draw_line(Vector2(fx - 3.5, y0 + 5.6), Vector2(fx + 3.0, y0 + 10.8), Color(0.42, 0.30, 0.18, 0.5 * fade), 1.5, true)
+	for kx in [x0 + 8.0, x1 - 8.0]:
+		ci.draw_circle(Vector2(kx, y0 + 8.0), 5.5, Color(0.86, 0.76, 0.56, fade))
+		ci.draw_arc(Vector2(kx, y0 + 8.0), 5.5, 0.0, TAU, 16, Color(0.23, 0.11, 0.09, 0.7 * fade), 1.6, true)
 	var secs := int(ceil(left))
 	var maxs := int(round(maxf(1.0, spells.wrap_total)))
 	for i in maxs:
-		var bx := 360.0 - float(maxs - 1) * 8.0 + float(i) * 16.0
+		var bx := x1 - 14.0 - float(maxs - 1 - i) * 11.0
 		var on: bool = i < secs
-		ci.draw_circle(Vector2(bx, 138.0), 5.0, Color(0.23, 0.11, 0.09, 0.85 * fade) if on else Color(0.23, 0.11, 0.09, 0.28 * fade))
+		ci.draw_circle(Vector2(bx, y0 + 20.0), 3.4, Color(0.86, 0.27, 0.16, 0.95 * fade) if on else Color(0.23, 0.11, 0.09, 0.42 * fade))
+
+
+# =====================================================================================================
+# Anubis spell 2 — wrap visuals: 3D mummy-bandage prototypes built in Blender (tools/art/linen_wrap_blender.py)
+#   --wrap-fx=0 (default) keeps the discreet 2D strip; --wrap-fx=1|2|3 load assets/art/well/linen_wrap_N.glb
+#   at the top of the well (real cloth strips: lit rolled edge, weave, stains, ink contour, frayed tails).
+#   Animated here: bands wrap in from the left (scale.x), the roll drops in, tails sway and unfurl.
+# =====================================================================================================
+
+const LINEN_WRAP_SHADER = preload("res://scripts/fx/linen_wrap.gdshader")
+const LINEN_WRAP_TEX = preload("res://assets/art/vfx/linen_wrap_strip.png")
+const WRAP_GOLD := Color("f2b84a")
+const WRAP_RED := Color("d9452f")
+const WRAP_FX_Z := 0.62
+const WRAP_FX_ORDER := {
+	1: ["band_top_01", "band_top_02", "band_top_03", "band_top_04", "band_top_05", "band_top_06", "band_top_07",
+		"band_lock", "knot_a", "knot_b", "tail_l", "tail_r"],
+	2: ["band_pl_01", "band_pr_01", "band_pl_02", "band_pr_02", "band_pl_03", "band_pr_03", "band_pl_04", "band_pr_04",
+		"band_pl_05", "band_pr_05", "band_pl_06", "band_pr_06", "band_pl_07", "band_pr_07",
+		"band_h2", "band_h1", "band_d", "knot_l", "knot_r", "tail_pl", "tail_pr"],
+	3: ["roll", "band_a", "band_b", "cinch_a", "cinch_b", "tail_roll", "tail_knot"],
+}
+const WRAP_FX_BEAD_Y := {1: 378.0, 2: 372.0, 3: 386.0}
+
+
+func _parse_wrap_fx_style() -> int:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--wrap-fx="):
+			return clampi(int(a.trim_prefix("--wrap-fx=")), 0, 3)
+	return 0
+
+
+func _wrap_state() -> Dictionary:
+	var left := spells.wrap_left
+	var total := maxf(0.1, spells.wrap_total)
+	var enter := clampf((total - left) / 0.55, 0.0, 1.0)
+	return {"left": left, "total": total, "enter": enter, "fade": clampf(left / 0.22, 0.0, 1.0)}
+
+
+func _ease_out_cubic(k: float) -> float:
+	return 1.0 - pow(1.0 - clampf(k, 0.0, 1.0), 3.0)
+
+
+func _ease_out_back(k: float, s := 1.5) -> float:
+	var u := clampf(k, 0.0, 1.0) - 1.0
+	return 1.0 + (s + 1.0) * u * u * u + s * u * u
+
+
+func _build_wrap_fx() -> void:
+	if wrap_fx_style < 1 or wrap_fx_style > 3 or wrap_fx_loaded:
+		return
+	wrap_fx_loaded = true
+	var path := "res://assets/art/well/linen_wrap_%d.glb" % wrap_fx_style
+	if not ResourceLoader.exists(path):
+		return
+	var ps: PackedScene = load(path)
+	if ps == null:
+		return
+	var src := ps.instantiate()
+	wrap_fx_root = Node3D.new()
+	wrap_fx_root.name = "LinenWrapFx3D"
+	wrap_fx_root.position = Vector3(0.0, 0.0, WRAP_FX_Z)
+	wrap_fx_root.visible = false
+	world.add_child(wrap_fx_root)
+	wrap_fx_root.add_child(src)
+	wrap_fx_mat = ShaderMaterial.new()
+	wrap_fx_mat.shader = LINEN_WRAP_SHADER
+	wrap_fx_mat.set_shader_parameter("cloth_tex", LINEN_WRAP_TEX)
+	var outline := ShaderMaterial.new()
+	outline.shader = OUTLINE_SHADER
+	outline.set_shader_parameter("width", 0.011)
+	wrap_fx_mat.next_pass = outline
+	var order: Array = WRAP_FX_ORDER.get(wrap_fx_style, [])
+	for mi in src.find_children("*", "MeshInstance3D", true, false):
+		var node := mi as MeshInstance3D
+		var nm := String(node.name)
+		var idx := order.find(nm)
+		if idx < 0:
+			for oi in order.size():
+				if nm.begins_with(String(order[oi])):
+					idx = oi
+					break
+		node.material_override = wrap_fx_mat
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var role := "band"
+		if nm.begins_with("tail"):
+			role = "tail"
+		elif nm.begins_with("roll"):
+			role = "roll"
+		elif nm.begins_with("knot") or nm.begins_with("cinch"):
+			role = "knot"
+		var d := clampf(0.05 * float(maxi(0, idx)), 0.0, 0.86) if idx >= 0 else 0.5
+		if role == "knot":
+			d = clampf(d + 0.06, 0.0, 0.9)
+		wrap_fx_items.append({
+			"node": node, "role": role, "delay": d, "phase": float(wrap_fx_items.size()) * 1.37,
+			"pos": node.position, "rot": node.rotation, "scale": node.scale,
+		})
+	wrap_fx_root.visible = false
+
+
+func _update_wrap_fx() -> void:
+	if wrap_fx_root == null or not wrap_fx_loaded:
+		return
+	if spells == null or not spells.is_wrap_active():
+		if wrap_fx_root.visible:
+			wrap_fx_root.visible = false
+		if wrap_fx_mat != null:
+			wrap_fx_mat.set_shader_parameter("pulse", 0.0)
+		return
+	if not wrap_fx_root.visible:
+		wrap_fx_root.visible = true
+	var st := _wrap_state()
+	var enter: float = st.enter
+	var fade: float = st.fade
+	var left: float = st.left
+	var pulse := clampf(1.0 - left, 0.0, 1.0) if left < 1.0 else 0.0
+	if wrap_fx_mat != null:
+		wrap_fx_mat.set_shader_parameter("pulse", pulse)
+	for it in wrap_fx_items:
+		var node: MeshInstance3D = it.node
+		var role: String = it.role
+		var d: float = it.delay
+		var phase: float = it.phase
+		var pos: Vector3 = it.pos
+		var rot: Vector3 = it.rot
+		var sc: Vector3 = it.scale
+		if role == "tail":
+			var kt := clampf((enter - d) / 0.22, 0.0, 1.0)
+			var eb := _ease_out_back(kt, 1.3)
+			node.scale = Vector3(sc.x * lerpf(0.7, 1.0, kt), maxf(0.02, eb) * fade, sc.z)
+			node.rotation = Vector3(rot.x, rot.y, rot.z + sin(time * 2.5 + phase) * 0.085 * kt * (0.35 + 0.65 * fade) + sin(time * 5.1 + phase * 1.9) * 0.022 * kt)
+		elif role == "roll":
+			var kr := clampf(enter / 0.34, 0.0, 1.0)
+			var er := _ease_out_back(kr, 2.1)
+			var scf := clampf(er, 0.05, 1.0) * fade
+			node.position = Vector3(pos.x, pos.y + (1.0 - clampf(er, 0.0, 1.3)) * 0.95, pos.z)
+			node.scale = Vector3(sc.x * scf, sc.y * scf, sc.z * scf)
+			node.rotation = Vector3(rot.x, rot.y, rot.z + sin(time * 2.0 + phase) * 0.028 * kr)
+		else:
+			var k := clampf((enter - d) / 0.22, 0.0, 1.0)
+			var e := _ease_out_cubic(k)
+			var f := e * fade
+			node.scale = Vector3(sc.x * maxf(0.03, f), sc.y * (1.0 + 0.07 * sin(k * PI)) * lerpf(0.6, 1.0, fade), sc.z)
+			if role == "knot":
+				var kp := 1.0 + 0.05 * pulse * (0.5 + 0.5 * sin(time * 13.0 + phase))
+				node.scale = Vector3(node.scale.x * kp, node.scale.y * kp, sc.z)
+
+
+func _draw_wrap_beads(ci: Control, cx: float, y: float, left: float, total: float, fade: float, spacing := 14.0) -> void:
+	var maxs := int(round(maxf(1.0, total)))
+	var secs := int(ceil(left))
+	var pulse := 0.5 + 0.5 * sin(time * 12.0) if left < 1.0 else 0.0
+	for i in maxs:
+		var bx := cx - float(maxs - 1) * spacing * 0.5 + float(i) * spacing
+		var on: bool = i < secs
 		if on:
-			ci.draw_circle(Vector2(bx, 138.0), 2.4, Color(0.86, 0.27, 0.16, fade))
+			var col: Color = WRAP_RED.lerp(WRAP_GOLD, 0.35) if left < 1.0 else WRAP_GOLD
+			var r := 4.6 + (1.2 * pulse if left < 1.0 else 0.0)
+			ci.draw_circle(Vector2(bx, y + 1.3), r + 1.7, Color(0.12, 0.06, 0.04, 0.75 * fade))
+			ci.draw_circle(Vector2(bx, y), r, Color(col, fade))
+			ci.draw_circle(Vector2(bx - 1.2, y - 1.4), r * 0.36, Color(1.0, 0.96, 0.82, 0.85 * fade))
+		else:
+			ci.draw_circle(Vector2(bx, y), 3.3, Color(0.23, 0.11, 0.09, 0.42 * fade))
 
 
 # =====================================================================================================
@@ -3412,7 +3891,8 @@ void fragment() {
 	seq_widget.visible = false
 	hud.add_child(seq_widget)
 
-	# threats: two small crayon cards (snake / mummy and the count); a bottom line runs out to the next attack
+	# threats: three small crayon cards (sand blocks burnt yellow / grey stones / red mummies and the count); a bottom line runs out to the next attack
+	sand_widget = _hudb_node(Vector2(482, 126), Vector2(68, 68), -4.5, _draw_sand_forecast)
 	apep_widget = _hudb_node(Vector2(560, 122), Vector2(68, 68), -3.0, _draw_apep_forecast)
 	mummy_widget = _hudb_node(Vector2(638, 128), Vector2(68, 68), 4.0, _draw_mummy_forecast)
 
@@ -3467,6 +3947,11 @@ void fragment() {
 	drag_marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(drag_marks)
 
+	wrap_overlay = DrawBox.new(_draw_wrap_top, Vector2(720, 1280))
+	wrap_overlay.visible = false
+	wrap_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(wrap_overlay)
+
 	aim_overlay = DrawBox.new(_draw_aim_overlay, Vector2(720, 1280))
 	aim_overlay.visible = false
 	aim_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3479,11 +3964,6 @@ void fragment() {
 	ankh_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ankh_overlay.gui_input.connect(_on_ankh_input)
 	hud.add_child(ankh_overlay)
-
-	wrap_overlay = DrawBox.new(_draw_wrap_top, Vector2(720, 250))
-	wrap_overlay.visible = false
-	wrap_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_child(wrap_overlay)
 
 	popups = Control.new()
 	popups.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3745,14 +4225,16 @@ func _draw_phase_bar(_ci: Control) -> void:
 ## The threat card that just fired jumps back (squash + wobble around its resting tilt). Only touches the
 ## widgets while a recoil runs, and puts them back at rest on its last frame, so the intros keep owning them.
 func _threat_recoil_step(rd: float) -> void:
-	for pair in [[apep_widget, "apep", -3.0], [mummy_widget, "mummy", 4.0]]:
+	for pair in [[sand_widget, "sand", -4.5], [apep_widget, "apep", -3.0], [mummy_widget, "mummy", 4.0]]:
 		var w: Control = pair[0]
 		var key: String = pair[1]
-		var r: float = apep_recoil if key == "apep" else mummy_recoil
+		var r: float = sand_recoil if key == "sand" else (apep_recoil if key == "apep" else mummy_recoil)
 		if r <= 0.0:
 			continue
 		r = maxf(0.0, r - rd * 2.2)
-		if key == "apep":
+		if key == "sand":
+			sand_recoil = r
+		elif key == "apep":
 			apep_recoil = r
 		else:
 			mummy_recoil = r
@@ -3803,6 +4285,67 @@ func _draw_apep_forecast(ci: Control) -> void:
 func _draw_mummy_forecast(ci: Control) -> void:
 	var frac := 1.0 - clampf(mummy_timer / maxf(1.0, mummy_interval), 0.0, 1.0)
 	_threat_tag(ci, "mummy", mummy_next_count, Color("a9433a"), 11, mummy_timer <= 3.0, frac, mummy_recoil)
+
+
+## Incoming negative sand blocks: burnt-yellow crayon card ("amarelo queimado", creator 2026-12-19) with the
+## falling-grains-and-dune sign and the count.
+## Sand filter drawn over the burnt-yellow sand-wave ribbon (780 x 110 face + 80 px below it): wind ripples, grain
+## speckles, a drift piled along the bottom edge and sand grains falling out of the ribbon (animated, matte, no shine).
+func _draw_sand_banner(ci: Control) -> void:
+	var w := 780.0
+	var h := 110.0
+	var t := float(Time.get_ticks_msec()) / 1000.0
+	# speckle field inside the ribbon: three muted ochre tones, low contrast
+	var hsh := 20261219
+	for i in 170:
+		hsh = (hsh * 1103515245 + 12345) & 0x7fffffff
+		var x := float(hsh % 1000) / 1000.0 * w
+		hsh = (hsh * 1103515245 + 12345) & 0x7fffffff
+		var y := 6.0 + float(hsh % 1000) / 1000.0 * (h - 16.0)
+		hsh = (hsh * 1103515245 + 12345) & 0x7fffffff
+		var r := 0.9 + float(hsh % 100) / 100.0 * 1.5
+		var col := Color(0.42, 0.27, 0.07, 0.36) if i % 3 == 0 else (Color(0.90, 0.68, 0.30, 0.34) if i % 3 == 1 else Color(0.56, 0.36, 0.09, 0.30))
+		ci.draw_circle(Vector2(x, y), r, col)
+	# wind ripples: wavy darker bands, like the veil on the sand block
+	for k in 7:
+		var y0 := 14.0 + float(k) * 12.0
+		var pts := PackedVector2Array()
+		for j in 44:
+			var x := 6.0 + float(j) / 43.0 * (w - 12.0)
+			pts.append(Vector2(x, y0 + sin(x * 0.045 + float(k) * 1.7 + sin(x * 0.013 + float(k)) * 2.0) * 2.4))
+		ci.draw_polyline(pts, Color(0.40, 0.26, 0.07, 0.26), 1.6, true)
+	# drift of sand piled along the bottom edge of the ribbon: one lumpy band (darker burnt yellow) + lighter crest
+	var band := PackedVector2Array()
+	var n := 44
+	for j in n + 1:
+		var x := float(j) / float(n) * w
+		band.append(Vector2(x, h - 15.0 + sin(x * 0.05 + 0.6) * 3.0 + sin(x * 0.13 + 1.9) * 2.0 + sin(x * 0.021) * 3.5))
+	for j in n + 1:
+		var x := w - float(j) / float(n) * w
+		band.append(Vector2(x, h + 4.0))
+	ci.draw_colored_polygon(band, Color(0.46, 0.30, 0.09, 0.55))
+	for k in 30:
+		var x := 9.0 + float(k) * 26.0 + sin(float(k) * 1.9) * 6.0
+		var y := h - 15.0 + sin(x * 0.05 + 0.6) * 3.0 + sin(x * 0.13 + 1.9) * 2.0 + sin(x * 0.021) * 3.5
+		ci.draw_circle(Vector2(x, y + 1.6), 1.2 + 0.8 * sin(float(k) * 2.7), Color(0.80, 0.58, 0.25, 0.50))
+	# grains falling out of the bottom edge (looped, deterministic per index)
+	for k in 34:
+		var hx := sin(float(k) * 12.9898) * 43758.5453
+		var fx: float = hx - floor(hx)
+		var hy := sin(float(k) * 78.233 + 1.3) * 12345.678
+		var ph: float = hy - floor(hy)
+		var spd := 0.55 + 0.35 * fmod(fx * 7.0, 1.0)
+		var u := fmod(t * spd + ph, 1.0)
+		var gx: float = fx * (w - 24.0) + 12.0 + sin(u * 6.0 + float(k)) * 4.0
+		var gy := h - 14.0 + u * 86.0
+		var sz := 1.6 + 1.9 * fmod(ph * 5.0, 1.0)
+		var gcol := Color(0.84, 0.62, 0.28, 0.85 * (1.0 - u * 0.75)) if k % 3 != 0 else Color(0.44, 0.29, 0.08, 0.80 * (1.0 - u * 0.65))
+		ci.draw_circle(Vector2(gx, gy), sz, gcol)
+
+
+func _draw_sand_forecast(ci: Control) -> void:
+	var frac := 1.0 - clampf(sand_timer / maxf(1.0, sand_interval), 0.0, 1.0)
+	_threat_tag(ci, "sand", sand_next_count, Color("be8226"), 16, sand_timer <= 3.0, frac, sand_recoil)
 
 
 ## Spell centres on the left pillar (kit .powers: four round buttons down the pillar), pillar-local y.
@@ -3895,6 +4438,11 @@ func _hudb_glyph(sym: int) -> Dictionary:
 				PackedVector2Array([Vector2(32, 15), Vector2(32, 22)]),
 				_qcurve(Vector2(2, 22), Vector2(8, 30), Vector2(14, 22), 8),
 				_qcurve(Vector2(26, 22), Vector2(32, 30), Vector2(38, 22), 8)], "dots": []}
+		16:  # sand block (negative): a dune heap with falling grains above it
+			var dune := _qcurve(Vector2(4, 33), Vector2(13, 20), Vector2(22, 32), 10)
+			dune.append_array(_qcurve(Vector2(22, 32), Vector2(29, 24), Vector2(36, 33), 10).slice(1))
+			return _bbox_of({"strokes": [dune, PackedVector2Array([Vector2(4, 34), Vector2(36, 34)])],
+				"dots": [Vector3(12, 11, 1.7), Vector3(20, 7, 1.9), Vector3(28, 12, 1.7), Vector3(16, 17, 1.4), Vector3(25, 18, 1.5)]})
 	return {}
 
 
@@ -4963,11 +5511,25 @@ func _banner(text: String, kind := "sand") -> void:
 	elif kind == "apep":
 		slab_kind = "sand"   # the falling rocks are plain grey stones: the paper ribbon tinted the stones' grey
 		text_col = StoneUi.ENGRAVE
+	elif kind == "sandwave":
+		slab_kind = "sand"   # negative sand blocks: matte burnt-yellow sand ribbon ("amarelo queimado"), no sheen
+		text_col = StoneUi.ENGRAVE
 	text = text.to_upper()
 	var slab := StoneUi.panel(slab_kind, Vector2(-30, 10), Vector2(780, 110))
 	if kind == "apep":
 		slab.self_modulate = Color(0.6, 0.58, 0.56)
+	elif kind == "sandwave":
+		slab.self_modulate = Color(0.72, 0.50, 0.15)
 	root.add_child(slab)
+	if kind == "sandwave":
+		# sand filter over the ribbon: wind ripples, grain speckles, a drift along the foot and grains falling out of
+		# the bottom edge (creator, 2026-12-19: "sem brilho, é pra ter filtro de areia")
+		var ov := DrawBox.new(_draw_sand_banner, Vector2(780, 190))
+		ov.position = Vector2(-30, 10)
+		ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(ov)
+		var redraw_tw := root.create_tween().set_ignore_time_scale(true)
+		redraw_tw.tween_method(func(_v: float): ov.queue_redraw(), 0.0, 1.0, 1.85)
 	var l := _font_label(text, 46, text_col, "num")
 	l.size = Vector2(720, 110)
 	l.position = Vector2(0, 10)
@@ -4983,7 +5545,8 @@ func _banner(text: String, kind := "sand") -> void:
 		ltw.set_parallel(true)
 		ltw.tween_property(l, "position:x", 0.0, 0.30).set_delay(0.05).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		ltw.tween_property(l, "scale", Vector2.ONE, 0.28).set_delay(0.05).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		StoneUi.sheen(slab, 0.08, 3.0)
+		if kind != "sandwave":
+			StoneUi.sheen(slab, 0.08, 3.0)   # the sand ribbon stays matte: no sheen (creator, 2026-12-19)
 	root.modulate.a = 0.0
 	var tw := root.create_tween().set_ignore_time_scale(true)
 	tw.set_parallel(true)
@@ -5008,13 +5571,16 @@ func _process(delta: float) -> void:
 		spell_tilt[i] = move_toward(spell_tilt[i], 0.0, real_delta * 5.0)
 
 	if not paused and not game_over and not choosing_upgrade:
-		_update_sequence(real_delta)
-		_update_hint(delta)
+		# Ankh of Return: the world stays paused while the destroyed-block picker / placement is open
+		var ankh_freeze: bool = spells.ankh_phase != ""
+		if not ankh_freeze:
+			_update_sequence(real_delta)
+			_update_hint(delta)
 		if _draw_cast_t > 0.0 and spells.aiming_spell == "light_burst" and not aim_drawing and aim_strokes.size() == 1:
 			_draw_cast_t -= real_delta
 			if _draw_cast_t <= 0.0:
 				_cast_drawing_spell("light_burst")
-		var tick_res := spells.tick(real_delta, delta)
+		var tick_res := spells.tick(real_delta, 0.0 if ankh_freeze else delta)
 		_spell_audio_watch()
 		if tick_res == "aim_failed":
 			_end_aim_ui()
@@ -5035,7 +5601,7 @@ func _process(delta: float) -> void:
 		# Item 11: Periodic Apep drop without impact frame! Journey stages follow the stage's own Apep
 		# interval/count (scripts/game.gd), and stages without `apep` have no Apep attacks.
 		var apep_active: bool = stage.has("apep") if not stage.is_empty() else (phase >= Data.APEP_FIRST_LEVEL or time > 30.0)
-		if apep_active:
+		if apep_active and not ankh_freeze:
 			apep_timer -= delta
 			if apep_timer <= 0.0:
 				if not stage.is_empty():
@@ -5055,7 +5621,7 @@ func _process(delta: float) -> void:
 
 		# Red mummy waves: the forecast widget announces the exact count that drops on this wave; same
 		# pause / modal guard as Apep (this whole block only runs while the board is live).
-		if Data.mummy_wave_active(phase, time):
+		if Data.mummy_wave_active(phase, time) and not ankh_freeze:
 			mummy_timer -= delta
 			if mummy_timer <= 0.0:
 				mummy_interval = Data.mummy_interval_for_phase(phase)
@@ -5069,13 +5635,30 @@ func _process(delta: float) -> void:
 					_banner(tr("BANNER_RED_MUMMY_ATTACK"), "mummy")
 				mummy_next_count = Data.mummy_count_for_phase(phase)
 
-		if not stage.is_empty():
-			_check_stage()
-		else:
-			run_save_timer += real_delta
-			if run_save_timer >= 3.0 and not intro_active and spells.aiming_spell == "":
-				run_save_timer = 0.0
-				_save_run()
+		# Negative sand block waves: the burnt-yellow forecast card announces the exact count that drops; the wave
+		# banner and the card recoil use the same burnt yellow ("amarelo queimado").
+		if Data.sand_wave_active(phase, time) and not ankh_freeze:
+			sand_timer -= delta
+			if sand_timer <= 0.0:
+				sand_interval = Data.sand_interval_for_phase(phase)
+				sand_timer = sand_interval
+				var planned_sand := sand_next_count
+				var dropped_sand: int = board.drop_sand(planned_sand)
+				if dropped_sand > 0:
+					sand_recoil = 1.0
+					_shake(0.22)
+					_sfx("sand_crumble", 0.86, -4.0)   # option B "Ampulheta" sand wave
+					_banner(tr("BANNER_SAND_ATTACK"), "sandwave")
+				sand_next_count = Data.sand_count_for_phase(phase)
+
+		if not ankh_freeze:
+			if not stage.is_empty():
+				_check_stage()
+			else:
+				run_save_timer += real_delta
+				if run_save_timer >= 3.0 and not intro_active and spells.aiming_spell == "":
+					run_save_timer = 0.0
+					_save_run()
 
 	_flush_chain_end()
 	if UiSfx.stroke_active() and not UiSfx.stroke_releasing() and not (spells.aiming_spell != "" and aim_drawing):
@@ -5087,27 +5670,39 @@ func _process(delta: float) -> void:
 		_collapse_step(delta)
 	else:
 		_sync_pieces(delta)
-		if not game_over and not paused:
+		if not game_over and not paused and spells.ankh_phase == "":
 			run_time += delta
 	drag_marks.queue_redraw()
 	aim_overlay.queue_redraw()
 	if ankh_overlay != null and ankh_overlay.visible:
 		ankh_overlay.queue_redraw()
+	var dim_target := 1.0 if spells.ankh_phase == "choose" else 0.0
+	ankh_dim_amt = move_toward(ankh_dim_amt, dim_target, real_delta * 7.0)
+	if ankh_dim_mat != null:
+		ankh_dim_mat.set_shader_parameter("strength", ankh_dim_amt)
+	if ankh_dim_rect != null:
+		ankh_dim_rect.visible = ankh_dim_amt > 0.004
 	if wrap_overlay != null:
 		if spells.wrap_left > 0.0:
 			wrap_overlay.visible = true
 			wrap_overlay.queue_redraw()
 		elif wrap_overlay.visible:
 			wrap_overlay.visible = false
+	_update_wrap_fx()
+	_update_linen_audio(real_delta)
 	var want_flame := 1.0 if (board != null and board.burn_count() > 0) else 0.0
 	flame_amt = move_toward(flame_amt, want_flame, delta * 1.6)
 	if flames_mat != null:
 		flames_mat.set_shader_parameter("amount", flame_amt)
+	if soot_fx != null:
+		soot_fx.emitting = flame_amt > 0.05
+		soot_fx.amount_ratio = clampf(flame_amt, 0.0, 1.0)
 	for card in hudb_left_cards:
 		(card as Control).queue_redraw()
 	right_pillar.queue_redraw()
 	apep_widget.queue_redraw()
 	mummy_widget.queue_redraw()
+	sand_widget.queue_redraw()
 	_threat_recoil_step(real_delta)
 
 	_update_fx(delta)
@@ -5310,8 +5905,15 @@ func demo_reset(seed_value := 7, height := 8) -> void:
 	mummy_timer = 1e9
 	mummy_interval = Data.MUMMY_FIRST_INTERVAL
 	mummy_next_count = Data.MUMMY_FIRST_COUNT
+	sand_timer = 1e9
+	sand_interval = Data.SAND_FIRST_INTERVAL
+	sand_next_count = Data.SAND_FIRST_COUNT
 	spells.reset()
 	_spell_audio_watch(true)
+	_linen_was_active = false
+	_linen_prev_secs = 0
+	if linen_loop_player != null and linen_loop_player.playing:
+		linen_loop_player.stop()
 	hour = 0.0
 	run_achievements.clear()
 	_summary_pending = false
@@ -5934,6 +6536,98 @@ func probe_scenario(name: String, probe) -> void:
 					break
 			await _real_wait(1.6)
 			print("relics after pick: ", relics, " mods: ", relic_mods, " rise: ", board.rise_speed, " charge_mult: ", spells.charge_mult)
+		"sand_block":
+			# Negative sand block: dropped by Apep, worn by player swaps (3 swaps crumble it), crushed by a falling
+			# block; shows the sand veil filter (chosen option A) and the sand-grain particles.
+			get_viewport().gui_disable_input = true
+			var s_movie := Engine.get_write_movie_path() != ""
+			demo_reset(11, 8)
+			_showcase_caption("BLOCO DE AREIA: NEGATIVO (3 TROCAS OU QUEDA EM CIMA)")
+			await _real_wait(0.5)
+			# trigger the real sand wave: burnt-yellow forecast card, banner and the drop
+			time = 31.0
+			sand_interval = 40.0
+			sand_next_count = 3
+			sand_timer = 1.6
+			await _real_wait(1.0)
+			if not s_movie:
+				await probe._shot("sand_0_forecast")
+			await _real_wait(0.95)
+			if not s_movie:
+				await probe._shot("sand_0b_banner")
+			await _real_wait(1.5)
+			if not s_movie:
+				await probe._shot("sand_1_intact")
+			# pick a settled sand block whose neighbour swap does not create a match
+			var cell := Vector2i(-1, -1)
+			var sc := 0
+			for r in Board.ROWS:
+				for c in Board.COLS:
+					var b = board.grid[r][c]
+					if b == null or b.sp != "sand" or b.s != Board.S.IDLE or b.fy < 0.0:
+						continue
+					for cc in [c - 1, c]:
+						if cc < 0 or cc + 1 >= Board.COLS:
+							continue
+						var a0 = board.grid[r][cc]
+						var b0 = board.grid[r][cc + 1]
+						if a0 == null and b0 == null:
+							continue
+						board.grid[r][cc] = b0
+						board.grid[r][cc + 1] = a0
+						var ok: bool = board.find_matches().is_empty()
+						board.grid[r][cc] = a0
+						board.grid[r][cc + 1] = b0
+						if ok:
+							cell = Vector2i(c, r)
+							sc = cc
+							break
+					if cell.x >= 0:
+						break
+				if cell.x >= 0:
+					break
+			var sr: int = cell.y
+			_showcase_caption("1a TROCA: A AREIA SE DESGASTA")
+			board.try_swap(sr, sc)
+			await _real_wait(0.30)
+			if not s_movie:
+				await probe._shot("sand_2_worn1")
+			await _real_wait(0.95)
+			_showcase_caption("2a TROCA: QUASE TODA A AREIA CAIU")
+			board.try_swap(sr, sc)
+			await _real_wait(0.30)
+			if not s_movie:
+				await probe._shot("sand_3_worn2")
+			await _real_wait(0.95)
+			_showcase_caption("3a TROCA: O BLOCO SE DESFAZ EM AREIA")
+			board.try_swap(sr, sc)
+			await _real_wait(0.16)
+			if not s_movie:
+				await probe._shot("sand_4_crumble")
+			await _real_wait(1.0)
+			if not s_movie:
+				await probe._shot("sand_5_gone")
+			# a falling block landing on a sand block crushes it and drops into its cell
+			_showcase_caption("BLOCO CAI EM CIMA: O BLOCO DE AREIA SE DESFAZ")
+			var crush := Vector2i(-1, -1)
+			for r in range(1, Board.ROWS):
+				for c in Board.COLS:
+					var b2 = board.grid[r][c]
+					if b2 != null and b2.sp == "sand" and b2.s == Board.S.IDLE and b2.fy >= 0.0 and crush.x < 0:
+						crush = Vector2i(c, r)
+			if crush.x >= 0 and crush.y >= 2:
+				board.grid[crush.y - 1][crush.x] = null
+				var fb = board.new_block(1)
+				board.grid[crush.y - 2][crush.x] = fb
+				await _real_wait(0.42)
+				if not s_movie:
+					await probe._shot("sand_6_crushed")
+				await _real_wait(1.2)
+				if not s_movie:
+					await probe._shot("sand_7_after_crush")
+			_showcase_caption("")
+			await _real_wait(0.4)
+			get_viewport().gui_disable_input = false
 		"review_rock":
 			get_viewport().gui_disable_input = true
 			demo_reset(11, 7)

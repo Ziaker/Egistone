@@ -29,6 +29,14 @@ signal mummy_moved(from: Vector2i, to: Vector2i)
 ## A red mummy entered the last MUMMY_THROW seconds of its cycle and locked the orthogonal partner it
 ## is lashing with its bandages (the same partner it swaps with at MUMMY_CYCLE when still valid).
 signal mummy_throw_started(cell: Vector2i, target: Vector2i)
+## Negative sand block: worn by a player swap (moves 1..SAND_MOVES) and crumbled when the third swap ends, when a
+## falling block lands on it, or when a power/spell destroys it. `reason`: "moves", "fall" or "power".
+signal sand_worn(cell: Vector2i, moves: int)
+signal sand_crumbled(cells: Array, reason: String)
+## Anubis spell 1: a wrapped block finished its 1.5 s bandaging animation and is now a walking mummy.
+signal walker_ready(cell: Vector2i, white: bool)
+## Anubis spell 1: a walking mummy starts one step (grid swap begins) while the rise is stopped.
+signal walker_stepped(cell: Vector2i, white: bool)
 
 
 const COLS := 6
@@ -50,11 +58,17 @@ const MUMMY_HITS := 5            # taps that break a red mummy
 const MUMMY_CYCLE := 4.0         # s: red mummy self-move cycle
 const MUMMY_WARN := 2.0          # s: from here to MUMMY_CYCLE the mummy shakes as a warning
 const MUMMY_THROW := 0.45        # s: last window before the self-swap in which it locks the partner
+## Negative sand block: self-destructs after this many player swaps (and when a block falls on top of it).
+const SAND_MOVES := 3
 ## Orthogonal neighbours only: a red mummy never moves diagonally.
 const MUMMY_DIRS := [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]
-## Anubis spell 1 (walking mummies): seconds between cell steps and the pause before a fresh mummy starts walking.
-const WALK_STEP := 0.16
-const WALK_PAUSE := 0.35
+## Anubis spell 1 (walking mummies). A chosen block is bandaged for WRAP_TIME (1.5 s) before becoming a mummy;
+## after that the mummies only walk while the rise is stopped by the player's match (rise_pause > 0), one slow
+## step at a time (WALK_STEP seconds apart, each step taking WALK_ANIM seconds).
+const WRAP_TIME := 1.5
+const WALK_STEP := 0.46
+const WALK_ANIM := 0.30
+const WALK_FIRST := 0.10
 ## Anubis spell 3 (Ankh): how many destroyed blocks the history keeps.
 const HISTORY_MAX := 24
 
@@ -106,7 +120,6 @@ var radiant_enabled := false
 var coin_every := 0
 var next_coin_col := -1
 var coin_gap := -1
-var _sand_release := false
 var _styles := {}
 ## Anubis spell 2 (linen wrap): while true the rise locks at the top and reaching it never tops out.
 var top_wrap := false
@@ -142,7 +155,8 @@ func new_block(t: int, seed_value: int = -1) -> Dictionary:
 		"seed": seed_value, "pop": 0.0, "sp": "",
 		"mode": "", "fx_t": 0.0, "fx_total": FX_TIME, "crack_t": 0.0, "hits": 0,
 		"mummy_t": 0.0, "mummy_cause": "", "mummy_target": Vector2i(-1, -1), "throw_armed": false,
-		"walk": 0, "walk_t": 0.0, "burn": false}
+		"walk": 0, "walk_t": 0.0, "burn": false, "wrap_to": 0, "wrap_t": 0.0, "sw_dur": SWAP_TIME,
+		"sand_moves": 0}
 
 
 ## Starting stack with uneven heights, no ready-made matches and at least one possible move.
@@ -312,6 +326,7 @@ func _update_push(delta: float) -> void:
 
 
 func _update_swaps(delta: float) -> void:
+	var crumbled := []
 	for r in ROWS:
 		for c in COLS:
 			var b = grid[r][c]
@@ -322,14 +337,32 @@ func _update_swaps(delta: float) -> void:
 				b.s = S.IDLE
 				b.sx = 0.0
 				b.sy = 0.0
+				# negative sand block: the third swap is its last — it crumbles as soon as the swap settles
+				if b.sp == "sand" and int(b.get("sand_moves", 0)) >= SAND_MOVES:
+					crumbled.append(Vector2i(c, r))
 			else:
-				b.sx = b.sx0 * (b.timer / SWAP_TIME)
-				b.sy = b.sy0 * (b.timer / SWAP_TIME)
+				var swd: float = maxf(0.001, float(b.get("sw_dur", SWAP_TIME)))
+				b.sx = b.sx0 * (b.timer / swd)
+				b.sy = b.sy0 * (b.timer / swd)
+	for cell in crumbled:
+		var sb = grid[cell.y][cell.x]
+		if sb == null or sb.sp != "sand":
+			continue
+		_remember_destroyed(sb)
+		grid[cell.y][cell.x] = null
+		# blocks above drop into the gap and can chain, like after any cleared stone
+		var rr: int = cell.y - 1
+		while rr >= 0:
+			var ab = grid[rr][cell.x]
+			if ab == null or ab.s == S.CLEAR:
+				break
+			ab.chain = true
+			rr -= 1
+		sand_crumbled.emit([cell], "moves")
 
 
 func _update_clears(delta: float) -> void:
 	var removed := []
-	_sand_release = false
 	for r in ROWS:
 		for c in COLS:
 			var b = grid[r][c]
@@ -341,6 +374,7 @@ func _update_clears(delta: float) -> void:
 	var coin_cells := []
 	var cracked := 0
 	var mummies_out := {}
+	var sand_out := []
 	for p in removed:
 		var b = grid[p.y][p.x]
 		_remember_destroyed(b)
@@ -351,6 +385,8 @@ func _update_clears(delta: float) -> void:
 			if not mummies_out.has(cause):
 				mummies_out[cause] = []
 			mummies_out[cause].append(p)
+		elif b.sp == "sand":
+			sand_out.append(p)
 		elif b.sp == "gold":
 			gold_count += 1
 		elif b.sp == "coin":
@@ -359,8 +395,6 @@ func _update_clears(delta: float) -> void:
 			var q: Vector2i = p + d
 			if q.x >= 0 and q.x < COLS and q.y >= 0 and q.y < ROWS:
 				var nb = grid[q.y][q.x]
-				if nb != null and nb.sp == "sand":
-					_sand_release = true
 				if nb != null and nb.sp == "scale" and nb.s == S.IDLE and not removed.has(q):
 					cracked += _crack(nb)
 		grid[p.y][p.x] = null
@@ -372,6 +406,8 @@ func _update_clears(delta: float) -> void:
 		scales_cracked.emit(cracked, chain)
 	for cause in mummies_out:
 		mummies_removed.emit(mummies_out[cause], cause)
+	if not sand_out.is_empty():
+		sand_crumbled.emit(sand_out, "power")
 	# Blocks above a removed block can make a chain when they fall.
 	for p in removed:
 		var r: int = p.y - 1
@@ -384,18 +420,19 @@ func _update_clears(delta: float) -> void:
 
 
 func _update_gravity(delta: float) -> void:
+	var crushed := []
 	for r in range(ROWS - 2, -1, -1):
 		for c in COLS:
 			var b = grid[r][c]
 			if b == null or b.s == S.SWAP or b.s == S.CLEAR:
 				continue
 			var below = grid[r + 1][c]
+			# Negative sand block: a block falling onto it crushes it; the falling block drops into the gap.
+			if below != null and below.sp == "sand" and below.s == S.IDLE and b.s == S.FALL:
+				crushed.append([Vector2i(c, r + 1), below])
+				grid[r + 1][c] = null
+				below = null
 			var below_falling: bool = below != null and below.s == S.FALL
-			if b.sp == "sand" and not _sand_release and b.s != S.FALL:
-				b.fall += delta
-				if b.fall < 1.2:
-					continue
-				b.fall = 0.0
 			if below == null or below_falling:
 				if b.s != S.FALL:
 					b.s = S.FALL
@@ -411,6 +448,20 @@ func _update_gravity(delta: float) -> void:
 				b.s = S.IDLE
 				b.fall = 0.0
 				b.pop = POP_TIME * 0.5
+	if not crushed.is_empty():
+		var cells := []
+		for rec in crushed:
+			var cell: Vector2i = rec[0]
+			_remember_destroyed(rec[1])
+			cells.append(cell)
+			var rr: int = cell.y - 1
+			while rr >= 0:
+				var ab = grid[rr][cell.x]
+				if ab == null or ab.s == S.CLEAR:
+					break
+				ab.chain = true
+				rr -= 1
+		sand_crumbled.emit(cells, "fall")
 	for c in COLS:
 		var b = grid[ROWS - 1][c]
 		if b != null and b.s == S.FALL:
@@ -427,12 +478,12 @@ func _update_gravity(delta: float) -> void:
 
 func _idle_type(r: int, c: int) -> int:
 	var b = grid[r][c]
-	if b == null or b.s != S.IDLE or b.sp == "scale" or b.sp == "mummy":
+	if b == null or b.s != S.IDLE or b.sp == "scale" or b.sp == "mummy" or b.sp == "sand":
 		return -1
 	return b.t
 
 
-## Cells (Vector2i) that form lines of 3+ equal idle blocks. Apep's scales and red mummies never match.
+## Cells (Vector2i) that form lines of 3+ equal idle blocks. Apep's scales, red mummies and sand never match.
 func find_matches() -> Dictionary:
 	var mark := {}
 	for r in ROWS:
@@ -626,7 +677,7 @@ func _tally_clear(cells: Array) -> Dictionary:
 		var b = grid[p.y][p.x]
 		if b == null:
 			continue
-		if b.sp == "mummy":
+		if b.sp == "mummy" or b.sp == "sand":
 			continue
 		var sym := int(b.t)
 		symbol_counts[sym] = int(symbol_counts.get(sym, 0)) + 1
@@ -665,7 +716,7 @@ func _mark_clear(cells: Array, symbol: int = -1, count: int = 0) -> Vector2:
 	for p in cells:
 		var b = grid[p.y][p.x]
 		b.s = S.CLEAR
-		if b.mode == "" and det != "" and b.sp != "mummy":
+		if b.mode == "" and det != "" and b.sp != "mummy" and b.sp != "sand":
 			b.mode = det
 		var delay := mini(i, 12) * CLEAR_STAGGER
 		b.timer = CLEAR_TIME + delay
@@ -822,6 +873,8 @@ func try_swap(r: int, c: int) -> bool:
 		b.timer = SWAP_TIME
 		b.sx0 = CELL
 		b.sx = CELL
+	_wear_sand(a, Vector2i(c + 1, r))
+	_wear_sand(b, Vector2i(c, r))
 	_note_player_move([c, c + 1])
 	return true
 
@@ -849,8 +902,19 @@ func try_swap_vertical(r: int, c: int, dir: int) -> bool:
 		b.timer = SWAP_TIME
 		b.sy0 = CELL * float(dir)
 		b.sy = b.sy0
+	_wear_sand(a, Vector2i(c, other))
+	_wear_sand(b, Vector2i(c, r))
 	_note_player_move([c])
 	return true
+
+
+## Negative sand block: every player swap involving it wears the filter one step (0..SAND_MOVES); the third swap
+## crumbles it once the swap animation settles (see _update_swaps).
+func _wear_sand(b, cell: Vector2i) -> void:
+	if b == null or b.sp != "sand":
+		return
+	b.sand_moves = int(b.get("sand_moves", 0)) + 1
+	sand_worn.emit(cell, int(b.sand_moves))
 
 
 func idle_counts() -> Array:
@@ -860,7 +924,7 @@ func idle_counts() -> Array:
 	for r in ROWS:
 		for c in COLS:
 			var b = grid[r][c]
-			if b != null and b.s == S.IDLE and b.sp != "scale" and b.sp != "mummy":
+			if b != null and b.s == S.IDLE and b.sp != "scale" and b.sp != "mummy" and b.sp != "sand":
 				counts[b.t] += 1
 	return counts
 
@@ -870,7 +934,7 @@ func _cells_of_type(t: int) -> Array:
 	for r in ROWS:
 		for c in COLS:
 			var b = grid[r][c]
-			if b != null and b.s == S.IDLE and b.t == t and b.sp != "scale" and b.sp != "mummy":
+			if b != null and b.s == S.IDLE and b.t == t and b.sp != "scale" and b.sp != "mummy" and b.sp != "sand":
 				cells.append(Vector2i(c, r))
 	return cells
 
@@ -913,7 +977,7 @@ func destroy_cells(cells: Array, arg2 = false, arg3 = "") -> int:
 	var tally := _tally_clear(valid)
 	var sym := -1
 	for p in valid:
-		if grid[p.y][p.x].sp != "mummy":
+		if grid[p.y][p.x].sp != "mummy" and grid[p.y][p.x].sp != "sand":
 			sym = int(grid[p.y][p.x].t)
 			break
 	if sym < 0:
@@ -1210,6 +1274,41 @@ func drop_mummies(count: int) -> int:
 	return made
 
 
+## Negative sand blocks fall from the sky on top of random non-full columns, entering above the well with a negative
+## `fy` like the mummies. They are swappable but never match; each player swap wears them (3 swaps crumble them)
+## and a falling block landing on one crushes it. Returns how many were created.
+func drop_sand(count: int) -> int:
+	var cols := []
+	for c in COLS:
+		if column_top(c) != 0:
+			cols.append(c)
+	var made := 0
+	while made < count and not cols.is_empty():
+		var c: int = cols.pop_at(rng.randi_range(0, cols.size() - 1))
+		var top := column_top(c)
+		var r := ROWS - 1 if top < 0 else top - 1
+		if r < 0:
+			continue
+		var b = new_block(rng.randi_range(0, types - 1))
+		b.sp = "sand"
+		b.fy = -CELL * float(r + 2)
+		b.pop = POP_TIME
+		b.sand_moves = 0
+		grid[r][c] = b
+		made += 1
+	return made
+
+
+func sand_count() -> int:
+	var n := 0
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null and b.sp == "sand":
+				n += 1
+	return n
+
+
 ## Taps a red mummy: only while idle. The fifth tap removes it from the grid (`grid[r][c] = null`), the blocks
 ## above fall, and both mummy_hit and mummies_removed ("tap") are emitted.
 func tap_mummy(cell: Vector2i) -> void:
@@ -1277,11 +1376,11 @@ func _update_mummies(delta: float) -> void:
 
 
 ## A swap partner for a red mummy must be an idle, settled, matchable block: not empty, not a scale, not
-## another mummy, not a falling/swapping/clearing block, and not still dropping in from the sky (`fy < 0`).
+## another mummy, not a sand block, not a falling/swapping/clearing block, and not still dropping in from the sky (`fy < 0`).
 func _mummy_partner_ok(b) -> bool:
 	if b == null or b.s != S.IDLE:
 		return false
-	if b.sp == "scale" or b.sp == "mummy":
+	if b.sp == "scale" or b.sp == "mummy" or b.sp == "sand":
 		return false
 	if b.fy < 0.0:
 		return false
@@ -1377,7 +1476,7 @@ func _wildcard_ready() -> bool:
 
 ## Swaps two blocks with the existing SWAP animation (sx/sx0 for horizontal, sy/sy0 for vertical) and WITHOUT
 ## registering a player move: no _note_player_move, no move_failed, no sequence/last_clear_from_move credit.
-func _swap_blocks_animated(from: Vector2i, to: Vector2i) -> void:
+func _swap_blocks_animated(from: Vector2i, to: Vector2i, dur: float = SWAP_TIME) -> void:
 	var a = grid[from.y][from.x]
 	var b = grid[to.y][to.x]
 	grid[from.y][from.x] = b
@@ -1386,14 +1485,16 @@ func _swap_blocks_animated(from: Vector2i, to: Vector2i) -> void:
 	var dy := float(to.y - from.y)
 	if a != null:
 		a.s = S.SWAP
-		a.timer = SWAP_TIME
+		a.timer = dur
+		a.sw_dur = dur
 		a.sx0 = -CELL * dx
 		a.sx = a.sx0
 		a.sy0 = -CELL * dy
 		a.sy = a.sy0
 	if b != null:
 		b.s = S.SWAP
-		b.timer = SWAP_TIME
+		b.timer = dur
+		b.sw_dur = dur
 		b.sx0 = CELL * dx
 		b.sx = b.sx0
 		b.sy0 = CELL * dy
@@ -1488,7 +1589,7 @@ func replace_block_with(cell: Vector2i, rec: Dictionary) -> bool:
 # ---------------- Anubis spell 1: walking mummies ----------------
 
 ## True while `cell` holds a block spell 1 (Múmia Viajante) can target: idle settled blocks except coins and
-## negative blocks (red mummies and Apep rocks). Wildcards, radiant, gold, sand etc. are allowed.
+## negative blocks (red mummies, Apep rocks and sand blocks). Wildcards, radiant and gold are allowed.
 func can_mummy_target(cell: Vector2i) -> bool:
 	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS:
 		return false
@@ -1497,32 +1598,56 @@ func can_mummy_target(cell: Vector2i) -> bool:
 		return false
 	if int(b.get("walk", 0)) != 0:
 		return false
-	return not (String(b.sp) in ["coin", "mummy", "scale"])
+	return not (String(b.sp) in ["coin", "mummy", "scale", "sand"])
 
 
-## Idle negative blocks on the board (red mummies and Apep rocks), row-major, for Lv.3 conversion.
+## Idle negative blocks on the board (red mummies, Apep rocks and sand blocks), row-major, for Lv.3 conversion.
 func negative_cells() -> Array:
 	var out := []
 	for r in ROWS:
 		for c in COLS:
 			var b = grid[r][c]
-			if b != null and b.s == S.IDLE and b.fy >= 0.0 and (b.sp == "mummy" or b.sp == "scale"):
+			if b != null and b.s == S.IDLE and b.fy >= 0.0 and (b.sp == "mummy" or b.sp == "scale" or b.sp == "sand"):
 				out.append(Vector2i(c, r))
 	return out
 
 
-## Turns a block into a walking mummy. Colored mummy: walks cell by cell to the nearest spot where its colour
-## closes a match (sp stays "" so it matches normally). White (`white` or a wildcard target): universal, its sp
-## becomes "wild" so the existing wildcard resolution closes any pair when it arrives.
+## Starts Anubis spell 1 on a block: it is wrapped in bandages for WRAP_TIME (1.5 s) and only then becomes a
+## walking mummy. Colored target: bands in its own colour, walks to close a match of its colour (sp "").
+## Wildcard target or a negative block (`white`): wrapped for a white universal mummy (sp becomes "wild" at the
+## end of the wrap so the wildcard resolution closes any pair when it arrives).
 func make_walk_mummy(cell: Vector2i, white: bool = false) -> bool:
 	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS:
 		return false
 	var b = grid[cell.y][cell.x]
 	if b == null or b.s != S.IDLE or b.fy < 0.0:
 		return false
+	if int(b.get("wrap_to", 0)) != 0 or int(b.get("walk", 0)) != 0:
+		return false
+	var to := 0
 	if white:
-		if not (b.sp == "mummy" or b.sp == "scale"):
+		if not (b.sp == "mummy" or b.sp == "scale" or b.sp == "sand"):
 			return false
+		to = 2
+	elif b.sp == "wild":
+		to = 2
+	else:
+		if not can_mummy_target(cell):
+			return false
+		to = 1
+	b.wrap_to = to
+	b.wrap_t = WRAP_TIME
+	b.mode = ""
+	b.pop = POP_TIME
+	return true
+
+
+## Finishes the bandaging animation: the block becomes the walking mummy (white universal if wrap_to == 2).
+func _finish_wrap(cell: Vector2i, b) -> void:
+	var to := int(b.get("wrap_to", 0))
+	b.wrap_to = 0
+	b.wrap_t = 0.0
+	if to == 2:
 		b.sp = "wild"
 		b.hits = 0
 		b.crack_t = 0.0
@@ -1530,17 +1655,12 @@ func make_walk_mummy(cell: Vector2i, white: bool = false) -> bool:
 		b.throw_armed = false
 		b.mummy_target = Vector2i(-1, -1)
 		b.walk = 2
-	elif b.sp == "wild":
-		b.walk = 2
 	else:
-		if not can_mummy_target(cell):
-			return false
 		b.sp = ""
 		b.walk = 1
-	b.mode = ""
-	b.walk_t = WALK_PAUSE
+	b.walk_t = WALK_FIRST
 	b.pop = POP_TIME
-	return true
+	walker_ready.emit(cell, to == 2)
 
 
 func walk_count() -> int:
@@ -1553,26 +1673,54 @@ func walk_count() -> int:
 	return n
 
 
-func _update_walk_mummies(delta: float) -> void:
-	if not running:
-		return
+func wrap_count() -> int:
+	var n := 0
 	for r in ROWS:
 		for c in COLS:
 			var b = grid[r][c]
-			if b == null or int(b.get("walk", 0)) == 0:
+			if b != null and int(b.get("wrap_to", 0)) != 0:
+				n += 1
+	return n
+
+
+func _update_walk_mummies(delta: float) -> void:
+	if not running:
+		return
+	# 1) bandaging animation: an independent 1.5 s beat right after the cast, before the mummy exists
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b == null or int(b.get("wrap_to", 0)) == 0:
 				continue
-			if b.s != S.IDLE or b.fy < 0.0:
+			b.wrap_t = maxf(0.0, float(b.get("wrap_t", 0.0)) - delta)
+			if b.wrap_t <= 0.0:
+				_finish_wrap(Vector2i(c, r), b)
+	# 2) walking only happens during the rise stop (time stop) granted by the player's own match
+	if rise_pause <= 0.0:
+		for r in ROWS:
+			for c in COLS:
+				var b2 = grid[r][c]
+				if b2 != null and int(b2.get("walk", 0)) != 0:
+					b2.walk_t = WALK_FIRST
+		return
+	for r in ROWS:
+		for c in COLS:
+			var b3 = grid[r][c]
+			if b3 == null or int(b3.get("walk", 0)) == 0:
 				continue
-			b.walk_t = float(b.get("walk_t", 0.0)) - delta
-			if b.walk_t > 0.0:
+			if b3.s != S.IDLE or b3.fy < 0.0:
+				continue
+			b3.walk_t = float(b3.get("walk_t", WALK_FIRST)) - delta
+			if b3.walk_t > 0.0:
 				continue
 			var cell := Vector2i(c, r)
-			var nxt := walk_next_cell(cell, b)
+			var nxt := walk_next_cell(cell, b3)
 			if nxt.x < 0:
-				b.walk_t = 0.25   # no match reachable right now: retry shortly
+				b3.walk_t = WALK_STEP
 				continue
-			b.walk_t = WALK_STEP
-			_swap_blocks_animated(cell, nxt)
+			b3.walk_t = WALK_STEP
+			walker_stepped.emit(cell, int(b3.get("walk", 0)) == 2)
+			_swap_blocks_animated(cell, nxt, WALK_ANIM)
 
 
 ## Next cell of the walking mummy's path to the nearest spot where it closes a match (BFS by path length;
@@ -1606,7 +1754,7 @@ func walk_next_cell(cell: Vector2i, mummy) -> Vector2i:
 			var nb = grid[q.y][q.x]
 			if nb == null or nb.s != S.IDLE or nb.fy < 0.0 or int(nb.get("walk", 0)) != 0:
 				continue
-			if nb.sp == "scale" or nb.sp == "mummy":
+			if nb.sp == "scale" or nb.sp == "mummy" or nb.sp == "sand":
 				continue
 			paths[q] = path + [q]
 			queue.append(q)

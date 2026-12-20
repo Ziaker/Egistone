@@ -2,8 +2,8 @@ extends RefCounted
 ## Serializes/restores a 3D run for Resume: every block field of the board grid, board/relic RNG
 ## states, score, phase, spells, relics and the run counters. Static helpers only.
 
-const INT_BLOCK := ["t", "s", "seed", "hits", "walk"]
-const FLOAT_BLOCK := ["timer", "sx", "sx0", "fy", "fall", "sy", "sy0", "pop", "fx_t", "fx_total", "crack_t", "mummy_t", "walk_t"]
+const INT_BLOCK := ["t", "s", "seed", "hits", "walk", "wrap_to", "sand_moves"]
+const FLOAT_BLOCK := ["timer", "sx", "sx0", "fy", "fall", "sy", "sy0", "pop", "fx_t", "fx_total", "crack_t", "mummy_t", "walk_t", "wrap_t"]
 const STR_BLOCK := ["sp", "mode", "mummy_cause"]
 const BOOL_BLOCK := ["chain", "throw_armed", "burn"]
 const COUNTER_I := ["chain_peak", "max_combo", "chains_made", "scales_run", "free_retries", "chain_gold", "tile_gold", "relic_offers_pending", "run_coins"]

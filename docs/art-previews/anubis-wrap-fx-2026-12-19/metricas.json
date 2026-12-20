@@ -1,0 +1,26 @@
+{
+  "date": "2026-12-19",
+  "theme": "Amarras de Linho (Anubis spell 2) - 3 mummy-bandage wrap prototypes, redo as real 3D cloth strips built in Blender via MCP",
+  "history": "the 2D hand-drawn prototypes (v1 and v2) were rejected by the creator ('nenhum deles parecem faixas de mumia'); this round rebuilds all three as 3D aged-linen bandage meshes in Blender and brings them into the game",
+  "how_to_toggle": "--wrap-fx=1|2|3 command-line flag parsed by scripts/game_3d.gd (_parse_wrap_fx_style); default 0 keeps the discreet 2D strip",
+  "pipeline": {
+    "texture": "tools/art/linen_wrap_strip.py -> assets/art/vfx/linen_wrap_strip.png (256x512, aged linen bandage strip: rolled lit edge, shade, folds, soft creases, water stains, edge grime, weave; tiles along V)",
+    "models": "tools/art/linen_wrap_blender.py executed inside live Blender 5.2.2 through the Blender MCP (execute_blender_code); 40 cloth pieces: closed solids with rolled edge, bulge, irregular width, frayed tips, UV + Col vertex colours (r ink-edge mask, g painted tone), object origins at pivots",
+    "blender_preview": "Eevee renders with an unshaded emission preview material matching the game shader contract (captures/linen_wrap/blender_opt*.png -> docs/art-previews/.../blender/)",
+    "exports": ["assets/art/well/linen_wrap_1.glb (12 objects)", "assets/art/well/linen_wrap_2.glb (21 objects)", "assets/art/well/linen_wrap_3.glb (7 objects)"],
+    "game_shader": "scripts/fx/linen_wrap.gdshader (unshaded matte cloth: cloth_tex + COLOR.r ink contour + COLOR.g painted tone + last-second golden pulse) with prototypes/egistone/ink_outline.gdshader as next_pass",
+    "integration": "scripts/game_3d.gd: _build_wrap_fx() (instantiate GLB at (0,0,0.62) in world, override materials, classify bands/tails/roll/knots), _update_wrap_fx() (staggered scale.x wrap-in from the left pivot, roll drop-in with ease-out-back, tail unfurl + sway, last-second pulse, unwrap on expiry), WRAP_FX_ORDER, WRAP_FX_BEAD_Y; the 2D overlay only draws the countdown beads for styles 1..3",
+    "probe": "tests/probe_wrap_fx.gd (Lv.1 5 s then Lv.3 15 s with the big 3-loop coil gesture; Movie Maker 30 fps)"
+  },
+  "options": [
+    {
+      "id": 1,
+      "name": "Topo Enfaixado",
+      "video": "videos/opcao_1_topo_enfaixado.mp4",
+      "stills": ["img/opt1_1_lv1_5s.jpg", "img/opt1_2_lv1_ultimo_segundo.jpg", "img/opt1_3_lv3_15s.jpg"],
+      "model": "7 wide overlapping spiral turns (half-width 0.156-0.196) sealing the mouth of the well, ends curling back around the sides; one diagonal locking band with a frayed tip at the lower right; two short cinch bands as a central knot; two hanging tails with frayed threads",
+      "animation": "turns wrap in left-to-right one after the next (scale.x from the left pivot), then the lock and the knot; tails drop with overshoot and sway; last-second golden pulse; unwrap in reverse on expiry",
+      "coverage": "x 0.03-5.98, z +0.12..-2.00 (logical y 200-370), tails to y ~436; top ~3 rows, HUD untouched"
+    },
+    {
+      "i

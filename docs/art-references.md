@@ -567,3 +567,34 @@ O diretor aprovou `Egistone-Botoes.html` e pediu um **mix das opções B e C** n
 - **Botões integrados** (tudo que nasce em `StoneUi.button`, `Nilo.ribbon` e `_action`/`_danger` de Ajustes): menu (Jornada, Infinito, Desafio diário, Retomar partida), pausa (Continuar, Recomeçar, Poderes, Ajustes, Sair para o menu), Deuses (Jogar com/Selecionar), Confirmar saída (ficar/sair), Conquistas (filtros + ver mais), Altar (Girar o altar), Ajustes (ações e perigosos), resultados/fases (Jogar de novo, Menu, Próxima fase, Tentar de novo, Continuar com anúncio), Poderes/Ajustes da pausa (Voltar para pausa). **Fora** (formas próprias): botões redondos (voltar dos cabeçalhos), rodapé pictográfico, pausa da HUD B, chips de deuses, toggles/`OptionButton`, sliders, cartas/relíquias, medalhas/símbolos do tabuleiro, retratos e slots de pedra.
 - **Regras de interação**: arrastar atualiza `U = clamp(x/W, 0, 1)` sem reiniciar o relógio; sair do rect do `Button` (inclusive soltar fora) cancela com retorno suave de 185 ms e sem confirmar ação; `ScrollContainer` que rola cancela (roda do mouse sobre o botão rola a lista normalmente e não inicia deformação); botão desabilitado não reage; foco perdido cancela; remoção da tela restaura e para com segurança; teclado (Espaço/Enter no botão focado) deforma no centro; novo toque durante o rebote reinicia do repouso sem acumular; `SceneTree.paused` não congela a animação (`PROCESS_MODE_ALWAYS`, relógio em ms reais). "Reduzir movimento" desliga a deformação (mesma regra das outras animações de UI). O retângulo do `Button` é a área válida (o `hit()` do HTML perdoava +40 px abaixo da faixa; no Godot o `pressed` nativo não dispara fora do rect, então a área foi igualada ao hitbox real).
 - **Validação**: `tests/test_elastic_button.gd` (123 ok; máquina de estados, fórmulas do HTML em passos exatos, 10 s de pressão, arrasto, toque de 60 ms, cancelamento, 5 repetições, desabilitado, pausa, scroll, 30/60/90/120 fps, 20 ciclos) e `tests/test_elastic_ui.gd` (56 ok; telas reais: título, Deuses, Conquistas, Altar, Ajustes com ScrollContainer, pausa com Poderes/Continuar/Recomeçar/Sair). Capturas: `tests/probe_elastic_film.gd` (título 720×1280 em instantes exatos), `tests/probe_elastic_pause_film.gd` (pausa), `tests/probe_elastic_video.gd` (Movie Maker, cliques reais), `tools/art/html_buttons_ref.py` (tiras de referência do HTML aprovado). Revisão visual: `docs/art-previews/elastic-buttons-2026-12-19/`. No quadro 0 da pressão a diferença para o repouso é de no máximo 1 nível por canal (0 px com soma > 12); após soltar/cancelar, a diferença é 0.
+
+## 25. Negative sand block filter: research of 2026-12-19
+
+Creator's brief (2026-12-19): the old sand tile becomes a negative block with a "sand filter" over the block and its
+colours; it wears as it moves (self-destructs after 3 moves) and is destroyed when a block falls on top of it.
+Three filter ideas were built on the real stones in Blender 5.2.2 LTS (`tools/art/sand_block_blender.py`); the creator
+chose **A "Véu de Areia"** (sand veil: wind-rippled film over the painted face, colour and glyph readable, erodes from
+the top down) and asked for sand particles coming out of the blocks on screen.
+
+- **Grain-by-grain sandstone weathering (Petra / Wadi Rum / Disi sandstone)**: Jordanian sandstone relief retreats by
+  grain-by-grain disintegration and wind-borne sand abrasion (natural sandpaper), with case-hardened crusts breaking
+  into blocks that split on impact. Sources: *Geomorphological Processes in the Inselberg Region of South-Western
+  Jordan* (doi:10.1179/peq.1981.113.1.1); *Sandstone weathering and aspect in Petra* (schweizerbart, 2002);
+  *The Crumbling Wonder: Environmental Threats to the Archaeological Sandstone Monuments of Petra* (hdl:1887/37753);
+  *Wind erosion of the wind-deposited Navajo Sandstone* (doi:10.1111/j.1365-2451.2009.00709.x). Applied: the filter is
+  a layer that thins from the top down in three wear steps (like a surface receding grain by grain), and the crumble
+  releases the stone as loose sand grains instead of stone chunks.
+- **Sand grain and ripple look**: already documented in sections 7 and 11 (Journey sand shader, GDC 2013 via
+  A. Zucconi: ripples from an asymmetric wind profile, rare bright glints; angle of repose 32-34 degrees). The filter
+  reuses the well sand palette (crest #E9B87F, trough #D5A068, drift #F2C794) and the wavy horizontal ripple bands
+  with noise distortion, so the sand on the block matches the sand at the foot of the board.
+- **Running sand / hourglass reference** (option B, not chosen): macro photographs of sand trickling in an hourglass
+  (Science Photo Library H305/0118; Pexels 11873897, 11069123) show a single bright stream and a level that visibly
+  drops in thirds. Kept in the review page only.
+- **Stone chunks / crust** (option C, not chosen): sandstone shell pieces breaking off the border (same Petra
+  rockfall/case-hardening sources above). Kept in the review page only.
+
+In-game result: `prototypes/egistone/stone_common.gdshaderinc` (`sand_film`, `sand_wear` instance uniforms 13/14,
+veil coverage `0.13 + 0.42*edge^2 + 0.15*foot` + noise/ripple, glyph thinned 60%), `scripts/game_3d.gd` (sand grain
+MultiMesh particles, burst on swap wear and crumble), review page
+`docs/art-previews/bloco-areia-3-opcoes-2026-12-19/index.html` (video + stills). Awaiting the creator's judgment.

@@ -58,13 +58,13 @@ SYNERGY_DIVINE_FURY,Divine Fury,Fúria Divina
 RELIC_FEATHER_OF_MAAT_NAME,Feather of Maat,Pena de Maat
 RELIC_FEATHER_OF_MAAT_DESC,+20% score.,+20% de pontos.
 RELIC_HOURGLASS_NAME,Sand Hourglass,Ampulheta de Areia
-RELIC_HOURGLASS_DESC,The stack rises 10% slower. Creates 2 sand tiles.,A pilha sobe 10% mais devagar. Cria 2 blocos de areia.
+RELIC_HOURGLASS_DESC,The stack rises 10% slower.,A pilha sobe 10% mais devagar.
 RELIC_PAPYRUS_SANDALS_NAME,Papyrus Sandals,Sandálias de Papiro
 RELIC_PAPYRUS_SANDALS_DESC,+30% combo bonus (4+ tiles).,+30% no bônus de combo (4+ blocos).
 RELIC_DJED_PILLAR_NAME,Djed Pillar,Pilar Djed
 RELIC_DJED_PILLAR_DESC,Ra's spells charge 25% faster.,As magias de Rá carregam 25% mais rápido.
 RELIC_PAPYRUS_SCROLL_NAME,Papyrus Scroll,Rolo de Papiro
-RELIC_PAPYRUS_SCROLL_DESC,+25% chain bonus. Creates 2 wild tiles.,+25% no bônus de chain. Cria 2 curingas.
+RELIC_PAPYRUS_SCROLL_DESC,+25% chain bonus.,+25% no bônus de chain.
 RELIC_OIL_LAMP_NAME,Oil Lamp,Lamparina de Óleo
 RELIC_OIL_LAMP_DESC,+1 gold on every chain.,+1 de ouro a cada chain.
 RELIC_COPPER_BRACELET_NAME,Copper Bracelet,Bracelete de Cobre
@@ -74,7 +74,7 @@ RELIC_MENAT_NECKLACE_DESC,+10% score and +10% combo bonus.,+10% de pontos e +10%
 RELIC_LOTUS_CUP_NAME,Lotus Cup,Taça de Lótus
 RELIC_LOTUS_CUP_DESC,+15% chain bonus and +1 gold on every chain.,+15% no bônus de chain e +1 de ouro a cada chain.
 RELIC_GOLDEN_SCARAB_NAME,Golden Scarab,Escaravelho de Ouro
-RELIC_GOLDEN_SCARAB_DESC,+50% gold at the end of the run. Creates 2 gold tiles.,+50% de ouro no fim da partida. Cria 2 blocos de ouro.
+RELIC_GOLDEN_SCARAB_DESC,+50% gold at the end of the run.,+50% de ouro no fim da partida.
 RELIC_NUB_PURSE_NAME,Nub Purse,Bolsa de Ouro (Nub)
 RELIC_NUB_PURSE_DESC,"Coin blocks rise more often: 1 in 15 rows becomes 12, then 8, then 5. Up to 3 copies.","Blocos de moeda sobem com mais frequência: 1 a cada 15 fileiras vira 12, depois 8, depois 5. Até 3 cópias."
 OVER_STAT_SHOP_COINS,Shop coins,Moedas da loja
@@ -402,6 +402,7 @@ QUIT_YES,Quit,Sair
 QUIT_NO,Stay,Ficar
 BANNER_APEP_ATTACK,STONES FALLING!,PEDRAS CAINDO!
 BANNER_RED_MUMMY_ATTACK,RED MUMMIES!,MÚMIAS VERMELHAS!
+BANNER_SAND_ATTACK,SAND FALLING!,AREIA CAINDO!
 BANNER_PHASE,PHASE %s,FASE %s
 HUD_INCOMING_APEP,APEP ×%d,APEP ×%d
 HUD_INCOMING_RED_MUMMY,MUMMY ×%d,MÚMIA ×%d
@@ -533,6 +534,16 @@ SND_GRADE_PERFECT,Grade: Perfect,Avaliação: Perfeito
 SND_GRADE_GOOD,Grade: Good,Avaliação: Bom
 SND_GRADE_NICE,Grade: Nice,Avaliação: Legal
 SND_GRADE_MISS,Grade: Miss,Avaliação: Errou
+SND_ANUBIS_MUMMY_AIM,Anubis Mummy: aim,Anúbis Múmia: mira
+SND_ANUBIS_MUMMY_PICK,Anubis Mummy: pick target,Anúbis Múmia: escolher alvo
+SND_ANUBIS_MUMMY_WRAP,Anubis Mummy: bandaging (1.5 s),Anúbis Múmia: bandagem (1,5 s)
+SND_ANUBIS_MUMMY_READY,Anubis Mummy: mummy ready,Anúbis Múmia: múmia pronta
+SND_ANUBIS_MUMMY_STEP,Anubis Mummy: walking step,Anúbis Múmia: passo da múmia
+SND_ANUBIS_LINEN_AIM,Anubis Bindings: aim,Anúbis Amarras: mira
+SND_ANUBIS_LINEN_CAST,Anubis Bindings: cast (tie the top),Anúbis Amarras: lançar (amarrar o topo)
+SND_ANUBIS_LINEN_LOOP,Anubis Bindings: bindings bed,Anúbis Amarras: cama das amarras
+SND_ANUBIS_LINEN_TICK,Anubis Bindings: second pip,Anúbis Amarras: pip do segundo
+SND_ANUBIS_LINEN_END,Anubis Bindings: release,Anúbis Amarras: soltar
 SND_VOICE_FMT,Voice - %s,Voz - %s
 SND_UI_CHARGE,Spell full charge,Magia carregada
 SND_UI_STROKE,Drawing gesture,Traço do desenho

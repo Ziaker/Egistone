@@ -1,7 +1,11 @@
 extends SceneTree
-## Anubis 4-spell showcase, recorded with Movie Maker (creator, 2026-12-19): walking mummies (Lv.3 with negatives),
-## Linen Bindings (3 loops), Ankh of Return (ankh glyph + 3s picker + replacement) and Duat Flames (scales glyph,
-## burned blocks, detonation).
+## Anubis 4-spell showcase v2, recorded with Movie Maker (creator, 2026-12-19):
+##  1 Wandering Mummy Lv.3: 1.5 s bandaging on the blocks -> mummies walk ONLY during the rise stop (swap A = 5-match
+##    stop, swap B = 4-match stop) until the match; negatives become white universal mummies.
+##  2 Linen Bindings: one continuous 3-loop coil stroke; discreet linen strip on the well rim.
+##  3 Ankh of Return: ankh glyph, 3 s picker INSIDE the board on the top threshold, then place on a block.
+##  4 Duat Flames: scales glyph; low-opacity flame field at the foot of the well (in front of blocks, behind the
+##    sand) + low-opacity flame shader on the burned block; forced match shows the symbol detonation.
 ##   godot --path . --resolution 720x1280 --write-movie captures/anubis/anubis.avi --fixed-fps 30 \
 ##         -s res://tests/probe_anubis_video.gd -- --fresh
 
@@ -26,6 +30,12 @@ func _btn(pos: Vector2, pressed: bool) -> InputEventMouseButton:
 	var e := InputEventMouseButton.new()
 	e.button_index = MOUSE_BUTTON_LEFT
 	e.pressed = pressed
+	e.position = pos
+	return e
+
+
+func _motion(pos: Vector2) -> InputEventMouseMotion:
+	var e := InputEventMouseMotion.new()
 	e.position = pos
 	return e
 
@@ -65,18 +75,44 @@ func _stroke(points: Array, dur: float = 0.22) -> void:
 	await _wait(0.06)
 
 
-func _motion(pos: Vector2) -> InputEventMouseMotion:
-	var e := InputEventMouseMotion.new()
-	e.position = pos
-	return e
-
-
 func _circle(center: Vector2, rx: float, ry: float, n := 18) -> Array:
 	var pts := []
 	for k in n + 1:
 		var a := TAU * float(k) / float(n)
 		pts.append(Mid + center + Vector2(cos(a) * rx, sin(a) * ry))
 	return pts
+
+
+## The 3-loop coil gesture (one continuous stroke on the new prolate-cycloid stencil).
+func _spring() -> Array:
+	var pts := []
+	var a := 11.5
+	var b := 94.0
+	var turns := 3.0
+	var x_shift := a * turns * TAU * 0.5
+	for i in 61:
+		var u := turns * TAU * float(i) / 60.0
+		pts.append(Mid + Vector2(a * u - b * sin(u) - x_shift, -b * cos(u)))
+	return pts
+
+
+## Fresh board for a scene: no rising, no stop, no upgrade modals.
+func _prep_board() -> void:
+	game.demo_reset(11, 8)
+	game.board.rise_speed = 0.0
+	game.board.rise_pause = 0.0
+	game.apep_timer = 1e9
+	game.mummy_timer = 1e9
+	game.score = 0
+	game.spells.next_upgrade_score = 100000000
+	game.relic_offers_pending = 0
+
+
+## Deterministic no-match board in rows 4..11 (rows 0..3 empty), colour t = (row + 2*col) mod 5.
+func _fill_latin() -> void:
+	for r in 12:
+		for c in 6:
+			game.board.grid[r][c] = null if r < 4 else game.board.new_block((r + c * 2) % 5)
 
 
 func _run() -> void:
@@ -93,79 +129,86 @@ func _run() -> void:
 		game.ankh_overlay.gui_input.disconnect(game._on_ankh_input)
 	game.skip_intro()
 	await _wait(0.7)
-	game.apep_timer = 1e9
-	game.mummy_timer = 1e9
-	game.relic_offers_pending = 0
-	# ---------- scene 1: Wandering Mummy Lv.3 ----------
-	game.demo_reset(11, 8)
-	game.spells.next_upgrade_score = 100000000
-	game.score = 0
-	game.board.rise_pause = 1e9
-	# deterministic bottom rows: green (2) mummy at (0,11) walks to the pair at (3,11),(4,11)
-	game.board.grid[10][0].t = 0; game.board.grid[10][1].t = 4; game.board.grid[10][2].t = 1
-	game.board.grid[10][3].t = 0; game.board.grid[10][4].t = 1; game.board.grid[10][5].t = 4
-	game.board.grid[11][0].t = 2; game.board.grid[11][1].t = 0; game.board.grid[11][2].t = 4
-	game.board.grid[11][3].t = 2; game.board.grid[11][4].t = 2; game.board.grid[11][5].t = 1
-	game.board.grid[8][0].sp = "mummy"   # red mummy -> white universal mummy at Lv.3
-	game.board.grid[8][5].sp = "scale"   # Apep rock -> white universal mummy at Lv.3
+
+	# ================= scene 1: Wandering Mummy Lv.3 =================
+	_prep_board()
+	_fill_latin()
+	# bottom green pair: mummy at (0,11) walks right to (2,11) and matches (2,11)(3,11)(4,11)
+	game.board.grid[11][0].t = 2
+	game.board.grid[11][3].t = 2
+	game.board.grid[11][4].t = 2
+	# swap A (7,2)<->(7,3): closes a vertical 5-match of colour 1 in column 2 (rows 5..9) -> rise stop 0.8 s
+	game.board.grid[5][2].t = 1
+	game.board.grid[6][2].t = 1
+	game.board.grid[7][2].t = 3
+	game.board.grid[8][2].t = 1
+	game.board.grid[9][2].t = 1
+	game.board.grid[7][3].t = 1
+	# swap B (8,4)<->(8,3): closes a vertical 4-match of colour 0 in column 4 (rows 6..9) -> rise stop 0.4 s
+	game.board.grid[6][4].t = 0
+	game.board.grid[7][4].t = 0
+	game.board.grid[8][4].t = 2
+	game.board.grid[9][4].t = 0
+	game.board.grid[8][3].t = 0
+	# negatives: red mummy + Apep rock -> white universal mummies at Lv.3
+	game.board.grid[6][0].sp = "mummy"
+	game.board.grid[6][5].sp = "scale"
+	print("PROBE scene1 pre-matches=", game.board.find_matches().size())
 	await _wait(0.45)
 	_charge("mummy_path", 3)
 	game._begin_spell_aim("mummy_path")
 	await _wait(0.35)
 	_tap_cell(Vector2i(0, 11))
-	await _wait(0.32)
-	_tap_cell(Vector2i(3, 10))
-	await _wait(0.32)
-	_tap_cell(Vector2i(1, 11))
+	await _wait(0.30)
+	_tap_cell(Vector2i(2, 10))
+	await _wait(0.30)
+	_tap_cell(Vector2i(5, 9))
+	# 1.5 s bandaging animation on the 5 chosen blocks (no stop yet: they do not walk)
+	await _wait(2.15)
+	print("PROBE after wrap: wrap=", game.board.wrap_count(), " walk=", game.board.walk_count(), " pause=", game.board.rise_pause)
+	print("PROBE swapA=", game.board.try_swap(7, 2), " pause=", game.board.rise_pause)
+	await _wait(1.05)
+	print("PROBE swapB=", game.board.try_swap(8, 4), " pause=", game.board.rise_pause, " walk=", game.board.walk_count())
 	await _wait(2.9)
 
-	# ---------- scene 2: Linen Bindings (3 loops) ----------
-	game.demo_reset(11, 8)
-	game.spells.next_upgrade_score = 100000000
-	game.score = 0
-	game.board.rise_pause = 1e9
+	# ================= scene 2: Linen Bindings =================
+	_prep_board()
+	_fill_latin()
 	await _wait(0.5)
 	_charge("linen_wrap", 1)
 	game._begin_spell_aim("linen_wrap")
 	await _wait(0.3)
-	await _stroke(_circle(Vector2(-78, 0), 46, 46), 0.26)
-	await _stroke(_circle(Vector2(0, 0), 46, 46), 0.26)
-	await _stroke(_circle(Vector2(78, 0), 46, 46), 0.26)
-	await _wait(4.6)
-
-	# ---------- scene 3: Ankh of Return ----------
-	game.demo_reset(11, 8)
-	game.spells.next_upgrade_score = 100000000
-	game.score = 0
-	game.board.rise_pause = 1e9
+	await _stroke(_spring(), 0.62)
+	await _wait(4.5)
 	await _wait(0.5)
-	# destroy 5 blocks (bottom row) to feed the history
+
+	# ================= scene 3: Ankh of Return =================
+	_prep_board()
+	_fill_latin()
+	await _wait(0.5)
 	var dead := []
-	for c in 6:
-		var p := Vector2i(c, 11)
-		if game.board.grid[p.y][p.x] != null:
-			dead.append(p)
-	game.board.destroy_cells(dead.slice(0, 5), false, "")
+	for c in 5:
+		dead.append(Vector2i(c, 11))
+	game.board.destroy_cells(dead, false, "")
 	await _wait(1.2)
 	_charge("ankh_return", 2)
 	game._begin_spell_aim("ankh_return")
 	await _wait(0.3)
-	await _stroke(_circle(Vector2(0, -70), 30, 46), 0.34)
-	var body := [Mid + Vector2(-64, -6), Mid + Vector2(64, -6), Mid + Vector2(0, -6), Mid + Vector2(0, -24), Mid + Vector2(0, 116)]
-	await _stroke(body, 0.40)
-	await _wait(1.15)
+	await _stroke(_circle(Vector2(0, -150), 66, 96), 0.42)
+	var body := [Mid + Vector2(-150, -20), Mid + Vector2(150, -20), Mid + Vector2(0, -20), Mid + Vector2(0, -54), Mid + Vector2(0, 240)]
+	await _stroke(body, 0.46)
+	await _wait(1.25)
 	if game.ankh_rects.size() >= 3:
+		print("PROBE ankh chips=", game.ankh_rects)
 		var chip: Rect2 = game.ankh_rects[1]
 		game._on_ankh_input(_btn(chip.get_center(), true))
-		await _wait(0.75)
+		await _wait(0.8)
 		game._on_ankh_input(_btn(_cell_screen(Vector2i(2, 9)), true))
-		await _wait(0.9)
+		await _wait(0.95)
 
-	# ---------- scene 4: Duat Flames ----------
-	game.demo_reset(11, 8)
-	game.spells.next_upgrade_score = 100000000
-	game.score = 0
-	game.board.rise_pause = 1e9
+	# ================= scene 4: Duat Flames =================
+	_prep_board()
+	_fill_latin()
 	await _wait(0.5)
 	_charge("duat_flames", 1)
 	game._begin_spell_aim("duat_flames")
@@ -177,31 +220,23 @@ func _run() -> void:
 		var a := PI * float(k) / 8.0
 		pan.append(Mid + Vector2(-86.0 - cos(a) * 42.0, -28.0 + sin(a) * 34.0))
 	await _stroke(pan, 0.24)
-	await _wait(1.25)
-	# force a match on the burned block so the detonation is visible
-	if game.board.burn_count() > 0:
-		for r in range(11, -1, -1):
-			for c in 6:
-				var bb = game.board.grid[r][c]
-				if bb == null or not bool(bb.get("burn", false)):
-					continue
-				var t: int = int(bb.t)
-				var c0 := c - 1 if c >= 2 else c
-				for dc in [-1, 0, 1]:
-					var cc := clampi(c + dc, 0, 5)
-					var nb = game.board.grid[r][cc]
-					if nb != null and cc != c and not bool(nb.get("burn", false)) and nb.sp == "":
-						nb.t = t
-				if r < 11:
-					var below = game.board.grid[r + 1][c]
-					if below != null and below.sp == "":
-						below.t = t
-				# also make neighbours orthogonal to force a line whatever the column
-				if c > 0 and game.board.grid[r][c - 1] != null and game.board.grid[r][c - 1].sp == "":
-					game.board.grid[r][c - 1].t = t
-				if c < 5 and game.board.grid[r][c + 1] != null and game.board.grid[r][c + 1].sp == "":
-					game.board.grid[r][c + 1].t = t
-		await _wait(2.6)
+	await _wait(1.45)
+	# force a horizontal match on the burned block so the detonation is visible
+	var burned_cells := []
+	for r in 12:
+		for c in 6:
+			var bb = game.board.grid[r][c]
+			if bb != null and bool(bb.get("burn", false)):
+				burned_cells.append(Vector2i(c, r))
+	print("PROBE burned=", burned_cells)
+	for p in burned_cells:
+		var t: int = int(game.board.grid[p.y][p.x].t)
+		var cols := [p.x + 1, p.x + 2] if p.x <= 3 else [p.x - 1, p.x - 2]
+		for cc in cols:
+			var nb2 = game.board.grid[p.y][cc]
+			if nb2 != null and nb2.sp == "" and not bool(nb2.get("burn", false)):
+				nb2.t = t
+	await _wait(2.7)
 	await _wait(0.6)
 	print("ANUBIS PROBE END t=", game.time)
 	quit(0)

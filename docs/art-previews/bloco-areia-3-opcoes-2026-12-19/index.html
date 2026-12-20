@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Egistone - Bloco de Areia negativo: opção A (Véu de Areia) + partículas in-game</title>
+<style>
+  :root { --bg:#0d0b09; --panel:#1b1611; --line:#3a2d1e; --ink:#f0e6d2; --dim:#b7a78d; --gold:#ffc24a; --hot:#fff3d0; --sand:#e9b87f; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:Georgia,'Times New Roman',serif; line-height:1.45; }
+  header { padding:26px 32px 16px; border-bottom:1px solid var(--line); background:linear-gradient(180deg,#1a130b,#0d0b09); }
+  h1 { margin:0 0 6px; font-size:27px; color:var(--gold); font-weight:normal; }
+  h1 em { color:var(--hot); }
+  h2 { margin:32px 0 10px; font-size:22px; color:var(--gold); font-weight:normal; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  h3 { margin:0 0 4px; font-size:19px; color:var(--hot); font-weight:normal; }
+  .wrap { padding:0 32px 60px; max-width:1400px; }
+  .sub { color:var(--dim); font-size:14px; }
+  .cap { color:var(--dim); font-size:12.5px; margin-top:3px; }
+  .note { background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--gold); padding:10px 14px; margin:12px 0; font-size:14px; }
+  .note.wait { border-left-color:#8d63d6; }
+  .cols { display:grid; grid-template-columns:minmax(280px,380px) 1fr; gap:24px; align-items:start; }
+  .mainvideo { width:100%; display:block; background:#000; border:1px solid var(--line); border-radius:6px; }
+  .wide { max-width:1200px; width:100%; display:block; border:1px solid var(--line); border-radius:4px; }
+  .gallery { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  .gallery figure { margin:0; }
+  .gallery img { width:100%; display:block; border:1px solid var(--line); border-radius:4px; }
+  .opts { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+  .opts figure { margin:0; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px; }
+  .opts img { width:100%; display:block; border-radius:4px; }
+  .opts .pick { border-color:var(--gold); box-shadow:0 0 0 1px var(--gold); }
+  .tag { display:inline-block; padding:1px 8px; border-radius:10px; font-family:Consolas,monospace; font-size:12px; color:#1a0d06; background:var(--gold); font-weight:bold; }
+  ul { margin:4px 0 6px 18px; padding:0; }
+  li { margin:3px 0; }
+  code { background:#120e0a; border:1px solid var(--line); border-radius:3px; padding:1px 5px; font-family:Consolas,monospace; font-size:13px; color:#ffe0a0; }
+  table { border-collapse:collapse; width:100%; font-size:13.5px; margin:8px 0 12px; }
+  th, td { text-align:left; border-bottom:1px solid var(--line); padding:5px 7px; vertical-align:top; }
+  th { color:var(--gold); font-weight:normal; }
+  .ok { color:#9fe0b0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bloco de Areia negativo &mdash; opção <em>A &ldquo;Véu de Areia&rdquo;</em> escolhida, implementada no jogo com partículas</h1>
+  <div class="sub">Egistone &middot; 2026-12-19 &middot; filtro de areia no bloco e nas cores + desgaste por troca (3 trocas) + destruição quando um bloco cai em cima + partículas de areia na tela + ícone no HUD e anúncio em amarelo queimado</div>
+</header>
+<div class="wrap">
+
+<p class="note"><b>Aprovado pelo criador (2026-12-19: "aprovo").</b> O visual (filtro de areia, desgaste em 3 estágios, desfazer em areia e partículas) foi implementado e gravado em jogo. <b>Correção (2026-12-19):</b> o card e o banner não são dourados nem brilham — são <b>amarelo queimado fosco</b> com <b>filtro de areia</b> (ondulações, grãos, areia acumulada na base do banner e grãos caindo para fora dele). <b>SFX escolhido: opção B · Ampulheta</b>, integrada (<code>sand_wear.wav</code>/<code>sand_crumble.wav</code>).</p>
+
+<h2>1. Vídeo real in-game (Movie Maker, 30 fps, 720&times;1280)</h2>
+<div class="cols">
+  <div>
+    <video class="mainvideo" controls autoplay loop muted playsinline poster="img/zoom_1a_troca.jpg">
+      <source src="videos/ingame_sand_block.mp4" type="video/mp4">
+    </video>
+    <div class="cap">Sonda <code>tests/probe3d.gd --scenario sand_block</code> (cenário de probe em <code>scripts/game_3d.gd</code>). Save de teste <code>--fresh</code> nunca toca o save real.</div>
+  </div>
+  <div>
+    <h3>O que o vídeo mostra</h3>
+    <ul>
+      <li><b>Card e anúncio (amarelo queimado fosco, com filtro de areia):</b> a onda de areia tem card próprio no HUD (<code>#be8226</code>, papel de areia com ondulações e grãos, ícone de duna com grãos caindo, contagem regressiva e recuo ao disparar) ao lado dos cards de Apep (cinza) e múmia (vermelha). O banner <b>AREIA CAINDO!</b> é fosco (sem brilho/sheen), em amarelo queimado, com filtro de areia: ondulações de vento, grãos, uma faixa de areia acumulada na borda de baixo e grãos caindo para fora da fita.</li>
+      <li><b>Queda:</b> a onda de areia (própria, separada de Apep) anuncia 3 blocos e solta os 3 blocos de areia do céu, que assentam no topo da pilha com o véu de areia sobre a cor e o glifo do bloco.</li>
+      <li><b>Partículas:</b> grãos de areia continuam escorrendo do bloco o tempo todo; a taxa aumenta conforme o desgaste e durante a troca.</li>
+      <li><b>1ª e 2ª troca:</b> o véu de areia erode de cima para baixo (o topo do bloco volta à cor original; a base ainda guarda areia) e um punhado de grãos cai a cada troca.</li>
+      <li><b>3ª troca:</b> o bloco se desfaz numa nuvem de grãos de areia (sem estilhaços de pedra), abre a célula e o bloco de cima cai (marcado para chain).</li>
+      <li><b>Bloco cai em cima:</b> um bloco que despenca sobre um bloco de areia o esmaga; o bloco que caiu continua e ocupa a célula.</li>
+    </ul>
+    <p class="cap">Stills do mesmo probe: <code>captures/sand_block/</code>. Frames do vídeo: <code>captures/sand_block_video/</code>.</p>
+  </div>
+</div>
+
+<h3 style="margin-top:18px">Contact sheet do vídeo (8 momentos)</h3>
+<img class="wide" src="img/contato_ingame.jpg" alt="Contact sheet do vídeo in-game do bloco de areia">
+<div class="cap">2,5 s tabuleiro &middot; 3,7 s card de areia ×3 (amarelo queimado) &middot; 4,4 s banner AREIA CAINDO! + queda &middot; 5,6 s 3 blocos no topo &middot; 6,3 s 1ª troca &middot; 7,7 s 2ª troca &middot; 8,6 s 3ª troca (desfaz) &middot; 10,0 s bloco cai em cima.</div>
+
+<h3 style="margin-top:18px">Card e anúncio em amarelo queimado (stills do probe)</h3>
+<div class="gallery" style="grid-template-columns:repeat(2,1fr)">
+  <figure><img src="img/ingame_sand_0_forecast.jpg" alt="Card de areia em amarelo queimado com contagem 3"><figcaption><b>Previsão:</b> card de areia em amarelo queimado fosco (<code>#be8226</code>) com papel de areia (ondulações + grãos), ícone de duna + grãos caindo e a contagem ×3; ao lado, Apep (cinza, ×2) e múmia (vermelha, ×1).</figcaption></figure>
+  <figure><img src="img/ingame_sand_0b_banner.jpg" alt="Banner AREIA CAINDO! em amarelo queimado"><figcaption><b>Anúncio:</b> banner <b>AREIA CAINDO!</b> em amarelo queimado fosco, sem brilho, com filtro de areia (ondulações, grãos, areia acumulada na base e grãos caindo para fora da fita); o card recua e a contagem cai para ×1 (próxima onda).</figcaption></figure>
+</div>
+
+<h3 style="margin-top:18px">Zoom nos momentos-chave (frames reais do vídeo)</h3>
+<div class="gallery">
+  <figure><img src="img/zoom_1a_troca.jpg" alt="Zoom após a 1ª troca"><figcaption><b>Após a 1ª troca:</b> bloco de areia com o topo já limpo e a base ainda coberta de areia; grãos ao redor.</figcaption></figure>
+  <figure><img src="img/zoom_2a_troca.jpg" alt="Zoom após a 2ª troca"><figcaption><b>Após a 2ª troca:</b> só a faixa de baixo ainda tem areia.</figcaption></figure>
+  <figure><img src="img/zoom_desfaz.jpg" alt="Zoom no desfazer em areia"><figcaption><b>3ª troca:</b> o bloco se desfaz numa nuvem de grãos de areia.</figcaption></figure>
+  <figure><img src="img/zoom_esmagado.jpg" alt="Zoom no bloco esmagado"><figcaption><b>Bloco cai em cima:</b> o bloco de areia se desfaz e o bloco que caiu ocupa a célula.</figcaption></figure>
+</div>
+
+<h3 style="margin-top:18px">Stills completos do probe (720&times;1280)</h3>
+<div class="gallery">
+  <figure><img src="img/ingame_sand_1_intact.jpg" alt="Bloco de areia intacto (0 trocas)"><figcaption><b>Intacto (0 trocas):</b> véu de areia sobre a cor e o glifo.</figcaption></figure>
+  <figure><img src="img/ingame_sand_2_worn1.jpg" alt="Bloco de areia após 1 troca"><figcaption><b>1 troca:</b> véu erodido no topo.</figcaption></figure>
+  <figure><img src="img/ingame_sand_3_worn2.jpg" alt="Bloco de areia após 2 trocas"><figcaption><b>2 trocas:</b> só a base ainda tem areia.</figcaption></figure>
+  <figure><img src="img/ingame_sand_4_crumble.jpg" alt="Bloco de areia se desfazendo na 3ª troca"><figcaption><b>3ª troca:</b> desfaz em grãos de areia.</figcaption></figure>
+  <figure><img src="img/ingame_sand_5_gone.jpg" alt="Após desfazer"><figcaption><b>Depois:</b> a célula abre e a pilha acima cai.</figcaption></figure>
+  <figure><img src="img/ingame_sand_6_crushed.jpg" alt="Bloco caindo em cima do bloco de areia"><figcaption><b>Queda em cima:</b> o bloco de areia é esmagado.</figcaption></figure>
+  <figure><img src="img/ingame_sand_7_after_crush.jpg" alt="Depois do esmagamento"><figcaption><b>Depois:</b> o bloco que caiu ocupa a célula.</figcaption></figure>
+</div>
+
+<h2>2. As três ideias do filtro (Blender MCP) &mdash; a escolhida foi a A</h2>
+<div class="opts">
+  <figure class="pick">
+    <img src="img/blender_A.jpg" alt="Opção A: Véu de Areia">
+    <h3>A &mdash; Véu de Areia <span class="tag">ESCOLHIDA</span></h3>
+    <div class="cap">Véu de areia translúcido com ondulações sobre a face pintada; o glifo e a cor continuam legíveis; areia acumula nas bordas e no pé; erode de cima para baixo a cada troca. Implementado no shader do bloco (<code>prototypes/egistone/stone_common.gdshaderinc</code>) + partículas in-game.</div>
+  </figure>
+  <figure>
+    <img src="img/blender_B.jpg" alt="Opção B: Clepsidra">
+    <h3>B &mdash; Clepsidra</h3>
+    <div class="cap">Moldura-canaleta de bronze escuro com areia brilhante escoando em terços (cheio, 2/3, 1/3); a face fica limpa. Não escolhida.</div>
+  </figure>
+  <figure>
+    <img src="img/blender_C.jpg" alt="Opção C: Crosta de Arenito">
+    <h3>C &mdash; Crosta de Arenito</h3>
+    <div class="cap">Crosta grossa de arenito em volta da borda, quebrada em 3 lascas que caem uma por troca. Não escolhida.</div>
+  </figure>
+</div>
+<div class="cap" style="margin-top:8px">Renders feitos no Blender 5.2.2 LTS via MCP (script <code>tools/art/sand_block_blender.py</code>, blocos reais do jogo: <code>stone_*.obj</code> + texturas). Referências: <code>docs/art-references.md</code> seção 25.</div>
+
+<h2>3. O que entrou no jogo</h2>
+<table>
+  <tr><th>Item</th><th>Comportamento</th></tr>
+  <tr><td><b>Bloco de areia negativo</b> (<code>sp == "sand"</code>)</td><td>Substitui o antigo bloco de areia especial. Não combina (nunca entra em match, quebra linhas), mas <b>pode ser arrastado/trocado</b> pelo jogador. Cai pela gravidade como qualquer bloco (regra antiga de &ldquo;grudar&rdquo; removida).</td></tr>
+  <tr><td><b>Desgaste por troca</b></td><td>Cada troca que envolve o bloco soma 1 em <code>sand_moves</code> (0..3) e emite <code>sand_worn</code> (partículas + shader erode). Na 3ª troca, ao terminar a animação, o bloco se desfaz (<code>sand_crumbled</code> motivo <code>"moves"</code>), a célula abre e os blocos acima caem marcados para chain.</td></tr>
+  <tr><td><b>Bloco cai em cima</b></td><td>Um bloco em queda (<code>S.FALL</code>) que chega em cima de um bloco de areia o esmaga (<code>sand_crumbled</code> motivo <code>"fall"</code>) e continua caindo para ocupar a célula; blocos acima ganham chain.</td></tr>
+  <tr><td><b>Magias / Anubis</b></td><td>Magias destrutivas removem o bloco de areia (<code>sand_crumbled</code> motivo <code>"power"</code>). Múmia Viajante não escolhe bloco de areia; no Lv.3 ele entra na conversão de negativos (<code>negative_cells</code>) como os outros negativos. Múmia vermelha não troca com ele; mumi viajante não atravessa.</td></tr>
+  <tr><td><b>Visual (opção A)</b></td><td>Filtro no shader do bloco: <code>sand_film</code> + <code>sand_wear</code> (instance uniforms 13 e 14); véu de areia com ondulações, cobertura maior nas bordas/pé, glifo mais limpo, erosão de cima para baixo em 3 estágios.</td></tr>
+  <tr><td><b>Partículas de areia</b></td><td>MultiMesh de grãos sólidos (<code>sand_mm</code>, até 200) caindo da face do bloco continuamente (taxa sobe com o desgaste e na troca), em leque na troca e em nuvem (~50 grãos) quando o bloco se desfaz. Sem estilhaços de pedra no desfazer.</td></tr>
+  <tr><td><b>Cartas de relíquia</b></td><td>Removido o &ldquo;invocar blocos&rdquo; de <b>3 relíquias</b>: Ampulheta de Areia (não cria mais 2 blocos de areia), Rolo de Papiro (não cria mais 2 curingas) e Escaravelho de Ouro (não cria mais 2 blocos de ouro). Bônus (+10% subida mais lenta, +25% chain, +50% ouro) mantidos; textos em EN/PT atualizados. Código <code>spawn</code> removido de <code>Data.RELICS</code> e de <code>_pick_relic</code>.</td></tr>
+  <tr><td><b>Cartas da loja</b></td><td>Intocadas (Arco-Íris, Eclipse, Vaso da Magia, Tinta Viva continuam invocando blocos como antes).</td></tr>
+  <tr><td><b>Onda de areia própria</b></td><td>Onda separada de Apep: <code>Data.sand_wave_active</code> (fase ≥ 3 ou após 30 s), <code>sand_interval_for_phase</code> (38 s na fase 3, piso 24 s), <code>sand_count_for_phase</code> (1 → 2 na fase 4 → 3 na fase 7); primeira previsão em 34 s. A onda de Apep voltou a cair só rochas (card cinza = rochas). <code>board.drop_sand(count)</code> criado ao lado de <code>drop_scales</code>/<code>drop_mummies</code>.</td></tr>
+  <tr><td><b>Card no HUD (amarelo queimado fosco)</b></td><td><code>sand_widget</code> em (482,126) −4,5°: <code>_threat_tag(ci, "sand", sand_next_count, Color("be8226"), 16, ...)</code>; glifo 16 em <code>_hudb_glyph</code> (duna + grãos caindo, lápis); papel <code>assets/ui/hud_b/sand_paper.png</code> re-assado com filtro de areia (ondulações + grãos) por <code>tools/art/sand_hud_paper.py</code>; texturas <code>sand_{paper,shadow,halo_0..2}.png</code>; recuo em <code>_threat_recoil_step</code>.</td></tr>
+  <tr><td><b>Anúncio (amarelo queimado fosco + filtro de areia)</b></td><td><code>_banner(tr("BANNER_SAND_ATTACK"), "sandwave")</code>: slab sandstone com <code>self_modulate = Color(0.72, 0.50, 0.15)</code> (amarelo queimado fosco), <b>sem sheen</b> (<code>StoneUi.sheen</code> pulado no <code>sandwave</code>), texto <code>StoneUi.ENGRAVE</code>, e overlay <code>_draw_sand_banner</code> (780×190): ondulações de vento, ~170 grãos em três tons de ocre, faixa de areia acumulada na borda de baixo com crista mais clara e 34 grãos caindo para fora da fita (animado); EN "SAND FALLING!" / PT "AREIA CAINDO!" em <code>locale/strings.csv</code>.</td></tr>
+  <tr><td><b>SFX (opção B · Ampulheta, escolhida)</b></td><td><code>assets/audio/duat/sand_wear.wav</code> (= <code>b_wear.wav</code>) e <code>assets/audio/duat/sand_crumble.wav</code> (= <code>b_crumble.wav</code>); <code>_on_sand_worn()</code> toca <code>_sfx("sand_wear", 1.0, -3.0)</code>, <code>_on_sand_crumbled()</code> toca <code>_sfx("sand_crumble", 1.0, -1.0)</code> e a onda de areia toca <code>_sfx("sand_crumble", 0.86, -4.0)</code>; <code>scripts/sound_mix.gd</code>: <code>sand_wear → swap</code>, <code>sand_crumble → shatter</code>. Página de audiência: <code>docs/art-previews/areia-som-3-opcoes-2026-12-19/index.html</code>.</td></tr>
+  <tr><td><b>Retomada</b></td><td><code>sand_moves</code> serializado no run save (<code>scripts/run_state.gd</code>, <code>INT_BLOCK</code>).</td></tr>
+</table>
+
+<h2>4. Testes</h2>
+<ul>
+  <li><code>tests/test_sand_block.gd</code> (novo): <span class="ok">76 ok, 0 falhas</span> &mdash; nunca combina; 3 trocas desgastam e desfazem; bloco acima cai e ganha chain; queda em cima esmaga e ocupa a célula; gravidade normal; <code>drop_sand</code>; magia destrói; <code>negative_cells</code>; regras de múmia; relíquias sem spawn; cartas da loja intactas; save/restore de <code>sand_moves</code>; onda de areia (ativação/intervalo/contagem), textos do banner EN/PT, texturas do card; card/banner em amarelo queimado fosco, overlay <code>_draw_sand_banner</code> sem sheen; SFX B integrado (<code>sand_wear.wav</code>/<code>sand_crumble.wav</code> importados, chamadas <code>_sfx</code> e canais no SoundMix).</li>
+  <li><code>tests/test_board.gd</code>: <span class="ok">103 ok, 0 falhas</span> (teste antigo de areia &ldquo;grudada&rdquo; trocado pelo novo comportamento).</li>
+  <li>Regressão: <code>test_mummy</code> 111, <code>test_meta</code> 65, <code>test_resume</code> 11, <code>test_anubis_spells</code> 108, <code>test_relics_new</code> 22, <code>test_journey_3d</code> 810, <code>test_coin_block</code> 35, <code>test_sequence</code> 63, <code>test_spells</code> 73, <code>test_wave0</code> 9, <code>test_wave1</code> 12, <code>test_drawing</code> 37, <code>test_anubis_run</code> 48 &mdash; todos 0 falhas.</li>
+</ul>
+
+<h2>5. Arquivos</h2>
+<ul>
+  <li><code>scripts/board.gd</code> &mdash; regras do bloco de areia negativo (<code>SAND_MOVES</code>, <code>sand_worn</code>, <code>sand_crumbled</code>, <code>drop_sand</code>, desgaste em <code>try_swap</code>, desfazer em <code>_update_swaps</code>, esmagamento em <code>_update_gravity</code>, exclusões de match/múmia/magia, <code>negative_cells</code>).</li>
+  <li><code>scripts/game_3d.gd</code> &mdash; uniforms do filtro, partículas <code>sand_mm</code>/<code>_sand_grain</code>/<code>_sand_burst</code>, handlers <code>_on_sand_worn</code>/<code>_on_sand_crumbled</code> (SFX <code>sand_wear</code>/<code>sand_crumble</code>), desfazer em areia no <code>_piece_gone</code>, onda de areia própria (<code>Data.sand_*</code>, card <code>sand_widget</code> <code>#be8226</code>, banner <code>sandwave</code> fosco com <code>_draw_sand_banner</code> e sem sheen), remoção do <code>spawn</code> de relíquia, cenário de probe <code>sand_block</code>.</li>
+  <li><code>prototypes/egistone/stone_common.gdshaderinc</code> &mdash; filtro <code>sand_film</code>/<code>sand_wear</code> (véu de areia, opção A).</li>
+  <li><code>scripts/data.gd</code> &mdash; <code>spawn</code> removido de hourglass, papyrus_scroll e golden_scarab.</li>
+  <li><code>locale/strings.csv</code> &mdash; descrições EN/PT das 3 relíquias sem a cláusula de invocar blocos.</li>
+  <li><code>scripts/run_state.gd</code> &mdash; <code>sand_moves</code> no save.</li>
+  <li><code>tests/test_sand_block.gd</code> (novo), <code>tests/test_board.gd</code>, <code>tests/probe_sand_sfx.gd</code>.</li>
+  <li>SFX: <code>assets/audio/duat/sand_wear.wav</code> e <code>sand_crumble.wav</code> (opção B), <code>scripts/sound_mix.gd</code>, <code>tools/audio/sand_sfx.py</code>, <code>tools/art/make_sand_sfx_review.py</code>, <code>docs/art-previews/areia-som-3-opcoes-2026-12-19/index.html</code>.</li>
+  <li><code>assets/ui/hud_b/sand_paper.png</code> + <code>sand_{shadow,halo_0..2}.png</code>, <code>tools/art/sand_hud_paper.py</code> (papel de areia do card).</li>
+  <li><code>tools/art/sand_block_blender.py</code>, <code>docs/art-references.md</code> (seção 25), <code>docs/decisions.md</code> (regra de criação de blocos: todo bloco novo tem ícone e anúncio na cor do bloco), <code>AGENTS.md</code> (ponteiro para decisions.md), esta página e <code>docs/art-previews/bloco-areia-3-opcoes-2026-12-19/</code>.</li>
+</ul>
+
+</div>
+</body>
+</html>
