@@ -372,8 +372,25 @@ const LEVEL_GRACE := 1.6
 const LEVEL_ITEM_MIN := 25.0
 const LEVEL_ITEM_MAX := 40.0
 
-## Phase from which Apep starts dropping scales on the stack in Endless (GDD §4).
-const APEP_FIRST_LEVEL := 4
+## Phase from which Apep starts dropping scales on the stack in Endless (GDD §4); 3D free run: from phase 5.
+const APEP_FIRST_LEVEL := 5
+## Free-run Apep waves (3D run): first timer 30 s, first interval 36 s, first count 1 rock; active only from phase 5
+## (no time bypass: rocks only start once the run reaches phase 5).
+const APEP_FIRST_TIMER := 30.0
+const APEP_FIRST_INTERVAL := 36.0
+const APEP_FIRST_COUNT := 1
+
+
+## Seconds between free-run Apep waves after a wave at `phase` (36 s at phase 5, 30 s at phase 8, floor 20 s).
+func apep_interval_for_phase(phase: int) -> float:
+	return maxf(20.0, 36.0 - 2.0 * float(phase - APEP_FIRST_LEVEL))
+
+
+## Apep rocks announced for the next free-run wave after a wave at `phase` (1 at phases 5-6, 2 at 7-8, 3 at 9-10,
+## 4 from phase 11).
+func apep_count_for_phase(phase: int) -> int:
+	return clampi(1 + (phase - APEP_FIRST_LEVEL) / 2, 1, 4)
+
 
 ## Red mummy waves (3D run): the forecast HUD starts at MUMMY_FIRST_TIMER s with MUMMY_FIRST_INTERVAL s and
 ## MUMMY_FIRST_COUNT mummies; the wave clock ticks from phase MUMMY_ACTIVE_LEVEL or after MUMMY_ACTIVE_TIME s.
@@ -384,66 +401,114 @@ const MUMMY_ACTIVE_LEVEL := 2
 const MUMMY_ACTIVE_TIME := 20.0
 
 
-## Seconds between red mummy waves after a wave at `phase` (34 s at phase 2, 30 s at phase 4, floor 20 s).
+## Red mummies get rarer as the phase grows (creator, 2026-12-20): the gap between waves grows by 3 s per phase
+## above phase 2 (30 s at phase 2, 39 s at phase 5, 54 s at phase 10, 84 s at phase 20).
 func mummy_interval_for_phase(phase: int) -> float:
-	return maxf(20.0, 38.0 - 2.0 * float(phase))
+	return 30.0 + 3.0 * float(maxi(0, phase - 2))
 
 
-## Red mummies announced for the next wave after a wave at `phase` (1, then 2 from phase 2, up to 3 from phase 4).
+## Red mummies announced for the next wave after a wave at `phase` (1 up to phase 7, then 2 from phase 8; max 2).
 func mummy_count_for_phase(phase: int) -> int:
-	return clampi(1 + phase / 2, 1, 3)
+	return clampi(1 + phase / 8, 1, 2)
 
 
 ## Whether the red mummy wave clock is ticking at `phase` and run `time` (seconds).
 func mummy_wave_active(phase: int, time: float) -> bool:
 	return phase >= MUMMY_ACTIVE_LEVEL or time > MUMMY_ACTIVE_TIME
 
-## Negative sand block waves: the burnt-yellow forecast card starts at SAND_FIRST_TIMER s with SAND_FIRST_INTERVAL s
-## and SAND_FIRST_COUNT blocks; the wave clock ticks from phase SAND_ACTIVE_LEVEL or after SAND_ACTIVE_TIME s.
-const SAND_FIRST_TIMER := 34.0
-const SAND_FIRST_INTERVAL := 40.0
+## Negative sand block waves (creator, 2026-12-20): steady and normal — active from phase 2 (no time bypass), a wave
+## every SAND_INTERVAL s; each wave brings a random 1-5 blocks, where 5 has chance 10% + 2% per phase (capped at 60%).
+const SAND_FIRST_TIMER := 30.0
+const SAND_FIRST_INTERVAL := 32.0
 const SAND_FIRST_COUNT := 1
-const SAND_ACTIVE_LEVEL := 3
-const SAND_ACTIVE_TIME := 30.0
+const SAND_ACTIVE_LEVEL := 2
+const SAND_INTERVAL := 32.0
+const SAND_FIVE_BASE := 0.10
+const SAND_FIVE_PER_PHASE := 0.02
+const SAND_FIVE_CAP := 0.60
+
+var _wave_rng := RandomNumberGenerator.new()
 
 
-## Seconds between sand block waves after a wave at `phase` (38 s at phase 3, 32 s at phase 6, floor 24 s).
-func sand_interval_for_phase(phase: int) -> float:
-	return maxf(24.0, 44.0 - 2.0 * float(phase))
+func _ready() -> void:
+	_wave_rng.randomize()
 
 
-## Sand blocks announced for the next wave after a wave at `phase` (1, then 2 from phase 4, up to 3 from phase 7).
+## Seconds between sand block waves: constant (steady, "mais constante e normal").
+func sand_interval_for_phase(_phase: int) -> float:
+	return SAND_INTERVAL
+
+
+## Chance that a sand wave brings 5 blocks at `phase`: 10% + 2% per phase, capped at 60%.
+func sand_five_chance(phase: int) -> float:
+	return clampf(SAND_FIVE_BASE + SAND_FIVE_PER_PHASE * float(maxi(1, phase)), 0.0, SAND_FIVE_CAP)
+
+
+## Rolls the sand blocks of a wave at `phase` with `rng`: 1..5. 5 has chance sand_five_chance(phase); the remaining
+## chance goes to 1..4, where 1 is always the most likely and 3-4 grow slowly with the phase.
+func sand_roll_count(phase: int, rng: RandomNumberGenerator) -> int:
+	var p := float(maxi(1, phase))
+	var p5 := sand_five_chance(phase)
+	var w := [maxf(18.0, 44.0 - 1.4 * p), 30.0, 14.0 + 0.6 * p, 12.0 + 0.6 * p]
+	var total := 0.0
+	for x in w:
+		total += float(x)
+	var roll := rng.randf()
+	if roll < p5:
+		return 5
+	var u := (roll - p5) / maxf(0.0001, 1.0 - p5) * total
+	var acc := 0.0
+	for i in 4:
+		acc += float(w[i])
+		if u < acc:
+			return i + 1
+	return 4
+
+
+## Sand blocks announced for the next wave at `phase` (random 1-5; see sand_roll_count).
 func sand_count_for_phase(phase: int) -> int:
-	return clampi(1 + (phase - 1) / 3, 1, 3)
+	return sand_roll_count(phase, _wave_rng)
 
 
-## Whether the sand block wave clock is ticking at `phase` and run `time` (seconds).
-func sand_wave_active(phase: int, time: float) -> bool:
-	return phase >= SAND_ACTIVE_LEVEL or time > SAND_ACTIVE_TIME
+## Whether the sand block wave clock is ticking at `phase` (phase 2 onward).
+func sand_wave_active(phase: int, _time: float) -> bool:
+	return phase >= SAND_ACTIVE_LEVEL
 
-## Negative seal block waves: own wave, separate from sand and Apep. The forecast card starts at SEAL_FIRST_TIMER s
-## with SEAL_FIRST_INTERVAL s and SEAL_FIRST_COUNT block; the clock ticks from phase SEAL_ACTIVE_LEVEL or after
-## SEAL_ACTIVE_TIME s (the same gate as the sand wave).
+## Negative seal block waves (creator, 2026-12-20): own wave, only from phase SEAL_ACTIVE_LEVEL = 6 (no time bypass).
+## Seal blocks get rarer as the phase grows: the gap between waves grows by 4 s per phase above phase 6 (46 s at phase
+## 6, 62 s at phase 10, 102 s at phase 20), and a wave almost always brings 1 block — 2 only very rarely.
 const SEAL_FIRST_TIMER := 38.0
 const SEAL_FIRST_INTERVAL := 46.0
 const SEAL_FIRST_COUNT := 1
-const SEAL_ACTIVE_LEVEL := 3
-const SEAL_ACTIVE_TIME := 30.0
+const SEAL_ACTIVE_LEVEL := 6
+const SEAL_TWO_BASE := 0.02
+const SEAL_TWO_PER_PHASE := 0.01
+const SEAL_TWO_CAP := 0.10
 
 
-## Seconds between seal block waves after a wave at `phase` (40 s at phase 3, 34 s at phase 6, floor 26 s).
+## Seconds between seal block waves after a wave at `phase` (46 s at phase 6, +4 s per phase above that).
 func seal_interval_for_phase(phase: int) -> float:
-	return maxf(26.0, 46.0 - 2.0 * float(phase))
+	return 46.0 + 4.0 * float(maxi(0, phase - SEAL_ACTIVE_LEVEL))
 
 
-## Seal blocks announced for the next wave after a wave at `phase` (1, then 2 from phase 5, up to 3 from phase 9).
+## Chance that a seal wave brings 2 blocks at `phase`: 2% at phase 6, +1% per phase, capped at 10% (very rare).
+func seal_two_chance(phase: int) -> float:
+	return clampf(SEAL_TWO_BASE + SEAL_TWO_PER_PHASE * float(maxi(0, phase - SEAL_ACTIVE_LEVEL)), 0.0, SEAL_TWO_CAP)
+
+
+## Rolls the seal blocks of a wave at `phase` with `rng`: 1 almost always, 2 with chance seal_two_chance(phase).
+func seal_roll_count(phase: int, rng: RandomNumberGenerator) -> int:
+	return 2 if rng.randf() < seal_two_chance(phase) else 1
+
+
+## Seal blocks announced for the next wave at `phase` (1, very rarely 2; never more than 2).
 func seal_count_for_phase(phase: int) -> int:
-	return clampi(1 + (phase - 1) / 4, 1, 3)
+	return seal_roll_count(phase, _wave_rng)
 
 
-## Whether the seal block wave clock is ticking at `phase` and run `time` (seconds).
-func seal_wave_active(phase: int, time: float) -> bool:
-	return phase >= SEAL_ACTIVE_LEVEL or time > SEAL_ACTIVE_TIME
+## Whether the seal block wave clock is ticking at `phase` (phase 6 onward).
+func seal_wave_active(phase: int, _time: float) -> bool:
+	return phase >= SEAL_ACTIVE_LEVEL
 
 const CHAMBERS := [
 	{"id": "sands", "power_bonus": 0.0, "rise_bonus": 0.0, "item_speed": 1.0},

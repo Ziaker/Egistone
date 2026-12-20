@@ -150,8 +150,10 @@ func _run() -> void:
 	# 6. seal wave: seal_wave (1.0, -3 dB) replaces the old shatter fallback
 	_prep()
 	await _wait(0.25)
+	var Data = root.get_node("Data")
 	var sh0: float = float(game.sfx_last.get("shatter", -1.0))
 	game.time = 31.0
+	game.phase = int(Data.SEAL_ACTIVE_LEVEL)   # seal wave only ticks from phase 6 (rule of 2026-12-20)
 	game.seal_interval = 46.0
 	game.seal_next_count = 2
 	game.seal_timer = 0.05

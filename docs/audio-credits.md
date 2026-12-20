@@ -7,8 +7,22 @@
   licensed under **KOGL Type 1** (Korea Open Government License).
   https://commons.wikimedia.org/wiki/File:매(Falco_peregrinus_Tunstall).ogg
 
+## Anubis — "Uivo do Lobo" + "Uivo do Guardião" (combo vocalization, 50/50, creator's pick 2026-12-20)
+- Files: `assets/audio/gods/anubis/Anubis-Uivo-do-Lobo.wav` (0.770 s) and `Anubis-Uivo-do-Guardiao.wav` (0.791 s), both
+  <= 0.8 s (creator's limit). `SoundMix.CHARACTER_VOICES["anubis"]` lists both; `_god_voice` (chain >= 4) picks one with
+  equal 50% chance on every play on the dedicated `god_voice_player` (SFX bus, pitch 1.0, `GOD_VOICE_DB` 0 dB + channel
+  `voice_anubis` — its "Voz - Anúbis" slider in Advanced sound options). The third audition, C "Alcateia do Duat", was
+  not shipped.
+- Source recording: **"11wolf.wav"** by Data Clock (2022-10-04), licensed **CC BY 4.0**, via Wikimedia Commons:
+  https://commons.wikimedia.org/wiki/File:11wolf.wav (license: https://creativecommons.org/licenses/by/4.0/).
+  Changes were made (both files derive from it): trimmed to the strongest 0.77 s of the howl, high-pass 85 Hz, presence
+  lift 1.3-3.8 kHz and short fades (A); the same stretch (0.56 s) pitched down 4 semitones (0.70 s) + 40-64 Hz sub boom,
+  rumble and a short dark echo (B). Script: `tools/audio/anubis_voice_v3_sfx.py`; review page:
+  `docs/art-previews/anubis-voz-combo-v3-2026-12-20/index.html` (round 3; rounds 1 and 2 are linked from there).
+- Tests: `tests/test_anubis_voice.gd` (20 ok) and `tests/test_sound_mix.gd` (45 ok).
+
 ## Playback rule (scripts/game_3d.gd)
-`GOD_VOICES` maps god id -> stream (add future gods there). `_god_voice(chain_level)` is called from `_on_cleared`
+`SoundMix.CHARACTER_VOICES` maps god id -> WAV path, or an array of WAV paths for equal-chance variants (Anubis: 50/50). `_god_voice(chain_level)` is called from `_on_cleared`
 before the stone note; plays when `chain_level >= GOD_VOICE_MIN_CHAIN` (4), on the SFX bus, pitch 1.0, never overlapping
 itself (cooldown = clip length). `GOD_VOICE_DB` = 0 dB is provisional: relative volume awaits the creator.
 

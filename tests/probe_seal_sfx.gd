@@ -205,8 +205,9 @@ func _run() -> void:
 				return
 	await _wait(0.45)
 	await _shot("0_antes")
-	# trigger the real seal wave (grey card + banner SELOS CAINDO! + 2 seal blocks)
+	# trigger the real seal wave (grey card + banner SELOS CAINDO! + 2 seal blocks); the wave only ticks from phase 6
 	game.time = 31.0
+	game.phase = 6
 	game.seal_interval = 46.0
 	game.seal_next_count = 2
 	game.seal_timer = 1.6

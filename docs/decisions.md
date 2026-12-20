@@ -201,19 +201,20 @@ ter mt mais blocos negativos posteriormente" + "inclusive coloca um contador que
 
 ## 7. Decisões de áudio (2026-12-20)
 
-- **Voz de combo do Anúbis (em falta):** `SoundMix.CHARACTER_VOICES` só tem `"ra"` (`Ra-Ancestral-Falcon.wav`); no Anúbis
-  o chain ≥ 4 (`GOD_VOICE_MIN_CHAIN = 4`, `_god_voice`) toca em silêncio. **Rodada 1 (rejeitada, 2026-12-20):** 3 vozes
-  sintetizadas do zero (0,70–0,86 s, RMS 0,185) — criador: “nenhum é bom, eu preciso de um uivo mais impactante”;
-  página `docs/art-previews/anubis-voz-combo-2026-12-20/index.html`. **Rodada 2 (rejeitada por duração, 2026-12-20):**
-  uivos reais de lobo editados para impacto, mas com 2,60–3,05 s — criador: “isso é inaceitável, n pode ter duração
-  maior que .8 segundos”; página `docs/art-previews/anubis-voz-combo-v2-2026-12-20/index.html`.
-  **Rodada 3 (aguardando escolha):** os mesmos uivos reais cortados no trecho mais forte, **travados em ≤ 0,80 s**
-  (assert no gerador): A “Uivo do Lobo” 0,770 s, B “Uivo do Guardião” (11wolf −4 semitons + sub + eco) 0,791 s,
-  C “Alcateia do Duat” (11wolf + Rallying.ogg PD Retron + Wolf_howls.ogg PD USFWS + sub) 0,790 s; RMS 0,300 nas três
-  (+4,6 dB sobre o Ra); fontes em `docs/art-previews/anubis-voz-combo-v3-2026-12-20/sources/` (11wolf: Data Clock, CC BY 4.0;
-  Rallying.ogg: Retron, domínio público; Wolf_howls.ogg: USFWS, domínio público), gerador `tools/audio/anubis_voice_v3_sfx.py`,
-  probe `tests/probe_anubis_voice_v3.gd`, montagem `tools/art/make_anubis_voice_v3_review.py`; página
-  `docs/art-previews/anubis-voz-combo-v3-2026-12-20/index.html`. **Aguardando a escolha do criador (A/B/C).**
+- **Voz de combo do Anúbis (aprovada em 2026-12-20: A + B, 50/50):** `SoundMix.CHARACTER_VOICES` agora tem
+  `"ra"` (`Ra-Ancestral-Falcon.wav`) e `"anubis"` = [`Anubis-Uivo-do-Lobo.wav`, `Anubis-Uivo-do-Guardiao.wav`]; no
+  chain ≥ 4 (`GOD_VOICE_MIN_CHAIN = 4`, `_god_voice`) o Anúbis sorteia um dos dois com 50% de chance a cada disparo
+  (`randi() % n`), no player dedicado do barramento SFX, pitch 1.0, `GOD_VOICE_DB` 0 dB + canal `voice_anubis`
+  (“Voz - Anúbis” em Opções > Som avançado; `snd_voice_anubis` = 1.0). **Histórico:** rodada 1 (síntese, 0,70–0,86 s)
+  rejeitada — “nenhum é bom, eu preciso de um uivo mais impactante”; rodada 2 (uivos reais de 2,60–3,05 s)
+  rejeitada — “isso é inaceitável, n pode ter duração maior que .8 segundos”; rodada 3 (uivos reais ≤ 0,8 s,
+  RMS 0,300): **A “Uivo do Lobo” 0,770 s e B “Uivo do Guardião” 0,791 s aprovados**; C “Alcateia do Duat” não usado.
+  Integrados em `assets/audio/gods/anubis/` (cópia exata de `option_a_uivo_lobo.wav` / `option_b_uivo_guardiao.wav`),
+  gerador `tools/audio/anubis_voice_v3_sfx.py`, páginas `docs/art-previews/anubis-voz-combo-{v3,v2,2026-12-19}/`
+(v3 = rodada 3; `anubis-voz-combo-2026-12-20` = rodada 1; `anubis-voz-combo-v2-2026-12-20` = rodada 2). Teste
+  `tests/test_anubis_voice.gd` (20 ok: 2 WAVs ≤ 0,8 s, canal/padrão, chain ≥ 4 sem sobreposição, 200 disparos
+  ~50/50, slider) e `test_sound_mix` 45 ok. Sem vídeo novo (pedido do criador). Créditos em `docs/audio-credits.md`
+  (11wolf.wav, Data Clock, CC BY 4.0).
 - **Chamas do Duat (4ª magia do Anúbis) — som:** kit A "Brasa Azul" aprovado pelo criador e integrado: 5 WAVs
   `assets/audio/duat/anubis_duat_{aim,cast,loop,detonate,out}.wav`, 5 canais próprios `anubis_duat_*`; aim −4 dB, cast −4 dB
   (nota do desenho continua por cima), loop próprio seguindo `flame_amt` × −11 dB, detonate −2 dB no lugar do impacto
@@ -249,7 +250,7 @@ sim múltiplas faixas não-simétricas".
   7,1 s, `video/banner_mumias.mp4` + stills + close + recortes do vídeo; `tools/art/make_mummy_banner_review.py`),
   aberta no Browser; aguardando julgamento visual do criador.
 
-## 8. Ankh do Retorno: opção A aprovada (padrão), half tone fora dos blocos e HUD de seleção v2 (2026-12-20)
+## 8. Ankh do Retorno: opção A (Virada) e opção B (HUD) aprovadas, half tone fora dos blocos e HUD B completo (2026-12-20)
 
 - **Efeito de transformação:** o criador aprovou a **opção A "Virada do Ankh"**; `ankh_fx_style` inicia em `1` e
   `_parse_ankh_fx_style()` devolve `1` sem flag (padrão do jogo). `--ankh-fx=0` mantém o caminho antigo (estilhaço + pop);
@@ -259,35 +260,71 @@ sim múltiplas faixas não-simétricas".
   blocos**. Em `scripts/fx/halftone_dim.gdshader`: `block_opacity = 0.0` e `block_rect = vec4(116.0, 207.0, 488.0, 966.0)`
   (cobre as células em Z_PIECE). O véu de halftone escuro continua só no ambiente ao redor do quadro (abaixo do HUD,
   layer 4) e some ao entrar em `place`. Vale para qualquer HUD (inclusive `--ankh-hud=0`).
-- **HUD de seleção v2 (protótipos, aguardando escolha do criador):** o criador pediu melhorias nas opções A e B com
-  **mais animação e mais movimento**, e **apagou a opção C** ("delete a opção C e a ignore"). Ficaram só:
-  1. **A "Papiro do Escriba" (`--ankh-hud=1`)**: papiro desenrola do topo com mola (rolo de madeira com ponteiras que se
-     achata e some), balança na brisa, contorno ferve a 8 fps (como os glifos), brilho creme atravessa a folha; medalhão
-     gira/salta com halo pulsante; título desliza e o sublinhado duplo se desenha e ondula; 3 etiquetas de pigmento caem
-     em sequência e balançam; hover sobe 6 px, cresce 12%, ganha halo dourado, selo de cera maior/mexendo e estrelinha;
-     pavio de tinta ondula e a conta de lacre flutua (aviso: vermelho, tremor, anel e 5 gotas); na colocação a folha
-     reabre com mola, a etiqueta do ankh carimba grande/torta com quique, o selo de cera bate no canto com respingos, o
-     texto entra linha a linha e a seta de tinta pula com seta-fantasma sumindo.
-  2. **B "Estandarte de Faiência" (`--ankh-hud=2`)**: haste dourada se estende do centro com ponteiras que saltam e
-     medalhão de lápis-lazúli gira −150° e assenta; estandarte desenrola para baixo com mola/overshoot e ondula (ponta V
-     ±5,5 px, cantos ±2,2 px); título desliza, losangos pulsam com faísca; cartucho de esmalte revela do centro, brilho
-     corre no preenchimento, gemas respiram (aviso: coral, barra treme, gemas com anéis); placas de faiança penduradas em
-     pêndulo de verdade (0,34 rad inicial decaindo + oscilação contínua ±8,5°), reflexo do vidrado desliza, brilho
-     percorre o trilho; hover encurta o fio (sobe), cresce 12%, acalma o balanço 55% e acende halo dourado; na colocação
-     a haste estende, o estandarte menor desenrola com mola, a placa escolhida entra pendurada balançando forte, o texto
-     entra linha a linha, 3 setas duplas douradas marcham com pulso descendo e o medalhão surge na haste.
-  - **Opção C apagada e ignorada:** removidos `_draw_ankh_hud_3`, `_ankh_hud3_frieze`, `_ankh_arch_pts`, a pasta de revisão
-    antiga e a gravação `ankh_hud_3.avi`; `_parse_ankh_hud_style()` só aceita 1 ou 2 e `--ankh-hud=3` cai no padrão `0`.
-  - **Código:** `scripts/game_3d.gd` — `_parse_ankh_hud_style`, estado de animação (`ankh_hud_hover`, `ankh_hud_hover_k`,
-    `ankh_hud_prev_phase`, `ankh_hud_enter_t`), `_ankh_hud_tick(real_delta)` chamado no `_process`, hover por
-    `InputEventMouseMotion` em `_on_ankh_input`, helpers `_ankh_ease_out/_ankh_spring/_ankh_a/_ankh_xf_local/_ankh_xf_about`,
-    `_ankh_hud1_sheet/_sheen/_roll/_tag/_draw_ankh_hud_1` e `_ankh_hud2_plaque/_rod/_draw_ankh_hud_2`; despacho em
-    `_draw_ankh_overlay` só para 1 e 2.
-- **Evidência (v2):** `docs/art-previews/anubis-ankh-hud-v2-2026-12-20/index.html` — 2 vídeos Movie Maker 450×800 30 fps
-  5,77 s (173 quadros, início no quadro 40; 213 brutos) + vídeo de referência do HUD 0 (5,47 s), stills, close 2×3, fluxo
-  2×5 e contatos de movimento (abertura, hover/aviso, colocação) e antes×depois do halftone; probe
-  `tests/probe_ankh_hud.gd` (gesto real do ankh, hover nos 3 chips via `InputEventMouseMotion`, aviso de tempo curto,
-  colocação segurada 0,9 s, toque no bloco sol no f178, Virada do Ankh até ~f195); montagem
-  `tools/art/make_ankh_hud_review.py`; gravações `captures/anubis/ankh_hud_{0,1,2}.avi`; aberta no Browser; aguardando
-  julgamento visual do criador.
+- **HUD do Ankh — Opção B "Estandarte de Faiência" aprovada e agora PADRÃO:** `ankh_hud_style` inicia em `2` e
+  `_parse_ankh_hud_style()` devolve `2` sem flag; `--ankh-hud=2` continua aceito, `--ankh-hud=1` mantém o Papiro do
+  Escriba como alternativa animada, `--ankh-hud=0` mantém o painel sépia anterior e o valor 3 (opção C "Lintel Pintado")
+  ou qualquer valor desconhecido é ignorado caindo no padrão 2. A opção C continua apagada e ignorada (não existem
+  `_draw_ankh_hud_3`, `_ankh_hud3_frieze`, `_ankh_arch_pts`, captura nem página dela).
+- **Roxo do fundo do personagem (pedido do criador):** o pano do Estandarte trocou o azul pelo roxo do retrato do Anúbis
+  (`HUDB_GODS["anubis"].bg = #8a4d65`) um pouco mais escuro: `ANKH_HUD2_CLOTH = #6a3a4e` (externo, ~24% mais escuro),
+  `ANKH_HUD2_CLOTH_HI = #7c445a` (interno, ~12% mais escuro), `ANKH_HUD2_BADGE_BG = #3b2131` e
+  `ANKH_HUD2_TRACK = #2c1623`. Dourado da haste/frisos/medalhão, placas de faiança, esmalte turquesa (coral no aviso) e
+  texto creme ficaram iguais.
+- **Versão completa — todas as opções + especiais (Lv.1/Lv.2/Lv.3):** o HUD B cobre as **3 escolhas** do Lv.1 (placas
+  68/12, y0 304, placa 66, V 392/356, trilho 301) e as **5 escolhas** do Lv.2/3 (placas 62/8, y0 302, placa 62, V 398/360,
+  trilho 297, balanço ×0,8 para não colidirem). Todo bloco especial (`sp != ""`, incluído no Lv.3) recebe:
+  1. **aura dourada** atrás da placa (brilho pulsante + 4 faíscas orbitando) e **anel dourado pulsante** por cima da
+     sombra da placa (desenhado depois das placas para não sumir);
+  2. **medalhão de gema** no canto superior direito com emblema por tipo: `wild` estrela de 4 pontas em gema creme,
+     `gold` losango em gema dourada, `coin` aro + ponto, `radiant` sol de 4 raios, `light_burst` estrela de 6 raios,
+     `mummy` faixas de linho em gema carmim, `sand` 3 grãos em ocre, `seal` selo quadrado em cinza, `scale` rachadura
+     em cinza. A placa escolhida leva medalhão, aura e anel para a bandeirola de colocação.
+  - **Código:** `scripts/game_3d.gd` — `ankh_hud_style = 2`, `_parse_ankh_hud_style`, `ankh_hud_hover_k` (5 slots),
+    `_ankh_hud_tick` (5 chips), hover por `InputEventMouseMotion` com margem 4 px, constantes `ANKH_HUD2_*`,
+    `_ankh_hud2_sp_col/_sp_badge/_sp_aura/_sp_ring`, `_ankh_hud2_plaque` (medalhão), `_ankh_hud2_rod` (miolo ameixa) e
+    `_draw_ankh_hud_2` (layout dinâmico 3/5; duas passadas: fios/halos/auras atrás, placas/anéis na frente).
+- **Evidência (B completa):** `docs/art-previews/anubis-ankh-hud-b-completo-2026-12-20/index.html` — dois vídeos gravados
+  **sem flag de HUD** (padrão B): Lv.1 com 3 escolhas (5,77 s, 173 quadros, `tests/probe_ankh_hud.gd`,
+  `captures/anubis/ankh_hud_b3.avi`) e Lv.3 com 5 escolhas + especiais `wild`/`mummy`/`gold` (5,63 s, 169 quadros,
+  `tests/probe_ankh_hud_full.gd`, `captures/anubis/ankh_hud_b5.avi`), + vídeo de referência do HUD 0; stills, close 2×3
+  (3 escolhas × 5 escolhas + especiais), close ampliado das 5 placas com anéis/medalhões, contatos de abertura, hover
+  nos 5 chips + aviso, colocação, fluxo de 6 quadros, antes × depois do halftone e legenda dos 9 especiais; montagem
+  `tools/art/make_ankh_hud_review.py`; aberta no Browser; aguardando julgamento visual do criador.
 - **Testes:** `test_ankh_audio` 67 ok, `test_anubis_run` 56 ok, `test_anubis_spells` 109 ok. Nada commitado por esta sessão.
+
+
+## 8. Ajuste das ondas negativas (criador, 2026-12-20)
+
+Criador: "quero que faça com que Selo e mumia sejam mais raros por numero de fase; ja areia seja mais constante e
+normal e surge desde a fase 2, as pedras devem surgir apartir da fase 5 e o selo só começa a surgir apartir da fase 6,
+muito mas muito raramente vir mais do que 1. quanto as areias, elas podem chegar em um numero aleatorio de 1 a 5, com
+5 tendo chance de 10% + 2% por fase. de resto os outros valores você define".
+
+- **Sem atalho por tempo para areia/pedras/selo:** a ativação dessas ondas agora é só por fase (`*_wave_active(phase,
+  _time)` ignora `time`). Múmia mantém fase ≥ 2 ou tempo > 20 s.
+- **Areia (constante, fase ≥ 2):** `SAND_ACTIVE_LEVEL = 2`; 1º timer 30 s; intervalo **constante 32 s**
+  (`SAND_INTERVAL`); quantidade aleatória de **1 a 5** por onda (`sand_roll_count(phase, rng)`), com 5 tendo chance
+  `10% + 2% × fase` (cap 60%: 14% na fase 2, 20% na 5, 30% na 10, 60% na 25+); o resto divide entre 1–4 com pesos
+  `[max(18, 44−1,4·fase), 30, 14+0,6·fase, 12+0,6·fase]` (1 sempre o mais provável, 3–4 sobem devagar com a fase).
+  `sand_next_count` da 1ª onda é sorteado no primeiro frame em que a onda fica viva (`sand_armed`); depois de cada onda
+  `sand_count_for_phase(phase)` sorteia a próxima. O card de 10 s anuncia exatamente o número sorteado.
+- **Pedras de Apep (fase ≥ 5):** `APEP_FIRST_LEVEL = 5` (run livre só por fase; jornada continua só nos estágios com
+  `apep`). Run livre: 1º timer 30 s; intervalo `max(20, 36 − 2·(fase−5))` (36 s na fase 5, 30 s na 8, piso 20 s);
+  quantidade `clamp(1 + (fase−5)/2, 1, 4)` (1 nas fases 5–6, 2 em 7–8, 3 em 9–10, 4 a partir da 11), sorteada/armada
+  no primeiro frame vivo (`apep_armed`).
+- **Múmia vermelha (mais rara por fase):** intervalo `30 + 3·(fase−2)` s (30 s na fase 2, 39 s na 5, 54 s na 10,
+  84 s na 20); quantidade 1 até a fase 7, 2 a partir da fase 8 (máx. 2).
+- **Selo (fase ≥ 6, muito raro > 1):** `SEAL_ACTIVE_LEVEL = 6` (sem atalho de tempo); intervalo
+  `46 + 4·(fase−6)` s (46 s na fase 6, 62 s na 10, 102 s na 20); quantidade quase sempre 1 — chance de 2 =
+  `clamp(2% + 1%·(fase−6), 2%, 10%)` (`seal_roll_count(phase, rng)`; nunca 3).
+- **Implementação:** `scripts/data.gd` (`apep_interval_for_phase`, `apep_count_for_phase`, `sand_five_chance`,
+  `sand_roll_count`, `seal_two_chance`, `seal_roll_count`, `_wave_rng` + `_ready().randomize()`, constantes
+  `SAND_INTERVAL`, `SAND_FIVE_*`, `SEAL_TWO_*`); `scripts/game_3d.gd` (`apep_armed`/`sand_armed`, arming no primeiro
+  frame vivo, fórmulas da onda de Apep via Data, `_threat_wave_live("apep")` só fase ≥ 5; cenários de probe
+  `sand_block`/`seal_*`/`threat_10s` agora setam `phase`).
+- **Testes:** `test_sand_block` (85 ok; intervalo constante 32 s, ativa só fase ≥ 2, distribuição de 5 verificada com
+  6000 sorteios por fase: 14% na fase 2, 20% na 5, 30% na 10), `test_seal_block` (112 ok; fase ≥ 6, intervalo
+  crescente, chance de 2 = 2% na fase 6 / 6% na 10 / cap 10%, nunca > 2), `test_mummy` (111 ok; intervalo 30→84 s,
+  count 1 até 7 e 2 da 8), `test_threat_announce` (30 ok), `test_journey_3d` (810), `test_anubis_run` (56),
+  `test_anubis_spells` (109), `test_board` (103), `test_intro` (22), `test_wave0` (9), `test_wave1` (12), `test_meta`
+  (65) — 0 falhas.

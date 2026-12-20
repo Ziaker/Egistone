@@ -285,13 +285,31 @@ func test_idle_counts_exclude_seal() -> void:
 
 func test_wave_and_hud() -> void:
 	var data = root.get_node("Data")
-	check(not data.seal_wave_active(1, 10.0), "seal wave: not active at phase 1 before 30 s")
-	check(data.seal_wave_active(3, 10.0), "seal wave: active from phase 3")
-	check(data.seal_wave_active(1, 31.0), "seal wave: active after 30 s at phase 1")
-	check(is_equal_approx(data.seal_interval_for_phase(3), 40.0), "seal wave: 40 s interval at phase 3")
-	check(is_equal_approx(data.seal_interval_for_phase(10), 26.0), "seal wave: interval floors at 26 s")
-	check(data.seal_count_for_phase(1) == 1 and data.seal_count_for_phase(5) == 2 and data.seal_count_for_phase(9) == 3,
-		"seal wave: count 1 -> 2 (phase 5) -> 3 (phase 9)")
+	check(not data.seal_wave_active(1, 10.0) and not data.seal_wave_active(5, 999.0), "seal wave: never active before phase 6 (no time bypass)")
+	check(data.seal_wave_active(6, 0.0) and data.seal_wave_active(7, 0.0), "seal wave: active from phase 6")
+	check(is_equal_approx(data.seal_interval_for_phase(6), 46.0) and is_equal_approx(data.seal_interval_for_phase(10), 62.0)
+		and is_equal_approx(data.seal_interval_for_phase(20), 102.0),
+		"seal wave: interval grows 4 s per phase above phase 6 (46 s at 6, 62 s at 10, 102 s at 20) — rarer with phase")
+	check(is_equal_approx(data.seal_two_chance(6), 0.02) and is_equal_approx(data.seal_two_chance(10), 0.06)
+		and is_equal_approx(data.seal_two_chance(30), 0.10),
+		"seal wave: chance of 2 blocks is 2% at phase 6, +1% per phase, capped at 10% (very rare)")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261220
+	var samples := 6000
+	for ph in [6, 10]:
+		var twos := 0
+		var ones := 0
+		for i in samples:
+			var c: int = data.seal_roll_count(ph, rng)
+			if c == 2:
+				twos += 1
+			elif c == 1:
+				ones += 1
+		check(ones + twos == samples, "seal wave: roll at phase %d is always 1 or 2 (never more than 2)" % ph)
+		var f2 := float(twos) / float(samples)
+		check(absf(f2 - data.seal_two_chance(ph)) < 0.02, "seal wave: phase %d rolls 2 about %.1f%% of the time (got %.1f%%)" % [ph, data.seal_two_chance(ph) * 100.0, f2 * 100.0])
+	var sc: int = data.seal_count_for_phase(6)
+	check(sc == 1 or sc == 2, "seal wave: seal_count_for_phase returns 1 or 2 (rarely 2)")
 	check(is_equal_approx(data.SEAL_FIRST_TIMER, 38.0) and is_equal_approx(data.SEAL_FIRST_INTERVAL, 46.0) and data.SEAL_FIRST_COUNT == 1,
 		"seal wave: first timer 38 s, first interval 46 s, first count 1")
 	var loc = root.get_node("Locale")
