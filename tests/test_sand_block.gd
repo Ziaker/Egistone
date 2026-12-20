@@ -258,13 +258,35 @@ func test_shop_cards_untouched() -> void:
 
 func test_sand_wave_and_hud_texts() -> void:
 	var data = root.get_node("Data")
-	check(not data.sand_wave_active(1, 10.0), "sand wave: not active at phase 1 before 30 s")
-	check(data.sand_wave_active(3, 10.0), "sand wave: active from phase 3")
-	check(data.sand_wave_active(1, 31.0), "sand wave: active after 30 s at phase 1")
-	check(is_equal_approx(data.sand_interval_for_phase(3), 38.0), "sand wave: 38 s interval at phase 3")
-	check(is_equal_approx(data.sand_interval_for_phase(10), 24.0), "sand wave: interval floors at 24 s")
-	check(data.sand_count_for_phase(1) == 1 and data.sand_count_for_phase(4) == 2 and data.sand_count_for_phase(7) == 3,
-		"sand wave: count 1 -> 2 (phase 4) -> 3 (phase 7)")
+	check(not data.sand_wave_active(1, 10.0) and not data.sand_wave_active(1, 999.0), "sand wave: never active at phase 1 (no time bypass)")
+	check(data.sand_wave_active(2, 0.0) and data.sand_wave_active(3, 0.0), "sand wave: active from phase 2")
+	check(is_equal_approx(data.SAND_FIRST_TIMER, 30.0) and is_equal_approx(data.SAND_FIRST_INTERVAL, 32.0) and data.SAND_FIRST_COUNT == 1,
+		"sand wave: first timer 30 s, first interval 32 s, first count 1")
+	check(is_equal_approx(data.sand_interval_for_phase(2), 32.0) and is_equal_approx(data.sand_interval_for_phase(5), 32.0)
+		and is_equal_approx(data.sand_interval_for_phase(12), 32.0) and is_equal_approx(data.sand_interval_for_phase(30), 32.0),
+		"sand wave: interval is constant (32 s) — steady and normal")
+	# Random 1-5 per wave; 5 has chance 10% + 2% per phase (capped at 60%); 1-4 share the rest.
+	check(is_equal_approx(data.sand_five_chance(2), 0.14) and is_equal_approx(data.sand_five_chance(5), 0.20)
+		and is_equal_approx(data.sand_five_chance(10), 0.30) and is_equal_approx(data.sand_five_chance(40), 0.60),
+		"sand wave: chance of 5 is 10%% + 2%% per phase (14%% at phase 2, 30%% at 10, capped at 60%%)")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261220
+	var samples := 6000
+	for ph in [2, 5, 10]:
+		var cnt := {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
+		var ok_range := true
+		for i in samples:
+			var c: int = data.sand_roll_count(ph, rng)
+			if c < 1 or c > 5:
+				ok_range = false
+			else:
+				cnt[c] += 1
+		check(ok_range, "sand wave: roll at phase %d always lands in 1..5" % ph)
+		var f5 := float(cnt[5]) / float(samples)
+		var expect: float = data.sand_five_chance(ph)
+		check(absf(f5 - expect) < 0.03, "sand wave: phase %d rolls 5 about %.0f%% of the time (got %.1f%%)" % [ph, expect * 100.0, f5 * 100.0])
+		check(cnt[1] > cnt[4] and cnt[2] > cnt[4], "sand wave: phase %d rolls 1 and 2 more often than 4" % ph)
+	check(data.sand_count_for_phase(2) >= 1 and data.sand_count_for_phase(2) <= 5, "sand wave: sand_count_for_phase returns 1..5")
 	var loc = root.get_node("Locale")
 	var en: String = loc.text_in("en", "BANNER_SAND_ATTACK")
 	var pt: String = loc.text_in("pt_BR", "BANNER_SAND_ATTACK")

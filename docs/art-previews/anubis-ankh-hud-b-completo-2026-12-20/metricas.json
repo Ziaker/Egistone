@@ -1,0 +1,216 @@
+{
+  "date": "2026-12-20",
+  "theme": "Ankh do Retorno - Option B 'Estandarte de Faiência' APPROVED (default): Anubis-purple pennant, full offer with 5 choices + specials (Lv.3) and 3 choices (Lv.1)",
+  "request": "creator: 'opção B mas cade a versão com todas opções + especiais? inclusive troque o azul pelo roxo do fundo do personagem só que um pouco mais escuro'",
+  "approval": {
+    "hud": "Option B 'Estandarte de Faiência' chosen by the creator -> ankh_hud_style default is now 2 (no flag needed). --ankh-hud=1 keeps Papiro do Escriba as alternate; --ankh-hud=0 keeps the previous sepia panel; the deleted value 3 and any unknown value are ignored and fall through to the default 2.",
+    "cloth_palette": {
+      "source": "HUDB_GODS['anubis'].bg = #8a4d65 (the purple behind the Anubis portrait in the top HUD)",
+      "cloth_outer": "#6a3a4e (ANKH_HUD2_CLOTH, ~24% darker than #8a4d65)",
+      "cloth_inner": "#7c445a (ANKH_HUD2_CLOTH_HI, ~12% darker than #8a4d65)",
+      "badge_bg": "#3b2131 (ANKH_HUD2_BADGE_BG)",
+      "empty_timer_track": "#2c1623 (ANKH_HUD2_TRACK)",
+      "unchanged": "gold rod/trim/badge, faience plaques (green/turquoise/blue/amber/red symbol colors), turquoise enamel timer fill (coral in warning), cream text"
+    },
+    "option_a": "Papiro do Escriba still available behind --ankh-hud=1; option C (Lintel Pintado) remains deleted and ignored."
+  },
+  "full_offer": {
+    "game_rule": "spell_controller.begin_ankh_choose: history = [3, 5, 5] destroyed blocks by level; specials = [false, false, true] -> Lv.1 offers 3 normal blocks, Lv.2 offers 5 normal blocks, Lv.3 offers 5 including specials (sp != '')",
+    "3_choices_layout": {
+      "chip": 68,
+      "gap": 12,
+      "y0": 304,
+      "plaque": 66,
+      "v_tip_y": 392,
+      "v_corner_y": 356,
+      "rail_y": 301
+    },
+    "5_choices_layout": {
+      "chip": 62,
+      "gap": 8,
+      "y0": 302,
+      "plaque": 62,
+      "v_tip_y": 398,
+      "v_corner_y": 360,
+      "rail_y": 297,
+      "swap_amp_scale": 0.8,
+      "note": "deeper V and slightly smaller plaques so all 5 fit inside the banner; pendulum swing scaled 0.8 so neighbours do not collide"
+    },
+    "specials": {
+      "marking": "each special plaque (sp != '') gets a pulsing golden aura (glow + orbiting sparkles, behind all plaques) and a bright pulsing gold ring drawn over its shadow, plus a gem medallion badge on the top-right corner whose emblem identifies the kind",
+      "badges": {
+        "wild": "cream gem + four-point compass star (universal wildcard)",
+        "gold": "gold gem + dark diamond (gilded block)",
+        "coin": "gold gem + ring and dot (coin block)",
+        "radiant": "ivory gem + sun disc with 4 rays (Radiant)",
+        "light_burst": "light-gold gem + 6-ray starburst",
+        "mummy": "carmine gem + cream bandage bars/diagonal (red mummy, negative)",
+        "sand": "ochre gem + 3 sand grains (sand block, negative)",
+        "seal": "stone-grey gem + square seal and crack (seal block, negative)",
+        "scale": "rock-grey gem + zigzag crack (Apep rock, negative)"
+      },
+      "placed_choice": "the chosen special plaque keeps its badge and gets the gold ring in the place banner too"
+    },
+    "probe_full": "tests/probe_ankh_hud_full.gd: Lv.3 Ankh, destroyed_history oldest->newest = sun (normal), scarab WILD, pyramid (normal), eye MUMMY, ankh GOLD; hovers plaques 1..5 with InputEventMouseMotion, waits through the low-time warning while hovering the 5th, picks the gilded ankh (index 4), holds the place banner, taps a sun block (old t=0 -> new t=3 sp=gold) with the approved Virada do Ankh FX"
+  },
+  "recording": {
+    "tool": "Godot 4.7.2 Movie Maker, 450x800, 30 fps",
+    "b3": {
+      "raw_frames": 213,
+      "raw_seconds": 7.1,
+      "trim_start_frame": 40,
+      "frames": 173,
+      "seconds": 5.767
+    },
+    "b5": {
+      "raw_frames": 209,
+      "raw_seconds": 6.967,
+      "trim_start_frame": 40,
+      "frames": 169,
+      "seconds": 5.633
+    },
+    "ref": {
+      "raw_frames": 204,
+      "raw_seconds": 6.8,
+      "trim_start_frame": 40,
+      "frames": 164,
+      "seconds": 5.467
+    },
+    "timeline_b3": {
+      "cast_picker_opens": 78,
+      "preview_hovers": [
+        102,
+        116,
+        140
+      ],
+      "warning_and_pick": 151,
+      "tap": 178,
+      "fx_end_approx": 195,
+      "end": 212,
+      "stills": {
+        "escolha": 118,
+        "aviso": 146,
+        "colocacao": 172,
+        "transformacao": 187,
+        "repouso": 205
+      }
+    },
+    "timeline_b5": {
+      "cast_picker_opens": 78,
+      "enter": 97,
+      "hover_marks": {
+        "hover0": 106,
+        "hover1": 115,
+        "hover2": 124,
+        "hover3": 133,
+        "hover4_and_warn": 147
+      },
+      "warning_starts": 138,
+      "pick": 147,
+      "tap": 174,
+      "fx_end_approx": 191,
+      "end": 208,
+      "stills": {
+        "escolha": 124,
+        "aviso": 146,
+        "colocacao": 172,
+        "transformacao": 183,
+        "repouso": 203
+      },
+      "hover_frames": [
+        101,
+        110,
+        119,
+        128,
+        137,
+        146
+      ]
+    }
+  },
+  "halftone": {
+    "note": "unchanged: block field has zero halftone during the choice (block_opacity 0.0 + block_rect (116,207,488,966)); only the environment around the board gets the veil",
+    "sheet": "contato_halftone.jpg"
+  },
+  "files": {
+    "contact_sheets": [
+      "contato_hud.jpg",
+      "contato_b5_hover.jpg",
+      "contato_b5_entrada.jpg",
+      "contato_b5_colocacao.jpg",
+      "contato_b5_fluxo.jpg",
+      "contato_halftone.jpg"
+    ],
+    "stills": [
+      "img/b3_1_escolha.jpg",
+      "img/b3_2_aviso.jpg",
+      "img/b3_3_colocacao.jpg",
+      "img/b3_4_transformacao.jpg",
+      "img/b3_5_repouso.jpg",
+      "img/b5_1_escolha.jpg",
+      "img/b5_2_aviso.jpg",
+      "img/b5_3_colocacao.jpg",
+      "img/b5_4_transformacao.jpg",
+      "img/b5_5_repouso.jpg",
+      "img/b5_0_hover1.jpg"
+    ],
+    "zooms": [
+      "img/zoom_b3_escolha.jpg",
+      "img/zoom_b3_aviso.jpg",
+      "img/zoom_b3_colocacao.jpg",
+      "img/zoom_b5_escolha.jpg",
+      "img/zoom_b5_aviso.jpg",
+      "img/zoom_b5_colocacao.jpg",
+      "img/zoom_b5_especiais.jpg"
+    ],
+    "reference": [
+      "img/ref_1_escolha.jpg",
+      "img/ref_2_aviso.jpg",
+      "img/ref_3_colocacao.jpg",
+      "poster_ref.jpg"
+    ],
+    "videos_meta": {
+      "b3": {
+        "video": "videos/opcao_b_3_escolhas_lv1.mp4",
+        "source": "captures/anubis/ankh_hud_b3.avi",
+        "ffprobe": "450,800,5.766667,173"
+      },
+      "b5": {
+        "video": "videos/opcao_b_5_escolhas_especiais_lv3.mp4",
+        "source": "captures/anubis/ankh_hud_b5.avi",
+        "ffprobe": "450,800,5.633333,169"
+      },
+      "ref": {
+        "video": "videos/ref_hud_anterior.mp4",
+        "source": "captures/anubis/ankh_hud_0.avi",
+        "ffprobe": "450,800,5.466667,164"
+      }
+    }
+  },
+  "code": {
+    "scripts/game_3d.gd": [
+      "ankh_hud_style = 2 (default), _parse_ankh_hud_style accepts 0/1/2 else falls through to 2",
+      "ankh_hud_hover_k now has 5 slots; _ankh_hud_tick walks 5 chips; hover hit test grows 4 px",
+      "_on_ankh_input mouse motion updates hover for styles 1..2",
+      "Option B: ANKH_HUD2_CLOTH/CLOTH_HI/BADGE_BG/TRACK purple constants; _ankh_hud2_sp_col, _ankh_hud2_sp_badge, _ankh_hud2_sp_aura, _ankh_hud2_sp_ring; _ankh_hud2_plaque badge; _ankh_hud2_rod plum inner; _draw_ankh_hud_2 dynamic 3/5-chip layout (two-pass: auras behind, plaques + rings in front), special aura + badge in place too"
+    ],
+    "tests/new": [
+      "tests/probe_ankh_hud_full.gd (Lv.3 5 choices + specials)"
+    ],
+    "tests/updated": [
+      "tests/probe_ankh_hud.gd (Lv.1 3 choices; now records the default style 2 when run without flags)"
+    ],
+    "tools": [
+      "tools/art/make_ankh_hud_review.py (this builder)"
+    ],
+    "gameplay_unchanged": "3 s picker, paused world, chip pick -> place, immediate board.replace_block_with (keeps sp special), approved Virada do Ankh transform effect, sounds, tests"
+  },
+  "tests": {
+    "test_ankh_audio": "67 ok, 0 failures",
+    "test_anubis_run": "56 ok, 0 failures",
+    "test_anubis_spells": "109 ok, 0 failures"
+  },
+  "notes": [
+    "HUD Option B is now the DEFAULT (no flag); --ankh-hud=2 is optional, --ankh-hud=1 keeps Papiro, --ankh-hud=0 keeps the old panel, 3 deleted/ignored.",
+    "Nothing committed or pushed by this session."
+  ]
+}

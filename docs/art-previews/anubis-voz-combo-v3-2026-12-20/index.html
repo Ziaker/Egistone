@@ -42,6 +42,8 @@
 </header>
 <div class="wrap">
 
+<div class="note"><b>Escolha registrada em 2026-12-20: A e B aprovados; no jogo cada um toca com 50% de chance (C n&atilde;o usado, sem v&iacute;deo novo).</b> Implementado em <code>assets/audio/gods/anubis/Anubis-Uivo-do-{Lobo,Guardiao}.wav</code>, canal <code>voice_anubis</code> (&ldquo;Voz - An&uacute;bis&rdquo;), sorteio 50/50 em <code>_god_voice()</code>; teste <code>tests/test_anubis_voice.gd</code> (20 ok, 200 disparos: 97/103).</div>
+
 <div class="note"><b>O limite e a causa:</b> o gerador (<code>tools/audio/anubis_voice_v3_sfx.py</code>) tem <code>assert</code> que recusa qualquer &aacute;udio acima de 0,795 s antes de escrever o WAV, e a medi&ccedil;&atilde;o p&oacute;s-grava&ccedil;&atilde;o confirma as dura&ccedil;&otilde;es: <b>0,770 / 0,791 / 0,790 s</b> (a voz toca do quadro 160 ao 184 = 0,80 s no v&iacute;deo, igual ao tamanho do Ra, 0,65 s). Em vez do arco longo da rodada 2 (2,6&ndash;3,0 s), o corte pega <b>o trecho mais forte do uivo real</b> &mdash; o surto de ataque, o pico e a queda. O RMS sobe para <b>0,300</b> nas tr&ecirc;s (+4,6 dB sobre o Ra, 0,176, e +4,2 dB sobre a rodada 1, 0,185): o impacto vem de densidade e volume, n&atilde;o de dura&ccedil;&atilde;o. <a href="../anubis-voz-combo-v2-2026-12-20/index.html">Rodada 2 (rejeitada por dura&ccedil;&atilde;o)</a> &middot; <a href="../anubis-voz-combo-2026-12-20/index.html">Rodada 1 (rejeitada)</a>.</div>
 
 <h2>Os 5 v&iacute;deos (mesmo chain real de 5, semente 20, altura 8, troca em (8,0))</h2>

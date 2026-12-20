@@ -187,8 +187,9 @@ var board_seed := 0
 
 # Apep forecast (Item 11)
 var apep_timer := 30.0
-var apep_interval := 32.0
-var apep_next_count := 2
+var apep_interval := 36.0
+var apep_next_count := 1
+var apep_armed := false       # free run: first live frame rolls the first wave count for the current phase
 
 # Red mummy forecast and waves (values/curves documented in scripts/data.gd)
 var mummy_timer := 22.0
@@ -196,9 +197,10 @@ var mummy_interval := 30.0
 var mummy_next_count := 1
 
 # Negative sand block forecast and waves (values/curves documented in scripts/data.gd); burnt-yellow card
-var sand_timer := 34.0
-var sand_interval := 40.0
+var sand_timer := 30.0
+var sand_interval := 32.0
 var sand_next_count := 1
+var sand_armed := false       # first live frame rolls the first wave count (random 1-5)
 
 # Negative seal block forecast and waves (values/curves documented in scripts/data.gd). While the creator picks the
 # visuals, the three options of each choice are selectable: --seal-color=0|1|2, --seal-glyph=0|1|2, --seal-spellfx=0|1|2
@@ -6146,12 +6148,13 @@ func _draw_phase_bar(_ci: Control) -> void:
 const THREAT_LEAD_TIME := 10.0
 
 
-## Which threat waves are live right now (the clock is ticking): Apep (free run: phase >= APEP_FIRST_LEVEL or after 30 s;
-## journey stage: only stages with `apep`), red mummies, sand and seal waves (shared gate in Data).
+## Which threat waves are live right now (the clock is ticking): Apep (free run: phase >= APEP_FIRST_LEVEL = 5;
+## journey stage: only stages with `apep`), red mummies (phase 2 or after 20 s), sand (phase 2 onward) and seal
+## (phase 6 onward).
 func _threat_wave_live(key: String) -> bool:
 	match key:
 		"apep":
-			return stage.has("apep") if not stage.is_empty() else (phase >= Data.APEP_FIRST_LEVEL or time > 30.0)
+			return stage.has("apep") if not stage.is_empty() else phase >= Data.APEP_FIRST_LEVEL
 		"mummy":
 			return Data.mummy_wave_active(phase, time)
 		"sand":
@@ -7939,8 +7942,12 @@ func _process(delta: float) -> void:
 
 		# Item 11: Periodic Apep drop without impact frame! Journey stages follow the stage's own Apep
 		# interval/count (scripts/game.gd), and stages without `apep` have no Apep attacks.
-		var apep_active: bool = stage.has("apep") if not stage.is_empty() else (phase >= Data.APEP_FIRST_LEVEL or time > 30.0)
+		var apep_active: bool = stage.has("apep") if not stage.is_empty() else phase >= Data.APEP_FIRST_LEVEL
 		if apep_active and not ankh_freeze:
+			if not apep_armed:
+				apep_armed = true
+				if stage.is_empty():
+					apep_next_count = Data.apep_count_for_phase(phase)
 			apep_timer -= delta
 			if apep_timer <= 0.0:
 				if not stage.is_empty():
@@ -7948,7 +7955,7 @@ func _process(delta: float) -> void:
 					apep_timer = apep_interval
 					apep_next_count = clampi(1 + (int(stage.level) - Data.APEP_FIRST_LEVEL) / 2, 1, 4)
 				else:
-					apep_interval = maxf(18.0, 36.0 - 2.5 * float(phase))
+					apep_interval = Data.apep_interval_for_phase(phase)
 					apep_timer = apep_interval
 				if board.drop_scales(apep_next_count) > 0:
 					apep_recoil = 1.0
@@ -7956,7 +7963,7 @@ func _process(delta: float) -> void:
 					_sfx("shatter", 0.7, -3.0)
 					_banner(tr("BANNER_APEP_ATTACK"), "apep")
 				if stage.is_empty():
-					apep_next_count = clampi(1 + phase / 2, 1, 4)
+					apep_next_count = Data.apep_count_for_phase(phase)
 
 		# Red mummy waves: the forecast widget announces the exact count that drops on this wave; same
 		# pause / modal guard as Apep (this whole block only runs while the board is live).
@@ -7977,6 +7984,9 @@ func _process(delta: float) -> void:
 		# Negative sand block waves: the burnt-yellow forecast card announces the exact count that drops; the wave
 		# banner and the card recoil use the same burnt yellow ("amarelo queimado").
 		if Data.sand_wave_active(phase, time) and not ankh_freeze:
+			if not sand_armed:
+				sand_armed = true
+				sand_next_count = Data.sand_count_for_phase(phase)
 			sand_timer -= delta
 			if sand_timer <= 0.0:
 				sand_interval = Data.sand_interval_for_phase(phase)
@@ -8267,12 +8277,16 @@ func demo_reset(seed_value := 7, height := 8) -> void:
 	board.rise_pause = 1e9
 	board.running = not paused and not choosing_upgrade and not game_over   # demos/probes drive the board directly
 	apep_timer = 1e9
+	apep_interval = Data.APEP_FIRST_INTERVAL
+	apep_next_count = Data.APEP_FIRST_COUNT
+	apep_armed = true
 	mummy_timer = 1e9
 	mummy_interval = Data.MUMMY_FIRST_INTERVAL
 	mummy_next_count = Data.MUMMY_FIRST_COUNT
 	sand_timer = 1e9
 	sand_interval = Data.SAND_FIRST_INTERVAL
 	sand_next_count = Data.SAND_FIRST_COUNT
+	sand_armed = true
 	seal_timer = 1e9
 	seal_interval = Data.SEAL_FIRST_INTERVAL
 	seal_next_count = Data.SEAL_FIRST_COUNT
@@ -8918,6 +8932,7 @@ func probe_scenario(name: String, probe) -> void:
 			await _real_wait(0.5)
 			# trigger the real sand wave: burnt-yellow forecast card, banner and the drop
 			time = 31.0
+			phase = 2
 			sand_interval = 40.0
 			sand_next_count = 3
 			sand_timer = 1.6
@@ -9011,6 +9026,7 @@ func probe_scenario(name: String, probe) -> void:
 			_showcase_caption("BLOCO DE SELO: UNIVERSAL, 6 TOQUES, SELA AS MAGIAS")
 			await _real_wait(0.5)
 			time = 31.0
+			phase = 6
 			seal_interval = 46.0
 			seal_next_count = 2
 			seal_timer = 1.6
@@ -9060,6 +9076,7 @@ func probe_scenario(name: String, probe) -> void:
 			for sid in spells.order:
 				spells.spells[sid].charge = 100.0
 			time = 31.0
+			phase = 6
 			seal_interval = 46.0
 			seal_next_count = 3
 			seal_timer = 0.9
@@ -9078,6 +9095,7 @@ func probe_scenario(name: String, probe) -> void:
 			_showcase_caption("BLOCO DE SELO: UNIVERSAL, 6 TOQUES, SELA AS MAGIAS")
 			await _real_wait(0.5)
 			time = 31.0
+			phase = 6
 			seal_interval = 46.0
 			seal_next_count = 2
 			seal_timer = 1.6
@@ -9173,6 +9191,7 @@ func probe_scenario(name: String, probe) -> void:
 			sand_timer = 1e9
 			seal_timer = 1e9
 			time = 31.0
+			phase = 6
 			_showcase_caption("SEM CARDS PARADOS NO HUD: SÓ APARECEM 10 s ANTES DA ONDA")
 			await _real_wait(0.9)
 			if not ta_movie:

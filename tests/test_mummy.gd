@@ -571,13 +571,13 @@ func test_wave_schedule() -> void:
 		"mummy waves: wave clock is set to start from phase 2 or after 20 s")
 	check(not d.mummy_wave_active(1, 20.0) and d.mummy_wave_active(1, 20.1) and d.mummy_wave_active(2, 0.0),
 		"mummy waves: activation rule works")
-	check(is_equal_approx(d.mummy_interval_for_phase(1), 36.0) and is_equal_approx(d.mummy_interval_for_phase(2), 34.0)
-		and is_equal_approx(d.mummy_interval_for_phase(4), 30.0) and is_equal_approx(d.mummy_interval_for_phase(12), 20.0)
-		and is_equal_approx(d.mummy_interval_for_phase(20), 20.0),
-		"mummy waves: interval curve is 34 s at phase 2, 30 s at phase 4 and floors at 20 s")
-	check(d.mummy_count_for_phase(1) == 1 and d.mummy_count_for_phase(2) == 2 and d.mummy_count_for_phase(3) == 2
-		and d.mummy_count_for_phase(4) == 3 and d.mummy_count_for_phase(12) == 3,
-		"mummy waves: announced count is 1, then 2 from phase 2 and capped at 3 from phase 4")
+	check(is_equal_approx(d.mummy_interval_for_phase(1), 30.0) and is_equal_approx(d.mummy_interval_for_phase(2), 30.0)
+		and is_equal_approx(d.mummy_interval_for_phase(4), 36.0) and is_equal_approx(d.mummy_interval_for_phase(12), 60.0)
+		and is_equal_approx(d.mummy_interval_for_phase(20), 84.0),
+		"mummy waves: interval grows 3 s per phase above phase 2 (30 s at phase 2, 36 s at 4, 60 s at 12, 84 s at 20) — rarer with phase")
+	check(d.mummy_count_for_phase(1) == 1 and d.mummy_count_for_phase(2) == 1 and d.mummy_count_for_phase(7) == 1
+		and d.mummy_count_for_phase(8) == 2 and d.mummy_count_for_phase(12) == 2 and d.mummy_count_for_phase(30) == 2,
+		"mummy waves: announced count is 1 up to phase 7, then 2 from phase 8 (max 2)")
 	# The announced count is exactly what the wave drops while columns have room; a full board caps it at 0.
 	var b = make()
 	fill_no_match(b, 9)

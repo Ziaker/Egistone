@@ -65,6 +65,7 @@ func _run() -> void:
 	g.sand_timer = 1e9
 	g.seal_timer = 1e9
 	g.time = 31.0
+	g.phase = 6
 	await _wait(0.25)
 	check(not _any_card(g), "no threat card is parked on the HUD when no wave is within 10 s")
 	# 12 s before a wave: still hidden
