@@ -1,6 +1,6 @@
 class_name Art
 extends RefCounted
-## Code-drawn placeholder art: god portraits, relic and item icons (to be replaced by reference-based art).
+## Relic badges (animated atlas or creator-supplied PNG) and the code-drawn placeholder for relics still missing art.
 
 const GOLD := Color("e6b84a")
 const CREAM := Color("f6ead0")
@@ -66,46 +66,12 @@ static func relic_badge(id: String) -> Texture2D:
 	return _badges[id]
 
 
-## God portrait (profile facing right) inside a circle of radius r.
-static func draw_portrait(ci: CanvasItem, c: Vector2, r: float, god_id: String) -> void:
-	match god_id:
-		"ra":
-			ci.draw_circle(c + Vector2(-0.12, -0.42) * r, r * 0.42, Color("d9452f"))
-			ci.draw_arc(c + Vector2(-0.12, -0.42) * r, r * 0.42, 0, TAU, 32, GOLD, r * 0.05, true)
-			ci.draw_colored_polygon(_pts(c, r, [[-0.42, 0.95], [-0.5, 0.25], [-0.38, -0.2], [-0.05, -0.36],
-				[0.3, -0.26], [0.52, -0.05], [0.6, 0.1], [0.6, 0.26], [0.46, 0.2], [0.3, 0.3],
-				[0.16, 0.55], [0.22, 0.95]]), Color("8a5a2b"))
-			ci.draw_colored_polygon(_pts(c, r, [[0.38, -0.12], [0.58, 0.0], [0.62, 0.16], [0.6, 0.3],
-				[0.5, 0.18], [0.38, 0.14]]), Color("3a2a1a"))
-			ci.draw_colored_polygon(_pts(c, r, [[-0.1, 0.4], [0.18, 0.5], [0.22, 0.95], [-0.2, 0.95]]), Color("c9a06a"))
-			ci.draw_line(c + Vector2(0.16, -0.02) * r, c + Vector2(0.06, 0.34) * r, Color("2a1d10"), r * 0.08, true)
-			ci.draw_circle(c + Vector2(0.18, -0.08) * r, r * 0.1, CREAM)
-			ci.draw_circle(c + Vector2(0.2, -0.08) * r, r * 0.055, Color("1a1208"))
-			ci.draw_colored_polygon(_pts(c, r, [[-0.48, 0.66], [0.24, 0.66], [0.22, 0.82], [-0.46, 0.82]]), GOLD)
-		"isis":
-			ci.draw_colored_polygon(_pts(c, r, [[0.05, -0.36], [0.28, -0.32], [0.36, -0.16], [0.5, 0.02],
-				[0.4, 0.08], [0.44, 0.16], [0.38, 0.2], [0.4, 0.32], [0.2, 0.44], [0.14, 0.95],
-				[-0.14, 0.95], [-0.1, 0.4]]), Color("c98e5a"))
-			ci.draw_colored_polygon(_pts(c, r, [[-0.56, 0.78], [-0.6, 0.05], [-0.44, -0.34], [-0.1, -0.48],
-				[0.24, -0.42], [0.3, -0.28], [0.06, -0.24], [0.0, 0.02], [-0.06, 0.42], [-0.2, 0.78]]), Color("1c2340"))
-			ci.draw_line(c + Vector2(0.3, -0.28) * r, c + Vector2(-0.5, -0.2) * r, GOLD, r * 0.07, true)
-			ci.draw_colored_polygon(_pts(c, r, [[-0.24, -0.5], [0.06, -0.5], [0.06, -0.66], [-0.04, -0.66],
-				[-0.04, -0.9], [-0.24, -0.9]]), GOLD)
-			ci.draw_colored_polygon(_pts(c, r, [[0.14, -0.1], [0.3, -0.14], [0.36, -0.08], [0.2, -0.04]]), Color("1a1208"))
-			ci.draw_line(c + Vector2(0.14, -0.08) * r, c + Vector2(0.0, -0.06) * r, Color("1a1208"), r * 0.04, true)
-			ci.draw_colored_polygon(_pts(c, r, [[-0.3, 0.66], [0.3, 0.66], [0.26, 0.84], [-0.3, 0.84]]), Color("2f5fc8"))
-			ci.draw_line(c + Vector2(-0.3, 0.72) * r, c + Vector2(0.28, 0.72) * r, GOLD, r * 0.04, true)
-		"anubis":
-			ci.draw_colored_polygon(_pts(c, r, [[-0.38, 0.95], [-0.46, 0.3], [-0.4, -0.05], [-0.3, -0.22],
-				[-0.24, -0.95], [-0.04, -0.3], [0.14, -0.24], [0.74, -0.06], [0.84, 0.04], [0.72, 0.16],
-				[0.22, 0.24], [0.12, 0.5], [0.16, 0.95]]), Color("17120e"))
-			ci.draw_line(c + Vector2(-0.22, -0.78) * r, c + Vector2(-0.12, -0.36) * r, GOLD, r * 0.05, true)
-			ci.draw_colored_polygon(_pts(c, r, [[0.04, -0.14], [0.22, -0.16], [0.26, -0.1], [0.08, -0.08]]), GOLD)
-			ci.draw_colored_polygon(_pts(c, r, [[-0.48, 0.62], [0.2, 0.62], [0.18, 0.84], [-0.46, 0.84]]), GOLD)
-			for i in 4:
-				var x := -0.42 + i * 0.16
-				ci.draw_line(c + Vector2(x, 0.64) * r, c + Vector2(x, 0.82) * r, Color("2f5fc8"), r * 0.05, true)
-	## Relic icon (half-width s).
+const RELIC_ALIAS := {"menat_necklace": "lapis_collar", "lotus_cup": "oil_lamp", "khepresh_crown": "double_crown",
+	"ankh_amulet": "djed_pillar", "book_of_the_dead": "papyrus_scroll", "ink_pot": "oil_lamp",
+	"sun_lens": "golden_scarab", "clepsydra": "hourglass"}
+
+
+## Relic icon (half-width s).
 static func draw_relic_icon(ci: CanvasItem, c: Vector2, s: float, id: String) -> void:
 	var anim: Texture2D = relic_anim(id) if _relic_anim_on() else null
 	if anim != null:
@@ -180,64 +146,3 @@ static func draw_relic_icon(ci: CanvasItem, c: Vector2, s: float, id: String) ->
 			for k in 5:
 				var sx := -0.6 + 0.3 * k
 				ci.draw_line(c + Vector2(sx, 0.75) * s, c + Vector2(sx, 0.95) * s, CREAM, w * 0.7, true)
-
-
-## Sky item icon.
-## Placeholder icons until the reference-based item art exists: new items borrow the closest old icon.
-const ITEM_ALIAS := {"falcon_feather": "sun_ray", "spear": "sun_ray", "sets_bolt": "sun_ray",
-	"scribes_reed": "flaming_disk", "yarn": "flaming_disk", "sistrum": "tyet_knot", "hot_breath": "nile_water",
-	"crescent_moon": "nile_water", "flame": "fire_rain", "wedjat_eye": "flaming_disk", "talon": "sun_ray",
-	"ibis": "wings_of_isis", "feline_gaze": "flaming_disk", "whirlwind": "wings_of_isis", "red_sand": "fire_rain"}
-const RELIC_ALIAS := {"menat_necklace": "lapis_collar", "lotus_cup": "oil_lamp", "khepresh_crown": "double_crown",
-	"ankh_amulet": "djed_pillar", "eye_of_ra_amulet": "golden_scarab", "book_of_the_dead": "papyrus_scroll",
-	"coil_of_apep": "red_crown_of_set", "ink_pot": "oil_lamp", "sun_lens": "golden_scarab",
-	"clepsydra": "hourglass"}
-
-
-static func draw_item_icon(ci: CanvasItem, c: Vector2, s: float, id: String) -> void:
-	id = ITEM_ALIAS.get(id, id)
-	var gold := Color("ffd86a")
-	var w := maxf(2.0, s * 0.18)
-	match id:
-		"sun_ray":
-			# Sun disk with a wide descending beam
-			ci.draw_colored_polygon(_pts(c, s, [[-0.22, -0.3], [0.22, -0.3], [0.55, 0.95], [-0.55, 0.95]]), Color(1, 0.85, 0.4, 0.85))
-			ci.draw_colored_polygon(_pts(c, s, [[-0.08, -0.3], [0.08, -0.3], [0.2, 0.95], [-0.2, 0.95]]), Color(1, 1, 0.85, 0.95))
-			for k in 8:
-				var a := TAU * k / 8.0
-				ci.draw_line(c + Vector2(0, -0.5) * s + Vector2(cos(a), sin(a)) * s * 0.42,
-					c + Vector2(0, -0.5) * s + Vector2(cos(a), sin(a)) * s * 0.62, gold, w * 0.6, true)
-			ci.draw_circle(c + Vector2(0, -0.5) * s, s * 0.36, Color("ff6a2a"))
-		"flaming_disk":
-			ci.draw_colored_polygon(_pts(c, s, [[-1.0, 0.0], [-0.55, -0.3], [-0.55, 0.3]]), Color("ff8a2a"))
-			ci.draw_colored_polygon(_pts(c, s, [[1.0, 0.0], [0.55, -0.3], [0.55, 0.3]]), Color("ff8a2a"))
-			ci.draw_colored_polygon(Ui.ellipse(c, s * 0.62, s * 0.36), Color("ff6a2a"))
-			ci.draw_colored_polygon(Ui.ellipse(c, s * 0.36, s * 0.2), gold)
-		"fire_rain":
-			for p in [Vector2(-0.5, -0.4), Vector2(0.4, -0.55), Vector2(0.0, 0.35)]:
-				var q: Vector2 = c + p * s
-				ci.draw_colored_polygon(_pts(q, s, [[0.0, -0.45], [0.2, 0.05], [-0.2, 0.05]]), Color("ff8a2a"))
-				ci.draw_circle(q + Vector2(0, 0.12) * s, s * 0.22, Color("ff6a2a"))
-		"tyet_knot":
-			ci.draw_arc(c + Vector2(0, -0.5) * s, s * 0.32, 0, TAU, 20, Color("e0503a"), w, true)
-			ci.draw_line(c + Vector2(0, -0.18) * s, c + Vector2(0, 0.95) * s, Color("e0503a"), w * 1.3, true)
-			ci.draw_line(c + Vector2(0, -0.1) * s, c + Vector2(-0.6, 0.35) * s, Color("e0503a"), w, true)
-			ci.draw_line(c + Vector2(0, -0.1) * s, c + Vector2(0.6, 0.35) * s, Color("e0503a"), w, true)
-		"nile_water":
-			for i in 3:
-				var pts := PackedVector2Array()
-				for k in 9:
-					var x := -0.9 + k * 0.225
-					pts.append(c + Vector2(x, -0.5 + i * 0.5 + sin(x * 6.0) * 0.12) * s)
-				ci.draw_polyline(pts, Color("5ac8f0"), w, true)
-		"wings_of_isis":
-			# Two open wings: feathers fanning out from the centre
-			for side in [-1.0, 1.0]:
-				for k in 4:
-					var ang := deg_to_rad(-25.0 + k * 22.0)
-					var dir := Vector2(side * cos(ang), sin(ang))
-					var len := 0.95 - k * 0.12
-					var mid := c + Vector2(0, -0.1) * s + dir * s * len * 0.5
-					ci.draw_colored_polygon(Ui.ellipse(mid, s * len * 0.5, s * 0.13, dir.angle()),
-						Color("5ac8f0").lerp(CREAM, k * 0.22))
-			ci.draw_circle(c + Vector2(0, -0.1) * s, s * 0.2, gold)

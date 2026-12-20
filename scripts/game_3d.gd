@@ -163,7 +163,7 @@ var hour := 0.0
 var game_over := false
 var paused := false
 var choosing_upgrade := false
-# Run relics (roguelite layer, ported from the 2D game on 2026-12-12: the 3D game never offered them).
+# Run relics (roguelite layer): one relic choice at every phase-up; every 5,000 points offers a spell upgrade.
 var relics: Array = []
 var relic_mods := {}
 var relic_offers_pending := 0
@@ -2838,11 +2838,9 @@ func _apply_rise() -> void:
 	board.rise_speed = (Board.CELL / spr) * float(relic_mods.rise_mult) * (1.0 + float(relic_mods.rise_curse))
 
 
-## Relics that do something in the 3D game (sky items are not in it, so their relics are left out).
+## Relics that do something in the 3D game.
 func _relic_usable(id: String) -> bool:
 	var m: Dictionary = Data.relic(id).get("mods", {})
-	if m.has("item_rate"):
-		return false
 	# Nub Purse: three copies reach the fastest coin rate (1 in 5 rows); a fourth would do nothing
 	if m.has("coin_rate") and int(relic_mods.get("coin_rate", 0)) >= COIN_EVERY.size() - 1:
 		return false
@@ -7985,8 +7983,8 @@ func _process(delta: float) -> void:
 		elif not matchable_set.is_empty():
 			matchable_set.clear()
 
-		# Item 11: Periodic Apep drop without impact frame! Journey stages follow the stage's own Apep
-		# interval/count (scripts/game.gd), and stages without `apep` have no Apep attacks.
+		# Periodic Apep drop without impact frame. Journey stages follow the stage's own Apep
+		# interval/count, and stages without `apep` have no Apep attacks.
 		var apep_active: bool = stage.has("apep") if not stage.is_empty() else phase >= Data.APEP_FIRST_LEVEL
 		if apep_active and not ankh_freeze:
 			if not apep_armed:

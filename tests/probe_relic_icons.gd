@@ -23,7 +23,7 @@ func _run() -> void:
 	await _shot("offer_mixed", dir)
 	game.hud.get_child(game.hud.get_child_count() - 1).queue_free()
 	game.choosing_upgrade = false
-	game._open_relic_modal(["feather_of_maat", "khepresh_crown", "book_of_the_dead", "coil_of_apep"])
+	game._open_relic_modal(["feather_of_maat", "khepresh_crown", "book_of_the_dead", "restless_sands"])
 	await _wait(2.8)
 	await _shot("offer_badges", dir)
 	quit()

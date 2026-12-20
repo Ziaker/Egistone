@@ -107,15 +107,15 @@ func _run() -> void:
 	var lvl0: int = game.seq_level
 	var t0: float = game.seq_timer
 	var s5: int = game.score
-	var cleared: int = b.power_clear_most_common()
+	var cleared: int = b.destroy_cells([Vector2i(2, 11), Vector2i(3, 11), Vector2i(4, 11), Vector2i(5, 11)], "test", false)
 	await _wait(0.15)
-	check(cleared == 4 and game.seq_level == lvl0, "power clear does not change the sequence level (%d)" % game.seq_level)
-	check(game.seq_timer <= t0 + 0.01 and game.seq_timer > 0.0, "power clear does not reset the timeline (%.2f s)" % game.seq_timer)
+	check(cleared == 4 and game.seq_level == lvl0, "spell clear does not change the sequence level (%d)" % game.seq_level)
+	check(game.seq_timer <= t0 + 0.01 and game.seq_timer > 0.0, "spell clear does not reset the timeline (%.2f s)" % game.seq_timer)
 	var power_raw := float(cleared * 10)
 	if cleared > 3:
 		power_raw += float((cleared - 3) * 30)
 	var power_pts: int = int(round(power_raw * Data.UNIT_DESTROY_SCORE_MULT))
-	check(game.score - s5 == power_pts, "power clear scores the normal power points (%d vs %d)" % [game.score - s5, power_pts])
+	check(game.score - s5 == power_pts, "spell clear scores the normal power points (%d vs %d)" % [game.score - s5, power_pts])
 	# A chain (cascade) clear while a sequence is open: chain points only, no multiplier, level untouched.
 	game.seq_level = 2
 	game.seq_timer = 1.5

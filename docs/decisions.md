@@ -21,9 +21,11 @@
 5. **Partículas na tela (`scripts/game_3d.gd`):** grãos/faíscas sólidas saindo do bloco (MultiMesh próprio, não aditivo),
    contínuas + em leque nas ações + nuvem ao desfazer.
 6. **Ícone no HUD:** glifo de lápis em `_hudb_glyph` (caixa 40 unidades, `strokes` + `dots`), texturas
-   `assets/ui/hud_b/<id>_paper.png`, `<id>_shadow.png`, `<id>_halo_0..2.png`, card em `_hudb_node` com
-   `_threat_tag(ci, "<id>", count, COR, glyph_id, urgente, frac, recoil)`, recuo em `_threat_recoil_step` e
-   `queue_redraw()` no `_process`.
+   `assets/ui/hud_b/<id>_paper.png`, `<id>_shadow.png`, `<id>_halo_0..2.png`, card em `_hudb_node` desenhado
+   por `_draw_{apep,mummy,sand,seal}_forecast` e `_threat_tag(ci, "<id>", count, COR, glyph_id, urgente, recoil, secs)`.
+   **O card só aparece nos últimos 10 s antes da onda cair** (regra do criador, 2026-12-20; ver §6):
+   `THREAT_LEAD_TIME`, `_threat_wave_live`, dicionários `_threat_on/_secs/_count/_pop/_linger`, recuo em
+   `_threat_recoil_step` e `queue_redraw()` no `_process`.
 7. **Anúncio (banner) na cor do bloco:** `_banner(tr("BANNER_<NOME>"), "<kind>")` com slab e `self_modulate` na cor
    do bloco (ver §3), texto em `locale/strings.csv` (EN + pt_BR).
 8. **Onda própria:** timer/intervalo/quantidade em `scripts/data.gd` (`*_wave_active`, `*_interval_for_phase`,
@@ -40,7 +42,7 @@
 |---|---|---|---|---|---|
 | Múmia vermelha | `mummy` | `#a9433a` (vermelho) | 11 (múmia enrolada) | `mummy` (carnelian) | `BANNER_RED_MUMMY_ATTACK` — "RED MUMMIES!" / "MÚMIAS VERMELHAS!" |
 | Rocha de Apep | `scale` | `#8a8a86` (cinza) | 12 (pedra rachada) | `apep` (sand × cinza 0.6,0.58,0.56) | `BANNER_APEP_ATTACK` — "STONES FALLING!" / "PEDRAS CAINDO!" |
-| **Bloco de areia** | `sand` | **`#c48e2b` (amarelo queimado)** | **16 (duna + grãos caindo)** | **`sandwave` (sand × 1.0,0.72,0.26)** | **`BANNER_SAND_ATTACK` — "SAND FALLING!" / "AREIA CAINDO!"** |
+| **Bloco de areia** | `sand` | **`#be8226` no card (amarelo queimado fosco; bloco/badge `#c48e2b`)** | **16 (duna + grãos caindo)** | **`sandwave` (sand × 1.0,0.72,0.26)** | **`BANNER_SAND_ATTACK` — "SAND FALLING!" / "AREIA CAINDO!"** |
 | **Bloco de selo** | `seal` | **`#8a8a86` (pedra cinza — escolha C, 2026-12-20)** | **17 (lacre de argila — escolha A)** | **`sealwave` (pedra cinza × 0.56,0.55,0.53)** | **`BANNER_SEAL_ATTACK` — "SEALS FALLING!" / "SELOS CAINDO!"** |
 
 Texturas do card de areia: `sand_paper.png`, `sand_shadow.png`, `sand_halo_0..2.png` em `assets/ui/hud_b/`
@@ -101,12 +103,13 @@ Decisões fechadas:
 Texto do criador (guardar; cada um terá sua própria entrega seguindo o checklist):
 
 1. **Bloco de areia** — *em implementação/entregue*: ver §3.
-2. **Bloco de selo** — *visual aprovado pelo criador (2026-12-19: "aprovo") e escolhas visuais/regras de 2026-12-20
-   aplicadas; implementado no jogo; aguardando só a escolha do SFX entre 3 opções*: "Este bloco pode ser destruido
+2. **Bloco de selo** — *visual aprovado pelo criador (2026-12-19: "aprovo"), escolhas visuais/regras de 2026-12-20
+   aplicadas, implementado no jogo; SFX opção A "Barro Seco" integrada (2026-12-20)*: "Este bloco pode ser destruido
    tocando 6 vezes, ele proíbe o jogador de realizar qualquer magia, além de ter um efeito visual encima dos icones de
    magias que indica que estão seladas." Correções do criador: "é um bloco universal que não compartilha figura ou cor"
    (bloco de pedra cinza neutro, sem glifo); "opção C, mas o bloco deve se rachar"; "É PRA SER PERCEPTÍVEL O BLOCO SE
-   RACHANDO".
+   RACHANDO". (Terminologia: o selo é **sem figura e sem cor** e não combina; "universal" no GDD significa curinga
+   que combina com qualquer bloco — ver §11.)
    - **Escolhas do criador (2026-12-20, sobre a página de opções):** cor **C "Pedra cinza"** (card `#8a8a86`, banner
      `0.56,0.55,0.53`, lascas cinza); ícone do HUD **A "Lacre de argila"** (glifo 17: anéis + barra de Shen + boss);
      efeito nas magias seladas **C "Ícone petrificado"** (placa de argila rachada com carimbo cobrindo a carta);
@@ -119,25 +122,25 @@ Texto do criador (guardar; cada um terá sua própria entrega seguindo o checkli
    toque o bloco se parte em estilhaços cinza + nuvem de lascas.
    - **Regras implementadas:** 6 toques (`Board.SEAL_HITS = 6`, `tap_seal`); **arrastável/trocável** como bloco normal
      (horizontal e vertical com `allow_vertical_swap`), mas nunca combina e quebra linhas; toque sem arrastar (≤14 px de
-     tremor) = 1 toque, arrastar ao vizinho = troca sem tocar (`press`/`drag`/`release`, `_seal_tap_cell`); universal
-     sem figura/cor: não é alvo de Múmia Viajante, múmia vermelha não troca com ele, listado em `negative_cells` (Lv.3
-     converte); **destrutível por magias e poderes**: `destroy_cells` inclui o selo (Corte de Luz, Raio Solar, Luz
-     Divina, chamas, poderes de topo/storm, itens como raio solar/coluna/área), `_update_clears` emite
-     `seal_broken(cells, "power")`, fora do tally de símbolos; `idle_counts`/`_cells_of_type` o ignoram; cai pela
-     gravidade normal; sinais `seal_hit(cell, hits, broken)` e `seal_broken(cells, reason)`; save usa `hits` (já em
-     `INT_BLOCK`).
+     tremor) = 1 toque, arrastar ao vizinho = troca sem tocar (`press`/`drag`/`release`, `_seal_tap_cell`); sem figura
+     e sem cor: não é alvo de Múmia Viajante, múmia vermelha não troca com ele, listado em `negative_cells` (Lv.3
+     converte); **destrutível por magias e poderes**: `destroy_cells` inclui o selo (Corte Solar, Raio Solar, Luz
+     Divina, chamas, `power_clear_top` do revive), `_update_clears` emite `seal_broken(cells, "power")`, fora do tally
+     de símbolos; `idle_counts`/`_cells_of_type` o ignoram; cai pela gravidade normal; sinais `seal_hit(cell, hits,
+     broken)` e `seal_broken(cells, reason)`; save usa `hits` (já em `INT_BLOCK`).
    - **Magias seladas:** `seal_blocking()` (há bloco de selo no tabuleiro) → `_begin_spell_aim` recusa qualquer magia
      (as 4 cartas do pilar esquerdo, Ra e Anúbis); se um selo cair durante a mira, a mira é cancelada; as 4 cartas
      recebem o overlay do selo (`_draw_spell_seal`, 3 opções: A lacre no centro / B cordas cruzadas + lacre / C ícone
      petrificado).
-   - **HUD:** 4 cards de ameaça sob o card de fase, desenhados a 0.88 (68 px → ~60 px): areia (466,126) −4.5°, Apep
-     (526,122) −3°, múmia (586,126) 4°, selo (646,124) 3.5°; glifos 17/18/19; texturas `seal_paper/shadow/halo_0..2.png`
+   - **HUD:** o card do selo é um card de ameaça como os outros — só aparece nos últimos 10 s antes da onda (§6),
+     lado a lado a partir da direita, 68×68, rotação 3.5°, glifo 17 (escolha A); texturas `seal_paper/shadow/halo_0..2.png`
      (cópias de `apep_*`); banner `sealwave` (slab `sand` tingido, sem sheen) + overlay `_draw_seal_banner` (lascas,
      carimbos de bulla na base, rachaduras, lascas caindo).
    - **Partículas:** `seal_mm` MultiMesh (≤140 cubos sólidos não aditivos) de lascas de argila/pedra; queda contínua
      (taxa cresce com os toques), leque em cada toque (`_on_seal_hit`) e nuvem ao quebrar (`_on_seal_broken`).
-   - **Onda própria:** `Data.SEAL_*`: ativa na fase ≥ 3 ou após 30 s; 1º timer 38 s, intervalo 46 s (fase 1) → 40 s
-     (fase 3) → mín. 26 s; quantidade 1 → 2 (fase 5) → 3 (fase 9); card anuncia a quantidade exata; `drop_seal(count)`.
+   - **Onda própria:** `Data.SEAL_*`: ativa na fase ≥ 6 (sem atalho de tempo); 1º timer 38 s; intervalo
+     `46 + 4·(fase−6)` s (46 s na fase 6 → 102 s na fase 20); quantidade quase sempre 1 — chance de 2 =
+     `clamp(2% + 1%·(fase−6), 2%, 10%)` (nunca 3); card anuncia a quantidade exata; `drop_seal(count)` (ver §10).
    - **Opções visuais (página `bloco-selo-opcoes-2026-12-19`, escolhas feitas em 2026-12-20):** cor C / ícone A / selo nas
      magias C (ver acima). **Entrega final:** `docs/art-previews/bloco-selo-final-2026-12-20/index.html` (vídeo Movie
      Maker 720×1280 30 fps 13,0 s `video/seal_block_final.mp4` + stills + zooms dos 6 toques + prova de troca e de magia
@@ -151,10 +154,10 @@ Texto do criador (guardar; cada um terá sua própria entrega seguindo o checkli
      toques 1–5 e `_on_seal_broken(..., "tap")` → `_sfx("seal_break", 1.0, -1.0)` no 6º toque (sumiu o `shatter` 0,8× −2 dB);
      onda de selo → `_sfx("seal_wave", 1.0, -3.0)` (antes `shatter` 0,74× −4 dB); selo destruído por magia/poder
      (motivo "power") não toca `seal_break`. Teste `tests/test_seal_audio.gd` (45 ok).
-   - **Testes:** `tests/test_seal_block.gd` (109 ok) + regressão (board 103, areia 76, múmia 111, spells 73,
-     Anúbis 109/56, journey_3d 810, sound_mix 44, meta 65, coin 35, resume 11, relics 22, hud_digits 4, intro 22,
-     sequence 63, wave0 9, wave1 12 — 0 falhas). Protótipos: `tools/art/seal_block_blender.py`,
-     `docs/art-previews/bloco-selo-3-opcoes-2026-12-19/index.html`.
+   - **Testes:** `tests/test_seal_block.gd` (111 ok) + regressão (board 85, areia 85, múmia 111, spells 73,
+     Anúbis 109/56, journey_3d 810, sound_mix 45, meta 45, coin 35, resume 11, relics 22, hud_digits 4, intro 22,
+     sequence 63, wave0 9, wave1 12 — 0 falhas; após a purga 2D de 2026-12-20). Protótipos:
+     `tools/art/seal_block_blender.py`, `docs/art-previews/bloco-selo-3-opcoes-2026-12-19/index.html`.
 3. **Bloco de tinta** — "Este bloco pinta todos os outros blocos adjacentes (horizontal vertical e diagonal) ao seu
    redor, trocando seus tipos, ele também pode transformar blocos especiais em blocos normais, mas n cria blocos
    especiais a cada 5 segundos. Este bloco é do tipo universal, podendo ser match com qualquer outros."
@@ -225,7 +228,7 @@ ter mt mais blocos negativos posteriormente" + "inclusive coloca um contador que
   mesmo canal `sun_full`; probes `probe_card_select_sfx.gd`/`probe_relic_pick_sfx.gd` silenciam `card_pick` nas audições.
 
 
-## 7. Banner das Múmias Vermelhas: múltiplas faixas não-simétricas (regra do criador, 2026-12-20)
+## 8. Banner das Múmias Vermelhas: múltiplas faixas não-simétricas (regra do criador, 2026-12-20)
 
 Criador (sobre o banner "MÚMIAS VERMELHAS!"): "isso devia ter um visual próprio também, não só uma faixa vermelha mas
 sim múltiplas faixas não-simétricas".
@@ -245,12 +248,13 @@ sim múltiplas faixas não-simétricas".
   deslocada (0, 3) para ler sobre as emendas; sem brilho (sheen pulado para `"mummy"` também).
 - **Implementação:** `scripts/game_3d.gd` (`_draw_mummy_banner`, `_mummy_strip`, `_mummy_pt`, ramo `kind == "mummy"` em
   `_banner`); cenário de probe `mummy_banner` (onda real de 2 múmias); `tests/test_seal_block.gd` ajustado (checagem da
-  condição de sheen; 109 ok) e regressão sem falhas (areia 76, intro 22, threat_announce 30, board 103, múmia 111).
-- **Evidência:** `docs/art-previews/banner-mumias-faixas-2026-12-20/index.html` (vídeo Movie Maker 720×1280 30 fps,
-  7,1 s, `video/banner_mumias.mp4` + stills + close + recortes do vídeo; `tools/art/make_mummy_banner_review.py`),
-  aberta no Browser; aguardando julgamento visual do criador.
+  condição de sheen; 111 ok) e regressão sem falhas (areia 85, intro 22, threat_announce 30, board 85, múmia 111).
+- **Evidência:** o criador pediu só um print ("me da um print só, n precisa de video"); página final de print
+  `docs/art-previews/banner-mumias-faixas-2026-12-20/print.html` (still único `img/print_banner_mumias.png`,
+  aberta no Browser). A versão anterior com vídeo Movie Maker (`index.html`, `video/banner_mumias.mp4` +
+  stills, `tools/art/make_mummy_banner_review.py`) também está na pasta. Aguardando julgamento visual do criador.
 
-## 8. Ankh do Retorno: opção A (Virada) e opção B (HUD) aprovadas, half tone fora dos blocos e HUD B completo (2026-12-20)
+## 9. Ankh do Retorno: opção A (Virada) e opção B (HUD) aprovadas, half tone fora dos blocos e HUD B completo (2026-12-20)
 
 - **Efeito de transformação:** o criador aprovou a **opção A "Virada do Ankh"**; `ankh_fx_style` inicia em `1` e
   `_parse_ankh_fx_style()` devolve `1` sem flag (padrão do jogo). `--ankh-fx=0` mantém o caminho antigo (estilhaço + pop);
@@ -357,8 +361,45 @@ muito mas muito raramente vir mais do que 1. quanto as areias, elas podem chegar
   frame vivo, fórmulas da onda de Apep via Data, `_threat_wave_live("apep")` só fase ≥ 5; cenários de probe
   `sand_block`/`seal_*`/`threat_10s` agora setam `phase`).
 - **Testes:** `test_sand_block` (85 ok; intervalo constante 32 s, ativa só fase ≥ 2, distribuição de 5 verificada com
-  6000 sorteios por fase: 14% na fase 2, 20% na 5, 30% na 10), `test_seal_block` (112 ok; fase ≥ 6, intervalo
+  6000 sorteios por fase: 14% na fase 2, 20% na 5, 30% na 10), `test_seal_block` (111 ok; fase ≥ 6, intervalo
   crescente, chance de 2 = 2% na fase 6 / 6% na 10 / cap 10%, nunca > 2), `test_mummy` (111 ok; intervalo 30→84 s,
   count 1 até 7 e 2 da 8), `test_threat_announce` (30 ok), `test_journey_3d` (810), `test_anubis_run` (56),
-  `test_anubis_spells` (109), `test_board` (103), `test_intro` (22), `test_wave0` (9), `test_wave1` (12), `test_meta`
-  (65) — 0 falhas.
+  `test_anubis_spells` (109), `test_board` (85), `test_intro` (22), `test_wave0` (9), `test_wave1` (12), `test_meta`
+  (45) — 0 falhas.
+
+## 11. Purga da versão 2D e decisões de GDD (criador, 2026-12-20)
+
+O criador ordenou: "oblitera literalmente TUDO relacionado a versão antiga 2D do jogo eu não quero absolutamente
+NADA remanescente daquilo" e respondeu às perguntas de ambiguidade do GDD. Decisões registradas:
+
+- **GDD em inglês** (`docs/GDD.md` reescrito do zero, v3, 2026-12-20).
+- **Deuses com arte:** só existem **Ra, Isis, Anúbis, Set e Sobek** (`Data.GOD_IDS`); Horus, Thoth, Sekhmet e
+  Bastet foram **removidos do jogo** (dados, strings, conquistas, backgrounds de região). Jogáveis hoje: **só Ra e
+  Anúbis** (`Data.ACTIVE_GOD_IDS`); Isis, Set e Sobek ficam na galeria como "em breve" (`GODS_SOON`).
+- **Purga 2D (tudo, inclusive dados antigos):** apagados `scripts/game.gd`, `scripts/sky_item.gd`,
+  `scripts/tile_fx.gd`, o desenho 2D de `board.gd` (powers/itens do 2D, partículas e `_draw*`), o hook `--capture`
+  e `tests/capture.gd`, `assets/art/regions` + `tools/art/regions.py`, as famílias de conquistas de item, poder
+  e segredos (só o `game.gd` 2D escrevia `secret_*`), os dados de poderes/passivas/itens do 2D e os docs 2D
+  (`README` antigo, `docs/tetris-attack-study.md`, `docs/tetris-decisoes.md`, `docs/direcao-de-design.md`).
+  `docs/tile-effects-rule.md` foi atualizado para o 3D. Nenhum código da versão 2D permanece.
+- **Conquistas:** **551 implementadas hoje** (saíram 4 deuses × famílias + itens + poderes + segredos; 870 → 551).
+  A meta oficial continua **888 até o 1.0** — o que falta volta junto com conteúdo que ainda não está no jogo.
+  Alvos de relíquias distintas revistos para 26 no máximo (24 normais + 2 malditas).
+- **Relíquias:** removidas **Eye of Ra Amulet** e **Coil of Apep** (só afetavam itens do céu do 2D; não faziam
+  nada no 3D): 24 normais + 2 malditas + 3 sinergias; Altar só sorteia relíquias utilizáveis.
+- **Ascensão:** **planejada, não implementada** no run 3D (campos de save e 12 conquistas continuam).
+- **Fases:** as fases **continuam além da 8** no GDD (conquistas até 32 e curvas de onda até 20+); o código hoje
+  para na fase 8 — pendência registrada no GDD §13.
+- **Jornada:** o correto é **só Ra + Anúbis + Duat** (9 estágios: 4 + 4 + 1 final); por ordem do criador isso
+  ficou **só registrado no GDD** por enquanto — o código ainda roda o mapa legado de 33 estágios (8 regiões + Duat).
+- **Feira do Nilo:** loja oficial do Infinito (11 cartas, `shop_coins`, reroll 40); entrada no menu a definir.
+- **Tutorial, Codex e estatísticas/histórico:** continuam como **planejados** (não implementados).
+- **Anúncios recompensados:** os 3 (continuar 1×, reroll extra, dobrar ouro) ficam como planejados; hoje só
+  "continuar 1×" está ligado (anúncio simulado em `scripts/ads.gd`).
+- **Onda de múmia:** mantém o atalho de tempo (fase ≥ 2 ou tempo > 20 s) — única onda com atalho.
+- **Rocha de Apep:** mantém os dois comportamentos (10 toques / 6 com Cinzel de Obsidiana quebram e removem;
+  match ao lado racha e vira bloco normal).
+- **"Universal" = curinga** (combina com qualquer bloco: bloco wild, múmia universal branca, Arco-Íris da loja).
+  O bloco de selo é "sem figura e sem cor" e não combina (não é universal).
+- **Sobek:** título `GOD_SOBEK_TITLE` = "Lord of the Nile" / "Senhor do Nilo".
+- **Título do GDD:** `docs/GDD.md`; decisões de bloco continuam aqui, separadas do GDD.

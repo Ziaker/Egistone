@@ -38,7 +38,7 @@ func _run() -> void:
 	await _wait(0.8)
 	await _shot("n17_quit")
 	menu.get_node("QuitBox").queue_free()
-	for g in ["anubis", "set", "isis", "horus"]:
+	for g in ["anubis", "set", "isis", "sobek"]:
 		menu.gods_view = g
 		menu.stack = ["gods"]
 		menu._show(menu._build_gods(), false)

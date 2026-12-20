@@ -60,14 +60,12 @@ func _init() -> void:
 	test_rise_shift()
 	test_top_out()
 	test_drag()
-	test_powers()
 	test_revive()
 	test_data()
 	test_hang()
 	test_slip_under_hover()
 	test_raise_now()
 	test_specials()
-	test_items()
 	print("RESULT: %d ok, %d failures" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -228,13 +226,13 @@ func test_move_match_tracking() -> void:
 	check(chain_kinds.size() >= 2 and chain_kinds[0] == false and chain_kinds[1] == false,
 		"sequence: spontaneous and cascade matches not credited to a move (%s)" % str(chain_kinds))
 	b.free()
-	# A power clear is not credited to a move either.
+	# A spell/power clear is not credited to a move either.
 	b = make()
 	fill_no_match(b, 6)
 	var power_kind := [true]
 	b.blocks_cleared.connect(func(_n, _l, _p, _c, _s): power_kind[0] = b.last_clear_from_move)
-	b.power_clear_most_common()
-	check(power_kind[0] == false, "sequence: power clear is not a player-move match")
+	b.destroy_cells([Vector2i(0, 11)], "test", false)
+	check(power_kind[0] == false, "sequence: spell/power clear is not a player-move match")
 	b.free()
 	# Three independent swaps in one board (the staged sequence used by tests and probes).
 	b = make()
@@ -350,38 +348,6 @@ func test_drag() -> void:
 	b.free()
 
 
-func test_powers() -> void:
-	var b = make()
-	var got := []
-	b.blocks_cleared.connect(func(n, l, p, c, s): got.append([n, p]))
-	fill_no_match(b, 6)
-	var counts: Array = b.idle_counts()
-	var most: int = counts.max()
-	var n: int = b.power_clear_most_common()
-	check(n == most and got.size() == 1 and got[0][1] == true, "Ra clears the most common symbol (%d)" % n)
-	b.free()
-
-	var b2 = make()
-	fill_no_match(b2, 6)
-	var before: Array = b2.idle_counts()
-	var changed: int = b2.power_transmute()
-	var after: Array = b2.idle_counts()
-	var present := 0
-	for x in after:
-		if x > 0:
-			present += 1
-	check(changed > 0 and present == 4, "Isis converts a whole symbol (%d tiles)" % changed)
-	b2.free()
-
-	var b3 = make()
-	fill_no_match(b3, 5)
-	var cleared: int = b3.power_clear_top(3)
-	run_for(b3, 2.0)
-	check(cleared == 18, "power_clear_top marks 3 rows (18 tiles)")
-	check(not b3.row_occupied(5) and not b3.row_occupied(7) and b3.row_occupied(8), "top rows disappeared")
-	b3.free()
-
-
 func test_revive() -> void:
 	var b = make()
 	fill_no_match(b, 0)
@@ -415,15 +381,6 @@ func test_data() -> void:
 	var w1: Dictionary = d.weights_for_level(1)
 	var w6: Dictionary = d.weights_for_level(6)
 	check(w6.legendary > w1.legendary and w6.common < w1.common, "rarity weights scale with the phase")
-	# Item gate: the strongest one does not appear at phase 1.
-	var seen_early := {}
-	for i in 500:
-		seen_early[d.pick_item("ra", 1, rng)] = true
-	check(not seen_early.has("fire_rain"), "phase-3 item does not fall at phase 1")
-	var seen_late := {}
-	for i in 500:
-		seen_late[d.pick_item("ra", 3, rng)] = true
-	check(seen_late.has("fire_rain"), "phase-3 item appears at phase 3")
 	check(d.ascension_unlocked(2) == 0 and d.ascension_unlocked(5) == 3, "ascension unlocks by phase")
 	check(d.relic("red_crown_of_set").cursed == true, "cursed relic exists")
 	d.free()
@@ -478,21 +435,7 @@ func test_raise_now() -> void:
 
 func test_specials() -> void:
 	var b = make()
-	var n := b.spawn_special("gold", 2)
-	check(n == 2, "reward creates 2 gold tiles")
-	n = b.spawn_special("sand", 2)
-	check(n == 2, "reward creates 2 sand tiles")
-	n = b.spawn_special("wild", 2)
-	check(n == 2, "reward creates 2 wild tiles")
-	var sand_col: Color = b._tile_styles(-1)[1].bg_color
-	var gold_col: Color = b._tile_styles(-2)[1].bg_color
-	var wild_col: Color = b._tile_styles(-3)[1].bg_color
-	check(sand_col != gold_col and gold_col != wild_col and sand_col != wild_col,
-		"each special tile has its own color")
-	check(absf(wild_col.r - wild_col.g) < 0.05 and absf(wild_col.g - wild_col.b) < 0.05,
-		"wild tile is grey")
 	# A wild tile between two equal symbols becomes that symbol.
-	b._empty_grid()
 	place(b, 11, 0, 3)
 	place(b, 11, 2, 3)
 	var w = b.new_block(1)
@@ -527,45 +470,3 @@ func test_specials() -> void:
 	run_for(b, 1.1)
 	check(got.size() == 1 and got[0] == 1, "gold gives coins when it clears")
 	b.free()
-
-
-func test_items() -> void:
-	var cases := {
-		"sun_ray": 6, "flaming_disk": 6,
-	}
-	for id in cases:
-		var b = make()
-		fill_no_match(b, 6)
-		var n: int = b.apply_item(id, Vector2i(2, 8))
-		check(n == cases[id], "%s clears %d tiles (%d)" % [id, cases[id], n])
-		b.free()
-	var b1 = make()
-	fill_no_match(b1, 6)
-	check(b1.apply_item("fire_rain", Vector2i(0, 0)) == 6, "fire_rain clears 6 tiles")
-	b1.free()
-	var b2 = make()
-	fill_no_match(b2, 6)
-	check(b2.apply_item("nile_water", Vector2i(0, 0)) == 6, "nile_water removes the top row")
-	b2.free()
-	var b3 = make()
-	fill_no_match(b3, 6)
-	var changed: int = b3.apply_item("tyet_knot", Vector2i(2, 8))
-	check(changed == 4 and not b3.find_matches().is_empty(), "tyet_knot converts 4 neighbours and makes a match")
-	b3.free()
-	var b4 = make()
-	for r in range(4, 12):
-		place(b4, r, 0, (r + 1) % 5)
-	place(b4, 11, 1, 2); place(b4, 11, 2, 3)
-	var moved: int = b4.apply_item("wings_of_isis", Vector2i(0, 0))
-	var hmax := 0
-	var hmin := 99
-	for c in 6:
-		hmax = maxi(hmax, b4.column_height(c))
-		hmin = mini(hmin, b4.column_height(c))
-	check(moved > 0 and hmax - hmin <= 1, "wings_of_isis levels the stack (%d moved, %d..%d)" % [moved, hmin, hmax])
-	b4.free()
-	var b6 = make()
-	fill_no_match(b6, 9)
-	var n6: int = b6.apply_item("flame", Vector2i(2, 2))
-	check(n6 == 6, "item tapped above the stack uses the column's highest block (%d)" % n6)
-	b6.free()

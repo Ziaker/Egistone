@@ -52,12 +52,7 @@ func _ready() -> void:
 	wipe_mat = ShaderMaterial.new()
 	wipe_mat.shader = sh
 	wipe_mat.set_shader_parameter("progress", 1.0)
-	if "--capture" in OS.get_cmdline_user_args():
-		var cap = load("res://tests/capture.gd").new()
-		add_child(cap)
-		cap.run(self)
-	else:
-		show_menu()
+	show_menu()
 
 
 func _swap(n: Node) -> void:
