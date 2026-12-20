@@ -2,9 +2,9 @@ extends SceneTree
 ## In-game audition of a card-PICK sound at the end of a phase: opens the real relic choice modal
 ## (game_3d._open_relic_modal with 3 relic tablets: common + rare + legendary), waits for the cards to be lit,
 ## then clicks the middle tablet through the modal's own input path. The entrance knock sequence (Cards-A) plays
-## as usual. With `--wav=<path>` the built-in pick sound (_sfx("sun_full", 1.15, -4.0) in _pick_relic) is silenced
-## and the candidate WAV is played once on the SFX bus at 0 dB in the same frame as the click; without `--wav`
-## the original pick sound plays (reference).
+## as usual. With `--wav=<path>` the built-in pick sound (_sfx("card_pick", 1.0, 0.0) in _pick_relic, option B since
+## 2026-12-19) is silenced and the candidate WAV is played once on the SFX bus at 0 dB in the same frame as the click;
+## without `--wav` the game's own pick sound plays (reference).
 ##
 ## Record (PNG frames + WAV, Movie Maker keeps the real audio):
 ##   godot --path . --resolution 720x1280 --write-movie captures/relic_pick_sfx/A/f.png --fixed-fps 30 \
@@ -169,6 +169,7 @@ func _run() -> void:
 			print("BAD WAV ", wav_res)
 			quit(4)
 			return
+		game.sfx["card_pick"] = _silent_stream()
 		game.sfx["sun_full"] = _silent_stream()
 		_player = AudioStreamPlayer.new()
 		_player.stream = stream
@@ -184,7 +185,7 @@ func _run() -> void:
 	if _player != null:
 		_player.play()
 	print("EVENT open=%d ready=%d click=%d (t=%.3f) wav=%s playing=%s len=%.3f" % [
-		f_open, f_ready, f_click, f_click / 30.0, wav_res if wav_res != "" else "(atual sun_full)",
+		f_open, f_ready, f_click, f_click / 30.0, wav_res if wav_res != "" else "(atual card_pick)",
 		str(_player.playing) if _player != null else "n/a", _player.stream.get_length() if _player != null else -1.0])
 	await _wait(0.42)
 	await _shot("3_escolhida_subindo")

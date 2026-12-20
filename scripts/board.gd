@@ -113,6 +113,9 @@ var drag_active := false
 var drag_cell := Vector2i(-1, -1)
 var drag_px := 0.0
 var drag_start := Vector2.ZERO
+var _seal_tap_cell := Vector2i(-1, -1)   # negative seal block pressed: a release without dragging counts as a tap
+var _seal_tap_pos := Vector2.ZERO
+var _seal_tap_moved := false
 var _buf_active := false
 var _buf_pos := Vector2.ZERO
 var _buf_t := 0.0
@@ -383,6 +386,7 @@ func _update_clears(delta: float) -> void:
 	var cracked := 0
 	var mummies_out := {}
 	var sand_out := []
+	var seal_out := []
 	for p in removed:
 		var b = grid[p.y][p.x]
 		_remember_destroyed(b)
@@ -395,6 +399,8 @@ func _update_clears(delta: float) -> void:
 			mummies_out[cause].append(p)
 		elif b.sp == "sand":
 			sand_out.append(p)
+		elif b.sp == "seal":
+			seal_out.append(p)
 		elif b.sp == "gold":
 			gold_count += 1
 		elif b.sp == "coin":
@@ -416,6 +422,8 @@ func _update_clears(delta: float) -> void:
 		mummies_removed.emit(mummies_out[cause], cause)
 	if not sand_out.is_empty():
 		sand_crumbled.emit(sand_out, "power")
+	if not seal_out.is_empty():
+		seal_broken.emit(seal_out, "power")
 	# Blocks above a removed block can make a chain when they fall.
 	for p in removed:
 		var r: int = p.y - 1
@@ -582,7 +590,13 @@ func spawn_special(kind: String, count: int) -> int:
 	return made
 
 
+## Anubis spell 4 (Duat Flames): true while the current blocks_cleared emit came from a burned block detonating its
+## symbol (set at the start of _start_matches, cleared at the next _start_matches / destroy_cells emit).
+var last_duat_blast := false
+
+
 func _start_matches() -> void:
+	last_duat_blast = false
 	var mark := find_matches()
 	if mark.is_empty():
 		return
@@ -594,6 +608,7 @@ func _start_matches() -> void:
 		if mb != null and bool(mb.get("burn", false)):
 			burn_types[int(mb.t)] = true
 	if not burn_types.is_empty():
+		last_duat_blast = true
 		for dr in ROWS:
 			for dc in COLS:
 				var db = grid[dr][dc]
@@ -853,7 +868,7 @@ func raise_now() -> bool:
 
 
 func _swappable(b) -> bool:
-	if b != null and (b.sp == "scale" or b.sp == "mummy" or b.sp == "seal"):
+	if b != null and (b.sp == "scale" or b.sp == "mummy"):
 		return false
 	return b == null or b.s == S.IDLE or b.s == S.SWAP
 
@@ -972,8 +987,6 @@ func destroy_cells(cells: Array, arg2 = false, arg3 = "") -> int:
 	for p in cells:
 		if _is_idle(p.y, p.x) and grid[p.y][p.x].sp == "scale":
 			cracked += _crack(grid[p.y][p.x])
-		elif _is_idle(p.y, p.x) and grid[p.y][p.x].sp == "seal":
-			continue   # the seal block is immune to spells and powers: only the 6 taps break it
 		elif _is_idle(p.y, p.x) and not valid.has(p):
 			valid.append(p)
 	if cracked > 0:
@@ -987,7 +1000,7 @@ func destroy_cells(cells: Array, arg2 = false, arg3 = "") -> int:
 	var tally := _tally_clear(valid)
 	var sym := -1
 	for p in valid:
-		if grid[p.y][p.x].sp != "mummy" and grid[p.y][p.x].sp != "sand":
+		if grid[p.y][p.x].sp != "mummy" and grid[p.y][p.x].sp != "sand" and grid[p.y][p.x].sp != "seal":
 			sym = int(grid[p.y][p.x].t)
 			break
 	if sym < 0:
@@ -999,6 +1012,7 @@ func destroy_cells(cells: Array, arg2 = false, arg3 = "") -> int:
 			vb.mummy_cause = "power"
 	if not silent:
 		last_clear_from_move = false
+		last_duat_blast = false
 		blocks_cleared.emit(valid.size(), 1, not is_true_match, center, sym)
 		cells_destroyed.emit(valid.size(), tally.symbol_counts, tally.radiant_counts, source_spell, is_true_match, center)
 	if not tally.diag_bursts.is_empty():
@@ -1965,6 +1979,17 @@ func power_storm(mode: String = "") -> int:
 	for p in cells:
 		if grid[p.y][p.x].t in syms.slice(0, 2):
 			hit.append(p)
+	# a destructive sky power also blasts the seal blocks resting in the upper half
+	var top_s := top_idle_row()
+	if top_s >= 0:
+		var mid_s := top_s + int(ceil(float(ROWS - top_s) / 2.0))
+		for r in range(top_s, mid_s):
+			for c in COLS:
+				var sb = grid[r][c]
+				if sb != null and sb.sp == "seal" and sb.s == S.IDLE:
+					var ps := Vector2i(c, r)
+					if not hit.has(ps):
+						hit.append(ps)
 	return destroy_cells(hit, false, mode)
 
 
@@ -2153,7 +2178,7 @@ func _clear_random_top(n: int, rows: int) -> int:
 	var pool := []
 	for r in range(top, mini(ROWS, top + rows)):
 		for c in COLS:
-			if _is_idle(r, c) and grid[r][c].sp != "scale" and grid[r][c].sp != "seal":
+			if _is_idle(r, c) and grid[r][c].sp != "scale":
 				pool.append(Vector2i(c, r))
 	var pick := []
 	for i in n:
@@ -2251,8 +2276,7 @@ func _gui_input(event: InputEvent) -> void:
 		if event.pressed:
 			press(event.position)
 		else:
-			drag_active = false
-			_buf_active = false
+			release()
 		accept_event()
 	elif event is InputEventMouseMotion:
 		if drag_active:
@@ -2300,13 +2324,27 @@ func press(pos: Vector2) -> void:
 	if b.sp == "mummy":
 		tap_mummy(cell)
 		return
+	# Negative seal block: swappable like a normal block (never matches), but a press without dragging counts as a tap.
+	_seal_tap_cell = Vector2i(-1, -1)
 	if b.sp == "seal":
-		tap_seal(cell)
-		return
+		_seal_tap_cell = cell
+		_seal_tap_pos = pos
+		_seal_tap_moved = false
 	drag_active = true
 	drag_cell = cell
 	drag_px = pos.x
 	drag_start = pos
+
+
+## Release of the pointer: a negative seal block tapped without dragging takes one of its 6 taps.
+func release() -> void:
+	var was_drag := drag_active
+	drag_active = false
+	_buf_active = false
+	if was_drag and _seal_tap_cell.x >= 0 and not _seal_tap_moved and running and not over:
+		tap_seal(_seal_tap_cell)
+	_seal_tap_cell = Vector2i(-1, -1)
+	_seal_tap_moved = false
 
 
 func drag(pos: Vector2) -> void:
@@ -2314,12 +2352,15 @@ func drag(pos: Vector2) -> void:
 		drag_active = false
 		return
 	drag_px = pos.x
+	if _seal_tap_cell.x >= 0 and (absf(pos.x - _seal_tap_pos.x) > 14.0 or absf(pos.y - _seal_tap_pos.y) > 14.0):
+		_seal_tap_moved = true
 	var dx := pos.x - drag_start.x
 	var dy := pos.y - drag_start.y
 	if allow_vertical_swap and absf(dy) > absf(dx) and absf(dy) >= CELL * 0.45:
 		if drag_cell.y >= 0 and grid[drag_cell.y][drag_cell.x] != null:
 			var vdir := 1 if dy > 0.0 else -1
 			if try_swap_vertical(drag_cell.y, drag_cell.x, vdir):
+				_seal_tap_moved = true
 				drag_cell.y += vdir
 				drag_start = pos
 		return
@@ -2333,6 +2374,7 @@ func drag(pos: Vector2) -> void:
 		var dir := 1 if target > drag_cell.x else -1
 		var left := mini(drag_cell.x, drag_cell.x + dir)
 		if try_swap(drag_cell.y, left):
+			_seal_tap_moved = true
 			drag_cell.x += dir
 		else:
 			break

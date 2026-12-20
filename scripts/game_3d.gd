@@ -205,10 +205,9 @@ var sand_next_count := 1
 var seal_timer := 38.0
 var seal_interval := 46.0
 var seal_next_count := 1
-var seal_recoil := 0.0
-var seal_opt_color := 0
-var seal_opt_glyph := 0
-var seal_opt_spellfx := 0
+var seal_opt_color := 2      # creator's pick (2026-12-20): C "Pedra cinza"
+var seal_opt_glyph := 0      # creator's pick (2026-12-20): A "Lacre de argila"
+var seal_opt_spellfx := 2    # creator's pick (2026-12-20): C "Ícone petrificado"
 var seal_deny_t := 0.0
 var run_save_timer := 0.0       # 16. free-run autosave every 3 s
 var _active_power_score_mult := 1.0   # 12. Line Cut level 3 bonus while its clear is scored
@@ -222,7 +221,8 @@ var sfx := {}
 var sfx_players: Array = []
 var sfx_last := {}
 var god_voice_player: AudioStreamPlayer   # one dedicated player per run: the same vocalization never overlaps itself
-var god_voice_stream: AudioStream
+var god_voice_stream: AudioStream         # first variant (kept for probes/reference)
+var god_voice_streams: Array = []         # every approved variant for this god (Anubis: 2 howls, 50/50 per play)
 var _spell_full := {}          # spell id -> was at 100% last frame (full-charge sound fires on the transition only)
 var _spell_cooling := {}       # spell id -> was in its failure cooldown last frame (ready sound fires when it ends)
 var _chain_end_pending := false   # ChainEnd waits for Ra's falcon call to finish (creator's order)
@@ -264,6 +264,14 @@ var spell_tilt := [0.0, 0.0, 0.0, 0.0]          # ±1 → 0: the elastic lean of
 var apep_recoil := 0.0                          # 1 → 0 after an Apep drop: the threat card jumps back
 var mummy_recoil := 0.0
 var sand_recoil := 0.0
+var seal_recoil := 0.0
+# Threat announcement state (creator, 2026-12-20): cards only appear in the last 10 s before their wave drops, one
+# per wave that is really about to fall, with a countdown in seconds; never all parked on the HUD at once.
+var _threat_on := {"sand": false, "apep": false, "mummy": false, "seal": false}
+var _threat_secs := {"sand": 0, "apep": 0, "mummy": 0, "seal": 0}
+var _threat_count := {"sand": 0, "apep": 0, "mummy": 0, "seal": 0}   # count shown while announced (kept during the linger)
+var _threat_pop := {"sand": 1.0, "apep": 1.0, "mummy": 1.0, "seal": 1.0}
+var _threat_linger := {"sand": 0.0, "apep": 0.0, "mummy": 0.0, "seal": 0.0}
 var last_move := 0.0
 var hint_cells: Array = []
 var hint_check := 0.0
@@ -291,6 +299,8 @@ var linen_loop_player: AudioStreamPlayer   # Anubis spell 2: seamless 2.0 s loop
 var _linen_was_active := false            # wrap timing/audio tracking (loop, per-second ticks, release)
 var _linen_prev_secs := 0
 var _ankh_warned := false                 # Ankh picker: warning pulse already played for this 3 s window
+var duat_loop_player: AudioStreamPlayer  # Anubis spell 4: seamless 2.0 s flame-bed loop following flame_amt
+var _duat_burn_prev := 0                  # Anubis spell 4: burned blocks last frame (out plays when the last one leaves)
 var ankh_overlay: DrawBox        # Ankh of Return: destroyed-block picker + board target tap
 var ankh_rects: Array = []       # chip rects of the current Ankh offer (filled while drawing)
 var wrap_overlay: DrawBox        # Linen Bindings: wrap effect indicator / prototypes (full-screen)
@@ -299,6 +309,13 @@ var wrap_fx_root: Node3D         # 3D Linen Bindings prototype root (GLB at the 
 var wrap_fx_items: Array = []    # per-mesh animation items {node, role, delay, phase, pos, rot, scale}
 var wrap_fx_mat: ShaderMaterial
 var wrap_fx_loaded := false
+var ankh_fx_style := 1          # Ankh transform: 1 Virada do Ankh (approved A, default) | 2 Areias | 3 Cunhagem; 0 old break+pop
+var ankh_fx: Dictionary = {}    # active Ankh transform on the tapped tile {style, uid, old_uid, old_key, new_key, ...}
+var ankh_hud_style := 2         # Ankh selection HUD: 2 = Estandarte de Faiência (approved, default) | 1 = Papiro do Escriba | 0 = previous panel; 3 deleted/ignored
+var ankh_hud_hover := -1        # mouse-hovered chip index while choosing
+var ankh_hud_hover_k: Array = [0.0, 0.0, 0.0, 0.0, 0.0]  # eased hover weight per chip (up to 5 choices)
+var ankh_hud_prev_phase := ""   # phase seen last frame (drives the entry/open animation)
+var ankh_hud_enter_t := 0.0     # time when the current choose/place phase opened
 var _wrap_was_active := false
 var flames: MeshInstance3D       # Duat Flames: low-opacity flame field at the foot of the well (in front of blocks, behind the sand)
 var flames_mat: ShaderMaterial
@@ -317,8 +334,9 @@ func _init(p_god_id: String = "ra", is_daily: bool = false, resume: Dictionary =
 	stage = Journey.stage(stage_id) if stage_id != "" else {}
 
 
-## Negative seal block visual options (review page bloco-selo-opcoes-2026-12-19): `--seal-color=A|B|C`,
-## `--seal-glyph=A|B|C`, `--seal-spellfx=A|B|C` (also 0|1|2); defaults to option A.
+## Negative seal block visual options (review page bloco-selo-opcoes-2026-12-19; the shipped defaults are the
+## creator's picks of 2026-12-20: colour C "Pedra cinza", glyph A "Lacre de argila", spell effect C "Ícone
+## petrificado"): `--seal-color=A|B|C`, `--seal-glyph=A|B|C`, `--seal-spellfx=A|B|C` (also 0|1|2).
 func _parse_seal_opts() -> void:
 	for a in OS.get_cmdline_user_args():
 		for key in ["color", "glyph", "spellfx"]:
@@ -339,6 +357,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wrap_fx_style = _parse_wrap_fx_style()
+	ankh_fx_style = _parse_ankh_fx_style()
+	ankh_hud_style = _parse_ankh_hud_style()
 	_parse_seal_opts()
 	spells = SpellCtrl.new(god_id)
 	var rng := RandomNumberGenerator.new()
@@ -358,7 +378,6 @@ func _ready() -> void:
 	_build_ankh_dim()
 	if not stage.is_empty():
 		# Journey stages: only Apep trials/duat have Apep attacks; interval and count come from the stage data.
-		apep_widget.visible = stage.has("apep")
 		if stage.has("apep"):
 			apep_interval = float(stage.apep)
 			apep_timer = apep_interval
@@ -444,13 +463,37 @@ func _build_audio() -> void:
 			linen_loop_player.bus = "SFX"
 		linen_loop_player.volume_db = -80.0
 		add_child(linen_loop_player)
+	# Anubis spell 4 "Duat Flames": seamless 2.0 s loop bed under the flame field (kit A "Brasa Azul", creator 2026-12-20)
+	var duat_st: AudioStreamWAV = sfx.get("anubis_duat_loop")
+	if duat_st != null:
+		duat_st.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		duat_st.loop_begin = 0
+		duat_st.loop_end = int(round(duat_st.get_length() * duat_st.mix_rate))
+		duat_loop_player = AudioStreamPlayer.new()
+		duat_loop_player.stream = duat_st
+		if AudioServer.get_bus_index("SFX") >= 0:
+			duat_loop_player.bus = "SFX"
+		duat_loop_player.volume_db = -80.0
+		add_child(duat_loop_player)
 	for i in 12:
 		var p := AudioStreamPlayer.new()
 		if AudioServer.get_bus_index("SFX") >= 0:
 			p.bus = "SFX"
 		add_child(p)
 		sfx_players.append(p)
-	god_voice_stream = load(SoundMix.CHARACTER_VOICES[god_id]) if SoundMix.CHARACTER_VOICES.has(god_id) else null
+	god_voice_streams.clear()
+	if SoundMix.CHARACTER_VOICES.has(god_id):
+		var vdef: Variant = SoundMix.CHARACTER_VOICES[god_id]
+		if vdef is Array:
+			for vp in (vdef as Array):
+				var vs: AudioStream = load(String(vp)) as AudioStream
+				if vs != null:
+					god_voice_streams.append(vs)
+		elif vdef is String:
+			var vs1: AudioStream = load(String(vdef)) as AudioStream
+			if vs1 != null:
+				god_voice_streams.append(vs1)
+	god_voice_stream = god_voice_streams[0] if not god_voice_streams.is_empty() else null
 	god_voice_player = AudioStreamPlayer.new()
 	if AudioServer.get_bus_index("SFX") >= 0:
 		god_voice_player.bus = "SFX"
@@ -461,9 +504,14 @@ func _build_audio() -> void:
 
 ## God signature vocalization on consecutive chains. Played unmodified (pitch 1.0, full length) on the SFX bus.
 ## Does not play while its previous playback is still running (cooldown = the clip's own length).
+## A god with several approved variants (Anubis: A "Uivo do Lobo" / B "Uivo do Guardiao", creator 2026-12-20)
+## picks one at random with equal 50% chance on every play.
 func _god_voice(chain_level: int) -> void:
-	if chain_level < GOD_VOICE_MIN_CHAIN or god_voice_stream == null or god_voice_player.playing:
+	if chain_level < GOD_VOICE_MIN_CHAIN or god_voice_streams.is_empty() or god_voice_player.playing:
 		return
+	var n: int = god_voice_streams.size()
+	var pick: int = 0 if n <= 1 else randi() % n
+	god_voice_player.stream = god_voice_streams[pick] as AudioStream
 	god_voice_player.volume_db = GOD_VOICE_DB + SoundMix.db(SoundMix.voice_channel(god_id))
 	god_voice_player.play()
 
@@ -1314,10 +1362,10 @@ func _sand_burst(at: Vector3, n: int, power := 1.0) -> void:
 
 ## Negative seal block colour options (visual options page bloco-selo-opcoes-2026-12-19): A argila terracota,
 ## B barro escuro, C pedra cinza. Card tint, banner slab tint, particle palette [clay, dark clay, stone].
-const SEAL_CARD_COLS := [Color("b07a48"), Color("7a5236"), Color("8a8a86")]
-const SEAL_BANNER_COLS := [Color(0.72, 0.50, 0.30), Color(0.48, 0.32, 0.20), Color(0.56, 0.55, 0.53)]
+const SEAL_CARD_COLS := [Color("b26a3c"), Color("6e4a30"), Color("8a8a86")]
+const SEAL_BANNER_COLS := [Color(0.74, 0.46, 0.26), Color(0.44, 0.30, 0.19), Color(0.56, 0.55, 0.53)]
 const SEAL_PART_COLS := [
-	[Color(0.72, 0.50, 0.31), Color(0.50, 0.34, 0.20), Color(0.58, 0.56, 0.52)],
+	[Color(0.76, 0.46, 0.24), Color(0.48, 0.28, 0.15), Color(0.58, 0.56, 0.52)],
 	[Color(0.50, 0.34, 0.21), Color(0.33, 0.22, 0.13), Color(0.50, 0.48, 0.45)],
 	[Color(0.62, 0.60, 0.56), Color(0.42, 0.41, 0.38), Color(0.76, 0.74, 0.69)]]
 const MAX_SEAL_CHIPS := 140
@@ -1348,15 +1396,18 @@ func _on_seal_hit(cell: Vector2i, hits: int, broken: bool) -> void:
 	Settings.haptic(7 + hits * 2, 0.18 + 0.04 * hits)
 	if broken:
 		_shake(0.26)
-		_sfx("shatter", 0.8, -2.0)
 	else:
 		_shake(0.035 + 0.012 * hits)
-		_sfx("shatter", 1.5 + 0.04 * hits, -13.0)
+		# Creator's pick 2026-12-20 (option A "Barro Seco"): each tap cracks the block, rising 3% per hit.
+		_sfx("seal_tap", 1.0 + 0.03 * float(hits - 1), -3.0)
 
 
 ## The sixth tap broke the seal block: it leaves the board, the 3 stone pieces burst into grey chunks and a cloud of
 ## clay and stone crumbs falls from the cell.
 func _on_seal_broken(cells: Array, _reason: String) -> void:
+	if _reason == "tap":
+		# Creator's pick 2026-12-20 (option A "Barro Seco"): the sixth tap breaks the seal block.
+		_sfx("seal_break", 1.0, -1.0)
 	for cell in cells:
 		var p2 := Vector2(cell.x * Board.CELL + 40.0, cell.y * Board.CELL + 40.0 - board.rise_offset)
 		var at := Vector3(p2.x / PX, -p2.y / PX, Z_PIECE + 0.2)
@@ -1396,7 +1447,7 @@ func _sync_pieces(delta: float) -> void:
 	for uid in pieces.keys():
 		var P = pieces[uid]
 		if P.seen != frame:
-			_piece_gone(P)
+			_piece_gone(P, int(uid))
 			pieces.erase(uid)
 	var rise: float = board.rise_offset / Board.CELL
 	for c in Board.COLS:
@@ -1428,6 +1479,9 @@ func _coin_glint(mi: GeometryInstance3D, phase_off: float) -> void:
 func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: bool, dl_gilded: bool) -> void:
 	var mi: MeshInstance3D = P.mi
 	P.cell = Vector2i(c, r)
+	if not ankh_fx.is_empty() and int(ankh_fx.get("uid", -1)) == int(b.uid):
+		if _pose_ankh_fx(P, b, r, c, delta):
+			return
 	var key := _mat_key(b)
 	if key != P.key:
 		if P.key == "scale":
@@ -1758,9 +1812,15 @@ func _on_mummy_hit(cell: Vector2i, hits: int, broken: bool) -> void:
 		_shake(0.04 + 0.01 * hits)
 
 
-func _piece_gone(P: Dictionary) -> void:
+func _piece_gone(P: Dictionary, uid: int = -1) -> void:
 	var mi: MeshInstance3D = P.mi
 	var cell: Vector2i = P.get("cell", Vector2i(-1, -1))
+	if not ankh_fx.is_empty() and uid == int(ankh_fx.get("old_uid", -1)) and not bool(ankh_fx.get("old_done", false)):
+		# Ankh of Return transform FX: the old stone does not break - the returned tile is taking its place.
+		ankh_fx.old_done = true
+		mi.visible = false
+		free_mis.append(mi)
+		return
 	var plan: Dictionary = break_plan.get(cell, {})
 	break_plan.erase(cell)
 	mi.visible = false
@@ -2374,6 +2434,7 @@ func _place_camera() -> void:
 # =====================================================================================================
 
 func _on_cleared(count: int, chain_level: int, from_power: bool, center: Vector2, symbol: int = 0) -> void:
+	var duat_blast: bool = board.last_duat_blast
 	# Sequence: only a match made by the player's own swap advances it; cascades and powers never do.
 	var seq_hit: bool = board.last_clear_from_move and not from_power
 	var seq_mult := 1
@@ -2393,6 +2454,10 @@ func _on_cleared(count: int, chain_level: int, from_power: bool, center: Vector2
 	if not from_power:
 		_god_voice(sound_level)   # the vocalization leaves BEFORE the stone note (creator's order)
 		_sfx("note_%02d" % step, 1.0, MATCH_NOTE_DB)
+	if duat_blast:
+		# Creator's pick 2026-12-20 (kit A "Brasa Azul"): a burned block caught in the match detonates its symbol;
+		# its own detonation sound takes the place of the generic combo impact sound below.
+		_sfx("anubis_duat_detonate", 1.0, -2.0)
 	var pts := float(count * 10)
 	if count > 3:
 		pts += float((count - 3) * 30) * (1.0 + float(relic_mods.combo_mult))
@@ -2428,21 +2493,21 @@ func _on_cleared(count: int, chain_level: int, from_power: bool, center: Vector2
 	elif chain_level >= 2:
 		_callout("CHAIN", chain_level, at)
 		if chain_level >= 3:
-			_impact(2 if chain_level < 5 else 4, 0.2 + 0.1 * chain_level, at)
+			_impact(2 if chain_level < 5 else 4, 0.2 + 0.1 * chain_level, at, not duat_blast)
 		else:
 			_shake(0.25)
 			_hitstop(0.05)
 	elif seq_hit and seq_level >= 2:
 		_callout(tr("HUD_SEQUENCE"), seq_mult, at)
 		if seq_level >= 4:
-			_impact(2, 0.22 + 0.03 * mini(seq_level, 8), at)
+			_impact(2, 0.22 + 0.03 * mini(seq_level, 8), at, not duat_blast)
 		else:
 			_shake(0.25)
 			_hitstop(0.05)
 	elif count >= 4:
 		_callout("COMBO", count, at)
 		if count >= 6:
-			_impact(2, 0.18 + 0.03 * count, at)
+			_impact(2, 0.18 + 0.03 * count, at, not duat_blast)
 		else:
 			_shake(0.18)
 			_hitstop(0.04)
@@ -2686,7 +2751,9 @@ func _open_upgrade_modal(eligible: Array) -> void:
 ## Option C pick: the chosen card rises to the centre (1.40x) while the others crack and shatter into chunks of
 ## their own texture; the layer fades at 1.20-1.42 s and then the spell levels up.
 func _pick_upgrade(layer: Control, fx: CardChoiceFx, chosen_i: int, sid: String) -> void:
-	_sfx("sun_full", 1.15, -4.0)
+	# Creator's pick 2026-12-19 (option B "Pedra Rachando"), extended to the spell-upgrade card on 2026-12-20:
+	# same stone-crack pick sound as the relic card (still governed by the "card pick" / sun_full channel).
+	_sfx("card_pick", 1.0, 0.0)
 	Settings.haptic(30, 0.6)
 	var finish := func():
 		spells.upgrade_spell(sid)
@@ -2983,6 +3050,9 @@ func _begin_spell_aim(spell_id: String) -> void:
 	elif spell_id == "ankh_return":
 		# Creator's pick 2026-12-19 (kit A "Pulso do Ankh"): Ankh of Return's own aim sound.
 		_sfx("anubis_ankh_aim", 1.0, -4.0)
+	elif spell_id == "duat_flames":
+		# Creator's pick 2026-12-20 (kit A "Brasa Azul"): Duat Flames' own aim sound.
+		_sfx("anubis_duat_aim", 1.0, -4.0)
 	else:
 		_sfx("cutin", 1.15, -4.0)
 
@@ -3171,7 +3241,8 @@ func _cast_drawing_spell(sid: String) -> void:
 	elif sid == "duat_flames":
 		var df: Dictionary = spells.cast_duat_flames(board)
 		_duat_mark_fx(df.get("marked", []))
-		_sfx("phase", 0.8, -4.0)
+		# Creator's pick 2026-12-20 (kit A "Brasa Azul"): own cast sound; the grade sound plays on top.
+		_sfx("anubis_duat_cast", 1.0, -4.0)
 	_end_aim_ui()
 	if sid == "ankh_return":
 		_begin_ankh_flow()
@@ -3372,6 +3443,27 @@ func _update_ankh_warn() -> void:
 		_sfx("anubis_ankh_warn", 1.0, -7.0)
 
 
+## Anubis spell 4 "Duat Flames" audio (creator's kit A "Brasa Azul", 2026-12-20): a seamless 2.0 s loop bed that
+## follows the flame field (`flame_amt`: −11 dB, same 0.625 s rise/fall as the shader) and the dying-flame `out`
+## when the last burned block leaves the board.
+func _update_duat_audio() -> void:
+	var amt: float = flame_amt
+	var frozen: bool = paused or game_over or choosing_upgrade
+	if duat_loop_player != null:
+		if amt > 0.001:
+			if not frozen and not duat_loop_player.playing:
+				duat_loop_player.play()
+			duat_loop_player.stream_paused = frozen
+			duat_loop_player.volume_db = linear_to_db(maxf(amt, 0.0001)) - 11.0 + SoundMix.db(SoundMix.sfx_channel("anubis_duat_loop"))
+		elif duat_loop_player.playing:
+			duat_loop_player.stop()
+	var bc: int = board.burn_count() if board != null else 0
+	if _duat_burn_prev > 0 and bc == 0 and not frozen:
+		# the last burned block left the board: the flames are dying (resets clear the count in demo_reset, so they stay silent)
+		_sfx("anubis_duat_out", 1.0, -6.0)
+	_duat_burn_prev = bc
+
+
 func _duat_mark_fx(cells: Array) -> void:
 	for p in cells:
 		var c: Vector2i = p
@@ -3440,6 +3532,17 @@ func _on_ankh_expired() -> void:
 
 
 func _on_ankh_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseMotion:
+		# hover feedback for the animated HUD prototypes (Papiro / Estandarte)
+		if spells.ankh_phase == "choose" and ankh_hud_style >= 1 and ankh_hud_style <= 2:
+			var mm := ev as InputEventMouseMotion
+			var hp := -1
+			for i in ankh_rects.size():
+				if (ankh_rects[i] as Rect2).grow(4.0).has_point(mm.position):
+					hp = i
+					break
+			ankh_hud_hover = hp
+		return
 	if not (ev is InputEventMouseButton) or ev.button_index != MOUSE_BUTTON_LEFT or not ev.pressed:
 		return
 	if spells.ankh_phase == "choose":
@@ -3450,15 +3553,224 @@ func _on_ankh_input(ev: InputEvent) -> void:
 				return
 	elif spells.ankh_phase == "place":
 		var cell: Vector2i = board.pos_to_cell(ev.position - BOARD_POS)
+		var old_b = null
+		var old_key := ""
+		if cell.x >= 0 and cell.x < Board.COLS and cell.y >= 0 and cell.y < Board.ROWS:
+			old_b = board.grid[cell.y][cell.x]
+			if old_b != null:
+				old_key = _mat_key(old_b)
 		if cell.x >= 0 and spells.ankh_place(board, cell):
-			var xy := _cell_xy(cell)
-			var wp := Vector3(xy.x, xy.y, Z_PIECE + 0.12)
-			for k in 10:
-				var a := TAU * float(k) / 10.0
-				_spark(wp, Color(0.96, 0.86, 0.55), Vector3(cos(a) * randf_range(0.6, 1.5), sin(a) * randf_range(0.6, 1.5), 0.3),
-					randf_range(0.3, 0.5), 0.16)
+			var nb = board.grid[cell.y][cell.x] if cell.y >= 0 and cell.y < Board.ROWS else null
+			if ankh_fx_style >= 1 and ankh_fx_style <= 3 and old_b != null and nb != null:
+				# Ankh transform prototypes: the tapped stone itself becomes the returned block (no shatter)
+				ankh_fx = {"style": ankh_fx_style, "cell": cell, "old_uid": int(old_b.uid), "uid": int(nb.uid),
+					"old_key": old_key, "new_key": _mat_key(nb), "old_b": old_b, "new_b": nb,
+					"t": 0.0, "dur": float(ANKH_FX_DUR[ankh_fx_style - 1]), "old_done": false, "phase": randf() * TAU}
+				nb.pop = 0.0
+			else:
+				var xy := _cell_xy(cell)
+				var wp := Vector3(xy.x, xy.y, Z_PIECE + 0.12)
+				for k in 10:
+					var a := TAU * float(k) / 10.0
+					_spark(wp, Color(0.96, 0.86, 0.55), Vector3(cos(a) * randf_range(0.6, 1.5), sin(a) * randf_range(0.6, 1.5), 0.3),
+						randf_range(0.3, 0.5), 0.16)
 			_sfx("anubis_ankh_place", 1.0, -3.0)
 			_update_ankh_overlay()
+
+
+# =====================================================================================================
+# Anubis spell 3 (Ankh do Retorno) — transform prototypes ON THE TILE ITSELF (creator's tile-effects rule:
+# the stone becomes the returned block; no stickers/overlays/particles on the tile).
+#   --ankh-fx=0 default (old stone breaks, new pops) | 1 "Virada do Ankh" | 2 "Retorno das Areias" | 3 "Cunhagem"
+#   The tapped stone does not break: the returned block's piece is driven here as the transforming tile.
+# =====================================================================================================
+const ANKH_FX_DUR := [0.56, 0.66, 0.54]
+
+
+func _parse_ankh_fx_style() -> int:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--ankh-fx="):
+			# 0 = old behaviour (shatter + pop); 1 = Virada do Ankh (approved option A, the default now);
+			# 2 = Retorno das Areias; 3 = Cunhagem do Ankh
+			return clampi(int(a.trim_prefix("--ankh-fx=")), 0, 3)
+	return 1
+
+
+## Ghost twin key for the sand-erosion prototype: any returned/target block maps to a stone_ghost material.
+func _ankh_ghost_key(key: String, b) -> String:
+	if ghost_mats.has(key):
+		return key
+	if key.begins_with("burn_"):
+		return key.trim_prefix("burn_")
+	if key.begins_with("mummy_walk_"):
+		return "mummy"
+	return NAMES[clampi(int(b.t), 0, NAMES.size() - 1)]
+
+
+func _ankh_fx_zero(mi: GeometryInstance3D) -> void:
+	for pn in ["flash", "heat", "glow", "hover", "dim", "gilded", "wild", "crack", "dissolve", "alarm",
+			"wrap_anim", "wrap_white", "sand_film", "sand_wear", "shine"]:
+		mi.set_instance_shader_parameter(pn, 0.0)
+
+
+func _ankh_fx_end(P: Dictionary, mi: MeshInstance3D, fx: Dictionary) -> void:
+	_ankh_fx_zero(mi)
+	_ipc.erase(mi.get_instance_id())
+	mi.rotation = Vector3.ZERO
+	mi.scale = Vector3.ONE * PIECE_SCALE
+	mi.visible = true
+	P.key = ""
+	P.born = 0.0
+	var nb = fx.get("new_b")
+	if nb != null:
+		nb.pop = 0.0
+	ankh_fx = {}
+
+
+func _pose_ankh_fx(P: Dictionary, b, r: int, c: int, delta: float) -> bool:
+	var st := int(ankh_fx.get("style", 0))
+	var dur := float(ankh_fx.get("dur", 0.5))
+	ankh_fx.t = float(ankh_fx.get("t", 0.0)) + delta
+	var p := clampf(float(ankh_fx.t) / dur, 0.0, 1.0)
+	var mi: MeshInstance3D = P.mi
+	mi.visible = true
+	var p2: Vector2 = board.visual_pos(r, c, b) + Vector2(40, 40)
+	var base := Vector3(p2.x / PX, -p2.y / PX, Z_PIECE)
+	var old_key: String = ankh_fx.old_key
+	var new_key: String = ankh_fx.new_key
+	var pos := base
+	var rot := Vector3.ZERO
+	var sc := Vector3.ONE * PIECE_SCALE
+	if st == 1:
+		# "Virada do Ankh": the stone lifts, turns a full 3D turn around its vertical axis, swaps to the
+		# returned block while its back faces the player, and lands with a gold-flash settle.
+		var ks := clampf(p / 0.66, 0.0, 1.0)
+		var e := ks * ks * (3.0 - 2.0 * ks)
+		var show_new := e >= 0.5
+		var key := new_key if show_new else old_key
+		if String(ankh_fx.get("shown", "")) != key:
+			ankh_fx.shown = key
+			mi.mesh = meshes[key]
+			mi.material_override = mats[key]
+		rot.y = TAU * e
+		rot.x = 0.13 * sin(PI * ks)
+		rot.z = 0.07 * sin(PI * ks) * sin(PI * ks * 2.0 + float(ankh_fx.get("phase", 0.0)))
+		pos.z += 0.42 * sin(PI * ks)
+		pos.y += 0.03 * sin(PI * ks)
+		sc *= 1.0 + 0.10 * sin(PI * ks)
+		if p > 0.66:
+			var u := (p - 0.66) / 0.34
+			var wave := exp(-u * 4.2) * sin(u * PI * 2.2)
+			sc.x *= 1.0 + 0.15 * wave
+			sc.y *= 1.0 - 0.12 * wave
+			pos.y -= 0.02 * maxf(0.0, wave)
+		var hover := 1.6 * (sin(PI * ks) if p <= 0.66 else exp(-(p - 0.66) * 7.0))
+		var glow := 0.95 * sin(PI * ks) + (0.85 * exp(-(p - 0.66) * 5.0) if p > 0.66 else 0.0)
+		var flash := 0.85 * exp(-(p - 0.66) * 8.5) if p > 0.66 else 0.0
+		mi.set_instance_shader_parameter("hover", hover)
+		mi.set_instance_shader_parameter("glow", glow)
+		mi.set_instance_shader_parameter("heat", 0.30 * sin(PI * ks))
+		mi.set_instance_shader_parameter("flash", flash)
+		mi.set_instance_shader_parameter("dim", 0.0)
+	elif st == 2:
+		# "Retorno das Areias": the stone itself sands away from the top down (gold edge), then the returned
+		# block re-forms bottom-up out of the same sand and lands glowing.
+		var g_old := _ankh_ghost_key(old_key, ankh_fx.old_b)
+		var g_new := _ankh_ghost_key(new_key, ankh_fx.new_b)
+		if p < 0.34:
+			var u := p / 0.34
+			mi.mesh = meshes[g_old]
+			mi.material_override = ghost_mats[g_old]
+			mi.set_instance_shader_parameter("gmode", 1.0)
+			mi.set_instance_shader_parameter("fade", 0.0)
+			mi.set_instance_shader_parameter("prog", u)
+			mi.set_instance_shader_parameter("seed", 0.37)
+			mi.set_instance_shader_parameter("heat", 0.35)
+			mi.set_instance_shader_parameter("flash", 0.0)
+			mi.set_instance_shader_parameter("glow", 0.0)
+			mi.set_instance_shader_parameter("hover", 0.0)
+			rot.z = 0.045 * sin(PI * u)
+			pos.z += 0.10 * sin(PI * u)
+			sc *= 1.0 + 0.045 * sin(PI * u)
+		elif p < 0.80:
+			var k := (p - 0.34) / 0.46
+			mi.mesh = meshes[g_new]
+			mi.material_override = ghost_mats[g_new]
+			mi.set_instance_shader_parameter("gmode", 1.0)
+			mi.set_instance_shader_parameter("fade", 0.0)
+			mi.set_instance_shader_parameter("prog", pow(1.0 - k, 1.6))
+			mi.set_instance_shader_parameter("seed", 0.37)
+			mi.set_instance_shader_parameter("heat", 0.22 + 0.22 * k)
+			mi.set_instance_shader_parameter("flash", 0.0)
+			mi.set_instance_shader_parameter("glow", 0.25 * k)
+			mi.set_instance_shader_parameter("hover", 0.0)
+			rot.z = -0.04 * sin(PI * k)
+			pos.y -= 0.045 * (1.0 - k)
+			sc *= 0.94 + 0.06 * k
+		else:
+			var u2 := (p - 0.80) / 0.20
+			mi.mesh = meshes[new_key]
+			mi.material_override = mats[new_key]
+			mi.set_instance_shader_parameter("wrap_anim", 0.0)
+			mi.set_instance_shader_parameter("wrap_white", 0.0)
+			mi.set_instance_shader_parameter("sand_film", 0.0)
+			mi.set_instance_shader_parameter("sand_wear", 0.0)
+			mi.set_instance_shader_parameter("gilded", 1.0 if String(b.sp) == "gold" else 0.0)
+			mi.set_instance_shader_parameter("wild", 1.0 if (String(b.sp) == "wild" and int(b.get("walk", 0)) != 2) else 0.0)
+			mi.set_instance_shader_parameter("flash", 0.62 * exp(-u2 * 4.5))
+			mi.set_instance_shader_parameter("glow", 0.62 * exp(-u2 * 2.6))
+			mi.set_instance_shader_parameter("heat", 0.34 * exp(-u2 * 3.2))
+			mi.set_instance_shader_parameter("hover", 0.42 * exp(-u2 * 3.5))
+			mi.set_instance_shader_parameter("dim", 0.0)
+			var wave2 := exp(-u2 * 3.5) * sin(u2 * PI * 2.0)
+			sc.x *= 1.0 + 0.12 * wave2
+			sc.y *= 1.0 - 0.10 * wave2
+	else:
+		# "Cunhagem do Ankh": the stone heats up red-gold and swells as it twists back (windup), then is
+		# stamped: white-gold flash at the swap, the twist and swell snap into a squash and settle.
+		if p < 0.44:
+			var kw := p / 0.44
+			var ew := kw * kw
+			mi.mesh = meshes[old_key]
+			mi.material_override = mats[old_key]
+			mi.set_instance_shader_parameter("dim", 0.0)
+			mi.set_instance_shader_parameter("heat", 2.3 * ew)
+			mi.set_instance_shader_parameter("glow", 1.5 * ew)
+			mi.set_instance_shader_parameter("hover", 1.5 * ew)
+			mi.set_instance_shader_parameter("flash", 0.30 * ew)
+			rot.z = -0.26 * ew + sin(time * 54.0 + float(ankh_fx.get("phase", 0.0))) * 0.030 * ew
+			rot.x = 0.06 * ew
+			pos.z += 0.24 * ew
+			pos.y += 0.05 * ew
+			sc *= 1.0 + 0.16 * ew
+		else:
+			var u3 := (p - 0.44) / 0.56
+			mi.mesh = meshes[new_key]
+			mi.material_override = mats[new_key]
+			mi.set_instance_shader_parameter("gilded", 1.0 if String(b.sp) == "gold" else 0.0)
+			mi.set_instance_shader_parameter("wild", 1.0 if (String(b.sp) == "wild" and int(b.get("walk", 0)) != 2) else 0.0)
+			mi.set_instance_shader_parameter("dim", 0.0)
+			mi.set_instance_shader_parameter("flash", 0.95 * exp(-u3 * 8.0))
+			mi.set_instance_shader_parameter("glow", 1.1 * exp(-u3 * 4.0))
+			mi.set_instance_shader_parameter("heat", 1.6 * exp(-u3 * 3.6))
+			mi.set_instance_shader_parameter("hover", 0.8 * exp(-u3 * 5.0))
+			var spring := exp(-u3 * 4.5) * cos(u3 * PI * 1.7)
+			rot.z = 0.20 * spring
+			rot.x = 0.04 * (1.0 - u3) * cos(u3 * PI * 1.7)
+			pos.z += 0.14 * exp(-u3 * 5.0)
+			pos.y -= 0.035 * maxf(0.0, -spring)
+			sc.x *= 1.0 + 0.17 * spring
+			sc.y *= 1.0 - 0.14 * spring
+	mi.position = pos
+	mi.rotation = rot
+	mi.scale = sc
+	P.pos = pos
+	P.rot = rot
+	P.sc = sc
+	if p >= 1.0:
+		_ankh_fx_end(P, mi, ankh_fx)
+		return false
+	return true
 
 
 func _ankh_chip_rects(n: int) -> Array:
@@ -3473,15 +3785,929 @@ func _ankh_chip_rects(n: int) -> Array:
 	return out
 
 
+# =====================================================================================================
+# Ankh do Retorno - selection HUD (creator, 2026-12-20): --ankh-hud=0|1|2
+#   2 "Estandarte de Faiência"  APPROVED by the creator and now the DEFAULT: pennant cloth in the Anubis
+#                               portrait purple (#8a4d65) a bit darker, gold rod/trim/badge, faience plaques as
+#                               hanging pendulums on a gold rail, enamel cartouche timer; handles 3 choices
+#                               (Lv.1) and 5 choices (Lv.2/3) with special plaques (aura + gem medallion badge).
+#   1 "Papiro do Escriba"       alternate prototype: torn papyrus sheet, sepia ink, pigment-wash paper tags,
+#                               wax seals, ink-wick timer (behind --ankh-hud=1).
+#   0                           previous carved sepia panel (reference; --ankh-hud=0).
+# Option 3 "Lintel Pintado" was deleted at the creator's request and is ignored (--ankh-hud=3 falls through to
+# the default 2).
+# Motion (creator: "mais animação, mais movimento"): both panels spring open/unfurl on entry, sway in the breeze,
+# drop their chips in sequence, react to mouse hover (lift, glow, tilt/swing), animate their timers (wick bead +
+# wave, enamel sheen + gems, warning shake/droplets/red pulse) and restamp themselves in the place phase (wax pin +
+# splat / swinging pendant + marching chevrons, bouncing arrows, rolling scroll rod).
+# =====================================================================================================
+
+const ANKH_HUD_TIME := 3.0
+
+
+func _parse_ankh_hud_style() -> int:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--ankh-hud="):
+			# 0 = previous panel, 1 = Papiro do Escriba, 2 = Estandarte de Faiência (default); the deleted 3
+			# and any unknown value are ignored (fall through to the default 2)
+			var v := int(a.trim_prefix("--ankh-hud="))
+			if v >= 0 and v <= 2:
+				return v
+	return 2
+
+
+func _ankh_ease_out(x: float) -> float:
+	x = clampf(x, 0.0, 1.0)
+	var u := 1.0 - x
+	return 1.0 - u * u * u
+
+
+func _ankh_spring(x: float, damp := 6.5, freq := 9.5) -> float:
+	# 0 -> 1 with a damped overshoot (the bounce of a spring); exact 1 at the end
+	x = clampf(x, 0.0, 1.0)
+	if x <= 0.0:
+		return 0.0
+	if x >= 1.0:
+		return 1.0
+	return 1.0 - exp(-damp * x) * cos(freq * x)
+
+
+func _ankh_a(col: Color, a: float) -> Color:
+	return Color(col.r, col.g, col.b, col.a * clampf(a, 0.0, 1.0))
+
+
+func _ankh_xf_local(c: Vector2, rot: float, scl: Vector2, off := Vector2.ZERO) -> Transform2D:
+	# rotates/scales around local point c, then shifts by off (in the parent's space)
+	var cs := cos(rot)
+	var sn := sin(rot)
+	var xa := Vector2(cs * scl.x, sn * scl.x)
+	var ya := Vector2(-sn * scl.y, cs * scl.y)
+	return Transform2D(xa, ya, c + off - xa * c.x - ya * c.y)
+
+
+func _ankh_xf_about(parent: Transform2D, c: Vector2, rot: float, scl: Vector2, off := Vector2.ZERO) -> Transform2D:
+	return parent * _ankh_xf_local(c, rot, scl, off)
+
+
+## Per-frame animation state of the Ankh selection HUD: phase entry time (spring openings) and eased hover weights.
+func _ankh_hud_tick(real_delta: float) -> void:
+	var ph: String = spells.ankh_phase
+	if ph != ankh_hud_prev_phase:
+		ankh_hud_prev_phase = ph
+		ankh_hud_enter_t = time
+		ankh_hud_hover = -1
+		ankh_hud_hover_k = [0.0, 0.0, 0.0, 0.0, 0.0]
+	var hovered := -1
+	if ph == "choose" and ankh_hud_hover >= 0 and ankh_hud_hover < spells.ankh_choices.size():
+		hovered = ankh_hud_hover
+	for i in 5:
+		var want := 1.0 if i == hovered else 0.0
+		ankh_hud_hover_k[i] = move_toward(float(ankh_hud_hover_k[i]), want, real_delta * 7.5)
+
+
+func _ankh_hud_jit(i: int, s: float) -> float:
+	return sin(float(i) * 12.9898 + s * 78.233) * 0.6 + sin(float(i) * 4.1414 + s * 3.7) * 0.4
+
+
+func _ankh_hud_rects(n: int, y0: float, chip := 68.0, gap := 12.0) -> Array:
+	var total := float(n) * chip + float(maxi(0, n - 1)) * gap
+	var x0 := BOARD_POS.x + float(Board.COLS) * Board.CELL * 0.5 - total * 0.5
+	var out := []
+	for i in n:
+		out.append(Rect2(x0 + float(i) * (chip + gap), y0, chip, chip))
+	return out
+
+
+func _ankh_rrect(r: Rect2, rad: float, seg := 4) -> PackedVector2Array:
+	var rr := minf(rad, minf(r.size.x, r.size.y) * 0.5)
+	var pts := PackedVector2Array()
+	var cs := [Vector2(r.position.x + r.size.x - rr, r.position.y + rr),
+		Vector2(r.position.x + r.size.x - rr, r.position.y + r.size.y - rr),
+		Vector2(r.position.x + rr, r.position.y + r.size.y - rr),
+		Vector2(r.position.x + rr, r.position.y + rr)]
+	var a0s := [-PI * 0.5, 0.0, PI * 0.5, PI]
+	for c in 4:
+		for k in seg + 1:
+			var a: float = float(a0s[c]) + PI * 0.5 * float(k) / float(seg)
+			pts.append((cs[c] as Vector2) + Vector2(cos(a), sin(a)) * rr)
+	return pts
+
+
+func _ankh_rough_rect(r: Rect2, jitter: float, seed_v: float, per_side: int) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	for e in 4:
+		var a: Vector2 = corners[e]
+		var b: Vector2 = corners[(e + 1) % 4]
+		var dir := (b - a).normalized()
+		var nrm := Vector2(-dir.y, dir.x)
+		for k in per_side:
+			var t := float(k) / float(per_side)
+			var p := a.lerp(b, t) + nrm * (_ankh_hud_jit(e * 31 + k, seed_v) * jitter) \
+				+ dir * (_ankh_hud_jit(e * 17 + k + 5, seed_v + 2.0) * jitter * 0.45)
+			pts.append(p)
+	return pts
+
+
+func _ankh_shift(pts: PackedVector2Array, off: Vector2) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p in pts:
+		out.append(p + off)
+	return out
+
+
+func _ankh_rot_pts(pts: PackedVector2Array, c: Vector2, ang: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var cs := cos(ang)
+	var sn := sin(ang)
+	for p in pts:
+		var d := p - c
+		out.append(c + Vector2(d.x * cs - d.y * sn, d.x * sn + d.y * cs))
+	return out
+
+
+func _ankh_dot_fade(ci: Control, r: Rect2, col: Color, cell: float, rad0: float, rad1: float, alpha: float) -> void:
+	var cols := int(ceil(r.size.x / cell))
+	var rows := int(ceil(r.size.y / cell))
+	for iy in rows:
+		var v := float(iy) / float(maxi(1, rows - 1))
+		var rr := lerpf(rad0, rad1, v)
+		if rr <= 0.3:
+			continue
+		for ix in cols:
+			var px := r.position.x + (float(ix) + 0.5 + (0.5 if iy % 2 == 1 else 0.0)) * cell
+			var py := r.position.y + (float(iy) + 0.5) * cell
+			if px > r.end.x or py > r.end.y:
+				continue
+			ci.draw_circle(Vector2(px, py), rr, Color(col.r, col.g, col.b, alpha))
+
+
+func _ankh_wrap_lines(font: Font, text: String, width: float, size: int) -> Array:
+	var words := text.split(" ")
+	var lines := []
+	var cur := ""
+	for wd in words:
+		var cand := String(wd) if cur == "" else cur + " " + String(wd)
+		if cur == "" or font.get_string_size(cand, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= width:
+			cur = cand
+		else:
+			lines.append(cur)
+			cur = String(wd)
+	if cur != "":
+		lines.append(cur)
+	return lines
+
+
+func _ankh_glyph_color(col: Color) -> Color:
+	return Color("2a1a12") if col.get_luminance() >= 0.66 else Color("fbe9d2")
+
+
+# =====================================================================================================
+# Option 1 - "Papiro do Escriba": torn papyrus, sepia ink, pigment washes, wax seals, ink wick timer
+# =====================================================================================================
+
+func _ankh_hud1_sheet(ci: Control, r: Rect2, seed_v: float, ink: Color, paper: Color, paper_hi: Color, boil := 0) -> void:
+	# the outline boils at 8 fps like the hand-drawn glyphs (creator's boil style)
+	var seed_ln := seed_v + float(boil) * 0.34
+	var sheet := _ankh_rough_rect(r, 2.8, seed_ln, 11)
+	ci.draw_colored_polygon(_ankh_shift(sheet, Vector2(5.0, 8.0)), Color(0.05, 0.03, 0.025, 0.42))
+	ci.draw_colored_polygon(_ankh_shift(sheet, Vector2(2.2, 3.4)), Color(0.20, 0.11, 0.06, 0.30))
+	ci.draw_colored_polygon(sheet, paper)
+	ci.draw_colored_polygon(_ankh_rough_rect(r.grow(-4.5), 2.3, seed_ln + 1.3, 9), paper_hi)
+	# stains kept inside the sheet at any size (the place sheet is shorter than the picker sheet)
+	var sr := minf(r.size.x / 456.0, r.size.y / 168.0)
+	ci.draw_circle(Vector2(r.position.x + r.size.x * 0.86, r.position.y + r.size.y * 0.80), 44.0 * sr * 0.68, Color(0.62, 0.44, 0.22, 0.10))
+	ci.draw_circle(Vector2(r.position.x + r.size.x * 0.13, r.position.y + r.size.y * 0.84), 30.0 * sr * 0.72, Color(0.55, 0.38, 0.2, 0.10))
+	ci.draw_circle(Vector2(r.position.x + r.size.x * 0.93, r.position.y + r.size.y * 0.15), 26.0 * sr * 0.72, Color(0.55, 0.38, 0.2, 0.08))
+	_ankh_dot_fade(ci, Rect2(r.position.x + 16.0, r.end.y - 34.0, r.size.x - 32.0, 22.0), ink, 6.5, 0.3, 2.1, 0.26)
+	for k in 14:
+		var fx := r.position.x + 16.0 + (float(k) + 0.5) / 14.0 * (r.size.x - 32.0) + _ankh_hud_jit(k, seed_v) * 10.0
+		var fy := r.position.y + 16.0 + absf(_ankh_hud_jit(k + 23, seed_v + 1.0)) * (r.size.y - 40.0)
+		ci.draw_line(Vector2(fx - 20.0, fy), Vector2(fx + 20.0, fy + _ankh_hud_jit(k + 40, seed_v) * 2.4),
+			Color(0.4, 0.26, 0.14, 0.10), 1.2, true)
+	var outline := sheet.duplicate()
+	outline.append(sheet[0])
+	ci.draw_polyline(outline, ink, 3.0, true)
+	var inner := _ankh_rough_rect(r.grow(-6.5), 2.2, seed_ln + 1.3, 9)
+	inner.append(inner[0])
+	ci.draw_polyline(inner, Color(0.23, 0.11, 0.09, 0.5), 1.3, true)
+
+
+func _ankh_hud1_sheen(ci: Control, r: Rect2, alpha: float, phase_v: float) -> void:
+	var sw := fposmod(time * 0.42 + phase_v, 1.0)
+	var ix0 := r.position.x + 14.0
+	var iw := r.size.x - 28.0
+	var iy0 := r.position.y + 11.0
+	var iy1 := r.end.y - 15.0
+	var shx := ix0 + sw * (iw - 34.0)
+	ci.draw_colored_polygon(PackedVector2Array([Vector2(shx, iy0), Vector2(shx + 13.0, iy0), Vector2(shx + 34.0, iy1), Vector2(shx + 21.0, iy1)]),
+		Color(1.0, 0.97, 0.88, alpha * sin(sw * PI)))
+
+
+func _ankh_hud1_roll(ci: Control, top_c: Vector2, half_w: float, ry: float, off: Vector2, alpha: float) -> void:
+	var c := Vector2(top_c.x + off.x, ry + off.y)
+	var x0 := c.x - half_w - 7.0
+	var x1 := c.x + half_w + 7.0
+	ci.draw_line(Vector2(x0, c.y), Vector2(x1, c.y), Color(0.12, 0.07, 0.04, alpha), 11.0, true)
+	ci.draw_line(Vector2(x0 + 1.0, c.y - 2.2), Vector2(x1 - 1.0, c.y - 2.2), Color(0.66, 0.48, 0.27, alpha), 4.6, true)
+	ci.draw_line(Vector2(x0 + 8.0, c.y + 2.6), Vector2(x1 - 8.0, c.y + 2.6), Color(0.06, 0.04, 0.02, alpha * 0.5), 2.0, true)
+	for ex in [x0, x1]:
+		ci.draw_circle(Vector2(ex, c.y), 6.5, Color(0.16, 0.09, 0.05, alpha))
+		ci.draw_circle(Vector2(ex - 1.4, c.y - 1.6), 2.3, Color(0.88, 0.70, 0.40, alpha * 0.85))
+
+
+func _ankh_hud1_tag(ci: Control, rr: Rect2, t: int, sp: String, seed_v: float, ang: float, boil: int, hk := 0.0) -> void:
+	var ink := Color("3a1c18")
+	var col: Color = _sym_color(t)
+	var c := rr.get_center()
+	var tag := _ankh_rot_pts(_ankh_rough_rect(rr.grow(-1.0), 1.7, seed_v, 5), c, ang)
+	var tag2 := _ankh_rot_pts(_ankh_rough_rect(rr.grow(-5.0), 1.3, seed_v + 0.7, 4), c, ang)
+	ci.draw_colored_polygon(_ankh_shift(tag, Vector2(3.6 + 1.4 * hk, 4.6 + 2.2 * hk)), Color(0.06, 0.04, 0.03, 0.38 + 0.12 * hk))
+	ci.draw_colored_polygon(tag, Color("f2dfba"))
+	ci.draw_colored_polygon(tag2, Color("f9ebd0"))
+	var ol := tag.duplicate()
+	ol.append(tag[0])
+	ci.draw_polyline(ol, ink, 2.8, true)
+	# pigment wash (breathes slightly, swells on hover)
+	var wsc := 1.0 + 0.05 * hk + 0.018 * sin(time * 3.2 + seed_v * 2.0)
+	var blob := PackedVector2Array()
+	for k in 20:
+		var a := TAU * float(k) / 20.0
+		var rd := minf(rr.size.x * 0.36, 24.0) * wsc * (1.0 + 0.12 * sin(a * 3.0 + seed_v * 1.9) + 0.07 * sin(a * 5.0 + seed_v * 0.7 + time * 2.6))
+		blob.append(c + Vector2(cos(a) * rd, sin(a) * rd * 0.96))
+	ci.draw_colored_polygon(blob, Color(col.darkened(0.05), 0.86))
+	var bl := blob.duplicate()
+	bl.append(blob[0])
+	ci.draw_polyline(bl, Color(0.23, 0.11, 0.09, 0.55), 1.6, true)
+	ci.draw_arc(c + Vector2(-minf(rr.size.x * 0.26, 17.0), -minf(rr.size.x * 0.28, 18.0)), rr.size.x * 0.16, PI * 1.02, PI * 1.42, 8,
+		Color(1.0, 1.0, 1.0, 0.34 + 0.30 * hk), 2.2, true)
+	_draw_hudb_glyph(ci, c, t, rr.size.x * 0.54, _ankh_glyph_color(col), boil)
+	if sp != "":
+		var ssc := 1.0 + 0.14 * hk + 0.03 * sin(time * 5.2 + seed_v)
+		var sc := rr.position + Vector2(rr.size.x - 5.0 + sin(time * 6.0 + seed_v) * 1.1 * hk, 4.0)
+		ci.draw_circle(sc + Vector2(1.2, 1.6), 9.5 * ssc, Color(0.06, 0.04, 0.03, 0.35))
+		ci.draw_circle(sc, 9.0 * ssc, Color("b8331f"))
+		ci.draw_arc(sc, 9.0 * ssc, 0.0, TAU, 18, ink, 2.2, true)
+		ci.draw_circle(sc + Vector2(-2.2, -2.4), 2.8 * ssc, Color(1.0, 0.86, 0.6, 0.85))
+	if hk > 0.02:
+		# golden twinkle in the corner of the hovered tag
+		var tc := rr.position + Vector2(rr.size.x - 11.0, 11.0)
+		var tw := 0.45 + 0.55 * sin(time * 7.5 + seed_v)
+		var r1 := 3.0 + 5.5 * hk * tw
+		ci.draw_line(tc + Vector2(-r1, 0), tc + Vector2(r1, 0), Color(1.0, 0.94, 0.7, 0.88 * hk), 2.0, true)
+		ci.draw_line(tc + Vector2(0, -r1), tc + Vector2(0, r1), Color(1.0, 0.94, 0.7, 0.88 * hk), 2.0, true)
+		ci.draw_circle(tc, 2.6 * hk * (0.4 + 0.6 * tw), Color(1.0, 0.97, 0.82, 0.95 * hk))
+
+
+func _draw_ankh_hud_1(ci: Control, phase: String, boil: int) -> void:
+	var ink := Color("3a1c18")
+	var paper := Color("efd9b0")
+	var paper_hi := Color("f7e7c4")
+	var seed_v := 4.1
+	var total := float(Data.spell_def("ankh_return").get("choose_time", ANKH_HUD_TIME))
+	var ta := maxf(0.0, time - ankh_hud_enter_t)
+	var base := Transform2D.IDENTITY
+	if phase == "choose":
+		var n: int = spells.ankh_choices.size()
+		ankh_rects = _ankh_hud_rects(n, 298.0)
+		var r := Rect2(132.0, 224.0, 456.0, 168.0)
+		# the sheet unrolls from the top with a spring bounce, then sways in the breeze
+		var e_in := _ankh_spring(clampf(ta / 0.9, 0.0, 1.0), 3.2, 4.5)
+		var roll_a := clampf((1.0 - clampf(ta / 0.36, 0.0, 1.0)) * 2.4, 0.0, 1.0)
+		var sway_on := clampf((ta - 0.15) / 0.35, 0.0, 1.0)
+		var sway_r := (sin(time * 1.55) * 0.65 + sin(time * 0.9 + 1.3) * 0.35) * 0.028 * sway_on
+		var sway_off := Vector2(sin(time * 0.8 + 0.4) * 3.2, sin(time * 1.9) * 2.2) * sway_on
+		var top_c := Vector2(r.position.x + r.size.x * 0.5, r.position.y)
+		var outer_rot := -0.07 * (1.0 - clampf(ta / 0.4, 0.0, 1.0)) + sway_r
+		var scl := Vector2(lerpf(0.82, 1.0, clampf(e_in, 0.0, 1.06)), maxf(0.05, e_in))
+		var xf := _ankh_xf_about(base, top_c, outer_rot, scl, sway_off)
+		ci.draw_set_transform_matrix(xf)
+		_ankh_hud1_sheet(ci, r, seed_v, ink, paper, paper_hi, boil)
+		_ankh_hud1_sheen(ci, r, 0.13, 0.0)
+		# header medallion: pops in with a spin, then bobs with a soft turquoise halo
+		var t_med := clampf((ta - 0.12) / 0.47, 0.0, 1.0)
+		var e_med := _ankh_spring(t_med, 7.5, 11.0)
+		var mc := Vector2(r.position.x + 46.0, r.position.y + 39.0)
+		var med_rot := (1.0 - clampf(t_med, 0.0, 1.0)) * -1.6 + sin(time * 2.1) * 0.11
+		var med_s := maxf(0.05, e_med)
+		var med_bob := sin(time * 2.6 + 0.5) * 1.3
+		var halo_p := 0.5 + 0.5 * sin(time * 3.4)
+		ci.draw_circle(mc + Vector2(0.0, med_bob), 22.0 + 3.5 * halo_p, Color(0.18, 0.55, 0.52, 0.13 + 0.12 * halo_p))
+		var mxf := _ankh_xf_about(xf, mc, med_rot, Vector2(med_s, med_s), Vector2(0.0, med_bob))
+		ci.draw_set_transform_matrix(mxf)
+		ci.draw_circle(mc + Vector2(2.0, 2.6), 20.0, Color(0.06, 0.04, 0.03, 0.35))
+		ci.draw_circle(mc, 19.0, Color("1c8a82"))
+		ci.draw_circle(mc, 14.0, Color("2fb5a8"))
+		ci.draw_arc(mc, 19.0, 0.0, TAU, 24, ink, 2.8, true)
+		ci.draw_arc(mc, 13.5, PI * 1.02, PI * 1.55, 8, Color(1.0, 0.96, 0.86, 0.65), 2.0, true)
+		_draw_hudb_glyph(ci, mc, 3, 22.0, Color("f8ead0"), boil)
+		ci.draw_set_transform_matrix(xf)
+		# title slides in from the left; the hand-drawn double underline writes itself and keeps waving
+		var t_title := clampf((ta - 0.20) / 0.34, 0.0, 1.0)
+		var e_title := _ankh_ease_out(t_title)
+		ci.draw_string(Ui.font("head"), Vector2(r.position.x + 78.0 - (1.0 - e_title) * 22.0, r.position.y + 46.0), tr("SPELL_ANKH_PICK"),
+			HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 104.0, 25, _ankh_a(ink, t_title))
+		for ln in 2:
+			var segs := maxi(2, int(22.0 * e_title))
+			var up := PackedVector2Array()
+			for k in segs + 1:
+				var u := float(k) / 22.0
+				up.append(Vector2(r.position.x + 78.0 + u * 316.0, r.position.y + 54.0 + ln * 4.2
+					+ sin(u * 19.0 + ln * 1.4 - time * 3.4 + float(boil) * 0.6) * 1.5))
+			ci.draw_polyline(up, Color(0.23, 0.11, 0.09, (0.78 - 0.28 * ln) * clampf(t_title * 1.2, 0.0, 1.0)), 2.0 if ln == 0 else 1.2, true)
+		# ink-wick timer: the trail retracts to the red wax bead, the stroke ripples, warning shakes + sprays
+		var frac := clampf(spells.ankh_choose_left / maxf(0.1, total), 0.0, 1.0)
+		var warn := frac < 0.34
+		var t_bar := clampf((ta - 0.18) / 0.32, 0.0, 1.0)
+		var e_bar := _ankh_ease_out(t_bar)
+		var b0 := Vector2(r.position.x + 36.0, r.position.y + 68.0)
+		var b1 := Vector2(r.end.x - 36.0, r.position.y + 68.0)
+		ci.draw_line(b0, b0.lerp(b1, e_bar), Color(0.23, 0.11, 0.09, 0.20), 5.0, true)
+		for tk in 3:
+			var tx := lerpf(b0.x, b1.x, float(tk + 1) / 4.0)
+			var tick_a := clampf(t_bar * 1.5 - float(tk) * 0.15, 0.0, 1.0)
+			ci.draw_line(Vector2(tx, b0.y - 4.5), Vector2(tx, b0.y + 4.5), Color(0.23, 0.11, 0.09, 0.5 * tick_a), 1.6, true)
+		var we := b0.lerp(b1, frac)
+		var bead := we
+		var pulse := 0.5 + 0.5 * sin(time * (15.0 if warn else 4.2))
+		bead += Vector2(sin(time * 43.0) * 1.7, cos(time * 31.0) * 1.7) if warn else Vector2(0.0, sin(time * 3.6) * 0.7)
+		if frac > 0.004 and t_bar > 0.0:
+			var seg_end := b0.lerp(we, e_bar)
+			var wpts := PackedVector2Array()
+			for k in 13:
+				var u2 := float(k) / 12.0
+				wpts.append(Vector2(lerpf(b0.x, seg_end.x, u2), b0.y + sin(u2 * 15.0 - time * (7.5 if warn else 4.2)) * (0.9 if warn else 0.45)))
+			if wpts.size() >= 2 and seg_end.x - b0.x > 2.0:
+				ci.draw_polyline(wpts, Color("b8331f") if warn else ink, 5.0, true)
+				ci.draw_line(Vector2(wpts[0].x + 2.0, b0.y + 2.0), Vector2(seg_end.x - 3.0, b0.y + 2.0), Color(1.0, 0.9, 0.8, 0.22), 1.4, true)
+			if t_bar > 0.55:
+				ci.draw_circle(bead, 9.0 + 2.6 * pulse + (3.2 if warn else 0.0),
+					Color(0.72, 0.2, 0.12, 0.24 + 0.20 * pulse) if warn else Color(0.78, 0.28, 0.16, 0.10 + 0.08 * pulse))
+				ci.draw_circle(bead, 6.5, Color("d03a24") if warn else Color("b8331f"))
+				ci.draw_circle(bead + Vector2(-1.6, -1.8), 2.2, Color(1.0, 0.9, 0.82, 0.8))
+				if warn:
+					ci.draw_arc(bead, 9.5 + 4.2 * pulse, 0.0, TAU, 18, Color(0.80, 0.22, 0.12, 0.85), 2.2, true)
+					for k in 5:
+						var ph := fposmod(time * 2.7 + float(k) * 0.21, 1.0)
+						var dp := bead + Vector2(-7.0 - 25.0 * ph * (0.55 + 0.28 * float(k)) + sin(ph * 6.5 + float(k) * 1.7) * 4.5,
+							-7.0 - 13.0 * ph + 36.0 * ph * ph)
+						ci.draw_circle(dp, 2.6 * (1.0 - ph) + 0.7, Color(0.82, 0.24, 0.14, 0.9 * (1.0 - ph)))
+		# pigment-wash tags: staggered drop-in, idle rock, hover lift + glow + twinkle
+		for i in n:
+			var rr: Rect2 = ankh_rects[i]
+			var rec: Dictionary = spells.ankh_choices[i]
+			var hk: float = float(ankh_hud_hover_k[i]) if i < ankh_hud_hover_k.size() else 0.0
+			var t_chip := clampf((ta - 0.30 - float(i) * 0.085) / 0.5, 0.0, 1.0)
+			if t_chip <= 0.0:
+				continue
+			var e_chip := _ankh_spring(t_chip, 7.0, 10.0)
+			var chip_s := maxf(0.08, 0.22 + 0.78 * e_chip) + 0.12 * hk
+			var chip_y := -25.0 * (1.0 - clampf(e_chip, 0.0, 1.0)) - 6.0 * hk + sin(time * 2.2 + float(i) * 1.6 + seed_v) * 1.4
+			var chip_rot := (1.0 - clampf(e_chip, 0.0, 1.0)) * _ankh_hud_jit(i + 9, seed_v) * 0.6 \
+				+ sin(time * 2.05 + float(i) * 1.7) * 0.065 + hk * sin(time * 5.4 + float(i)) * 0.06
+			var chip_c := rr.get_center()
+			if hk > 0.01:
+				ci.draw_circle(chip_c + Vector2(0.0, -5.0 * hk), 31.0 + 3.5 * sin(time * 5.0 + float(i)), Color(0.98, 0.80, 0.38, 0.28 * hk + 0.08 * hk * sin(time * 6.0)))
+			var cxf := _ankh_xf_about(xf, chip_c, chip_rot, Vector2(chip_s, chip_s), Vector2(0.0, chip_y))
+			ci.draw_set_transform_matrix(cxf)
+			_ankh_hud1_tag(ci, rr, int(rec.get("t", 0)), String(rec.get("sp", "")), seed_v + float(i) * 1.7, 0.0, boil, hk)
+			ci.draw_set_transform_matrix(xf)
+		ci.draw_set_transform_matrix(base)
+		if roll_a > 0.02:
+			_ankh_hud1_roll(ci, top_c, r.size.x * 0.5 * clampf(scl.x, 0.8, 1.06), r.position.y + r.size.y * clampf(scl.y, 0.05, 1.02), sway_off, roll_a)
+	else:
+		ankh_rects.clear()
+		var r2 := Rect2(148.0, 236.0, 420.0, 122.0)
+		# the place sheet re-opens with the same unroll, a faster bounce and a stronger breeze sway
+		var e_in := _ankh_spring(clampf(ta / 0.8, 0.0, 1.0), 3.4, 4.8)
+		var roll_a := clampf((1.0 - clampf(ta / 0.36, 0.0, 1.0)) * 2.4, 0.0, 1.0)
+		var sway_on := clampf((ta - 0.15) / 0.35, 0.0, 1.0)
+		var sway_r := (sin(time * 1.7 + 0.5) * 0.65 + sin(time * 1.0 + 2.1) * 0.35) * 0.03 * sway_on
+		var sway_off := Vector2(sin(time * 0.9 + 1.1) * 3.4, sin(time * 2.1 + 0.3) * 2.4) * sway_on
+		var top_c := Vector2(r2.position.x + r2.size.x * 0.5, r2.position.y)
+		var outer_rot := -0.08 * (1.0 - clampf(ta / 0.4, 0.0, 1.0)) + sway_r
+		var scl := Vector2(lerpf(0.8, 1.0, clampf(e_in, 0.0, 1.06)), maxf(0.05, e_in))
+		var xf := _ankh_xf_about(base, top_c, outer_rot, scl, sway_off)
+		ci.draw_set_transform_matrix(xf)
+		_ankh_hud1_sheet(ci, r2, seed_v, ink, paper, paper_hi, boil)
+		_ankh_hud1_sheen(ci, r2, 0.12, 0.35)
+		if spells.ankh_pick >= 0 and spells.ankh_pick < spells.ankh_choices.size():
+			var rec2: Dictionary = spells.ankh_choices[spells.ankh_pick]
+			var t2 := int(rec2.get("t", 0))
+			var sp2 := String(rec2.get("sp", ""))
+			var tc := Vector2(r2.position.x + 66.0, r2.position.y + 58.0)
+			var pulse := 0.5 + 0.5 * sin(time * 4.4)
+			var tag_bob := sin(time * 2.6 + 0.3) * 1.5
+			# the chosen tag stamps itself onto the sheet: big + tilted -> lands with a squash
+			var t_tag := clampf((ta - 0.14) / 0.5, 0.0, 1.0)
+			if t_tag > 0.0:
+				var e_tag := _ankh_spring(t_tag, 6.5, 10.0)
+				var tag_s := maxf(0.08, 1.9 - 0.9 * e_tag)
+				var tag_rot := lerpf(0.34, -0.045, clampf(e_tag, 0.0, 1.0)) + sin(time * 2.35 + 0.8) * 0.05
+				ci.draw_circle(tc + Vector2(0.0, tag_bob), 39.0 + 5.0 * pulse, Color(0.95, 0.75, 0.30, 0.14 + 0.12 * pulse))
+				ci.draw_set_transform_matrix(_ankh_xf_about(xf, tc, tag_rot, Vector2(tag_s, tag_s), Vector2(0.0, tag_bob)))
+				_ankh_hud1_tag(ci, Rect2(tc - Vector2(34.0, 34.0), Vector2(68.0, 68.0)), t2, sp2, seed_v + 5.0, 0.0, boil, 0.0)
+				ci.draw_set_transform_matrix(xf)
+			# red wax pin slams onto the tag corner, bounces and splashes droplets
+			var t_pin := clampf((ta - 0.40) / 0.32, 0.0, 1.0)
+			if t_pin > 0.0:
+				var e_pin := _ankh_spring(t_pin, 8.0, 13.0)
+				var pin := tc + Vector2(30.0, -30.0) + Vector2(0.0, tag_bob * 0.55)
+				var splat := clampf((ta - 0.54) / 0.28, 0.0, 1.0)
+				if splat > 0.0 and splat < 1.0:
+					for k in 6:
+						var a := -2.7 + float(k) * 0.55
+						var dist := 9.0 + 19.0 * splat
+						ci.draw_circle(pin + Vector2(cos(a), sin(a)) * dist, 2.8 * (1.0 - splat) + 0.5, Color(0.74, 0.20, 0.12, 0.92 * (1.0 - splat)))
+				var ps := maxf(0.06, e_pin)
+				ci.draw_set_transform_matrix(_ankh_xf_about(xf, pin, 0.0, Vector2(ps, ps)))
+				ci.draw_circle(pin + Vector2(1.5, 2.0), 10.0, Color(0.06, 0.04, 0.03, 0.4))
+				ci.draw_circle(pin, 8.5, Color("b8331f"))
+				ci.draw_arc(pin, 8.5, 0.0, TAU, 16, ink, 2.0, true)
+				ci.draw_circle(pin + Vector2(-2.0, -2.2), 2.6, Color(1.0, 0.86, 0.6, 0.85))
+				ci.draw_arc(pin, 11.5, PI * 0.2, PI * 0.9, 8, Color(0.86, 0.6, 0.36, 0.5), 1.4, true)
+				ci.draw_set_transform_matrix(xf)
+			# instruction lines slide in from the right
+			var fnt := Ui.font("head")
+			var lines := _ankh_wrap_lines(fnt, tr("SPELL_ANKH_PLACE"), 268.0, 23)
+			for li in lines.size():
+				var t_ln := clampf((ta - 0.18 - float(li) * 0.1) / 0.32, 0.0, 1.0)
+				if t_ln <= 0.0:
+					continue
+				var e_ln := _ankh_ease_out(t_ln)
+				ci.draw_string(fnt, Vector2(r2.position.x + 116.0 + (1.0 - e_ln) * 24.0, r2.position.y + 48.0 + float(li) * 27.0), String(lines[li]),
+					HORIZONTAL_ALIGNMENT_LEFT, 272.0, 23, _ankh_a(ink, t_ln))
+			# ink arrow: bobs up and down with a fading echo arrow marching below it
+			var t_arr := clampf((ta - 0.24) / 0.3, 0.0, 1.0)
+			if t_arr > 0.0:
+				var e_arr := _ankh_ease_out(t_arr)
+				var ax := r2.end.x - 38.0
+				var ay := r2.position.y + 34.0 + sin(time * 3.8) * 5.2
+				var echo_ph := fposmod(time * 1.25, 1.0)
+				ci.draw_line(Vector2(ax, ay + 36.0 + 9.0 * echo_ph), Vector2(ax, ay + 44.0 + 9.0 * echo_ph), _ankh_a(ink, (1.0 - echo_ph) * 0.42 * e_arr), 3.2, true)
+				ci.draw_colored_polygon(PackedVector2Array([Vector2(ax - 8.0, ay + 40.0 + 9.0 * echo_ph), Vector2(ax + 8.0, ay + 40.0 + 9.0 * echo_ph),
+					Vector2(ax, ay + 54.0 + 9.0 * echo_ph)]), _ankh_a(ink, (1.0 - echo_ph) * 0.36 * e_arr))
+				var a_off := (1.0 - e_arr) * 10.0
+				ci.draw_line(Vector2(ax, ay + a_off), Vector2(ax, ay + 34.0 + a_off), _ankh_a(ink, e_arr), 3.8, true)
+				ci.draw_colored_polygon(PackedVector2Array([Vector2(ax - 10.0, ay + 29.0 + a_off), Vector2(ax + 10.0, ay + 29.0 + a_off),
+					Vector2(ax, ay + 48.0 + a_off)]), _ankh_a(ink, e_arr))
+				ci.draw_line(Vector2(ax - 6.0, ay + 4.0 + a_off), Vector2(ax - 6.0, ay + 28.0 + a_off), _ankh_a(Color(1.0, 0.95, 0.85), 0.28 * e_arr), 1.4, true)
+		ci.draw_set_transform_matrix(base)
+		if roll_a > 0.02:
+			_ankh_hud1_roll(ci, top_c, r2.size.x * 0.5 * clampf(scl.x, 0.8, 1.06), r2.position.y + r2.size.y * clampf(scl.y, 0.05, 1.02), sway_off, roll_a)
+
+
+# =====================================================================================================
+# Option 2 - "Estandarte de Faiência" (chosen by the creator, default): pennant cloth in the Anubis portrait
+# purple (#8a4d65) a bit darker, gold rod/trim, faience plaques, enamel cartouche timer. Handles every Ankh
+# offer: 3 choices (Lv.1) and 5 choices (Lv.2/3); special plaques (sp != "") get a pulsing golden aura with
+# orbiting sparkles and a gem medallion badge whose emblem tells the special kind (wild, gold, coin, radiant,
+# light_burst, mummy, sand, seal, scale).
+# =====================================================================================================
+
+const ANKH_HUD2_CLOTH := Color("6a3a4e")      # HUDB_GODS["anubis"].bg (#8a4d65) darkened ~24%
+const ANKH_HUD2_CLOTH_HI := Color("7c445a")   # inner field, a touch lighter (still ~12% darker than the portrait bg)
+const ANKH_HUD2_BADGE_BG := Color("3b2131")   # dark plum inside the gold badge
+const ANKH_HUD2_TRACK := Color("2c1623")      # empty enamel cartouche track
+
+
+func _ankh_hud2_sp_col(sp: String) -> Color:
+	match sp:
+		"wild": return Color("f3ead6")
+		"gold": return Color("ffd45a")
+		"coin": return Color("ffe08a")
+		"radiant": return Color("fff3d0")
+		"light_burst": return Color("ffe9a0")
+		"mummy": return Color("b5473a")
+		"sand": return Color("c48e2b")
+		"seal": return Color("9a948c")
+		"scale": return Color("8a8a86")
+	return Color("ffe08a")
+
+
+func _ankh_hud2_sp_badge(ci: Control, c: Vector2, size: float, sp: String, t: int) -> void:
+	# gem medallion on the top-right corner of a special plaque; emblem in dark sepia or cream by gem luminance
+	var ink := Color("1a120c")
+	var gold := Color("f2b84a")
+	var gold_hi := Color("ffe4a2")
+	var gold_dk := Color("8f5a1c")
+	var col := _ankh_hud2_sp_col(sp)
+	var pulse := 0.5 + 0.5 * sin(time * 4.6 + float(t) * 0.8)
+	var br := (size * 0.155 + 0.6) * (1.0 + 0.06 * sin(time * 5.2 + float(t)))
+	var cc := c + Vector2(size * 0.33, -size * 0.33)
+	var ic := Color("fff3dc") if col.get_luminance() < 0.62 else ink
+	ci.draw_circle(cc, br * 1.9 + 1.5 * pulse, Color(1.0, 0.82, 0.40, 0.14 + 0.10 * pulse))
+	ci.draw_circle(cc + Vector2(1.0, 1.4), br + 1.7, ink)
+	ci.draw_circle(cc, br + 0.9, gold)
+	ci.draw_circle(cc, br - 0.6, col.darkened(0.08))
+	ci.draw_arc(cc, br + 0.9, PI * 1.04, PI * 1.48, 8, Color(gold_hi.r, gold_hi.g, gold_hi.b, 0.85), 1.5, true)
+	ci.draw_arc(cc, br + 1.2, 0.0, TAU, 18, ink, 1.6, true)
+	var s := br * 0.62
+	match sp:
+		"wild":
+			# four-point compass star = universal wildcard
+			ci.draw_colored_polygon(PackedVector2Array([cc + Vector2(0.0, -s), cc + Vector2(s * 0.32, -s * 0.32), cc + Vector2(s, 0.0),
+				cc + Vector2(s * 0.32, s * 0.32), cc + Vector2(0.0, s), cc + Vector2(-s * 0.32, s * 0.32), cc + Vector2(-s, 0.0),
+				cc + Vector2(-s * 0.32, -s * 0.32)]), ink)
+			ci.draw_circle(cc, s * 0.22, Color("f3ead6"))
+		"gold":
+			ci.draw_colored_polygon(PackedVector2Array([cc + Vector2(0.0, -s), cc + Vector2(s, 0.0), cc + Vector2(0.0, s), cc + Vector2(-s, 0.0)]), gold_dk)
+			ci.draw_colored_polygon(PackedVector2Array([cc + Vector2(0.0, -s * 0.45), cc + Vector2(s * 0.45, 0.0), cc + Vector2(0.0, s * 0.45), cc + Vector2(-s * 0.45, 0.0)]), gold_hi)
+		"coin":
+			ci.draw_arc(cc, s * 0.82, 0.0, TAU, 14, gold_dk, 1.8, true)
+			ci.draw_circle(cc, s * 0.28, gold_dk)
+		"radiant":
+			ci.draw_circle(cc, s * 0.48, gold_dk)
+			for k in 4:
+				var a := float(k) * PI * 0.5 + PI * 0.25
+				ci.draw_line(cc + Vector2(cos(a), sin(a)) * s * 0.66, cc + Vector2(cos(a), sin(a)) * s * 1.05, gold_dk, 1.6, true)
+		"light_burst":
+			for k in 6:
+				var a2 := float(k) * TAU / 6.0
+				ci.draw_line(cc, cc + Vector2(cos(a2), sin(a2)) * s, gold_dk, 1.6, true)
+			ci.draw_circle(cc, s * 0.26, gold_dk)
+		"mummy":
+			ci.draw_line(cc + Vector2(-s, -s * 0.38), cc + Vector2(s, -s * 0.38), ic, 1.8, true)
+			ci.draw_line(cc + Vector2(-s, s * 0.28), cc + Vector2(s, s * 0.28), ic, 1.8, true)
+			ci.draw_line(cc + Vector2(-s * 0.2, -s * 0.95), cc + Vector2(s * 0.3, s * 0.95), ic, 1.4, true)
+		"sand":
+			for k in 3:
+				ci.draw_circle(cc + Vector2(-s * 0.6 + s * 0.6 * float(k), s * 0.25 - (s * 0.32 if k == 1 else 0.0)), s * 0.24, gold_dk)
+		"seal":
+			ci.draw_rect(Rect2(cc - Vector2(s * 0.7, s * 0.7), Vector2(s * 1.4, s * 1.4)), gold_dk, false, 1.6)
+			ci.draw_line(cc + Vector2(-s * 0.28, -s * 0.28), cc + Vector2(s * 0.16, s * 0.12), gold_dk, 1.4, true)
+		"scale":
+			ci.draw_polyline(PackedVector2Array([cc + Vector2(-s * 0.4, -s * 0.9), cc + Vector2(s * 0.25, -s * 0.3),
+				cc + Vector2(-s * 0.2, s * 0.15), cc + Vector2(s * 0.4, s * 0.9)]), gold_dk, 1.7, true)
+		_:
+			ci.draw_circle(cc, s * 0.45, gold_dk)
+
+
+func _ankh_hud2_sp_aura(ci: Control, c: Vector2, rad: float, phase_v: float) -> void:
+	# golden pulsing ring + orbiting sparkles around a special plaque
+	var pl := 0.5 + 0.5 * sin(time * 4.0 + phase_v)
+	ci.draw_circle(c, rad + 4.0, Color(1.0, 0.82, 0.42, 0.10 + 0.08 * pl))
+	ci.draw_arc(c, rad + 1.6 + 1.2 * pl, 0.0, TAU, 32, Color(1.0, 0.88, 0.55, 0.62 + 0.30 * pl), 2.2, true)
+	for k in 4:
+		var a := time * 1.35 + float(k) * TAU / 4.0 + phase_v
+		var rr := rad + 5.0 + 1.5 * sin(time * 3.1 + float(k))
+		var dp := c + Vector2(cos(a), sin(a)) * rr
+		ci.draw_circle(dp, 4.4, Color(1.0, 0.82, 0.42, 0.15))
+		ci.draw_circle(dp, 2.4, Color(1.0, 0.94, 0.74, 0.62 + 0.30 * sin(time * 5.0 + float(k) * 1.7)))
+
+
+func _ankh_hud2_sp_ring(ci: Control, c: Vector2, rad: float, phase_v: float) -> void:
+	# bright pulsing gold ring drawn over the special plaque shadow so the special always reads clearly
+	var pl := 0.5 + 0.5 * sin(time * 4.0 + phase_v)
+	ci.draw_arc(c, rad + 1.4 + 1.0 * pl, 0.0, TAU, 34, Color(1.0, 0.90, 0.62, 0.78 + 0.20 * pl), 2.2, true)
+	ci.draw_arc(c, rad + 1.4 + 1.0 * pl, PI * 1.08 + time * 0.9, PI * 1.52 + time * 0.9, 10, Color(1.0, 0.99, 0.9, 0.85), 1.6, true)
+
+
+func _ankh_hud2_plaque(ci: Control, c: Vector2, size: float, t: int, sp: String, ang: float, boil: int, hk := 0.0) -> void:
+	var ink := Color("1a120c")
+	var gold := Color("f2b84a")
+	var gold_hi := Color("ffe4a2")
+	var gold_dk := Color("8f5a1c")
+	var col: Color = _sym_color(t)
+	var hs := size * 0.5
+	var pr := Rect2(c - Vector2(hs, hs), Vector2(size, size))
+	ci.draw_colored_polygon(_ankh_shift(_ankh_rot_pts(_ankh_rrect(pr.grow(2.0 + 1.6 * hk), size * 0.19), c, ang), Vector2(3.6 + 1.4 * hk, 4.8 + 2.2 * hk)),
+		Color(0.03, 0.03, 0.05, 0.46 + 0.12 * hk))
+	ci.draw_colored_polygon(_ankh_rot_pts(_ankh_rrect(pr.grow(2.0), size * 0.19), c, ang), ink)
+	ci.draw_colored_polygon(_ankh_rot_pts(_ankh_rrect(pr.grow(0.6), size * 0.17), c, ang), gold_dk)
+	ci.draw_colored_polygon(_ankh_rot_pts(_ankh_rrect(pr, size * 0.16), c, ang), gold)
+	ci.draw_colored_polygon(_ankh_rot_pts(_ankh_rrect(pr.grow(-size * 0.052), size * 0.135), c, ang), col.darkened(0.12))
+	ci.draw_colored_polygon(_ankh_rot_pts(_ankh_rrect(pr.grow(-size * 0.115), size * 0.11), c, ang), col)
+	ci.draw_arc(c, size * 0.36, PI * 1.06, PI * 1.46, 10, Color(1, 1, 1, 0.42 + 0.26 * hk), 2.8, true)
+	ci.draw_arc(c, size * 0.40, PI * 0.10, PI * 0.42, 8, Color(0, 0, 0, 0.16), 2.2, true)
+	# moving glaze reflection on the vitrified center
+	var gp := fposmod(time * 0.8 + float(t) * 0.37, 1.0)
+	var gx := c.x - size * 0.28 + gp * size * 0.42
+	ci.draw_circle(Vector2(gx, c.y - size * 0.20), 2.2, Color(1.0, 1.0, 1.0, 0.24 * sin(gp * PI)))
+	_draw_hudb_glyph(ci, c, t, size * 0.52, _ankh_glyph_color(col), boil)
+	if sp != "":
+		_ankh_hud2_sp_badge(ci, c, size, sp, t)
+
+
+func _ankh_hud2_rod(ci: Control, bxf: Transform2D, top_y: float, half: float, e_fin: float, badge_t: float, boil: int) -> void:
+	# gold rod, finials and the central plum badge (drawn over the cloth; not scaled by the unfurl)
+	var ink := Color("1a120c")
+	var gold := Color("f2b84a")
+	var gold_hi := Color("ffe4a2")
+	ci.draw_set_transform_matrix(bxf)
+	var rx_a := 360.0 - half
+	var rx_b := 360.0 + half
+	ci.draw_line(Vector2(rx_a, top_y), Vector2(rx_b, top_y), ink, 8.0, true)
+	ci.draw_line(Vector2(rx_a, top_y), Vector2(rx_b, top_y), gold, 5.0, true)
+	if half > 12.0:
+		ci.draw_line(Vector2(rx_a + 4.0, top_y - 1.6), Vector2(rx_b - 4.0, top_y - 1.6), Color(gold_hi.r, gold_hi.g, gold_hi.b, 0.8), 1.4, true)
+	var fs := clampf(e_fin, 0.15, 1.15)
+	for fx in [rx_a, rx_b]:
+		ci.draw_circle(Vector2(fx, top_y), 9.0 * fs, ink)
+		ci.draw_circle(Vector2(fx, top_y), 7.0 * fs, gold)
+		ci.draw_circle(Vector2(fx - 2.0, top_y - 2.2), 2.4 * fs, gold_hi)
+	if badge_t > 0.0:
+		var e_b := _ankh_spring(clampf(badge_t, 0.0, 1.0), 6.5, 10.0)
+		var b_rot := (1.0 - clampf(badge_t, 0.0, 1.0)) * -2.6 + sin(time * 1.7) * 0.09
+		var b_sc := maxf(0.05, 0.12 + 0.88 * e_b)
+		var bc := Vector2(360.0, top_y + sin(time * 2.4 + 0.3) * 1.0)
+		var bp := 0.5 + 0.5 * sin(time * 3.1)
+		ci.draw_set_transform_matrix(bxf)
+		ci.draw_circle(bc, 24.0 + 4.0 * bp, Color(0.98, 0.80, 0.36, 0.10 + 0.12 * bp))
+		ci.draw_set_transform_matrix(_ankh_xf_about(bxf, bc, b_rot, Vector2(b_sc, b_sc)))
+		ci.draw_circle(bc + Vector2(2.0, 3.0), 21.0, Color(0.03, 0.03, 0.05, 0.5))
+		ci.draw_circle(bc, 21.0, ink)
+		ci.draw_circle(bc, 18.5, gold)
+		ci.draw_circle(bc, 15.0, ANKH_HUD2_BADGE_BG)
+		ci.draw_arc(bc, 16.8, PI * 1.05, PI * 1.45, 8, Color(1, 1, 1, 0.35), 2.0, true)
+		_draw_hudb_glyph(ci, bc, 3, 26.0, gold_hi, boil)
+		ci.draw_set_transform_matrix(bxf)
+
+
+func _draw_ankh_hud_2(ci: Control, phase: String, boil: int) -> void:
+	var ink := Color("1a120c")
+	var night := ANKH_HUD2_CLOTH
+	var night_hi := ANKH_HUD2_CLOTH_HI
+	var gold := Color("f2b84a")
+	var gold_hi := Color("ffe4a2")
+	var gold_dk := Color("8f5a1c")
+	var cream := Color("fff3dc")
+	var total := float(Data.spell_def("ankh_return").get("choose_time", ANKH_HUD_TIME))
+	var fnt := Ui.font("head")
+	var ta := maxf(0.0, time - ankh_hud_enter_t)
+	var base := Transform2D.IDENTITY
+	if phase == "choose":
+		var n: int = spells.ankh_choices.size()
+		# 3 choices (Lv.1): big plaques; 5 choices (Lv.2/3, with specials): slightly smaller plaques and a deeper V
+		var five := n > 3
+		var chip_w := 62.0 if five else 68.0
+		var chip_gap := 8.0 if five else 12.0
+		var chip_y0 := 302.0 if five else 304.0
+		var plaque_sz := 62.0 if five else 66.0
+		var half_p := plaque_sz * 0.5
+		var sw_k := 0.8 if five else 1.0
+		ankh_rects = _ankh_hud_rects(n, chip_y0, chip_w, chip_gap)
+		var top_y := 240.0
+		var kick := -6.0 * exp(-5.0 * ta) * sin(ta * 15.0)
+		var yoff := sin(time * 1.6) * 1.8 * clampf(ta / 0.35, 0.0, 1.0) + kick
+		var bxf := Transform2D(Vector2(1, 0), Vector2(0, 1), Vector2(0, yoff))
+		ci.draw_set_transform_matrix(bxf)
+		var t_rod := clampf(ta / 0.55, 0.0, 1.0)
+		var e_rod := _ankh_spring(t_rod, 3.6, 5.2)
+		var half := 244.0 * clampf(e_rod, 0.0, 1.12)
+		# cloth unfurls from the rod (anchored at the top centre); rod, finials and badge follow after
+		var t_cloth := clampf((ta - 0.09) / 0.82, 0.0, 1.0)
+		var e_cl := _ankh_spring(t_cloth, 3.8, 4.6) if t_cloth > 0.0 else 0.0
+		var cloth_sy := maxf(0.05, e_cl)
+		var cloth_sx := lerpf(0.7, 1.0, clampf(e_cl, 0.0, 1.08))
+		var top_c := Vector2(360.0, top_y)
+		var cloth_xf := _ankh_xf_about(bxf, top_c, (1.0 - clampf(t_cloth, 0.0, 1.0)) * 0.05, Vector2(cloth_sx, cloth_sy))
+		if t_cloth > 0.0:
+			ci.draw_set_transform_matrix(cloth_xf)
+			# cloth waving in the wind: lower corners + bottom tip swing (deeper V when 5 plaques are hanging)
+			var base_yl := 360.0 if five else 356.0
+			var base_tip_y := 398.0 if five else 392.0
+			var sw_l := 2.2 * sin(time * 2.2 + 0.9)
+			var sw_r := 2.2 * sin(time * 2.2 + 2.1)
+			var tip := Vector2(360.0 + 5.5 * sin(time * 2.15 + 0.3), base_tip_y + 1.6 * sin(time * 4.3 + 0.4))
+			var yl := base_yl + 1.6 * sin(time * 3.1 + 0.2)
+			var yr := base_yl + 1.6 * sin(time * 3.1 + 1.9)
+			var body := PackedVector2Array([Vector2(136.0, top_y), Vector2(584.0, top_y), Vector2(592.0 + sw_r, yr), tip, Vector2(128.0 + sw_l, yl)])
+			ci.draw_colored_polygon(_ankh_shift(body, Vector2(5.0, 8.0)), Color(0.03, 0.03, 0.05, 0.5))
+			ci.draw_colored_polygon(body, night)
+			var inner := PackedVector2Array([Vector2(146.0, top_y + 8.0), Vector2(574.0, top_y + 8.0),
+				Vector2(581.0 + sw_r * 0.7, yr - 6.0), Vector2(tip.x, tip.y - 12.0), Vector2(139.0 + sw_l * 0.7, yl - 6.0)])
+			ci.draw_colored_polygon(inner, night_hi)
+			if five:
+				_ankh_dot_fade(ci, Rect2(140.0, 330.0, 42.0, 18.0), gold, 6.0, 0.3, 1.8, 0.34)
+				_ankh_dot_fade(ci, Rect2(538.0, 330.0, 42.0, 18.0), gold, 6.0, 0.3, 1.8, 0.34)
+			else:
+				_ankh_dot_fade(ci, Rect2(140.0, 330.0, 64.0, 24.0), gold, 6.0, 0.3, 2.0, 0.34)
+				_ankh_dot_fade(ci, Rect2(516.0, 330.0, 64.0, 24.0), gold, 6.0, 0.3, 2.0, 0.34)
+			var edge := body.duplicate()
+			edge.append(body[0])
+			ci.draw_polyline(edge, gold_dk, 5.6, true)
+			ci.draw_polyline(edge, gold, 3.2, true)
+			var inner_ln := inner.duplicate()
+			inner_ln.append(inner[0])
+			ci.draw_polyline(inner_ln, Color(gold_hi.r, gold_hi.g, gold_hi.b, 0.55), 1.3, true)
+			# title slides in; flanking gold diamonds pulse and sparkle
+			var t_title := clampf((ta - 0.18) / 0.34, 0.0, 1.0)
+			var e_title := _ankh_ease_out(t_title)
+			ci.draw_string(fnt, Vector2(150.0 + (1.0 - e_title) * 22.0, top_y + 42.0), tr("SPELL_ANKH_PICK"),
+				HORIZONTAL_ALIGNMENT_CENTER, 420.0, 24, _ankh_a(cream, t_title))
+			for di in 2:
+				var sx := 166.0 if di == 0 else 554.0
+				var tws := 0.5 + 0.5 * sin(time * 4.6 + float(di) * 2.2)
+				var dsz := 5.0 + 2.3 * tws
+				var dc := Vector2(sx, top_y + 33.0 + sin(time * 3.0 + float(di) * 1.3) * 1.3)
+				ci.draw_colored_polygon(PackedVector2Array([dc + Vector2(0, -dsz), dc + Vector2(dsz, 0), dc + Vector2(0, dsz), dc + Vector2(-dsz, 0)]),
+					_ankh_a(gold, 0.55 + 0.45 * t_title))
+				if tws > 0.65:
+					ci.draw_circle(dc, 6.0 + 7.0 * (tws - 0.65) / 0.35, Color(gold_hi.r, gold_hi.g, gold_hi.b, 0.26 * (tws - 0.65) / 0.35 * t_title))
+			# enamel cartouche timer: reveals left->right, sheen travels inside the fill, gems breathe/pulse
+			var frac := clampf(spells.ankh_choose_left / maxf(0.1, total), 0.0, 1.0)
+			var warn := frac < 0.34
+			var t_bar := clampf((ta - 0.15) / 0.32, 0.0, 1.0)
+			var e_bar := _ankh_ease_out(t_bar)
+			var jx := sin(time * 44.0) * 1.3 if warn else sin(time * 2.2) * 0.5
+			var jy := cos(time * 37.0) * 0.9 if warn else 0.0
+			var bar := Rect2(214.0 + jx, top_y + 49.0 + jy, 292.0, 11.0)
+			if t_bar > 0.0:
+				ci.draw_set_transform_matrix(_ankh_xf_about(cloth_xf, Vector2(360.0, top_y + 54.5), 0.0, Vector2(maxf(0.06, e_bar), 1.0)))
+				ci.draw_colored_polygon(_ankh_rrect(bar.grow(3.2), 8.0), ink)
+				ci.draw_colored_polygon(_ankh_rrect(bar.grow(1.4), 6.4), gold_dk)
+				ci.draw_colored_polygon(_ankh_rrect(bar.grow(0.3), 5.6), gold)
+				ci.draw_colored_polygon(_ankh_rrect(bar.grow(-1.5), 4.4), ANKH_HUD2_TRACK)
+				var fw := bar.size.x * frac
+				if fw > 3.0:
+					var fr := Rect2(bar.position.x, bar.position.y, fw, bar.size.y)
+					var fcol := Color("ff6a45") if warn else Color("34c4bb")
+					ci.draw_colored_polygon(_ankh_rrect(fr, 4.0), fcol)
+					ci.draw_line(Vector2(fr.position.x + 3.0, fr.position.y + 2.2), Vector2(fr.end.x - 3.0, fr.position.y + 2.2), Color(1, 1, 1, 0.36), 1.6, true)
+					var hi_ph := fposmod(time * 0.66, 1.0)
+					if fw > 16.0:
+						var hx := fr.position.x + 4.0 + hi_ph * maxf(6.0, fw - 8.0)
+						ci.draw_line(Vector2(maxf(fr.position.x + 3.0, hx - 8.0), fr.position.y + 5.6), Vector2(minf(fr.end.x - 3.0, hx + 8.0), fr.position.y + 5.6),
+							Color(1.0, 1.0, 1.0, 0.34 * sin(hi_ph * PI)), 2.0, true)
+				for gi in 2:
+					var ex := bar.position.x - 12.0 if gi == 0 else bar.end.x + 12.0
+					var ec := Vector2(ex, bar.position.y + bar.size.y * 0.5)
+					var gcol := Color("ff6a45") if warn else Color("34c4bb")
+					var gr := 5.6 + 0.9 * sin(time * (11.0 if warn else 3.6) + float(gi) * 1.7)
+					ci.draw_circle(ec, 7.8, ink)
+					ci.draw_circle(ec, gr, gcol)
+					ci.draw_circle(ec + Vector2(-1.6, -1.6), 1.5 + 0.6 * (0.5 + 0.5 * sin(time * 4.8 + float(gi))), Color(1, 1, 1, 0.7))
+					if warn:
+						ci.draw_arc(ec, 10.0 + 2.6 * (0.5 + 0.5 * sin(time * 13.0 + float(gi))), 0.0, TAU, 14, Color(0.92, 0.36, 0.22, 0.55), 1.6, true)
+				ci.draw_set_transform_matrix(cloth_xf)
+			# gold rail + hanging faience plaques (pendulums under the rail)
+			var rx0 := (ankh_rects[0] as Rect2).position.x - (9.0 if five else 12.0)
+			var rx1 := (ankh_rects[n - 1] as Rect2).end.x + (9.0 if five else 12.0)
+			var ry := (297.0 if five else 301.0) + sin(time * 2.0 + 0.4) * 0.9
+			ci.draw_line(Vector2(rx0, ry + 1.2), Vector2(rx1, ry + 1.2), ink, 4.6, true)
+			ci.draw_line(Vector2(rx0, ry), Vector2(rx1, ry), gold, 2.4, true)
+			for rxe in [rx0, rx1]:
+				ci.draw_circle(Vector2(rxe, ry), 4.2, ink)
+				ci.draw_circle(Vector2(rxe, ry), 2.6, gold_hi)
+			var glint_u := fposmod(time * 0.42, 1.0)
+			var gp := Vector2(lerpf(rx0, rx1, glint_u), ry)
+			ci.draw_circle(gp, 5.5, Color(gold_hi.r, gold_hi.g, gold_hi.b, 0.30 * sin(glint_u * PI)))
+			ci.draw_circle(gp, 2.0, Color(1.0, 0.97, 0.84, 0.85 * sin(glint_u * PI)))
+			var chips := []
+			for i in n:
+				var rr: Rect2 = ankh_rects[i]
+				var rec: Dictionary = spells.ankh_choices[i]
+				var sp_i := String(rec.get("sp", ""))
+				var hk: float = float(ankh_hud_hover_k[i]) if i < ankh_hud_hover_k.size() else 0.0
+				var t_i := ta - (0.34 + float(i) * 0.09)
+				if t_i <= 0.0:
+					continue
+				var t_n := clampf(t_i / 0.45, 0.0, 1.0)
+				var e_i := _ankh_spring(t_n, 6.8, 10.5)
+				var c0 := rr.get_center()
+				var pivot := Vector2(c0.x + sin(time * 1.3 + float(i) * 0.8) * 1.0, ry + 1.5)
+				var base_ang := (0.11 * sin(time * 2.45 + float(i) * 1.85 + 0.4) + 0.035 * sin(time * 4.3 + float(i) * 0.9)) * sw_k
+				var drop_ang := 0.34 * sw_k * exp(-2.5 * t_i) * sin(9.5 * t_i + float(i) * 0.7)
+				var theta := base_ang * (1.0 - 0.55 * hk) + drop_ang
+				var p_scale := maxf(0.08, 0.25 + 0.75 * e_i) * (1.0 + 0.12 * hk)
+				var length := maxf(8.0, half_p * p_scale + (c0.y - pivot.y - half_p) - 5.0 * hk - (half_p * 2.0 + 1.0) * (1.0 - clampf(e_i, 0.0, 1.0)))
+				var c_rot := pivot + Vector2(sin(theta) * length, cos(theta) * length)
+				var top_pt := pivot + Vector2(sin(theta) * maxf(0.0, length - half_p * p_scale), cos(theta) * maxf(0.0, length - half_p * p_scale))
+				chips.append({"i": i, "rec": rec, "sp": sp_i, "hk": hk, "c": c_rot, "theta": theta, "s": p_scale, "pivot": pivot, "top": top_pt})
+				# pass 1: threads, hover halo and special auras (behind every plaque)
+				if hk > 0.01:
+					ci.draw_circle(c_rot + Vector2(0.0, 2.0), (half_p + 3.0) * p_scale + 1.0 + 3.2 * sin(time * 5.2 + float(i)), Color(0.98, 0.82, 0.40, 0.28 * hk + 0.07 * hk * sin(time * 6.0)))
+				ci.draw_line(pivot, top_pt, ink, 4.4, true)
+				ci.draw_line(pivot, top_pt, gold, 2.2, true)
+				for lk in 3:
+					var lp := pivot.lerp(top_pt, 0.22 + 0.28 * float(lk))
+					ci.draw_circle(lp, 2.6, ink)
+					ci.draw_circle(lp, 1.8, gold_hi)
+				if sp_i != "":
+					_ankh_hud2_sp_aura(ci, c_rot + Vector2(0.0, 1.0), (half_p + 4.5) * p_scale, float(i) * 1.37)
+			# pass 2: hanging plaques (and their gem badges) over the auras
+			for ch in chips:
+				var c_ch: Vector2 = ch["c"]
+				var th_ch: float = float(ch["theta"])
+				var sc_ch: float = float(ch["s"])
+				var hk_ch: float = float(ch["hk"])
+				var sp_ch: String = ch["sp"]
+				var rec_ch: Dictionary = ch["rec"]
+				ci.draw_set_transform_matrix(_ankh_xf_about(cloth_xf, c_ch, th_ch, Vector2(sc_ch, sc_ch)))
+				_ankh_hud2_plaque(ci, c_ch, plaque_sz, int(rec_ch.get("t", 0)), sp_ch, 0.0, boil, hk_ch)
+				ci.draw_set_transform_matrix(cloth_xf)
+				if sp_ch != "":
+					_ankh_hud2_sp_ring(ci, c_ch + Vector2(0.0, 1.0), (half_p + 4.5) * sc_ch, float(ch["i"]) * 1.37)
+		_ankh_hud2_rod(ci, bxf, top_y, half, clampf(e_rod, 0.15, 1.15), clampf((ta - 0.04) / 0.52, 0.0, 1.0) if ta > 0.04 else 0.0, boil)
+		ci.draw_set_transform_matrix(base)
+	else:
+		ankh_rects.clear()
+		var top_y2 := 244.0
+		var kick := -5.0 * exp(-5.0 * ta) * sin(ta * 15.0)
+		var yoff := sin(time * 1.7 + 0.5) * 1.6 * clampf(ta / 0.35, 0.0, 1.0) + kick
+		var bxf := Transform2D(Vector2(1, 0), Vector2(0, 1), Vector2(0, yoff))
+		ci.draw_set_transform_matrix(bxf)
+		var t_rod := clampf(ta / 0.5, 0.0, 1.0)
+		var e_rod := _ankh_spring(t_rod, 3.6, 5.2)
+		var half := 238.0 * clampf(e_rod, 0.0, 1.12)
+		var t_cloth := clampf((ta - 0.08) / 0.8, 0.0, 1.0)
+		var e_cl := _ankh_spring(t_cloth, 3.8, 4.6) if t_cloth > 0.0 else 0.0
+		var cloth_sy := maxf(0.05, e_cl)
+		var cloth_sx := lerpf(0.7, 1.0, clampf(e_cl, 0.0, 1.08))
+		var top_c := Vector2(360.0, top_y2)
+		var cloth_xf := _ankh_xf_about(bxf, top_c, (1.0 - clampf(t_cloth, 0.0, 1.0)) * 0.06, Vector2(cloth_sx, cloth_sy))
+		if t_cloth > 0.0:
+			ci.draw_set_transform_matrix(cloth_xf)
+			var swl := 2.0 * sin(time * 2.35 + 1.1)
+			var swr := 2.0 * sin(time * 2.35 + 2.6)
+			var tip := Vector2(360.0 + 4.8 * sin(time * 2.25 + 0.6), 350.0 + 1.4 * sin(time * 4.5 + 0.2))
+			var yl := 320.0 + 1.4 * sin(time * 3.2 + 0.5)
+			var yr := 320.0 + 1.4 * sin(time * 3.2 + 2.2)
+			var body2 := PackedVector2Array([Vector2(142.0, top_y2), Vector2(578.0, top_y2), Vector2(586.0 + swr, yr), tip, Vector2(134.0 + swl, yl)])
+			ci.draw_colored_polygon(_ankh_shift(body2, Vector2(5.0, 8.0)), Color(0.03, 0.03, 0.05, 0.5))
+			ci.draw_colored_polygon(body2, night)
+			var inner2 := PackedVector2Array([Vector2(150.0, top_y2 + 7.0), Vector2(570.0, top_y2 + 7.0),
+				Vector2(577.0 + swr * 0.7, yr - 4.0), Vector2(tip.x, tip.y - 10.0), Vector2(143.0 + swl * 0.7, yl - 4.0)])
+			ci.draw_colored_polygon(inner2, night_hi)
+			_ankh_dot_fade(ci, Rect2(146.0, 318.0, 48.0, 18.0), gold, 6.0, 0.3, 1.8, 0.30)
+			_ankh_dot_fade(ci, Rect2(526.0, 318.0, 48.0, 18.0), gold, 6.0, 0.3, 1.8, 0.30)
+			var edge2 := body2.duplicate()
+			edge2.append(body2[0])
+			ci.draw_polyline(edge2, gold_dk, 5.4, true)
+			ci.draw_polyline(edge2, gold, 3.0, true)
+			var inner_ln2 := inner2.duplicate()
+			inner_ln2.append(inner2[0])
+			ci.draw_polyline(inner_ln2, Color(gold_hi.r, gold_hi.g, gold_hi.b, 0.55), 1.2, true)
+			if spells.ankh_pick >= 0 and spells.ankh_pick < spells.ankh_choices.size():
+				var rec2: Dictionary = spells.ankh_choices[spells.ankh_pick]
+				var sp2 := String(rec2.get("sp", ""))
+				# chosen plaque swings in on its thread from the left of the rod, then keeps a light sway
+				var t_pl := maxf(0.0, ta - 0.18)
+				var e_pl := _ankh_spring(clampf(t_pl / 0.46, 0.0, 1.0), 6.5, 10.0) if t_pl > 0.0 else 0.0
+				var pivot2 := Vector2(206.0 + sin(time * 1.4 + 0.5) * 0.8, top_y2 + 3.0)
+				var th2 := 0.34 * exp(-2.3 * t_pl) * sin(9.2 * t_pl) + 0.07 * sin(time * 2.45 + 0.7) + 0.025 * sin(time * 4.1)
+				var len2 := maxf(4.0, 35.0 * clampf(e_pl, 0.0, 1.1)) if e_pl > 0.0 else 0.0
+				var pc_rot := pivot2 + Vector2(sin(th2) * len2, cos(th2) * len2)
+				var top_pl := pivot2 + Vector2(sin(th2) * maxf(0.0, len2 - 33.0), cos(th2) * maxf(0.0, len2 - 33.0))
+				var pl_s := maxf(0.08, 0.25 + 0.75 * e_pl) if e_pl > 0.0 else 0.0
+				var ppulse := 0.5 + 0.5 * sin(time * 4.6)
+				if e_pl > 0.0:
+					ci.draw_circle(pc_rot + Vector2(0.0, 30.0), 32.0 + 4.5 * ppulse, Color(0.95, 0.78, 0.36, 0.15 + 0.12 * ppulse))
+					ci.draw_line(pivot2, top_pl, ink, 4.6, true)
+					ci.draw_line(pivot2, top_pl, gold, 2.4, true)
+					for lk in 3:
+						var lp2 := pivot2.lerp(top_pl, 0.22 + 0.28 * float(lk))
+						ci.draw_circle(lp2, 2.8, ink)
+						ci.draw_circle(lp2, 1.9, gold_hi)
+					if sp2 != "":
+						_ankh_hud2_sp_aura(ci, pc_rot + Vector2(0.0, 1.0), 39.0 * pl_s, 0.6)
+					ci.draw_set_transform_matrix(_ankh_xf_about(cloth_xf, pc_rot, th2, Vector2(pl_s, pl_s)))
+					_ankh_hud2_plaque(ci, pc_rot, 72.0, int(rec2.get("t", 0)), sp2, 0.0, boil, 0.0)
+					ci.draw_set_transform_matrix(cloth_xf)
+					if sp2 != "":
+						_ankh_hud2_sp_ring(ci, pc_rot + Vector2(0.0, 1.0), 39.0 * pl_s, 0.6)
+				var lines := _ankh_wrap_lines(fnt, tr("SPELL_ANKH_PLACE"), 250.0, 22)
+				for li in lines.size():
+					var t_ln := clampf((ta - 0.20 - float(li) * 0.1) / 0.32, 0.0, 1.0)
+					if t_ln <= 0.0:
+						continue
+					var e_ln := _ankh_ease_out(t_ln)
+					ci.draw_string(fnt, Vector2(268.0 + (1.0 - e_ln) * 20.0, 284.0 + float(li) * 28.0), String(lines[li]),
+						HORIZONTAL_ALIGNMENT_LEFT, 252.0, 22, _ankh_a(cream, t_ln))
+				# triple gold chevrons: pulse travels downward, bobbing in sequence
+				var t_ch := clampf((ta - 0.24) / 0.32, 0.0, 1.0)
+				if t_ch > 0.0:
+					var e_ch := _ankh_ease_out(t_ch)
+					var ax := 548.0
+					for k in 3:
+						var cy := 267.0 + float(k) * 17.0 + sin(time * 4.4 - float(k) * 0.95) * 2.4 + (1.0 - e_ch) * 14.0
+						var ca := (0.32 + 0.68 * (0.5 + 0.5 * sin(time * 5.4 - float(k) * 1.2))) * e_ch
+						var pts := PackedVector2Array([Vector2(ax - 15.0, cy + 7.0), Vector2(ax, cy + 22.0), Vector2(ax + 15.0, cy + 7.0)])
+						ci.draw_polyline(pts, _ankh_a(ink, ca), 7.2, true)
+						ci.draw_polyline(pts, _ankh_a(gold, ca), 3.8, true)
+						ci.draw_polyline(PackedVector2Array([Vector2(ax - 9.0, cy + 9.5), Vector2(ax, cy + 19.5), Vector2(ax + 9.0, cy + 9.5)]),
+							Color(gold_hi.r, gold_hi.g, gold_hi.b, 0.55 * ca), 1.4, true)
+		_ankh_hud2_rod(ci, bxf, top_y2, half, clampf(e_rod, 0.15, 1.15), clampf((ta - 0.06) / 0.52, 0.0, 1.0) if ta > 0.06 else 0.0, boil)
+		ci.draw_set_transform_matrix(base)
+
+
 ## Anubis spell 3 picker / target hint: lives INSIDE the board, on the top threshold ("limiar final"), carved
 ## into the top of the well (no floating white panel over the play field, no full-screen dimming).
 func _draw_ankh_overlay(ci: Control) -> void:
 	var phase: String = spells.ankh_phase
 	if phase == "":
 		return
+	var boil := int(time / maxf(0.05, Engine.time_scale) * 8.0) % 3
+	if ankh_hud_style >= 1 and ankh_hud_style <= 2:
+		# selection HUD (creator, 2026-12-20): 2 = Estandarte de Faiência (approved, default) | 1 = Papiro do Escriba
+		if ankh_hud_style == 1:
+			_draw_ankh_hud_1(ci, phase, boil)
+		else:
+			_draw_ankh_hud_2(ci, phase, boil)
+		return
 	var bx := BOARD_POS.x + 12.0
 	var bw := float(Board.COLS) * Board.CELL - 24.0
-	var boil := int(time / maxf(0.05, Engine.time_scale) * 8.0) % 3
 	if phase == "choose":
 		var n: int = spells.ankh_choices.size()
 		ankh_rects = _ankh_chip_rects(n)
@@ -4578,15 +5804,15 @@ void fragment() {
 	seq_widget.visible = false
 	hud.add_child(seq_widget)
 
-	# threats: four small crayon cards (sand blocks burnt yellow / grey stones / red mummies / seal blocks and the count);
-	# a bottom line runs out to the next attack. They share the 240 px under the phase card: 68 px cards drawn at 0.88.
-	sand_widget = _hudb_node(Vector2(466, 126), Vector2(68, 68), -4.5, _draw_sand_forecast)
-	apep_widget = _hudb_node(Vector2(526, 122), Vector2(68, 68), -3.0, _draw_apep_forecast)
-	mummy_widget = _hudb_node(Vector2(586, 126), Vector2(68, 68), 4.0, _draw_mummy_forecast)
-	seal_widget = _hudb_node(Vector2(646, 124), Vector2(68, 68), 3.5, _draw_seal_forecast)
+	# threats: small crayon cards (sand / grey stones / red mummies / seal blocks + count + countdown). They are NOT
+	# parked on the HUD: each one appears only during the 10 s before its wave drops, announcing just what is really
+	# about to fall, and the visible ones line up from the right (creator, 2026-12-20: no pile-up of cards).
+	sand_widget = _hudb_node(Vector2(640, 126), Vector2(68, 68), -4.5, _draw_sand_forecast)
+	apep_widget = _hudb_node(Vector2(640, 122), Vector2(68, 68), -3.0, _draw_apep_forecast)
+	mummy_widget = _hudb_node(Vector2(640, 126), Vector2(68, 68), 4.0, _draw_mummy_forecast)
+	seal_widget = _hudb_node(Vector2(640, 124), Vector2(68, 68), 3.5, _draw_seal_forecast)
 	for w in [sand_widget, apep_widget, mummy_widget, seal_widget]:
-		w.set_meta("base_scale", 0.88)
-		w.scale = Vector2(0.88, 0.88)
+		w.visible = false
 
 	# pause: a 46 px paper square in the god's colour, with a 72 px touch area around it
 	var pause := Button.new()
@@ -4912,38 +6138,123 @@ func _draw_phase_bar(_ci: Control) -> void:
 	pass
 
 
-## HUD B threat card (study: 68 px crayon square, the pencil sign and the count in cream). The cream line along the
-## bottom runs out toward the next attack; in the last 3 s the card shakes and its ghost contour burns gold.
-## The threat card that just fired jumps back (squash + wobble around its resting tilt). Only touches the
-## widgets while a recoil runs, and puts them back at rest on its last frame, so the intros keep owning them.
+## Threat announcements (creator, 2026-12-20: "eu n quero esse spam de cards de blocos negativos todos amontoados
+## assim, é pra aparecer 10 segundos antes de realmente chegarem como anuncio apenas os que realmente vão cair do
+## céu, não mostrar todos ao mesmo tempo ... inclusive coloca um contador que diz o tempo que vai levar até caírem").
+## A card appears only during the THREAT_LEAD_TIME seconds before its wave drops, with the count of blocks that will
+## drop and a countdown in seconds until they arrive; the 4 cards are never parked on the HUD all at once.
+const THREAT_LEAD_TIME := 10.0
+
+
+## Which threat waves are live right now (the clock is ticking): Apep (free run: phase >= APEP_FIRST_LEVEL or after 30 s;
+## journey stage: only stages with `apep`), red mummies, sand and seal waves (shared gate in Data).
+func _threat_wave_live(key: String) -> bool:
+	match key:
+		"apep":
+			return stage.has("apep") if not stage.is_empty() else (phase >= Data.APEP_FIRST_LEVEL or time > 30.0)
+		"mummy":
+			return Data.mummy_wave_active(phase, time)
+		"sand":
+			return Data.sand_wave_active(phase, time)
+		"seal":
+			return Data.seal_wave_active(phase, time)
+	return false
+
+
+func _threat_recoil(key: String) -> float:
+	match key:
+		"sand":
+			return sand_recoil
+		"apep":
+			return apep_recoil
+		"mummy":
+			return mummy_recoil
+	return seal_recoil
+
+
+func _threat_set_recoil(key: String, v: float) -> void:
+	match key:
+		"sand":
+			sand_recoil = v
+		"apep":
+			apep_recoil = v
+		"mummy":
+			mummy_recoil = v
+		_:
+			seal_recoil = v
+
+
+## Threat cards: only the waves that are really about to drop (timer within THREAT_LEAD_TIME = 10 s) show a card, with
+## the countdown value in `_threat_secs` (drawn by the forecast callbacks); visible cards are laid out in a tidy row
+## from the right under the phase card (no pile-up), pop in when announced and linger ~0.45 s while the fired card's
+## attack ring opens, then hide again until their next last 10 s. Runs the recoil bump + ring of the card that fired.
 func _threat_recoil_step(rd: float) -> void:
-	for pair in [[sand_widget, "sand", -4.5], [apep_widget, "apep", -3.0], [mummy_widget, "mummy", 4.0], [seal_widget, "seal", 3.5]]:
-		var w: Control = pair[0]
-		var key: String = pair[1]
-		var bs: float = float(w.get_meta("base_scale", 1.0)) if w.has_meta("base_scale") else 1.0
-		var r: float = sand_recoil if key == "sand" else (apep_recoil if key == "apep" else (mummy_recoil if key == "mummy" else seal_recoil))
-		if r <= 0.0:
+	var items := [
+		[sand_widget, "sand", -4.5, 126.0, sand_timer, sand_next_count],
+		[apep_widget, "apep", -3.0, 122.0, apep_timer, apep_next_count],
+		[mummy_widget, "mummy", 4.0, 126.0, mummy_timer, mummy_next_count],
+		[seal_widget, "seal", 3.5, 124.0, seal_timer, seal_next_count],
+	]
+	if intro_active:
+		for it in items:
+			(it[0] as Control).visible = false
+		return
+	var active := []
+	for it in items:
+		var w: Control = it[0]
+		var key: String = it[1]
+		var tm: float = float(it[4])
+		var on: bool = _threat_wave_live(key) and tm <= THREAT_LEAD_TIME and tm > 0.0
+		if on:
+			_threat_secs[key] = clampi(int(ceil(tm)), 1, int(THREAT_LEAD_TIME))
+			_threat_count[key] = int(it[5])
+			if not bool(_threat_on.get(key, false)):
+				_threat_on[key] = true
+				_threat_pop[key] = 0.0
+				_threat_linger[key] = 0.0
+		elif bool(_threat_on.get(key, false)):
+			_threat_on[key] = false
+			_threat_secs[key] = 0
+			# the wave just fired: keep the card for the attack ring (recoil) to open, then hide it
+			_threat_linger[key] = 0.46 if (_threat_recoil(key) > 0.0 and w.visible) else 0.0
+		var show: bool = on
+		if not on and w.visible:
+			var lg: float = float(_threat_linger.get(key, 0.0))
+			if lg > 0.0:
+				lg = maxf(0.0, lg - rd)
+				_threat_linger[key] = lg
+				show = lg > 0.0
+		if not show:
+			w.visible = false
 			continue
-		r = maxf(0.0, r - rd * 2.2)
-		if key == "sand":
-			sand_recoil = r
-		elif key == "apep":
-			apep_recoil = r
-		elif key == "mummy":
-			mummy_recoil = r
-		else:
-			seal_recoil = r
-		if intro_active or Settings.reduce_motion() or r <= 0.0:
-			w.scale = Vector2.ONE * bs
-			w.rotation_degrees = pair[2]
+		active.append(it)
+	for j in active.size():
+		var it = active[j]
+		var w: Control = it[0]
+		var key: String = it[1]
+		var px: float = 674.0 - 66.0 * float(active.size() - 1 - j)
+		w.position = Vector2(px - 34.0, float(it[3]))
+		w.visible = true
+		var pop: float = minf(1.0, float(_threat_pop.get(key, 1.0)) + rd * 5.0)
+		_threat_pop[key] = pop
+		var r: float = maxf(0.0, _threat_recoil(key) - rd * 2.2)
+		_threat_set_recoil(key, r)
+		var pop_k := 1.0 if Settings.reduce_motion() else (1.0 - pow(1.0 - pop, 3.0))
+		var ps := 0.72 + 0.28 * pop_k
+		w.modulate.a = 1.0 if Settings.reduce_motion() else clampf(pop * 3.0, 0.0, 1.0)
+		if Settings.reduce_motion() or r <= 0.0:
+			w.scale = Vector2.ONE * ps
+			w.rotation_degrees = float(it[2])
 			continue
 		var k := 1.0 - r
 		var bump := sin(k * PI) * r
-		w.scale = Vector2(1.0 + 0.22 * bump, 1.0 - 0.14 * bump) * bs
-		w.rotation_degrees = float(pair[2]) + sin(k * TAU * 1.5) * 8.0 * r
+		w.scale = Vector2(1.0 + 0.22 * bump, 1.0 - 0.14 * bump) * ps
+		w.rotation_degrees = float(it[2]) + sin(k * TAU * 1.5) * 8.0 * r
 
 
-func _threat_tag(ci: Control, name: String, count: int, bg: Color, glyph: int, urgent: bool, frac: float, recoil := 0.0) -> void:
+## HUD B threat card (study: 68 px crayon square, the pencil sign and the count in cream, and the countdown "Ns" in
+## cream with a sepia drop below them). In the last 3 s the card shakes and its ghost contour burns gold.
+func _threat_tag(ci: Control, name: String, count: int, bg: Color, glyph: int, urgent: bool, recoil := 0.0, secs := 0) -> void:
 	var sh := Vector2.ZERO
 	if urgent and not Settings.reduce_motion():
 		var k := int(time * 8.0) % 4
@@ -4960,10 +6271,14 @@ func _threat_tag(ci: Control, name: String, count: int, bg: Color, glyph: int, u
 	var gs := 34.0 if glyph == 10 else 32.0
 	var total := gs + tw
 	var x0 := 34.0 - total * 0.5
-	_draw_hudb_glyph(ci, sh + Vector2(x0 + gs * 0.5, 34), glyph, gs, HUDB_CREAM, _hudb_boil())
-	ci.draw_string(hudb_serif, sh + Vector2(x0 + gs, 34 + 9.5), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, HUDB_CREAM)
-	if frac > 0.0:
-		ci.draw_line(sh + Vector2(9, 60), sh + Vector2(9 + 50.0 * frac, 60), Color(HUDB_CREAM, 0.7), 2.5, true)
+	_draw_hudb_glyph(ci, sh + Vector2(x0 + gs * 0.5, 29), glyph, gs, HUDB_CREAM, _hudb_boil())
+	ci.draw_string(hudb_serif, sh + Vector2(x0 + gs, 29 + 9.5), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, HUDB_CREAM)
+	if secs > 0:
+		# countdown until the wave really drops ("10s" ... "1s"): cream with a sepia drop, gold in the last 3 s
+		var ttxt := "%ds" % secs
+		var tcol: Color = Color("ffd678") if secs <= 3 else HUDB_CREAM
+		ci.draw_string_outline(hudb_serif, sh + Vector2(0, 63), ttxt, HORIZONTAL_ALIGNMENT_CENTER, 68, 20, 5, Color("3a1c18", 0.92))
+		ci.draw_string(hudb_serif, sh + Vector2(0, 63), ttxt, HORIZONTAL_ALIGNMENT_CENTER, 68, 20, tcol)
 	if recoil > 0.0:
 		# the attack fired: a cream ring opens from the card
 		var rk := 1.0 - recoil
@@ -4971,15 +6286,145 @@ func _threat_tag(ci: Control, name: String, count: int, bg: Color, glyph: int, u
 			Color(HUDB_CREAM, recoil * 0.85 * maxf(0.4, Settings.flash_scale())), 3.5 * recoil, true)
 
 
+## Mummy banner (creator, 2026-12-20): the "RED MUMMIES! / MÚMIAS VERMELHAS!" announcement gets its own visual — not a
+## single red bar but several overlapping, uneven bandage strips (carnelian, crimson, wine, brick red) of different
+## lengths, widths and tilts, each with torn V-notched ends, ribbed weave, creases and frayed threads. Drawn in a
+## 900 x 200 box placed at (-90, -10) in the banner root; the words sit at (450, 75), above all strips.
+func _draw_mummy_banner(ci: Control) -> void:
+	# [p0, p1, width, colour, seed]
+	# The first three are backing strips drawn behind everything: they close the open gaps between the upper tails and
+	# the two wide central wraps (creator, 2026-12-20: "preenche essa parte aberta") so no sky shows through the wrap.
+	var strips := [
+		[Vector2(40, 52), Vector2(380, 68), 44.0, Color("7d241e"), 0.7],
+		[Vector2(230, 58), Vector2(700, 40), 54.0, Color("a23a2c"), 0.9],
+		[Vector2(520, 46), Vector2(950, 60), 48.0, Color("8e2a22"), 0.4],
+		[Vector2(-70, 66), Vector2(520, 98), 78.0, Color("8e2a22"), 1.1],
+		[Vector2(350, 108), Vector2(980, 74), 74.0, Color("b23a2a"), 2.3],
+		[Vector2(90, 38), Vector2(470, 22), 26.0, Color("6e1f1b"), 3.4],
+		[Vector2(560, 34), Vector2(870, 44), 22.0, Color("d0583a"), 4.2],
+		[Vector2(20, 122), Vector2(360, 142), 32.0, Color("a23a2c"), 5.1],
+		[Vector2(560, 128), Vector2(910, 112), 30.0, Color("7d241e"), 6.3],
+		[Vector2(66, 16), Vector2(164, 170), 24.0, Color("c4472f"), 7.5],
+		[Vector2(756, 14), Vector2(884, 30), 16.0, Color("8e2a22"), 8.2],
+	]
+	for s in strips:
+		_mummy_strip(ci, s[0], s[1], float(s[2]), s[3], float(s[4]))
+
+
+## A point inside a mummy bandage strip: t along p0 -> d, s across the width (0 bottom edge, 1 top edge).
+func _mummy_pt(p0: Vector2, d: Vector2, nrm: Vector2, width: float, t: float, s: float) -> Vector2:
+	var tc := clampf(t, 0.0, 1.0)
+	return p0 + d * t + nrm * ((s - 0.5) * width * (1.0 - 0.10 * absf(tc - 0.5) * 2.0))
+
+
+## One hand-torn bandage strip between p0 and p1: wavy uneven edges, V-notched ends, offset drop shadow, ribbed weave
+## lines, lengthwise creases, a darker stain near one end and frayed threads on the corners.
+func _mummy_strip(ci: Control, p0: Vector2, p1: Vector2, width: float, col: Color, seed_v: float) -> void:
+	var d := p1 - p0
+	var L := maxf(1.0, d.length())
+	var dir := d / L
+	var nrm := Vector2(-dir.y, dir.x)
+	var segs := 18
+	var top := PackedVector2Array()
+	var bot := PackedVector2Array()
+	for i in segs + 1:
+		var t := float(i) / float(segs)
+		var base := p0 + d * t
+		var taper := 1.0 - 0.10 * absf(t - 0.5) * 2.0
+		var wv := width * 0.5 * taper
+		var wt := wv + sin(t * 9.0 + seed_v * 2.3) * 2.0 + sin(t * 23.0 + seed_v) * 0.9
+		var wb := wv + sin(t * 8.0 + seed_v * 1.7 + 1.3) * 2.1 + sin(t * 19.0 + seed_v * 1.1) * 0.9
+		top.append(base + nrm * wt)
+		bot.append(base - nrm * wb)
+	# V-notched torn ends: the two corners of each end jut out along the strip while a centre vertex bites inward.
+	# (Drawn as convex quads/triangles, so no large concave polygon ever needs triangulating.)
+	var wend := width * 0.5
+	var ou1 := p1 + nrm * wend * 0.92 + dir * (4.0 + 3.0 * sin(seed_v * 1.9))
+	var nt1 := p1 - dir * (9.0 + 4.0 * sin(seed_v * 2.7)) + nrm * wend * 0.10
+	var ol1 := p1 - nrm * wend * 0.86 - dir * (2.0 + 3.0 * cos(seed_v * 1.3))
+	var ol0 := p0 - nrm * wend * 0.88 - dir * (3.0 + 3.0 * sin(seed_v * 2.2))
+	var nt0 := p0 + dir * (9.0 + 4.0 * cos(seed_v * 3.0)) - nrm * wend * 0.08
+	var ou0 := p0 + nrm * wend * 0.92 - dir * (4.0 + 3.0 * sin(seed_v * 1.5))
+	var sh_off := Vector2(6.0, 9.0)
+	var sh_col := Color(0.07, 0.02, 0.015, 0.40)
+	# offset drop shadow of the whole strip (same diagonal cast as the paper cards)
+	for i in segs:
+		ci.draw_colored_polygon(PackedVector2Array([top[i] + sh_off, top[i + 1] + sh_off, bot[i + 1] + sh_off, bot[i] + sh_off]), sh_col)
+	ci.draw_colored_polygon(PackedVector2Array([top[segs] + sh_off, ou1 + sh_off, nt1 + sh_off]), sh_col)
+	ci.draw_colored_polygon(PackedVector2Array([nt1 + sh_off, ol1 + sh_off, bot[segs] + sh_off]), sh_col)
+	ci.draw_colored_polygon(PackedVector2Array([bot[0] + sh_off, ol0 + sh_off, nt0 + sh_off]), sh_col)
+	ci.draw_colored_polygon(PackedVector2Array([nt0 + sh_off, ou0 + sh_off, top[0] + sh_off]), sh_col)
+	# body fill: one convex quad per segment plus the two flap triangles of each torn end
+	for i in segs:
+		ci.draw_colored_polygon(PackedVector2Array([top[i], top[i + 1], bot[i + 1], bot[i]]), col)
+	ci.draw_colored_polygon(PackedVector2Array([top[segs], ou1, nt1]), col)
+	ci.draw_colored_polygon(PackedVector2Array([nt1, ol1, bot[segs]]), col)
+	ci.draw_colored_polygon(PackedVector2Array([bot[0], ol0, nt0]), col)
+	ci.draw_colored_polygon(PackedVector2Array([nt0, ou0, top[0]]), col)
+	# darker stain patch near one end (varies per strip with the seed)
+	var st0 := 0.55 + 0.10 * sin(seed_v * 1.9)
+	var st1 := st0 + 0.22 + 0.05 * sin(seed_v * 2.7)
+	var stain := PackedVector2Array([
+		_mummy_pt(p0, d, nrm, width, st0, 0.03), _mummy_pt(p0, d, nrm, width, st0, 1.03),
+		_mummy_pt(p0, d, nrm, width, st1, 1.03), _mummy_pt(p0, d, nrm, width, st1, 0.03)])
+	ci.draw_colored_polygon(stain, Color(col.darkened(0.38), 0.45))
+	# ribbed weave: slanted cross lines along the strip (bandage wrap)
+	var ribs := maxi(5, int(L / 9.0))
+	for k in ribs:
+		var tr := (float(k) + 0.5) / float(ribs)
+		var skew := 0.010 + 0.006 * sin(float(k) * 1.7 + seed_v)
+		var a := _mummy_pt(p0, d, nrm, width, tr, 0.05)
+		var b := _mummy_pt(p0, d, nrm, width, tr + skew, 0.95)
+		var rcol: Color = Color(col.lightened(0.30), 0.26) if k % 3 == 0 else Color(col.darkened(0.45), 0.34)
+		ci.draw_line(a, b, rcol, 1.7, true)
+	# lengthwise creases: one soft highlight fold, one dark fold
+	var hi := PackedVector2Array()
+	var lo := PackedVector2Array()
+	for i in 9:
+		var t2 := 0.03 + 0.94 * float(i) / 8.0
+		hi.append(_mummy_pt(p0, d, nrm, width, t2, 0.66 + 0.05 * sin(t2 * 7.0 + seed_v)))
+		lo.append(_mummy_pt(p0, d, nrm, width, t2, 0.32 + 0.04 * sin(t2 * 6.0 + seed_v * 1.6)))
+	ci.draw_polyline(hi, Color(col.lightened(0.36), 0.34), 2.0, true)
+	ci.draw_polyline(lo, Color(col.darkened(0.48), 0.36), 1.6, true)
+	# dark edge outlines + a thin lit rim along the top edge (the torn caps get their own jagged outline)
+	var edge_col := Color(col.darkened(0.52), 0.95)
+	ci.draw_polyline(top, edge_col, 2.8, true)
+	ci.draw_polyline(bot, edge_col, 2.8, true)
+	for seg in [[top[segs], ou1, nt1, ol1, bot[segs]], [bot[0], ol0, nt0, ou0, top[0]]]:
+		for j in 4:
+			ci.draw_line(seg[j], seg[j + 1], edge_col, 2.6, true)
+	var rim := PackedVector2Array()
+	for i in 11:
+		rim.append(_mummy_pt(p0, d, nrm, width, 0.04 + 0.92 * float(i) / 10.0, 0.985) - nrm * 2.4)
+	ci.draw_polyline(rim, Color(col.lightened(0.38), 0.40), 1.6, true)
+	# frayed threads on the torn ends and two loose fibres along the edges
+	for end_i in 2:
+		var c_end: Vector2 = p1 if end_i == 0 else p0
+		var sgn := 1.0 if end_i == 0 else -1.0
+		for k in 3:
+			var off := nrm * width * (0.30 * float(k) - 0.30)
+			var a2 := c_end + off + dir * sgn * (2.0 + 1.5 * sin(seed_v + float(k)))
+			var b2 := a2 + dir * sgn * (7.0 + 3.0 * sin(seed_v * 1.3 + float(k) * 2.1)) + nrm * (3.0 * sin(seed_v * 2.2 + float(k)))
+			ci.draw_line(a2, b2, Color(col.lightened(0.18), 0.85), 1.4, true)
+	for k in 2:
+		var tt := 0.22 + 0.5 * float(k) + 0.08 * sin(seed_v * 2.0 + float(k))
+		var e := _mummy_pt(p0, d, nrm, width, tt, 1.0 if k == 0 else 0.0)
+		var o := nrm * (1.0 if k == 0 else -1.0)
+		ci.draw_line(e, e + o * (6.0 + 3.0 * sin(seed_v + float(k))) + dir * (4.0 + 2.0 * cos(seed_v * 1.7 + float(k))),
+			Color(col.lightened(0.10), 0.80), 1.3, true)
+
+
 func _draw_apep_forecast(ci: Control) -> void:
-	var frac := 1.0 - clampf(apep_timer / maxf(1.0, apep_interval), 0.0, 1.0)
-	_threat_tag(ci, "apep", apep_next_count, Color("8a8a86"), 12, apep_timer <= 3.0, frac, apep_recoil)
+	var secs := int(_threat_secs["apep"])
+	var n := int(_threat_count["apep"])
+	_threat_tag(ci, "apep", n if n > 0 else apep_next_count, Color("8a8a86"), 12, secs > 0 and secs <= 3, apep_recoil, secs)
 
 
-## Incoming red mummies: the red crayon card with the mummy sign and the count.
+## Incoming red mummies: the red crayon card with the mummy sign, the count and the countdown.
 func _draw_mummy_forecast(ci: Control) -> void:
-	var frac := 1.0 - clampf(mummy_timer / maxf(1.0, mummy_interval), 0.0, 1.0)
-	_threat_tag(ci, "mummy", mummy_next_count, Color("a9433a"), 11, mummy_timer <= 3.0, frac, mummy_recoil)
+	var secs := int(_threat_secs["mummy"])
+	var n := int(_threat_count["mummy"])
+	_threat_tag(ci, "mummy", n if n > 0 else mummy_next_count, Color("a9433a"), 11, secs > 0 and secs <= 3, mummy_recoil, secs)
 
 
 ## Incoming negative sand blocks: burnt-yellow crayon card ("amarelo queimado", creator 2026-12-19) with the
@@ -5039,15 +6484,17 @@ func _draw_sand_banner(ci: Control) -> void:
 
 
 func _draw_sand_forecast(ci: Control) -> void:
-	var frac := 1.0 - clampf(sand_timer / maxf(1.0, sand_interval), 0.0, 1.0)
-	_threat_tag(ci, "sand", sand_next_count, Color("be8226"), 16, sand_timer <= 3.0, frac, sand_recoil)
+	var secs := int(_threat_secs["sand"])
+	var n := int(_threat_count["sand"])
+	_threat_tag(ci, "sand", n if n > 0 else sand_next_count, Color("be8226"), 16, secs > 0 and secs <= 3, sand_recoil, secs)
 
 
-## Incoming negative seal blocks: crayon card in the creator's colour option (A argila terracota / B barro escuro /
-## C pedra cinza) with the glyph option (17 clay bulla stamp / 18 cracked block + seal / 19 cracked seal) and count.
+## Incoming negative seal blocks: crayon card in the creator's colour (C "Pedra cinza") with the chosen glyph (A "Lacre
+## de argila" = 17), the count and the countdown in seconds.
 func _draw_seal_forecast(ci: Control) -> void:
-	var frac := 1.0 - clampf(seal_timer / maxf(1.0, seal_interval), 0.0, 1.0)
-	_threat_tag(ci, "seal", seal_next_count, SEAL_CARD_COLS[seal_opt_color], 17 + seal_opt_glyph, seal_timer <= 3.0, frac, seal_recoil)
+	var secs := int(_threat_secs["seal"])
+	var n := int(_threat_count["seal"])
+	_threat_tag(ci, "seal", n if n > 0 else seal_next_count, SEAL_CARD_COLS[seal_opt_color], 17 + seal_opt_glyph, secs > 0 and secs <= 3, seal_recoil, secs)
 
 
 ## Seal filter drawn over the seal-wave ribbon (780 x 110 face + 80 px below it): clay speckles, faint stamped bulla
@@ -5206,9 +6653,9 @@ func _hudb_glyph(sym: int) -> Dictionary:
 				PackedVector2Array([Vector2(10, 10), Vector2(14, 16), Vector2(11, 20), Vector2(13, 23)]),
 				PackedVector2Array([Vector2(30, 9), Vector2(26, 15), Vector2(29, 19), Vector2(27, 22)]),
 				_ring(Vector2(20, 21), 8.5, 8.5, 26), _ring(Vector2(20, 20), 3.8, 3.8, 16)], "dots": []})
-		19:  # seal block option C "Selo rachado": a round bulla seal split by a jagged crack
+		19:  # seal block option C "Selo rachado": a round bulla seal split top to bottom by a jagged crack
 			return _bbox_of({"strokes": [_ring(Vector2(20, 20), 14, 14, 36), _ring(Vector2(20, 19), 7.0, 7.0, 22),
-				PackedVector2Array([Vector2(9, 8), Vector2(16, 15), Vector2(13, 20), Vector2(22, 25), Vector2(19, 31), Vector2(29, 35)])],
+				PackedVector2Array([Vector2(19, 5), Vector2(16, 11), Vector2(22, 15), Vector2(17, 20), Vector2(23, 24), Vector2(18, 29), Vector2(21, 34)])],
 				"dots": []})
 	return {}
 
@@ -6378,14 +7825,23 @@ func _banner(text: String, kind := "sand") -> void:
 		slab_kind = "sand"   # negative seal blocks: matte clay ribbon in the chosen seal colour, no sheen
 		text_col = StoneUi.ENGRAVE
 	text = text.to_upper()
-	var slab := StoneUi.panel(slab_kind, Vector2(-30, 10), Vector2(780, 110))
-	if kind == "apep":
-		slab.self_modulate = Color(0.6, 0.58, 0.56)
-	elif kind == "sandwave":
-		slab.self_modulate = Color(0.72, 0.50, 0.15)
-	elif kind == "sealwave":
-		slab.self_modulate = SEAL_BANNER_COLS[seal_opt_color]
-	root.add_child(slab)
+	var slab: Panel = null
+	if kind == "mummy":
+		# mummy banner (creator, 2026-12-20): its own visual — no single red slab, but several non-symmetric bandage
+		# strips wrapped across the top, drawn over a 900 x 200 box centred on the words
+		var wraps := DrawBox.new(_draw_mummy_banner, Vector2(900, 200))
+		wraps.position = Vector2(-90, -10)
+		wraps.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(wraps)
+	else:
+		slab = StoneUi.panel(slab_kind, Vector2(-30, 10), Vector2(780, 110))
+		if kind == "apep":
+			slab.self_modulate = Color(0.6, 0.58, 0.56)
+		elif kind == "sandwave":
+			slab.self_modulate = Color(0.72, 0.50, 0.15)
+		elif kind == "sealwave":
+			slab.self_modulate = SEAL_BANNER_COLS[seal_opt_color]
+		root.add_child(slab)
 	if kind == "sandwave":
 		# sand filter over the ribbon: wind ripples, grain speckles, a drift along the foot and grains falling out of
 		# the bottom edge (creator, 2026-12-19: "sem brilho, é pra ter filtro de areia")
@@ -6405,6 +7861,13 @@ func _banner(text: String, kind := "sand") -> void:
 		var redraw_tws := root.create_tween().set_ignore_time_scale(true)
 		redraw_tws.tween_method(func(_v: float): ovs.queue_redraw(), 0.0, 1.0, 1.85)
 	var l := _font_label(text, 46, text_col, "num")
+	if kind == "mummy":
+		# cream ink over the red bandage strips: dark wine outline + offset drop so the words read across every seam
+		l.add_theme_color_override("font_outline_color", Color("45130f"))
+		l.add_theme_constant_override("outline_size", 8)
+		l.add_theme_color_override("font_shadow_color", Color(0.13, 0.03, 0.025, 0.8))
+		l.add_theme_constant_override("shadow_offset_x", 0)
+		l.add_theme_constant_override("shadow_offset_y", 3)
 	l.size = Vector2(720, 110)
 	l.position = Vector2(0, 10)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -6419,8 +7882,10 @@ func _banner(text: String, kind := "sand") -> void:
 		ltw.set_parallel(true)
 		ltw.tween_property(l, "position:x", 0.0, 0.30).set_delay(0.05).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		ltw.tween_property(l, "scale", Vector2.ONE, 0.28).set_delay(0.05).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		if kind != "sandwave" and kind != "sealwave":
-			StoneUi.sheen(slab, 0.08, 3.0)   # the sand and seal ribbons stay matte: no sheen (creator, 2026-12-19)
+		if kind != "sandwave":
+			# the sand, seal and mummy ribbons stay matte: no sheen (creator, 2026-12-19 / 2026-12-20)
+			if kind != "sealwave" and kind != "mummy":
+				StoneUi.sheen(slab, 0.08, 3.0)
 	root.modulate.a = 0.0
 	var tw := root.create_tween().set_ignore_time_scale(true)
 	tw.set_parallel(true)
@@ -6537,7 +8002,7 @@ func _process(delta: float) -> void:
 				if dropped_seal > 0:
 					seal_recoil = 1.0
 					_shake(0.22)
-					_sfx("shatter", 0.74, -4.0)
+					_sfx("seal_wave", 1.0, -3.0)   # option A "Barro Seco" seal wave (creator's pick, 2026-12-20)
 					_banner(tr("BANNER_SEAL_ATTACK"), "sealwave")
 					if spells.aiming_spell != "":
 						spells.aiming_spell = ""
@@ -6566,6 +8031,7 @@ func _process(delta: float) -> void:
 		_sync_pieces(delta)
 		if not game_over and not paused and spells.ankh_phase == "":
 			run_time += delta
+	_ankh_hud_tick(real_delta)
 	drag_marks.queue_redraw()
 	aim_overlay.queue_redraw()
 	if ankh_overlay != null and ankh_overlay.visible:
@@ -6592,6 +8058,7 @@ func _process(delta: float) -> void:
 	if soot_fx != null:
 		soot_fx.emitting = flame_amt > 0.05
 		soot_fx.amount_ratio = clampf(flame_amt, 0.0, 1.0)
+	_update_duat_audio()
 	for card in hudb_left_cards:
 		(card as Control).queue_redraw()
 	right_pillar.queue_redraw()
@@ -6783,6 +8250,7 @@ func _trigger_spell_awake(sid: String) -> void:
 
 func demo_reset(seed_value := 7, height := 8) -> void:
 	_end_sequence()
+	ankh_fx = {}
 	for uid in pieces:
 		var P = pieces[uid]
 		P.mi.visible = false
@@ -6813,8 +8281,11 @@ func demo_reset(seed_value := 7, height := 8) -> void:
 	_linen_was_active = false
 	_linen_prev_secs = 0
 	_ankh_warned = false
+	_duat_burn_prev = 0
 	if linen_loop_player != null and linen_loop_player.playing:
 		linen_loop_player.stop()
+	if duat_loop_player != null and duat_loop_player.playing:
+		duat_loop_player.stop()
 	hour = 0.0
 	run_achievements.clear()
 	_summary_pending = false
@@ -7594,6 +9065,195 @@ func probe_scenario(name: String, probe) -> void:
 			seal_timer = 0.9
 			await _real_wait(1.95)
 			await probe._shot("seal_opt")
+			get_viewport().gui_disable_input = false
+		"seal_block_final":
+			# Negative seal block with the creator's picks (2026-12-20: colour C Pedra cinza, glyph A Lacre de argila,
+			# spell effect C Ícone petrificado) and the final rules: swappable (never matches), 6 taps, spells sealed
+			# and refused, destructive spells/powers destroy it. Movie Maker video + stills.
+			get_viewport().gui_disable_input = true
+			var f_movie := Engine.get_write_movie_path() != ""
+			demo_reset(11, 8)
+			for sid in spells.order:
+				spells.spells[sid].charge = 100.0
+			_showcase_caption("BLOCO DE SELO: UNIVERSAL, 6 TOQUES, SELA AS MAGIAS")
+			await _real_wait(0.5)
+			time = 31.0
+			seal_interval = 46.0
+			seal_next_count = 2
+			seal_timer = 1.6
+			await _real_wait(1.0)
+			if not f_movie:
+				await probe._shot("f0_forecast")
+			await _real_wait(0.95)
+			if not f_movie:
+				await probe._shot("f0b_banner")
+			await _real_wait(1.8)
+			if not f_movie:
+				await probe._shot("f1_intact")
+			_showcase_caption("MAGIAS SELADAS: TENTAR CONJURAR É RECUSADO")
+			_begin_spell_aim("line_cut")
+			await _real_wait(0.30)
+			if not f_movie:
+				await probe._shot("f2_spell_denied")
+			var seals: Array = []
+			for r in Board.ROWS:
+				for c in Board.COLS:
+					var b = board.grid[r][c]
+					if b != null and b.sp == "seal" and b.s == Board.S.IDLE and b.fy >= 0.0 and seals.size() < 2:
+						seals.append(Vector2i(c, r))
+			if seals.size() > 0:
+				var cell: Vector2i = seals[0]
+				var sc := -1
+				for cc in [cell.x - 1, cell.x]:
+					if cc < 0 or cc + 1 >= Board.COLS:
+						continue
+					var a0 = board.grid[cell.y][cc]
+					var b0 = board.grid[cell.y][cc + 1]
+					if a0 == null or b0 == null:
+						continue
+					if a0 != board.grid[cell.y][cell.x] and b0 != board.grid[cell.y][cell.x]:
+						continue
+					board.grid[cell.y][cc] = b0
+					board.grid[cell.y][cc + 1] = a0
+					var ok: bool = board.find_matches().is_empty()
+					board.grid[cell.y][cc] = a0
+					board.grid[cell.y][cc + 1] = b0
+					if ok:
+						sc = cc
+						break
+				if sc >= 0:
+					_showcase_caption("TROCAR: O BLOCO DE SELO ARRASTA, MAS NÃO COMBINA")
+					board.try_swap(cell.y, sc)
+					cell.x = cell.x - 1 if sc < cell.x else cell.x + 1
+					await _real_wait(0.32)
+					if not f_movie:
+						await probe._shot("f2b_swapped")
+					await _real_wait(0.45)
+				for i in 5:
+					_showcase_caption("TOQUE %d DE 6: O BLOCO RACHA" % (i + 1))
+					board.tap_seal(cell)
+					await _real_wait(0.40 if i < 4 else 0.55)
+					if not f_movie and i in [0, 2, 4]:
+						await probe._shot("f3_tap%d" % (i + 1))
+				_showcase_caption("6º TOQUE: O SELO QUEBRA")
+				board.tap_seal(cell)
+				await _real_wait(0.14)
+				if not f_movie:
+					await probe._shot("f4_break")
+				await _real_wait(1.2)
+				if not f_movie:
+					await probe._shot("f5_after_break")
+			var cell2 := Vector2i(-1, -1)
+			for r in Board.ROWS:
+				for c in Board.COLS:
+					var b2 = board.grid[r][c]
+					if b2 != null and b2.sp == "seal" and b2.s == Board.S.IDLE and b2.fy >= 0.0 and cell2.x < 0:
+						cell2 = Vector2i(c, r)
+			if cell2.x >= 0:
+				_showcase_caption("MAGIA DESTRUTIVA: O BLOCO DE SELO É DESTRUÍDO")
+				board.destroy_cells([cell2])
+				await _real_wait(0.24)
+				if not f_movie:
+					await probe._shot("f4b_power_destroy")
+				await _real_wait(1.1)
+				if not f_movie:
+					await probe._shot("f5b_after_power")
+			_showcase_caption("")
+			await _real_wait(0.4)
+			get_viewport().gui_disable_input = false
+		"threat_10s":
+			# Threat announcement cards (creator, 2026-12-20): no cards parked on the HUD; a wave's card appears only
+			# in the last 10 s before it drops, announcing what is really about to fall, with a countdown in seconds.
+			# Waits follow the real timer values so the stills and the movie land on the exact countdown seconds.
+			get_viewport().gui_disable_input = true
+			var ta_movie := Engine.get_write_movie_path() != ""
+			demo_reset(11, 8)
+			apep_timer = 1e9
+			mummy_timer = 1e9
+			sand_timer = 1e9
+			seal_timer = 1e9
+			time = 31.0
+			_showcase_caption("SEM CARDS PARADOS NO HUD: SÓ APARECEM 10 s ANTES DA ONDA")
+			await _real_wait(0.9)
+			if not ta_movie:
+				await probe._shot("t0_no_cards")
+			# a sand wave will drop 2 blocks in 10 s: its card appears and counts down
+			sand_interval = 40.0
+			sand_next_count = 2
+			sand_timer = 10.0
+			await _real_wait(0.22)
+			if not ta_movie:
+				await probe._shot("t1_sand_10s")
+			_showcase_caption("O CARD APARECE 10 s ANTES, COM O CONTADOR ATÉ CAIR")
+			while sand_timer > 6.9:
+				await _real_wait(0.05)
+			if not ta_movie:
+				await probe._shot("t2_sand_7s")
+			while sand_timer > 2.9:
+				await _real_wait(0.05)
+			if not ta_movie:
+				await probe._shot("t3_sand_3s")
+			while board.sand_count() < 2:
+				await _real_wait(0.03)
+			_showcase_caption("CAIU: BANNER + OS 2 BLOCOS DE AREIA ANUNCIADOS")
+			await _real_wait(0.12)
+			if not ta_movie:
+				await probe._shot("t4_drop_banner")
+			await _real_wait(1.9)
+			if not ta_movie:
+				await probe._shot("t5_after_no_cards")
+			# two waves due within 10 s of each other: only their two cards show, side by side, each counting down
+			mummy_interval = 30.0
+			mummy_next_count = 2
+			mummy_timer = 9.6
+			seal_interval = 46.0
+			seal_next_count = 1
+			seal_timer = 8.4
+			_showcase_caption("DUAS ONDAS PRÓXIMAS: SÓ OS DOIS CARDS DO QUE VAI CAIR")
+			while mummy_timer > 8.7 or seal_timer > 7.5:
+				await _real_wait(0.05)
+			if not ta_movie:
+				await probe._shot("t6_two_cards")
+			while mummy_timer > 5.7 or seal_timer > 4.5:
+				await _real_wait(0.05)
+			if not ta_movie:
+				await probe._shot("t7_two_cards_later")
+			while board.seal_count() < 1:
+				await _real_wait(0.05)
+			await _real_wait(2.6)
+			if not ta_movie:
+				await probe._shot("t8_after_both")
+			_showcase_caption("")
+			await _real_wait(0.5)
+			get_viewport().gui_disable_input = false
+		"mummy_banner":
+			# Red mummy banner visual (creator, 2026-12-20): multiple non-symmetric bandage strips instead of one red
+			# bar. Real mummy wave (2 red mummies, announced by the countdown card) with the banner in full view.
+			get_viewport().gui_disable_input = true
+			var mb_movie := Engine.get_write_movie_path() != ""
+			demo_reset(11, 8)
+			apep_timer = 1e9
+			sand_timer = 1e9
+			seal_timer = 1e9
+			time = 31.0
+			await _real_wait(0.5)
+			mummy_interval = 30.0
+			mummy_next_count = 2
+			mummy_timer = 1.6
+			await _real_wait(0.55)
+			if not mb_movie:
+				await probe._shot("m_0_card")
+			await _real_wait(1.45)
+			if not mb_movie:
+				await probe._shot("m_1_banner")
+			await _real_wait(0.55)
+			if not mb_movie:
+				await probe._shot("m_2_banner2")
+			await _real_wait(1.6)
+			if not mb_movie:
+				await probe._shot("m_3_after")
+			_showcase_caption("")
+			await _real_wait(0.3)
 			get_viewport().gui_disable_input = false
 		"review_rock":
 			get_viewport().gui_disable_input = true

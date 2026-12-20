@@ -41,10 +41,12 @@
 | Múmia vermelha | `mummy` | `#a9433a` (vermelho) | 11 (múmia enrolada) | `mummy` (carnelian) | `BANNER_RED_MUMMY_ATTACK` — "RED MUMMIES!" / "MÚMIAS VERMELHAS!" |
 | Rocha de Apep | `scale` | `#8a8a86` (cinza) | 12 (pedra rachada) | `apep` (sand × cinza 0.6,0.58,0.56) | `BANNER_APEP_ATTACK` — "STONES FALLING!" / "PEDRAS CAINDO!" |
 | **Bloco de areia** | `sand` | **`#c48e2b` (amarelo queimado)** | **16 (duna + grãos caindo)** | **`sandwave` (sand × 1.0,0.72,0.26)** | **`BANNER_SAND_ATTACK` — "SAND FALLING!" / "AREIA CAINDO!"** |
+| **Bloco de selo** | `seal` | **`#8a8a86` (pedra cinza — escolha C, 2026-12-20)** | **17 (lacre de argila — escolha A)** | **`sealwave` (pedra cinza × 0.56,0.55,0.53)** | **`BANNER_SEAL_ATTACK` — "SEALS FALLING!" / "SELOS CAINDO!"** |
 
 Texturas do card de areia: `sand_paper.png`, `sand_shadow.png`, `sand_halo_0..2.png` em `assets/ui/hud_b/`
-(copiadas do conjunto `apep_*`; o tom vem do `col` passado ao `_hudb_paper`). Posições: areia `(482,126) -4.5°`,
-apep `(560,122) -3°`, múmia `(638,128) 4°` (68×68).
+(copiadas do conjunto `apep_*`; o tom vem do `col` passado ao `_hudb_paper`). Ver §6 para o layout/regra atual dos
+cards de ameaça (2026-12-20): eles só aparecem nos 10 s antes da onda cair, com contador, lado a lado a partir da
+direita (68×68, rotações areia −4.5°, Apep −3°, múmia 4°, selo 3.5°).
 
 ## 3. Bloco de areia — decisões do criador (2026-12-19)
 
@@ -99,18 +101,60 @@ Decisões fechadas:
 Texto do criador (guardar; cada um terá sua própria entrega seguindo o checklist):
 
 1. **Bloco de areia** — *em implementação/entregue*: ver §3.
-2. **Bloco de selo** — *visual escolhido: opção C "Bulla de Argila", aguardando aprovação visual*: "Este bloco pode ser
-   destruido tocando 6 vezes, ele proíbe o jogador de realizar qualquer magia, além de ter um efeito visual encima dos
-   icones de magias que indica que estão seladas." Correções do criador: "é um bloco universal que não compartilha
-   figura ou cor" (bloco de pedra cinza neutro, sem glifo); "opção C, mas o bloco deve se rachar"; e "É PRA SER
-   PERCEPTÍVEL O BLOCO SE RACHANDO" (regra de perceptibilidade acima). Aplicado no protótipo: o bloco de pedra é
-   construído em **3 peças grandes e irregulares** (topo, baixo-esquerda, baixo-direita) com rachaduras reais
-   atravessando o bloco; a cada toque as peças se afastam e inclinam (3 toques = fendas abertas; 5 toques = fendas
-   largas + lasca no chão); no 6º toque as peças e a argila se partem e caem. Protótipos:
-   `tools/art/seal_block_blender.py`, `docs/art-previews/bloco-selo-3-opcoes-2026-12-19/index.html`.
-   - Pendências: aprovação visual; cor do card/banner + ícone do HUD + texto do banner (amarelo? cinza/pedra?);
-     onda própria (como entra no tabuleiro); efeito de selo sobre os ícones das magias; regras (6 toques, trava de
-     magias, universal = não combina, não arrasta; magias?); partículas; testes.
+2. **Bloco de selo** — *visual aprovado pelo criador (2026-12-19: "aprovo") e escolhas visuais/regras de 2026-12-20
+   aplicadas; implementado no jogo; aguardando só a escolha do SFX entre 3 opções*: "Este bloco pode ser destruido
+   tocando 6 vezes, ele proíbe o jogador de realizar qualquer magia, além de ter um efeito visual encima dos icones de
+   magias que indica que estão seladas." Correções do criador: "é um bloco universal que não compartilha figura ou cor"
+   (bloco de pedra cinza neutro, sem glifo); "opção C, mas o bloco deve se rachar"; "É PRA SER PERCEPTÍVEL O BLOCO SE
+   RACHANDO".
+   - **Escolhas do criador (2026-12-20, sobre a página de opções):** cor **C "Pedra cinza"** (card `#8a8a86`, banner
+     `0.56,0.55,0.53`, lascas cinza); ícone do HUD **A "Lacre de argila"** (glifo 17: anéis + barra de Shen + boss);
+     efeito nas magias seladas **C "Ícone petrificado"** (placa de argila rachada com carimbo cobrindo a carta);
+     regras: **arrastável** ("troca, não combina") e **magia/poder destrutivo destrói** o bloco. Padrões no jogo:
+     `seal_opt_color := 2`, `seal_opt_glyph := 0`, `seal_opt_spellfx := 2` (overrides `--seal-color/--seal-glyph/--seal-spellfx`). No jogo, o bloco é o mesh próprio
+   `assets/art/stones/seal.glb` (3 peças de pedra cinza + bulla de argila + cordas de cânhamo cruzadas + carimbo de anéis
+   de Shen/barra/boss; ids nas cores dos vértices) desenhado pelo ramo do selo em `stone_common.gdshaderinc`
+   (`wrap_anim = -1` marca o selo; `wrap_white = hits / 6`): sem figura e sem cor de símbolo; a cada toque as 3 peças
+   deslizam/inclinam (fendas reais; 3 toques = abertas, 5 = largas) e rachaduras serrilhadas crescem na argila; no 6º
+   toque o bloco se parte em estilhaços cinza + nuvem de lascas.
+   - **Regras implementadas:** 6 toques (`Board.SEAL_HITS = 6`, `tap_seal`); **arrastável/trocável** como bloco normal
+     (horizontal e vertical com `allow_vertical_swap`), mas nunca combina e quebra linhas; toque sem arrastar (≤14 px de
+     tremor) = 1 toque, arrastar ao vizinho = troca sem tocar (`press`/`drag`/`release`, `_seal_tap_cell`); universal
+     sem figura/cor: não é alvo de Múmia Viajante, múmia vermelha não troca com ele, listado em `negative_cells` (Lv.3
+     converte); **destrutível por magias e poderes**: `destroy_cells` inclui o selo (Corte de Luz, Raio Solar, Luz
+     Divina, chamas, poderes de topo/storm, itens como raio solar/coluna/área), `_update_clears` emite
+     `seal_broken(cells, "power")`, fora do tally de símbolos; `idle_counts`/`_cells_of_type` o ignoram; cai pela
+     gravidade normal; sinais `seal_hit(cell, hits, broken)` e `seal_broken(cells, reason)`; save usa `hits` (já em
+     `INT_BLOCK`).
+   - **Magias seladas:** `seal_blocking()` (há bloco de selo no tabuleiro) → `_begin_spell_aim` recusa qualquer magia
+     (as 4 cartas do pilar esquerdo, Ra e Anúbis); se um selo cair durante a mira, a mira é cancelada; as 4 cartas
+     recebem o overlay do selo (`_draw_spell_seal`, 3 opções: A lacre no centro / B cordas cruzadas + lacre / C ícone
+     petrificado).
+   - **HUD:** 4 cards de ameaça sob o card de fase, desenhados a 0.88 (68 px → ~60 px): areia (466,126) −4.5°, Apep
+     (526,122) −3°, múmia (586,126) 4°, selo (646,124) 3.5°; glifos 17/18/19; texturas `seal_paper/shadow/halo_0..2.png`
+     (cópias de `apep_*`); banner `sealwave` (slab `sand` tingido, sem sheen) + overlay `_draw_seal_banner` (lascas,
+     carimbos de bulla na base, rachaduras, lascas caindo).
+   - **Partículas:** `seal_mm` MultiMesh (≤140 cubos sólidos não aditivos) de lascas de argila/pedra; queda contínua
+     (taxa cresce com os toques), leque em cada toque (`_on_seal_hit`) e nuvem ao quebrar (`_on_seal_broken`).
+   - **Onda própria:** `Data.SEAL_*`: ativa na fase ≥ 3 ou após 30 s; 1º timer 38 s, intervalo 46 s (fase 1) → 40 s
+     (fase 3) → mín. 26 s; quantidade 1 → 2 (fase 5) → 3 (fase 9); card anuncia a quantidade exata; `drop_seal(count)`.
+   - **Opções visuais (página `bloco-selo-opcoes-2026-12-19`, escolhas feitas em 2026-12-20):** cor C / ícone A / selo nas
+     magias C (ver acima). **Entrega final:** `docs/art-previews/bloco-selo-final-2026-12-20/index.html` (vídeo Movie
+     Maker 720×1280 30 fps 13,0 s `video/seal_block_final.mp4` + stills + zooms dos 6 toques + prova de troca e de magia
+     destrutiva; cenário `seal_block_final`). **SFX (escolhido em 2026-12-20: opção A "Barro Seco"):**
+     `docs/art-previews/bloco-selo-som-3-opcoes-2026-12-20/index.html` — 3 kits (A "Barro Seco" / B "Sino de Argila" /
+     C "Pedra e Lacre"), cada um com tap/break/wave (9 WAVs 44,1 kHz, gerador `tools/audio/seal_sfx.py`), vídeos
+     in-game 450×800 (Movie Maker + WAV), espectrogramas; probe `tests/probe_seal_sfx.gd`; página
+     `tools/art/make_seal_sfx_review.py`. **Integrada a opção A:** `assets/audio/duat/seal_{tap,break,wave}.wav` (cópia
+     exata de `a_*.wav`); `scripts/sound_mix.gd`: `seal_tap`/`seal_break`/`seal_wave` → canal `shatter` (como a areia faz
+     com `swap`/`shatter`); `scripts/game_3d.gd`: `_on_seal_hit` → `_sfx("seal_tap", 1.0 + 0.03*(hits-1), -3.0)` nos
+     toques 1–5 e `_on_seal_broken(..., "tap")` → `_sfx("seal_break", 1.0, -1.0)` no 6º toque (sumiu o `shatter` 0,8× −2 dB);
+     onda de selo → `_sfx("seal_wave", 1.0, -3.0)` (antes `shatter` 0,74× −4 dB); selo destruído por magia/poder
+     (motivo "power") não toca `seal_break`. Teste `tests/test_seal_audio.gd` (45 ok).
+   - **Testes:** `tests/test_seal_block.gd` (109 ok) + regressão (board 103, areia 76, múmia 111, spells 73,
+     Anúbis 109/56, journey_3d 810, sound_mix 44, meta 65, coin 35, resume 11, relics 22, hud_digits 4, intro 22,
+     sequence 63, wave0 9, wave1 12 — 0 falhas). Protótipos: `tools/art/seal_block_blender.py`,
+     `docs/art-previews/bloco-selo-3-opcoes-2026-12-19/index.html`.
 3. **Bloco de tinta** — "Este bloco pinta todos os outros blocos adjacentes (horizontal vertical e diagonal) ao seu
    redor, trocando seus tipos, ele também pode transformar blocos especiais em blocos normais, mas n cria blocos
    especiais a cada 5 segundos. Este bloco é do tipo universal, podendo ser match com qualquer outros."
@@ -129,3 +173,121 @@ Texto do criador (guardar; cada um terá sua própria entrega seguindo o checkli
   `project.godot` para 720/1280 e restaurar byte a byte depois — `git diff project.godot` vazio).
 - Montar `docs/art-previews/<nome>-<data>/index.html` com vídeo + stills e abrir no Browser
   (`tools.browser.tabs.open({path})`), embutindo toda a evidência; aguardar o julgamento do criador.
+
+## 6. Anúncio de ondas negativas: cards só 10 s antes, com contador (regra do criador, 2026-12-20)
+
+Criador: "eu n quero esse spam de cards de blocos negativos todos amontoados assim, é pra aparecer 10 segundos antes de
+realmente chegarem como anuncio apenass os que realmente vão cair do céu, não mostrar todos ao mesmo tempo, até pq vai
+ter mt mais blocos negativos posteriormente" + "inclusive coloca um contador que diz o tempo que vai levar até caírem".
+
+- **Sem cards parados:** nenhum card de ameaça fica no HUD. Cada onda (areia, Apep, múmia, selo e as futuras) tem seu
+  card que aparece **somente nos últimos 10 s antes da queda** (`THREAT_LEAD_TIME := 10.0`), quando a onda está viva
+  (`_threat_wave_live(key)`) e `0 < timer <= 10`.
+- **Só o que vai cair:** o card mostra o glifo do bloco, a quantidade que vai cair naquela onda (`*_next_count`) e o
+  **contador em segundos** `Ns` (`ceil(timer)`: 10s → 1s), desenhado por `_threat_tag(..., secs)` com contorno sépia;
+  fica dourado e o card treme nos últimos 3 s (`secs <= 3`).
+- **Sem amontoar:** os cards visíveis são posicionados lado a lado a partir da direita (`px = 674 - 66*(n-1-j)`),
+  na ordem fixa areia, Apep, múmia, selo; com 1 onda visível o card fica na direita; 2 ondas próximas = 2 cards
+  lado a lado. Card aparece com pop-in (0.72→1, alpha) e, quando a onda cai, fica ~0.46 s para o anel de disparo
+  (recoil) e some.
+- **Entrada:** `intro_base.gd`/`intro_wind.gd` não capturam, não voam e não resetam mais os cards de ameaça (ficam
+  ocultos durante `intro_active`).
+- **Implementação:** `scripts/game_3d.gd` (`THREAT_LEAD_TIME`, `_threat_wave_live`, `_threat_recoil`, `_threat_set_recoil`,
+  `_threat_recoil_step`, `_threat_tag`, `_draw_{apep,mummy,sand,seal}_forecast`, dicionários `_threat_on/_secs/_pop/_linger`);
+  cenário de probe `threat_10s`; `tests/test_threat_announce.gd` (30 ok); `tests/test_intro.gd` atualizado (22 ok).
+- **Evidência:** `docs/art-previews/hud-anuncios-10s-2026-12-20/index.html` (vídeo Movie Maker 720×1280 30 fps, 26,6 s,
+  `video/anuncios_10s.mp4` + stills + recortes do topo direito quadro a quadro; `tools/art/make_threat_review.py`),
+  aberta no Browser; aguardando julgamento visual do criador.
+
+## 7. Decisões de áudio (2026-12-20)
+
+- **Voz de combo do Anúbis (em falta):** `SoundMix.CHARACTER_VOICES` só tem `"ra"` (`Ra-Ancestral-Falcon.wav`); no Anúbis
+  o chain ≥ 4 (`GOD_VOICE_MIN_CHAIN = 4`, `_god_voice`) toca em silêncio. **Rodada 1 (rejeitada, 2026-12-20):** 3 vozes
+  sintetizadas do zero (0,70–0,86 s, RMS 0,185) — criador: “nenhum é bom, eu preciso de um uivo mais impactante”;
+  página `docs/art-previews/anubis-voz-combo-2026-12-20/index.html`. **Rodada 2 (rejeitada por duração, 2026-12-20):**
+  uivos reais de lobo editados para impacto, mas com 2,60–3,05 s — criador: “isso é inaceitável, n pode ter duração
+  maior que .8 segundos”; página `docs/art-previews/anubis-voz-combo-v2-2026-12-20/index.html`.
+  **Rodada 3 (aguardando escolha):** os mesmos uivos reais cortados no trecho mais forte, **travados em ≤ 0,80 s**
+  (assert no gerador): A “Uivo do Lobo” 0,770 s, B “Uivo do Guardião” (11wolf −4 semitons + sub + eco) 0,791 s,
+  C “Alcateia do Duat” (11wolf + Rallying.ogg PD Retron + Wolf_howls.ogg PD USFWS + sub) 0,790 s; RMS 0,300 nas três
+  (+4,6 dB sobre o Ra); fontes em `docs/art-previews/anubis-voz-combo-v3-2026-12-20/sources/` (11wolf: Data Clock, CC BY 4.0;
+  Rallying.ogg: Retron, domínio público; Wolf_howls.ogg: USFWS, domínio público), gerador `tools/audio/anubis_voice_v3_sfx.py`,
+  probe `tests/probe_anubis_voice_v3.gd`, montagem `tools/art/make_anubis_voice_v3_review.py`; página
+  `docs/art-previews/anubis-voz-combo-v3-2026-12-20/index.html`. **Aguardando a escolha do criador (A/B/C).**
+- **Chamas do Duat (4ª magia do Anúbis) — som:** kit A "Brasa Azul" aprovado pelo criador e integrado: 5 WAVs
+  `assets/audio/duat/anubis_duat_{aim,cast,loop,detonate,out}.wav`, 5 canais próprios `anubis_duat_*`; aim −4 dB, cast −4 dB
+  (nota do desenho continua por cima), loop próprio seguindo `flame_amt` × −11 dB, detonate −2 dB no lugar do impacto
+  genérico do combo quando `board.last_duat_blast`, out −6 dB quando o último queimado sai; teste `tests/test_duat_audio.gd`
+  (81 ok); página `docs/art-previews/anubis-chamas-duat-som-2026-12-19/index.html`.
+- **Escolha de carta — `_pick_upgrade`:** o criador confirmou ("sim", 2026-12-20) aplicar também a opção B "Pedra Rachando"
+  na melhoria de magia; `_pick_upgrade()` agora toca `_sfx("card_pick", 1.0, 0.0)` (antes `sun_full` 1,15× −4 dB), no
+  mesmo canal `sun_full`; probes `probe_card_select_sfx.gd`/`probe_relic_pick_sfx.gd` silenciam `card_pick` nas audições.
+
+
+## 7. Banner das Múmias Vermelhas: múltiplas faixas não-simétricas (regra do criador, 2026-12-20)
+
+Criador (sobre o banner "MÚMIAS VERMELHAS!"): "isso devia ter um visual próprio também, não só uma faixa vermelha mas
+sim múltiplas faixas não-simétricas".
+
+- **Visual próprio:** o banner `kind == "mummy"` não usa mais o slab único carmesim. Em `_banner()` ele cria um DrawBox
+  `_draw_mummy_banner` (900×200 em (-90, -10)) com **11 faixas de bandagem sobrepostas e não-simétricas** (3 faixas de
+  fundo que fecham as aberturas entre as caudas e as duas faixas largas — correção do criador: "preenche essa parte
+  aberta" — + 8 faixas na frente) desenhadas por
+  `_mummy_strip()`: comprimentos, larguras (16–78 px), inclinações e alturas diferentes; pontas rasgadas em V com fios
+  soltos; trama de tiras (nervuras inclinadas alternando claro/escuro); dobras de comprimento; mancha mais escura perto
+  de uma das pontas; contorno escuro + fio de luz na borda de cima; sombra deslocada (6, 9) como nos cards de papel.
+  Cores: `#8e2a22` (vinho-carmesim), `#b23a2a` (carnelian), `#6e1f1b` (vinho), `#d0583a` (ferrugem), `#a23a2c`
+  (tijolo), `#7d241e` (vinho escuro), `#c4472f` (carnelian-claro, faixa diagonal), `#8e2a22` (fragmento).
+  Faixa 7 (diagonal 66,16 → 164,170) cruza só o lado esquerdo; caudas assimétricas de cada lado (esquerda: fina em cima,
+  média embaixo, diagonal; direita: fina curta em cima, larga descendo, fina embaixo, fragmento no topo).
+- **Texto:** creme, agora com contorno vinho `Color("45130f")` (outline 8) e sombra `Color(0.13, 0.03, 0.025, 0.8)`
+  deslocada (0, 3) para ler sobre as emendas; sem brilho (sheen pulado para `"mummy"` também).
+- **Implementação:** `scripts/game_3d.gd` (`_draw_mummy_banner`, `_mummy_strip`, `_mummy_pt`, ramo `kind == "mummy"` em
+  `_banner`); cenário de probe `mummy_banner` (onda real de 2 múmias); `tests/test_seal_block.gd` ajustado (checagem da
+  condição de sheen; 109 ok) e regressão sem falhas (areia 76, intro 22, threat_announce 30, board 103, múmia 111).
+- **Evidência:** `docs/art-previews/banner-mumias-faixas-2026-12-20/index.html` (vídeo Movie Maker 720×1280 30 fps,
+  7,1 s, `video/banner_mumias.mp4` + stills + close + recortes do vídeo; `tools/art/make_mummy_banner_review.py`),
+  aberta no Browser; aguardando julgamento visual do criador.
+
+## 8. Ankh do Retorno: opção A aprovada (padrão), half tone fora dos blocos e HUD de seleção v2 (2026-12-20)
+
+- **Efeito de transformação:** o criador aprovou a **opção A "Virada do Ankh"**; `ankh_fx_style` inicia em `1` e
+  `_parse_ankh_fx_style()` devolve `1` sem flag (padrão do jogo). `--ankh-fx=0` mantém o caminho antigo (estilhaço + pop);
+  `--ankh-fx=2|3` seguem como protótipos do efeito de transformação (Retorno das Areias / Cunhagem do Ankh). Página da
+  aprovação: `docs/art-previews/anubis-ankh-transform-2026-12-20/index.html`.
+- **Half tone dos blocos (regra do criador):** durante a escolha do bloco destruído **não existe halftone sobre o campo de
+  blocos**. Em `scripts/fx/halftone_dim.gdshader`: `block_opacity = 0.0` e `block_rect = vec4(116.0, 207.0, 488.0, 966.0)`
+  (cobre as células em Z_PIECE). O véu de halftone escuro continua só no ambiente ao redor do quadro (abaixo do HUD,
+  layer 4) e some ao entrar em `place`. Vale para qualquer HUD (inclusive `--ankh-hud=0`).
+- **HUD de seleção v2 (protótipos, aguardando escolha do criador):** o criador pediu melhorias nas opções A e B com
+  **mais animação e mais movimento**, e **apagou a opção C** ("delete a opção C e a ignore"). Ficaram só:
+  1. **A "Papiro do Escriba" (`--ankh-hud=1`)**: papiro desenrola do topo com mola (rolo de madeira com ponteiras que se
+     achata e some), balança na brisa, contorno ferve a 8 fps (como os glifos), brilho creme atravessa a folha; medalhão
+     gira/salta com halo pulsante; título desliza e o sublinhado duplo se desenha e ondula; 3 etiquetas de pigmento caem
+     em sequência e balançam; hover sobe 6 px, cresce 12%, ganha halo dourado, selo de cera maior/mexendo e estrelinha;
+     pavio de tinta ondula e a conta de lacre flutua (aviso: vermelho, tremor, anel e 5 gotas); na colocação a folha
+     reabre com mola, a etiqueta do ankh carimba grande/torta com quique, o selo de cera bate no canto com respingos, o
+     texto entra linha a linha e a seta de tinta pula com seta-fantasma sumindo.
+  2. **B "Estandarte de Faiência" (`--ankh-hud=2`)**: haste dourada se estende do centro com ponteiras que saltam e
+     medalhão de lápis-lazúli gira −150° e assenta; estandarte desenrola para baixo com mola/overshoot e ondula (ponta V
+     ±5,5 px, cantos ±2,2 px); título desliza, losangos pulsam com faísca; cartucho de esmalte revela do centro, brilho
+     corre no preenchimento, gemas respiram (aviso: coral, barra treme, gemas com anéis); placas de faiança penduradas em
+     pêndulo de verdade (0,34 rad inicial decaindo + oscilação contínua ±8,5°), reflexo do vidrado desliza, brilho
+     percorre o trilho; hover encurta o fio (sobe), cresce 12%, acalma o balanço 55% e acende halo dourado; na colocação
+     a haste estende, o estandarte menor desenrola com mola, a placa escolhida entra pendurada balançando forte, o texto
+     entra linha a linha, 3 setas duplas douradas marcham com pulso descendo e o medalhão surge na haste.
+  - **Opção C apagada e ignorada:** removidos `_draw_ankh_hud_3`, `_ankh_hud3_frieze`, `_ankh_arch_pts`, a pasta de revisão
+    antiga e a gravação `ankh_hud_3.avi`; `_parse_ankh_hud_style()` só aceita 1 ou 2 e `--ankh-hud=3` cai no padrão `0`.
+  - **Código:** `scripts/game_3d.gd` — `_parse_ankh_hud_style`, estado de animação (`ankh_hud_hover`, `ankh_hud_hover_k`,
+    `ankh_hud_prev_phase`, `ankh_hud_enter_t`), `_ankh_hud_tick(real_delta)` chamado no `_process`, hover por
+    `InputEventMouseMotion` em `_on_ankh_input`, helpers `_ankh_ease_out/_ankh_spring/_ankh_a/_ankh_xf_local/_ankh_xf_about`,
+    `_ankh_hud1_sheet/_sheen/_roll/_tag/_draw_ankh_hud_1` e `_ankh_hud2_plaque/_rod/_draw_ankh_hud_2`; despacho em
+    `_draw_ankh_overlay` só para 1 e 2.
+- **Evidência (v2):** `docs/art-previews/anubis-ankh-hud-v2-2026-12-20/index.html` — 2 vídeos Movie Maker 450×800 30 fps
+  5,77 s (173 quadros, início no quadro 40; 213 brutos) + vídeo de referência do HUD 0 (5,47 s), stills, close 2×3, fluxo
+  2×5 e contatos de movimento (abertura, hover/aviso, colocação) e antes×depois do halftone; probe
+  `tests/probe_ankh_hud.gd` (gesto real do ankh, hover nos 3 chips via `InputEventMouseMotion`, aviso de tempo curto,
+  colocação segurada 0,9 s, toque no bloco sol no f178, Virada do Ankh até ~f195); montagem
+  `tools/art/make_ankh_hud_review.py`; gravações `captures/anubis/ankh_hud_{0,1,2}.avi`; aberta no Browser; aguardando
+  julgamento visual do criador.
+- **Testes:** `test_ankh_audio` 67 ok, `test_anubis_run` 56 ok, `test_anubis_spells` 109 ok. Nada commitado por esta sessão.

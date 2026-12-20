@@ -551,6 +551,11 @@ SND_ANUBIS_ANKH_PICK,Anubis Ankh: pick destroyed block,Anúbis Ankh: escolher bl
 SND_ANUBIS_ANKH_PLACE,Anubis Ankh: revive block,Anúbis Ankh: bloco volta
 SND_ANUBIS_ANKH_WARN,Anubis Ankh: last second warning,Anúbis Ankh: aviso do último segundo
 SND_ANUBIS_ANKH_EXPIRE,Anubis Ankh: charge lost,Anúbis Ankh: carga perdida
+SND_ANUBIS_DUAT_AIM,Anubis Duat Flames: aim,Anúbis Chamas do Duat: mira
+SND_ANUBIS_DUAT_CAST,Anubis Duat Flames: cast (ignite),Anúbis Chamas do Duat: lançar (ignição)
+SND_ANUBIS_DUAT_LOOP,Anubis Duat Flames: blue flames bed,Anúbis Chamas do Duat: cama das chamas azuis
+SND_ANUBIS_DUAT_DETONATE,Anubis Duat Flames: burned block detonation,Anúbis Chamas do Duat: detonação do bloco queimado
+SND_ANUBIS_DUAT_OUT,Anubis Duat Flames: flames die out,Anúbis Chamas do Duat: chamas apagando
 SND_VOICE_FMT,Voice - %s,Voz - %s
 SND_UI_CHARGE,Spell full charge,Magia carregada
 SND_UI_STROKE,Drawing gesture,Traço do desenho

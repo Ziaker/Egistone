@@ -1,8 +1,8 @@
 extends SceneTree
 ## In-game audition of a card-SELECTION (pick/confirm) sound candidate (A/B/C) on the real Option C modal.
 ## The entrance sound (Cards-A) is left untouched and plays normally; on the click, the built-in pick sound
-## (`_sfx("sun_full", 1.15, -4.0)` in _pick_upgrade) is silenced by swapping game.sfx["sun_full"] for a tiny silent
-## stream, and the candidate WAV is played once on the SFX bus at 0 dB in the same frame as the click.
+## (`_sfx("card_pick", 1.0, 0.0)` in _pick_upgrade, option B since 2026-12-20) is silenced by swapping
+## game.sfx["card_pick"] for a tiny silent stream, and the candidate WAV is played once on the SFX bus at 0 dB in the same frame as the click.
 ##
 ## Record: godot --path . --write-movie captures/card_select_sfx/A/f.png --fixed-fps 30 \
 ##           -s tests/probe_card_select_sfx.gd -- --option A
@@ -77,6 +77,7 @@ func _run() -> void:
 			if c is Control and c.has_meta("choice_card") and int(c.get_meta("choice_index", -1)) == 1:
 				target = c
 	# Silence the old pick sound and load the candidate
+	game.sfx["card_pick"] = _silent_stream()
 	game.sfx["sun_full"] = _silent_stream()
 	var path := "res://docs/art-previews/card-select-sfx/" + String(FILES[opt])
 	var stream: AudioStream = load(path)

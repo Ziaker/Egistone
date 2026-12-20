@@ -75,6 +75,9 @@ func _test_catalog() -> void:
 	check(SoundMix.CHARACTER_VOICES.has("ra") and SoundMix.voice_channel("ra") == "voice_ra"
 		and ("voice_ra" in ids) and settings.DEFAULTS.has("snd_voice_ra"),
 		"character voices come from CHARACTER_VOICES: Ra has its own voice_ra channel and setting")
+	check(SoundMix.CHARACTER_VOICES.has("anubis") and SoundMix.voice_channel("anubis") == "voice_anubis"
+		and ("voice_anubis" in ids) and settings.DEFAULTS.has("snd_voice_anubis"),
+		"Anubis has its own voice_anubis channel and setting (two approved howls)")
 	check(SoundMix.gain("voice_future_character") == 1.0, "a future character voice without a setting yet defaults to 100%")
 	for id in ids:
 		var key: String = SoundMix.setting(String(id))
@@ -293,7 +296,7 @@ func _test_menu_screen() -> void:
 				"search normalizer folds case and accents")
 			le.text = "character"
 			le.text_changed.emit("character")
-			check(vis_count.call() == 1, "search 'character' finds the character voice slider (%d)" % vis_count.call())
+			check(vis_count.call() == 2, "search 'character' finds the 2 character voice sliders (%d)" % vis_count.call())
 			le.text = "shop"
 			le.text_changed.emit("shop")
 			check(vis_count.call() == 9, "search 'shop' finds the 9 shop sound sliders (%d)" % vis_count.call())

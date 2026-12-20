@@ -598,3 +598,36 @@ In-game result: `prototypes/egistone/stone_common.gdshaderinc` (`sand_film`, `sa
 veil coverage `0.13 + 0.42*edge^2 + 0.15*foot` + noise/ripple, glyph thinned 60%), `scripts/game_3d.gd` (sand grain
 MultiMesh particles, burst on swap wear and crumble), review page
 `docs/art-previews/bloco-areia-3-opcoes-2026-12-19/index.html` (video + stills). Awaiting the creator's judgment.
+
+
+## 26. Negative seal block (bulla de argila) - research of 2026-12-19
+
+Creator brief: universal block (no figure, no colour) broken by 6 taps; forbids every spell while on the board and
+puts a seal effect over the spell icons. Visual prototypes in Blender MCP (A lacre de cera / B grilhao de bronze /
+C bulla de argila); the creator chose **C "Bulla de Argila"** and required that the stone block itself visibly cracks
+("mas o bloco deve se rachar" / "E PRA SER PERCEPTIVEL O BLOCO SE RACHANDO").
+
+- **Clay bullae / sealings with cord impressions (Egypt, Greco-Roman Egypt)**: lumps of clay pressed over crossed
+  cords or papyrus rolls and stamped while wet; when dry the clay keeps the cord marks and the stamp, and breaks in
+  chips along cracks. Sources: H. Carter, *The Tomb of Tut-ankh-Amen* (1923-33) - clay sealings with rope
+  impressions on sealed doorways; B. P. Grenfell & A. S. Hunt, *The Oxyrhynchus Papyri* (1898-) - clay bullae
+  attached to sealed documents; W. M. F. Petrie, *Scarabs and Cylinders with Names* (1917) and P. Kaplony, *Die
+  Inschriften der agyptischen Fruhzeit* (1963) - stamped seal impressions and clay sealings. Applied: terracotta
+  slab with lumpy hand-pressed border, crossed hemp ropes showing at the edges, stamped rings + bar + boss pressed in
+  darker clay.
+- **Shen ring (snw)**: the loop of rope with a bar beneath, Egyptian sign of eternity and protection; the stamp of
+  the bulla uses two concentric rings + the shen bar + a central boss. Source: R. H. Wilkinson, *Reading Egyptian
+  Art* (Thames & Hudson, 1992), shen-ring entry.
+- **Cracking of dry clay and stone**: dry clay and stone fail along radial cracks that widen with each blow; the
+  prototype splits the block into three large irregular stone pieces whose shared jagged borders are real gaps that
+  open and tilt with every tap (0-5), plus jagged tapered cracks spreading over the clay; the 6th tap breaks the
+  pieces apart.
+- **Not chosen**: A (Roman/Egyptian carmine wax seal on a crimson ribbon) and B (dark patinated bronze bands with
+  rivets and a lock plate) stay in the review page only: docs/art-previews/bloco-selo-3-opcoes-2026-12-19/.
+
+In-game result: assets/art/stones/seal.glb (exported by tools/art/seal_block_blender.py, part ids in vertex colors),
+seal branch of prototypes/egistone/stone_common.gdshaderinc (grey neutral stone, clay, ropes, stamp, radial cracks,
+three-piece split in the vertex shader), scripts/board.gd (tap_seal / drop_seal / seal_count, 6 taps), scripts/game_3d.gd
+(seal material, crumbs MultiMesh, HUD card/banner/glyph, spell blocking + seal overlay, own wave). Visual choices for
+colour, HUD glyph and spell-icon seal effect are presented in docs/art-previews/bloco-selo-opcoes-2026-12-19/index.html
+(real in-game captures + Movie Maker video). Creator's picks (2026-12-20): colour C "Pedra cinza", HUD glyph A "Lacre de argila", spell-icon effect C "Ícone petrificado"; rules: swappable (never matches), destructive spells/powers destroy it. Final page: docs/art-previews/bloco-selo-final-2026-12-20/index.html; SFX audition (A Barro Seco / B Sino de Argila / C Pedra e Lacre): docs/art-previews/bloco-selo-som-3-opcoes-2026-12-20/index.html.
