@@ -205,20 +205,17 @@ const SEQ_WINDOW_MAX := 5.0
 ## Relics. Texts: RELIC_<ID>_NAME/_DESC. `mods` are summed by game.gd.
 var RELICS := [
 	{"id": "feather_of_maat", "rarity": "common", "stack": true, "mods": {"score_mult": 0.2}},
-	{"id": "hourglass", "rarity": "common", "stack": true, "mods": {"rise_mult": 0.9},
-		"spawn": {"kind": "sand", "count": 2}},
+	{"id": "hourglass", "rarity": "common", "stack": true, "mods": {"rise_mult": 0.9}},
 	{"id": "papyrus_sandals", "rarity": "common", "stack": true, "mods": {"combo_mult": 0.3}},
 	{"id": "djed_pillar", "rarity": "common", "stack": true, "mods": {"power_mult": 0.25}},
-	{"id": "papyrus_scroll", "rarity": "common", "stack": true, "mods": {"chain_mult": 0.25},
-		"spawn": {"kind": "wild", "count": 2}},
+	{"id": "papyrus_scroll", "rarity": "common", "stack": true, "mods": {"chain_mult": 0.25}},
 	{"id": "oil_lamp", "rarity": "common", "stack": true, "mods": {"coin_chain": 1}},
 	{"id": "copper_bracelet", "rarity": "common", "stack": true, "mods": {"coin_mult": 0.2}},
 	{"id": "menat_necklace", "rarity": "common", "stack": true, "mods": {"score_mult": 0.1, "combo_mult": 0.1}},
 	{"id": "lotus_cup", "rarity": "common", "stack": true, "mods": {"chain_mult": 0.15, "coin_chain": 1}},
 	{"id": "clepsydra", "rarity": "common", "stack": true, "mods": {"seq_bonus": 1.0}},
 	{"id": "still_water", "rarity": "common", "stack": true, "mods": {"stop_time": 0.25}},
-	{"id": "golden_scarab", "rarity": "rare", "stack": true, "mods": {"coin_mult": 0.5},
-		"spawn": {"kind": "gold", "count": 2}},
+	{"id": "golden_scarab", "rarity": "rare", "stack": true, "mods": {"coin_mult": 0.5}},
 	{"id": "nub_purse", "rarity": "rare", "stack": true, "mods": {"coin_rate": 1}},
 	{"id": "was_scepter", "rarity": "rare", "stack": true, "mods": {"chain_mult": 0.6}},
 	{"id": "lapis_collar", "rarity": "rare", "stack": true, "mods": {"power_now": 50}},
@@ -400,6 +397,29 @@ func mummy_count_for_phase(phase: int) -> int:
 ## Whether the red mummy wave clock is ticking at `phase` and run `time` (seconds).
 func mummy_wave_active(phase: int, time: float) -> bool:
 	return phase >= MUMMY_ACTIVE_LEVEL or time > MUMMY_ACTIVE_TIME
+
+## Negative sand block waves: the burnt-yellow forecast card starts at SAND_FIRST_TIMER s with SAND_FIRST_INTERVAL s
+## and SAND_FIRST_COUNT blocks; the wave clock ticks from phase SAND_ACTIVE_LEVEL or after SAND_ACTIVE_TIME s.
+const SAND_FIRST_TIMER := 34.0
+const SAND_FIRST_INTERVAL := 40.0
+const SAND_FIRST_COUNT := 1
+const SAND_ACTIVE_LEVEL := 3
+const SAND_ACTIVE_TIME := 30.0
+
+
+## Seconds between sand block waves after a wave at `phase` (38 s at phase 3, 32 s at phase 6, floor 24 s).
+func sand_interval_for_phase(phase: int) -> float:
+	return maxf(24.0, 44.0 - 2.0 * float(phase))
+
+
+## Sand blocks announced for the next wave after a wave at `phase` (1, then 2 from phase 4, up to 3 from phase 7).
+func sand_count_for_phase(phase: int) -> int:
+	return clampi(1 + (phase - 1) / 3, 1, 3)
+
+
+## Whether the sand block wave clock is ticking at `phase` and run `time` (seconds).
+func sand_wave_active(phase: int, time: float) -> bool:
+	return phase >= SAND_ACTIVE_LEVEL or time > SAND_ACTIVE_TIME
 
 const CHAMBERS := [
 	{"id": "sands", "power_bonus": 0.0, "rise_bonus": 0.0, "item_speed": 1.0},

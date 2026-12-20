@@ -508,15 +508,14 @@ func test_specials() -> void:
 	b.grid[11][5] = w2
 	b._resolve_wildcards()
 	check(w2.t == 3 and w2.sp == "", "wild tile works at the end of the trio (A A W)")
-	# Sand does not fall on its own, but falls after a neighbouring match.
+	# Negative sand block: never matches and falls under gravity like any other block.
 	b._empty_grid()
 	var sand = b.new_block(0)
 	sand.sp = "sand"
 	b.grid[10][0] = sand
-	run_for(b, 0.4)
-	check(b.grid[10][0] == sand, "sand sticks without a neighbouring match")
-	run_for(b, 1.1)
-	check(b.grid[10][0] != sand, "sand falls after the time limit without a neighbouring match")
+	run_for(b, 0.5)
+	check(b.grid[11][0] == sand, "sand block falls under gravity (no sticky rule any more)")
+	check(b.find_matches().is_empty(), "sand block never matches")
 	# Gold reports when it is cleared.
 	var got := []
 	b.gold_cleared.connect(func(c): got.append(c))

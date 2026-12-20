@@ -70,12 +70,15 @@ func test_save_fields() -> void:
 	b.grid[11][1]["uid"] = 2
 	b.grid[11][0].walk = 1
 	b.grid[11][0].walk_t = 0.2
+	b.grid[11][0].wrap_to = 2
+	b.grid[11][0].wrap_t = 0.7
 	b.grid[11][1].burn = true
 	var d1 = RunStateScript._block_to_dict(b.grid[11][0])
 	var b2 = _make_board()
 	var nb1 = RunStateScript._block_from_dict(b2, d1)
-	check(int(nb1.get("walk", 0)) == 1 and absf(float(nb1.get("walk_t", 0.0)) - 0.2) < 0.001,
-		"walking mummy fields survive the run save block serialization")
+	check(int(nb1.get("walk", 0)) == 1 and absf(float(nb1.get("walk_t", 0.0)) - 0.2) < 0.001
+		and int(nb1.get("wrap_to", 0)) == 2 and absf(float(nb1.get("wrap_t", 0.0)) - 0.7) < 0.001,
+		"walking mummy + wrap fields survive the run save block serialization")
 	var d2 = RunStateScript._block_to_dict(b.grid[11][1])
 	var nb2 = RunStateScript._block_from_dict(b2, d2)
 	check(bool(nb2.get("burn", false)), "burned block flag survives the run save block serialization")
@@ -134,76 +137,98 @@ func test_stencils() -> void:
 	check(SpellCtrl.stencil_segments("mummy_path").is_empty(), "mummy spell has no drawing stencil (tap targets)")
 	for sid in ["linen_wrap", "ankh_return", "duat_flames"]:
 		check(not SpellCtrl.stencil_segments(sid).is_empty(), "%s has a drawing stencil" % sid)
-	check(SpellCtrl.stencil_strokes("linen_wrap") == 3, "3 loops = 3 strokes")
+	check(SpellCtrl.stencil_strokes("linen_wrap") == 1, "3 loops = one continuous coil stroke")
 	check(SpellCtrl.stencil_strokes("ankh_return") == 2, "ankh = 2 strokes")
 	check(SpellCtrl.stencil_strokes("duat_flames") == 3, "scales = 3 strokes")
+	var segs := SpellCtrl.stencil_segments("linen_wrap")
+	var continuous := true
+	for i in range(1, segs.size()):
+		if (segs[i][0] as Vector2).distance_to(segs[i - 1][1]) > 0.01:
+			continuous = false
+	check(continuous, "3-loop stencil is one continuous coil (no pen lifts)")
+	# finger-sized gestures: the stencils must be large (creator: "os desenhos são MINÚSCULOS")
+	var sizes_ok := true
+	for spec in [["linen_wrap", 320.0, 150.0], ["ankh_return", 260.0, 420.0], ["duat_flames", 400.0, 360.0]]:
+		var mn := Vector2(1e9, 1e9)
+		var mx := Vector2(-1e9, -1e9)
+		for seg in SpellCtrl.stencil_segments(spec[0]):
+			for pt in seg:
+				mn = Vector2(minf(mn.x, pt.x), minf(mn.y, pt.y))
+				mx = Vector2(maxf(mx.x, pt.x), maxf(mx.y, pt.y))
+		if mx.x - mn.x < float(spec[1]) or mx.y - mn.y < float(spec[2]):
+			sizes_ok = false
+	check(sizes_ok, "Anubis stencils are big finger gestures (coil ~405x188, ankh ~300x486, scales ~448x420)")
 	var mid := Vector2(360, 690)
 	for sid in ["linen_wrap", "ankh_return", "duat_flames"]:
 		var strokes := _trace_segments(SpellCtrl.stencil_segments(sid), mid)
 		var g := SpellCtrl.grade_drawing(sid, strokes, mid)
 		check(g == SpellCtrl.GRADE_PERFECT, "%s clean stencil trace = PERFECT (%s)" % [sid, g])
-	# wrong glyph scores badly
 	var tri := [Vector2(0, -110), Vector2(110, 90), Vector2(-110, 90), Vector2(0, -110)]
 	var wrong := []
 	for i in 3:
 		wrong.append([mid + tri[0], mid + tri[1]])
-	check(SpellCtrl.grade_drawing("linen_wrap", wrong, mid) == SpellCtrl.GRADE_TRY_AGAIN, "triangle scribble does not grade on the 3 loops")
-
+	check(SpellCtrl.grade_drawing("linen_wrap", wrong, mid) == SpellCtrl.GRADE_TRY_AGAIN, "triangle scribble does not grade on the 3-loop coil")
 
 func test_mummy_walk_colored() -> void:
 	var b = _make_board()
 	_checker(b)
-	# bottom row: mummy colour 2 at col 0 walks to col 2 where (3,11) and (4,11) are also colour 2
 	b.grid[11][0].t = 2
 	b.grid[11][3].t = 2
 	b.grid[11][4].t = 2
 	var mummy_block: Dictionary = b.grid[11][0]
-	check(b.make_walk_mummy(Vector2i(0, 11)), "colored mummy is created on a normal block")
-	check(int(b.grid[11][0].walk) == 1 and b.grid[11][0].sp == "", "colored mummy keeps matching as a normal block (sp empty, walk 1)")
+	var ready := [0, 0]
+	b.walker_ready.connect(func(_cell, white): ready[1 if white else 0] += 1)
+	check(b.make_walk_mummy(Vector2i(0, 11)), "spell 1 starts wrapping a normal block")
+	check(int(b.grid[11][0].get("wrap_to", 0)) == 1 and int(b.grid[11][0].get("walk", 0)) == 0
+		and absf(float(b.grid[11][0].get("wrap_t", 0.0)) - 1.5) < 0.01, "block is wrapped for 1.5 s before it becomes a mummy")
+	_run_for(b, 1.4)
+	check(int(mummy_block.get("wrap_to", 0)) == 1 and int(mummy_block.get("walk", 0)) == 0, "still wrapping at 1.4 s")
+	_run_for(b, 0.2)
+	check(int(mummy_block.get("wrap_to", 0)) == 0 and int(mummy_block.get("walk", 0)) == 1 and mummy_block.sp == "",
+		"after 1.5 s the block is a colored walking mummy (sp empty, walk 1)")
+	check(ready[0] == 1 and ready[1] == 0, "walker_ready fired once for the colored mummy")
+	_run_for(b, 0.8)
+	check(is_same(b.grid[11][0], mummy_block), "the mummy does not move while there is no time stop")
+	b.rise_pause = 2.5
+	_run_for(b, 0.35)
+	check(not is_same(b.grid[11][0], mummy_block) and is_same(b.grid[11][1], mummy_block),
+		"during the stop the mummy takes a slow step (one cell, 0.30 s swap)")
 	var cleared := [0]
 	b.blocks_cleared.connect(func(n, _l, _p, _c, sym): cleared[0] += n)
-	_run_for(b, 2.5)
-	var still_there := false
-	for r in b.ROWS:
-		for c in b.COLS:
-			var bb = b.grid[r][c]
-			if bb != null and is_same(bb, mummy_block):
-				still_there = true
-	check(not still_there, "mummy walked to the match and was cleared with it")
-	check(cleared[0] >= 3, "the walk closed a real match of 3+ (%d cleared)" % cleared[0])
+	_run_for(b, 2.4)
+	check(cleared[0] >= 3 and b.walk_count() == 0, "with enough time-stop the mummy walks to the match and clears it (%d cleared)" % cleared[0])
 	b.free()
-
 
 func test_mummy_walk_white() -> void:
 	var b = _make_board()
 	_checker(b)
-	# red mummy at (0,11) becomes a white universal mummy and walks to complete colour 3 at (2,11) (W 3 3)
 	b.grid[11][0].sp = "mummy"
 	b.grid[11][3].t = 3
 	b.grid[11][4].t = 3
-	check(b.make_walk_mummy(Vector2i(0, 11), true), "red mummy can be converted into a white universal mummy")
-	check(b.grid[11][0].sp == "wild" and int(b.grid[11][0].walk) == 2, "white mummy is universal (wild behaviour + walk 2)")
-	var mummy_block2: Dictionary = b.grid[11][0]
-	var cleared_white := [0]
-	b.blocks_cleared.connect(func(n, _l, _p, _c, sym): cleared_white[0] += n)
-	_run_for(b, 2.5)
-	var still_there := false
-	for r in b.ROWS:
-		for c in b.COLS:
-			var bb = b.grid[r][c]
-			if bb != null and is_same(bb, mummy_block2):
-				still_there = true
-	check(not still_there and cleared_white[0] >= 3, "white mummy walks to the pair, resolves as wildcard and clears the match")
+	var wb: Dictionary = b.grid[11][0]
+	var ready := [0]
+	b.walker_ready.connect(func(_cell, white): if white: ready[0] += 1)
+	check(b.make_walk_mummy(Vector2i(0, 11), true), "spell 1 starts wrapping a red mummy as a white universal mummy")
+	check(int(b.grid[11][0].get("wrap_to", 0)) == 2 and b.grid[11][0].sp == "mummy", "the red mummy stays negative while the bandages wrap it")
+	_run_for(b, 1.6)
+	check(b.grid[11][0].sp == "wild" and int(b.grid[11][0].get("walk", 0)) == 2 and ready[0] == 1, "after 1.5 s it is a white universal mummy (wild + walk 2)")
+	_run_for(b, 0.8)
+	check(is_same(b.grid[11][0], wb), "white mummy waits without a time stop")
+	var cleared := [0]
+	b.blocks_cleared.connect(func(n, _l, _p, _c, sym): cleared[0] += n)
+	b.rise_pause = 2.5
+	_run_for(b, 2.0)
+	check(cleared[0] >= 3 and b.walk_count() == 0, "white mummy walks during the stop, resolves as wildcard and clears the match")
 	b.free()
-	# targeting a wildcard turns it into a white mummy too
 	var b2 = _make_board()
 	_checker(b2)
 	b2.grid[11][0].sp = "wild"
 	check(b2.can_mummy_target(Vector2i(0, 11)), "a universal wildcard is a valid spell 1 target")
-	check(b2.make_walk_mummy(Vector2i(0, 11)), "targeting a wildcard makes a walker")
-	check(b2.grid[11][0].sp == "wild" and int(b2.grid[11][0].walk) == 2, "wildcard target becomes a white universal mummy")
+	check(b2.make_walk_mummy(Vector2i(0, 11)), "targeting a wildcard starts wrapping")
+	check(int(b2.grid[11][0].get("wrap_to", 0)) == 2, "wildcard target is wrapped for a white universal mummy")
+	_run_for(b2, 1.6)
+	check(b2.grid[11][0].sp == "wild" and int(b2.grid[11][0].get("walk", 0)) == 2, "wildcard target becomes a white universal mummy after 1.5 s")
 	b2.free()
-
 
 func test_mummy_targets_and_levels() -> void:
 	var b = _make_board()
@@ -225,16 +250,18 @@ func test_mummy_targets_and_levels() -> void:
 	sc.spells["mummy_path"].charge = 100.0
 	var r1 := sc.cast_mummy_path(b, [Vector2i(0, 10)])
 	check(bool(r1.ok) and sc.get_charge("mummy_path") == 0.0, "Lv.1 cast consumes the charge")
-	check(int(b.grid[10][0].walk) == 1, "Lv.1 turns the picked block into a walking mummy")
-	# Lv.2: two targets
+	check(int(b.grid[10][0].get("wrap_to", 0)) == 1 and int(b.grid[10][0].get("walk", 0)) == 0, "Lv.1 starts the 1.5 s wrap on the picked block")
+	_run_for(b, 1.6)
+	check(int(b.grid[10][0].get("walk", 0)) == 1, "the wrapped block is a walking mummy once the wrap ends")
 	var b2 = _make_board()
 	_checker(b2)
 	sc.upgrade_spell("mummy_path")
 	check(sc.mummy_target_count() == 2, "Lv.2 picks 2 blocks")
 	sc.spells["mummy_path"].charge = 100.0
 	var r2 := sc.cast_mummy_path(b2, [Vector2i(0, 10), Vector2i(1, 10)])
-	check(bool(r2.ok) and b2.walk_count() == 2, "Lv.2 turns 2 picked blocks into walking mummies")
-	# Lv.3: three picked targets + up to 3 negatives (red mummies / rocks) become white mummies
+	check(bool(r2.ok) and b2.wrap_count() == 2, "Lv.2 starts wrapping 2 picked blocks")
+	_run_for(b2, 1.6)
+	check(b2.walk_count() == 2, "Lv.2 turns 2 picked blocks into walking mummies")
 	var b3 = _make_board()
 	_checker(b3)
 	for c in 4:
@@ -243,8 +270,10 @@ func test_mummy_targets_and_levels() -> void:
 	check(sc.mummy_target_count() == 3, "Lv.3 picks 3 blocks")
 	sc.spells["mummy_path"].charge = 100.0
 	var r3 := sc.cast_mummy_path(b3, [Vector2i(0, 10), Vector2i(1, 10), Vector2i(2, 10)])
-	check(bool(r3.ok) and (r3.made as Array).size() == 3, "Lv.3 turns 3 picked blocks into walking mummies")
+	check(bool(r3.ok) and (r3.made as Array).size() == 3, "Lv.3 picks 3 blocks to wrap")
 	check((r3.white as Array).size() == 3, "Lv.3 converts at most 3 negative blocks (4 on board -> 3) (%d)" % (r3.white as Array).size())
+	check(b3.wrap_count() == 6, "3 picked blocks + 3 negatives are all wrapping (6)")
+	_run_for(b3, 1.6)
 	var whites := 0
 	var negs := 0
 	for c in 4:
@@ -254,10 +283,10 @@ func test_mummy_targets_and_levels() -> void:
 		elif bb.sp == "mummy" or bb.sp == "scale":
 			negs += 1
 	check(whites == 3 and negs == 1, "3 negatives became white mummies and the 4th stayed negative")
+	check(b3.walk_count() == 6, "all 6 wrapped blocks are walking mummies after 1.5 s")
 	b.free()
 	b2.free()
 	b3.free()
-
 
 func test_linen_wrap_recharge_and_board_lock() -> void:
 	var sc := SpellCtrl.new("anubis")

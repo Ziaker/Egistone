@@ -59,6 +59,19 @@ func _circle(center: Vector2, rx: float, ry: float, n := 14) -> Array:
 	return pts
 
 
+## The 3-loop coil gesture: one continuous stroke on the prolate-cycloid stencil (same formula as the controller).
+func _spring_stroke() -> Array:
+	var pts := []
+	var a := 11.5
+	var b := 94.0
+	var turns := 3.0
+	var x_shift := a * turns * TAU * 0.5
+	for i in 61:
+		var u := turns * TAU * float(i) / 60.0
+		pts.append(Mid + Vector2(a * u - b * sin(u) - x_shift, -b * cos(u)))
+	return pts
+
+
 func _charge(sid: String) -> void:
 	game.spells.spells[sid].charge = 100.0
 	game.spells.spells[sid].cooldown = 0.0
@@ -75,7 +88,8 @@ func _tap(cell: Vector2i) -> void:
 ## Demo reset without upgrade modals interrupting the spell flow (score milestones would freeze the run).
 func _reset_board() -> void:
 	game.demo_reset(11, 8)
-	game.board.rise_pause = 1e9
+	game.board.rise_speed = 0.0
+	game.board.rise_pause = 0.0
 	game.apep_timer = 1e9
 	game.mummy_timer = 1e9
 	game.score = 0
@@ -126,18 +140,27 @@ func _run() -> void:
 	_tap(target)
 	await _wait(0.1)
 	check(game.spells.get_charge("mummy_path") == 0.0 and game.spells.aiming_spell == "", "Lv.1 mummy cast consumes the charge and closes the aim")
-	check(game.board.grid[target.y][target.x] != null and int(game.board.grid[target.y][target.x].get("walk", 0)) == 1,
-		"the picked block became a walking mummy")
+	var picked_block = game.board.grid[target.y][target.x]
+	check(picked_block != null and int(picked_block.get("wrap_to", 0)) == 1 and int(picked_block.get("walk", 0)) == 0,
+		"the picked block enters the 1.5 s bandaging animation (wrap_to 1, not walking yet)")
 	check(absf(Engine.time_scale - 1.0) < 0.01, "slow-mo ends after the cast")
+	await _wait(1.85)
+	check(game.board.grid[target.y][target.x] != null and int(game.board.grid[target.y][target.x].get("walk", 0)) == 1,
+		"after 1.5 s the wrapped block is a walking mummy")
 	# Lv.3: three picks + a red mummy on the board converting to a white universal mummy
+	var ready_events: Array = []
+	game.board.walker_ready.connect(func(cell, white): ready_events.append([cell, white]))
 	game.spells.upgrade_spell("mummy_path")
 	game.spells.upgrade_spell("mummy_path")
+	for c in [0, 1]:
+		var nb0 = game.board.grid[11][c]
+		nb0.walk = 0
+		nb0.wrap_to = 0
+		nb0.wrap_t = 0.0
+		nb0.s = BoardScript.S.IDLE
+		nb0.fy = 0.0
 	game.board.grid[11][0].sp = "mummy"
-	game.board.grid[11][0].s = BoardScript.S.IDLE
-	game.board.grid[11][0].fy = 0.0
 	game.board.grid[11][1].sp = "scale"
-	game.board.grid[11][1].s = BoardScript.S.IDLE
-	game.board.grid[11][1].fy = 0.0
 	_charge("mummy_path")
 	game._begin_spell_aim("mummy_path")
 	await _wait(0.05)
@@ -150,13 +173,13 @@ func _run() -> void:
 					_tap(Vector2i(c, r))
 					picked += 1
 	check(picked == 3 and game.spells.aiming_spell == "", "Lv.3 collects 3 taps and casts")
-	var white_n := 0
-	for r in 12:
-		for c in 6:
-			var bb2 = game.board.grid[r][c]
-			if bb2 != null and int(bb2.get("walk", 0)) == 2:
-				white_n += 1
-	check(white_n >= 2, "Lv.3 converted the red mummy and the Apep rock into white universal mummies (%d)" % white_n)
+	check(game.board.wrap_count() >= 5, "Lv.3 starts wrapping the 3 picked blocks and the 2 negative blocks (%d)" % game.board.wrap_count())
+	await _wait(1.9)
+	var white_ready := 0
+	for ev in ready_events:
+		if bool(ev[1]):
+			white_ready += 1
+	check(white_ready >= 2, "Lv.3 converted the red mummy and the Apep rock into white universal mummies (%d)" % white_ready)
 
 	# ---------------- Spell 2: Linen Bindings (3 loops glyph) ----------------
 	_reset_board()
@@ -166,16 +189,13 @@ func _run() -> void:
 	game._begin_spell_aim("linen_wrap")
 	await _wait(0.05)
 	check(game.spells.aiming_spell == "linen_wrap", "linen wrap aim starts")
-	_draw(_circle(Vector2(-78, 0), 46, 46))
-	_draw(_circle(Vector2(0, 0), 46, 46))
-	check(game.spells.aiming_spell == "linen_wrap", "after two loops the spell is still waiting for the third stroke")
-	_draw(_circle(Vector2(78, 0), 46, 46))
+	_draw(_spring_stroke())
 	await _wait(0.1)
 	check(game.spells.aiming_spell == "" and game.spells.is_wrap_active() and game.spells.wrap_left > 4.5 and game.spells.wrap_left <= 5.0,
-		"three loops cast Linen Bindings for 5 s (Lv.1)")
+		"one continuous 3-loop coil stroke casts Linen Bindings for 5 s (Lv.1)")
 	check(game.spells.get_charge("linen_wrap") == 0.0, "Linen Bindings charge is spent")
-	check(game.score == 1000, "PERFECT 3-loop drawing adds 1000 points (%d)" % game.score)
-	check(game.board.top_wrap and game.wrap_overlay.visible, "the top is locked and the linen overlay is visible while active")
+	check(game.score == 1000, "PERFECT 3-loop coil drawing adds 1000 points (%d)" % game.score)
+	check(game.board.top_wrap and game.wrap_overlay.visible, "the top is locked and the discreet linen indicator is visible while active")
 	game.spells.add_charge_from_clear({5: 9}, {}, "", true)
 	check(game.spells.get_charge("linen_wrap") == 0.0, "Linen Bindings cannot recharge while active")
 	# end the wrap quickly
@@ -202,20 +222,29 @@ func _run() -> void:
 	game._begin_spell_aim("ankh_return")
 	await _wait(0.05)
 	check(game.spells.aiming_spell == "ankh_return", "ankh aim starts")
-	# ankh: loop + (crossbar back to centre + stem) = 2 strokes
-	_draw(_circle(Vector2(0, -70), 30, 46))
-	_draw([Mid + Vector2(-64, -6), Mid + Vector2(64, -6), Mid + Vector2(0, -6), Mid + Vector2(0, -24), Mid + Vector2(0, 116)])
+	# big ankh: loop + (crossbar back to centre + stem) = 2 strokes
+	_draw(_circle(Vector2(0, -150), 66, 96))
+	_draw([Mid + Vector2(-150, -20), Mid + Vector2(150, -20), Mid + Vector2(0, -20), Mid + Vector2(0, -54), Mid + Vector2(0, 240)])
 	await _wait(0.15)
 	check(game.spells.aiming_spell == "" and game.spells.ankh_phase == "choose", "ankh glyph opens the 3 s destroyed-block picker")
 	check(game.ankh_overlay.visible, "the Ankh overlay is visible")
-	await _wait(0.1)
+	await _wait(0.3)
+	check(not game.board.running, "the world is paused while the destroyed-block picker is open")
+	check(game.ankh_dim_amt > 0.6 and game.ankh_dim_rect.visible, "the dark halftone overlay is over the environment during the choice")
 	check(game.ankh_rects.size() == 3, "Lv.1 offers 3 destroyed blocks (%d chips)" % game.ankh_rects.size())
+	var chips_in_board := true
+	for rr in game.ankh_rects:
+		var cr: Rect2 = rr
+		if cr.position.x < 120.0 or cr.end.x > 600.0 or cr.position.y < 210.0 or cr.end.y > 450.0:
+			chips_in_board = false
+	check(chips_in_board, "Ankh chips live inside the board, in the top threshold rows (limiar final)")
 	var chip0: Rect2 = game.ankh_rects[0]
 	var want_t: int = int(game.spells.ankh_choices[0].t)
 	game._on_ankh_input(_btn(chip0.get_center(), true))
 	check(game.spells.ankh_phase == "place", "tapping a chip enters the place phase")
-	# click a settled block on the board
-	await _wait(0.15)
+	await _wait(0.35)
+	check(not game.board.running, "the world stays paused while choosing the board block to replace")
+	check(game.ankh_dim_amt < 0.2 and not game.ankh_dim_rect.visible, "the dark halftone overlay fades out once the destroyed block is chosen")
 	var dst := Vector2i(-1, -1)
 	for rr in range(4, 12):
 		for cc in 6:
@@ -226,20 +255,24 @@ func _run() -> void:
 	game._on_ankh_input(_btn(_cell_screen(dst), true))
 	check(game.spells.ankh_phase == "" and game.board.grid[dst.y][dst.x] != null and int(game.board.grid[dst.y][dst.x].t) == want_t
 		and not is_same(game.board.grid[dst.y][dst.x], old_ref), "the clicked block is replaced by the chosen destroyed block")
+	check(game.board.running, "the world resumes after placing the block")
 	await _wait(0.1)
 	check(not game.ankh_overlay.visible, "the Ankh overlay hides after placing")
-	# expiry: draw ankh, pick nothing for 3 s -> charge lost
+	# expiry: draw ankh, pick nothing for 3 s -> charge lost, world resumes
 	_charge("ankh_return")
 	game._begin_spell_aim("ankh_return")
 	await _wait(0.05)
-	_draw(_circle(Vector2(0, -70), 30, 46))
-	_draw([Mid + Vector2(-64, -6), Mid + Vector2(64, -6), Mid + Vector2(0, -6), Mid + Vector2(0, -24), Mid + Vector2(0, 116)])
+	_draw(_circle(Vector2(0, -150), 66, 96))
+	_draw([Mid + Vector2(-150, -20), Mid + Vector2(150, -20), Mid + Vector2(0, -20), Mid + Vector2(0, -54), Mid + Vector2(0, 240)])
 	await _wait(0.15)
 	check(game.spells.ankh_phase == "choose", "second Ankh offer opened")
-	game.board.running = false
+	check(not game.board.running, "second offer pauses the world too")
 	await _wait(3.2)
 	check(game.spells.ankh_phase == "" and not game.ankh_overlay.visible and game.spells.get_charge("ankh_return") == 0.0,
 		"3 s without a pick loses the Ankh charge and closes the overlay")
+	check(game.board.running, "the world resumes after the Ankh offer expires")
+	await _wait(0.25)
+	check(not game.ankh_dim_rect.visible, "the halftone overlay is gone after expiry")
 
 	# ---------------- Spell 4: Duat Flames ----------------
 	_reset_board()

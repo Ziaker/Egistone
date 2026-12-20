@@ -43,6 +43,16 @@ const GROUPS := [
 		["grade_good", "SND_GRADE_GOOD"],
 		["grade_nice", "SND_GRADE_NICE"],
 		["grade_miss", "SND_GRADE_MISS"],
+		["anubis_mummy_aim", "SND_ANUBIS_MUMMY_AIM"],
+		["anubis_mummy_pick", "SND_ANUBIS_MUMMY_PICK"],
+		["anubis_mummy_wrap", "SND_ANUBIS_MUMMY_WRAP"],
+		["anubis_mummy_ready", "SND_ANUBIS_MUMMY_READY"],
+		["anubis_mummy_step", "SND_ANUBIS_MUMMY_STEP"],
+		["anubis_linen_aim", "SND_ANUBIS_LINEN_AIM"],
+		["anubis_linen_cast", "SND_ANUBIS_LINEN_CAST"],
+		["anubis_linen_loop", "SND_ANUBIS_LINEN_LOOP"],
+		["anubis_linen_tick", "SND_ANUBIS_LINEN_TICK"],
+		["anubis_linen_end", "SND_ANUBIS_LINEN_END"],
 	]},
 	{"key": "SET_SND_GROUP_UI", "items": [
 		["ui_charge", "SND_UI_CHARGE"],
@@ -78,10 +88,20 @@ const GROUPS := [
 ## game_3d `_sfx(name)` -> channel id. The note, coin and grade families are matched by name in `sfx_channel`.
 const SFX_CHANNELS := {
 	"swap": "swap", "land": "land", "raise": "raise", "impact": "impact", "shatter": "shatter",
-	"slam": "slam", "heart": "heart", "phase": "phase", "sun_full": "sun_full", "sun_ding": "sun_ding",
+	"slam": "slam", "heart": "heart", "phase": "phase", "sun_full": "sun_full", "card_pick": "sun_full",
+	"sand_wear": "swap", "sand_crumble": "shatter",   # negative sand block SFX (option B "Ampulheta")
+	"sun_ding": "sun_ding",
 	"cutin": "cutin", "divine_light": "divine_light", "sun_beam_charge": "sun_beam_charge",
 	"sun_beam_fire": "sun_beam_fire", "sun_beam_impact": "sun_beam_impact", "gameover": "gameover",
 	"music_calm": "music_calm", "music_tension": "music_tension",
+	# Anubis spell 1 "Mummy Path": creator's kit C (2026-12-19)
+	"anubis_mummy_aim": "anubis_mummy_aim", "anubis_mummy_pick": "anubis_mummy_pick",
+	"anubis_mummy_wrap": "anubis_mummy_wrap", "anubis_mummy_ready": "anubis_mummy_ready",
+	"anubis_mummy_step": "anubis_mummy_step",
+	# Anubis spell 2 "Linen Bindings": creator's kit B "Tranca do Sarcofago" (2026-12-19)
+	"anubis_linen_aim": "anubis_linen_aim", "anubis_linen_cast": "anubis_linen_cast",
+	"anubis_linen_loop": "anubis_linen_loop", "anubis_linen_tick": "anubis_linen_tick",
+	"anubis_linen_end": "anubis_linen_end",
 }
 
 
