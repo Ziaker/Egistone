@@ -49,6 +49,33 @@ float vnoise(vec2 p) {
 
 void vertex() {
 	obj_pos = VERTEX;
+#ifndef GHOST
+	// Negative seal block (creator's pick C "Bulla de Argila", 2026-12-19): wrap_anim = -1 marks the seal material and
+	// wrap_white carries hits / 6 (0..1). The three stone pieces (vertex color r = piece id: 0 top, 0.25 bottom-left,
+	// 0.5 bottom-right) slide apart and tilt as the block cracks, leaving real gaps through the block.
+	if (wrap_anim < -0.5) {
+		float h = clamp(wrap_white, 0.0, 1.0) * 6.0;
+		float d = 0.030 * clamp(h, 0.0, 1.0) + 0.029 * clamp(h - 1.0, 0.0, 1.0)
+			+ 0.037 * clamp(h - 2.0, 0.0, 1.0) + 0.042 * clamp(h - 3.0, 0.0, 1.0)
+			+ 0.042 * clamp(h - 4.0, 0.0, 1.0);
+		float r = 0.015 * clamp(h, 0.0, 1.0) + 0.015 * clamp(h - 1.0, 0.0, 1.0)
+			+ 0.024 * clamp(h - 2.0, 0.0, 1.0) + 0.026 * clamp(h - 3.0, 0.0, 1.0)
+			+ 0.026 * clamp(h - 4.0, 0.0, 1.0);
+		float pid = COLOR.r;
+		if (pid < 0.75) {
+			vec2 c = vec2(0.0, 0.30);
+			vec2 off = vec2(0.0, d);
+			float sgn = 1.0;
+			if (pid > 0.12 && pid < 0.38) { c = vec2(-0.26, -0.30); off = vec2(-0.8 * d, -0.6 * d); sgn = 0.8; }
+			else if (pid >= 0.38) { c = vec2(0.26, -0.30); off = vec2(0.8 * d, -0.6 * d); sgn = -0.8; }
+			float a = -r * sgn;
+			float ca = cos(a);
+			float sa = sin(a);
+			vec2 q = VERTEX.xy - c;
+			VERTEX.xy = c + vec2(q.x * ca - q.y * sa, q.x * sa + q.y * ca) + off;
+		}
+	}
+#endif
 }
 
 void fragment() {
@@ -57,8 +84,61 @@ void fragment() {
 	vec3 base = texture(albedo_tex, UV).rgb;
 	float sand_cover = 0.0;
 	vec2 sand_bump = vec2(0.0);
+	float seal_on = 0.0;
+	vec3 seal_col = vec3(0.6);
+	vec3 seal_nrm = vec3(0.5, 0.5, 1.0);
+	float seal_rough = 0.9;
 #ifndef GHOST
 	float wrap_edge = 0.0;
+	// Negative seal block (creator's pick C "Bulla de Argila", 2026-12-19): the universal grey stone block (no glyph,
+	// no symbol colour) tied with crossed hemp ropes and sealed by a lumpy terracotta bulla stamped with two pressed
+	// rings + shen bar + boss; jagged cracks spread across the clay as it is tapped (wrap_white = hits / 6).
+	if (wrap_anim < -0.5) {
+		float hits = clamp(wrap_white, 0.0, 1.0) * 6.0;
+		float part = COLOR.g;
+		vec2 p = obj_pos.xy;
+		float n1 = vnoise(p * 3.2 + seed * 1.7);
+		float n2 = vnoise(p * 15.0 + seed * 3.1);
+		float n3 = vnoise(p * 42.0 + seed * 0.7);
+		float grain = clamp(n1 * 0.55 + n2 * 0.30 + n3 * 0.15, 0.0, 1.0);
+		if (part < 0.12) {
+			// neutral grey limestone: no figure, no symbol colour
+			seal_col = mix(vec3(0.30, 0.31, 0.32), vec3(0.60, 0.60, 0.59), grain);
+			seal_col = mix(seal_col, vec3(0.19, 0.20, 0.21), smoothstep(0.58, 0.84, n2) * 0.55);
+			seal_rough = 0.88;
+		} else if (part < 0.38) {
+			// lumpy terracotta clay slab pressed over the face
+			seal_col = mix(vec3(0.34, 0.17, 0.07), vec3(0.76, 0.44, 0.20), grain);
+			seal_col = mix(seal_col, vec3(0.22, 0.11, 0.045), smoothstep(0.60, 0.90, n2) * 0.62);
+			seal_col = mix(seal_col, vec3(0.88, 0.58, 0.32), smoothstep(0.72, 0.92, n3) * 0.40);
+			seal_rough = 0.96;
+		} else if (part < 0.62) {
+			// crossed hemp ropes: twisted strands
+			float tw = 0.5 + 0.5 * sin((p.x + p.y) * 92.0 + (n1 - 0.5) * 4.0);
+			seal_col = mix(vec3(0.22, 0.13, 0.055), vec3(0.62, 0.45, 0.24), clamp(tw * 0.72 + grain * 0.28, 0.0, 1.0));
+			seal_rough = 0.93;
+		} else {
+			// stamped bulla impression: pressed rings + shen bar + boss (darker clay)
+			seal_col = mix(vec3(0.15, 0.075, 0.03), vec3(0.37, 0.21, 0.09), grain);
+			seal_rough = 0.95;
+		}
+		// jagged radial cracks across the clay and the stamp, growing with every tap (hits 1..5)
+		if (part > 0.12) {
+			float rad = length(p);
+			float ang = atan(p.y, p.x);
+			float jit = (vnoise(vec2(rad * 6.0 + seed, ang * 1.1)) - 0.5) * 0.85;
+			float spokes = abs(fract(ang / TAU * 6.0 + jit + 0.085) - 0.5);
+			float jag = 0.016 + 0.010 * sin(rad * 70.0 + seed * 2.0);
+			float line = 1.0 - smoothstep(jag * 0.45, jag + 0.030, spokes);
+			float k = clamp((hits - 0.6) / 4.4, 0.0, 1.0);
+			float reach = mix(0.21, 0.345, k);
+			float ck = line * smoothstep(0.10, 0.15, rad) * (1.0 - smoothstep(reach - 0.035, reach, rad));
+			ck *= step(0.5, hits) * (0.55 + 0.45 * k);
+			seal_col = mix(seal_col, vec3(0.03, 0.015, 0.008), clamp(ck, 0.0, 1.0) * 0.96);
+		}
+		seal_nrm = normalize(vec3(0.5 + (n2 - 0.5) * 0.42, 0.5 + (n1 - 0.5) * 0.42, 1.0));
+		seal_on = 1.0;
+	}
 	// Negative sand block (creator's pick, option A "Véu de Areia", 2026-12-19): wind-rippled sand veil over the
 	// painted face; the colour and the glyph stay readable through it; the veil erodes from the top down as the
 	// block is swapped (sand_wear 0 -> 1) and settles in the corners and along the foot.
@@ -118,20 +198,21 @@ void fragment() {
 	// matched: the face warms in its own colour (no white wash)
 	base = mix(base, base + own_color * 0.12 * fx.g, heat);
 	base *= 1.0 - dim * 0.55;
-	ALBEDO = base;
-	NORMAL_MAP = texture(normal_tex, UV).rgb;
+	ALBEDO = mix(base, seal_col, seal_on);
+	NORMAL_MAP = mix(texture(normal_tex, UV).rgb, seal_nrm, seal_on);
 	float flan = metal * (1.0 - fx.g) * (1.0 - fx.r);   // glass (fx.g) and painted glyph (fx.r) stay dielectric
 	ROUGHNESS = mix(mix(0.85, 0.35, gilded * fx.g), mix(0.3, 0.18, fx.g), metal);
 #ifndef GHOST
 	ROUGHNESS = mix(ROUGHNESS, 0.94, sand_cover * sand_film);
+	ROUGHNESS = mix(ROUGHNESS, seal_rough, seal_on);
 	NORMAL = normalize(NORMAL + vec3(sand_bump.x * 0.18, sand_bump.y * 0.22, 0.0));
 #endif
 	METALLIC = max(gilded * fx.g * 0.6, flan * 0.9);
 	SPECULAR = 0.35;
-	AO = mix(1.0, fx.b, 0.6);
+	AO = mix(mix(1.0, fx.b, 0.6), 1.0, seal_on);
 	AO_LIGHT_AFFECT = 0.3;
 	// light in the carving
-	vec3 glyph_light = vec3(1.0, 0.78, 0.4) * glyph * (heat * 2.0 + glow * 1.4);
+	vec3 glyph_light = vec3(1.0, 0.78, 0.4) * glyph * (heat * 2.0 + glow * 1.4) * (1.0 - seal_on);
 	if (wild > 0.0) {
 		float h = fract(obj_pos.x * 0.8 + obj_pos.y * 0.6 + TIME * 0.35 + seed);
 		vec3 rainbow = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
@@ -151,7 +232,7 @@ void fragment() {
 		float line = 1.0 - smoothstep(0.0, 0.03 + crack * 0.08, n);
 		e += vec3(1.0, 0.25, 0.1) * line * crack * 4.0;
 	}
-	e += base * fx.g * night * 0.28;
+	e += base * fx.g * night * 0.28 * (1.0 - seal_on);
 	// coin block: a narrow glint crosses the struck gold diagonally (strong on the flan, soft on the glass)
 	if (shine > 0.0) {
 		float d = (obj_pos.x + obj_pos.y) * 0.7071 - (shine * 1.6 - 0.8);

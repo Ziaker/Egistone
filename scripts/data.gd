@@ -421,6 +421,30 @@ func sand_count_for_phase(phase: int) -> int:
 func sand_wave_active(phase: int, time: float) -> bool:
 	return phase >= SAND_ACTIVE_LEVEL or time > SAND_ACTIVE_TIME
 
+## Negative seal block waves: own wave, separate from sand and Apep. The forecast card starts at SEAL_FIRST_TIMER s
+## with SEAL_FIRST_INTERVAL s and SEAL_FIRST_COUNT block; the clock ticks from phase SEAL_ACTIVE_LEVEL or after
+## SEAL_ACTIVE_TIME s (the same gate as the sand wave).
+const SEAL_FIRST_TIMER := 38.0
+const SEAL_FIRST_INTERVAL := 46.0
+const SEAL_FIRST_COUNT := 1
+const SEAL_ACTIVE_LEVEL := 3
+const SEAL_ACTIVE_TIME := 30.0
+
+
+## Seconds between seal block waves after a wave at `phase` (40 s at phase 3, 34 s at phase 6, floor 26 s).
+func seal_interval_for_phase(phase: int) -> float:
+	return maxf(26.0, 46.0 - 2.0 * float(phase))
+
+
+## Seal blocks announced for the next wave after a wave at `phase` (1, then 2 from phase 5, up to 3 from phase 9).
+func seal_count_for_phase(phase: int) -> int:
+	return clampi(1 + (phase - 1) / 4, 1, 3)
+
+
+## Whether the seal block wave clock is ticking at `phase` and run `time` (seconds).
+func seal_wave_active(phase: int, time: float) -> bool:
+	return phase >= SEAL_ACTIVE_LEVEL or time > SEAL_ACTIVE_TIME
+
 const CHAMBERS := [
 	{"id": "sands", "power_bonus": 0.0, "rise_bonus": 0.0, "item_speed": 1.0},
 	{"id": "fire", "power_bonus": 0.1, "rise_bonus": 0.0, "item_speed": 1.0},

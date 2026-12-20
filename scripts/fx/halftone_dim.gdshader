@@ -5,6 +5,16 @@ uniform vec4 ink : source_color = vec4(0.032, 0.028, 0.062, 0.92);
 uniform float strength = 0.0;
 uniform float cell = 10.5;
 uniform float dot_radius = 0.455;
+// Creator (2026-12-19): the veil is 50% lighter over the block field so the blocks stay readable while picking.
+// Rect in 720x1280 design pixels: x, y, width, height (board at (120, 210), 6x80 by 12x80).
+uniform vec4 block_rect = vec4(120.0, 210.0, 480.0, 960.0);
+uniform float block_opacity = 0.5;
+
+float block_mask(vec2 px) {
+	vec2 lo = smoothstep(block_rect.xy - 4.0, block_rect.xy + 4.0, px);
+	vec2 hi = 1.0 - smoothstep(block_rect.xy + block_rect.zw - 4.0, block_rect.xy + block_rect.zw + 4.0, px);
+	return lo.x * lo.y * hi.x * hi.y;
+}
 
 void fragment() {
 	vec2 px = UV * vec2(720.0, 1280.0);
@@ -14,5 +24,6 @@ void fragment() {
 	float aa = fwidth(d) * 1.15;
 	float dot_a = 1.0 - smoothstep(dot_radius - aa, dot_radius + aa, d);
 	float alpha = (dot_a * 0.88 + 0.12) * clamp(strength, 0.0, 1.0);
+	alpha *= mix(1.0, block_opacity, block_mask(px));
 	COLOR = vec4(ink.rgb, ink.a * alpha);
 }

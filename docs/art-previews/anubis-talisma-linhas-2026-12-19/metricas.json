@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-19",
+  "theme": "Amarras de Linho - Opcao C refinada: Talisma em Linhas (1 / 2 / 3 tiras de 5 selos em fogo azul, queimando uma depois da outra)",
+  "request": "creator: 'opcao C mas tendo uma linha a mais (duas no lv 3) ao inves de se extender em uma so, no caso de serem 3 onde uma apaga depois da outra'; clarified distribution chosen by the creator: '1 / 2 / 3 linhas de 5' (Lv.1 = 1 line of 5 seals, Lv.2 = 2 lines of 5, Lv.3 = 3 lines of 5; each line burns entirely bottom-up before the next one lights)",
+  "base": {
+    "wrap": "Option B - Pilares Enfaixados (assets/art/well/linen_wrap_2.glb built in Blender via MCP) unchanged",
+    "seals": "linen stamped seals with blue fire drawn on the HUD overlay, projected onto the bands (same helpers as --wrap-fx=4..6)",
+    "flag": "--wrap-fx=7 (new variant 4 of _draw_wrap_seals); 0 default stays the discreet strip; 1..6 unchanged"
+  },
+  "video": {
+    "file": "videos/opcao_c_talisma_em_linhas.mp4",
+    "length_seconds": 37.17,
+    "frames": 1115,
+    "fps": 30,
+    "resolution": "450x800",
+    "flow": "Lv.1 (5 s: 1 line of 5) -> Lv.2 (10 s: 2 lines of 5; held 6.7 s to show line 0 burning out at 5 s and line 1 igniting) -> Lv.3 (15 s: 3 lines of 5; held 11.7 s to show line 0 out at 5 s, line 1 out at 10 s, line 2 burning)",
+    "probe": "tests/probe_wrap_seal_lines.gd"
+  },
+  "mechanics": {
+    "seals_total": "5 / 10 / 15 (1 per second)",
+    "lines": "Lv.1 = 1 x 5; Lv.2 = 2 x 5; Lv.3 = 3 x 5 (ceil(total/5) strips)",
+    "current_line": "cur = nlines - 1 - int((secs - 1) / 5); remaining seals in it in_cur = secs - 5 * int((secs - 1) / 5)",
+    "burning": "active strip (cur) burns bottom-up: its bottom seal is the current second (blue flame, glow rim, taller flame, ignition flare + ring for 0.55 s when the strip takes over), the strip shortens by the consumed slot (rem_frac 0.28..1.0), charred foot + glowing burn line + blue embers; untouched strips to the right stand full with 5 pale stamped seals (3-loop coil emblem, ink rings)",
+    "last_second": "single seal left with a bigger blue flame (36 + 24*(1-left) px)",
+    "enter_exit": "strips unroll top-down staggered 0.07 s each (ease-out-back), pendulum sway per strip with phase offset; fade out over the last 0.22 s as the 3D wrap unwinds"
+  },
+  "layout": {
+    "anchor": "under the top horizontal band H1 at x = 3.0 (projected screen point + 14 px)",
+    "strip": "half-width 17.5 px, slot 25 px, seal radius 9.4 px, top pad 9 px, full strip length 142 px (y ~248..390 logical)",
+    "pitch": "43 px between strip centres; total width 35 (Lv.1) / 78 (Lv.2) / 121 (Lv.3) logical px; no longer reaches y ~500 on Lv.3"
+  },
+  "code": {
+    "file": "scripts/game_3d.gd",
+    "changes": ["_parse_wrap_fx_style clamp 0..7", "_build_wrap_fx range 1..7 (base GLB 2 for 4..7)", "_draw_wrap_top dispatch 4..7 -> _draw_wrap_seals(ci, wrap_fx_style - 3)", "_draw_wrap_seals: variant 3 -> old _draw_wrap_seals_3, else -> _draw_wrap_seals_4 (new)"],
+    "new_functions": ["_draw_wrap_seals_4"]
+  },
+  "stills": [
+    "img/lv1_1_linha_unica.jpg", "img/lv1_2_ultimo_segundo.jpg", "img/lv1_3_apagando.jpg",
+    "img/lv2_1_duas_linhas.jpg", "img/lv2_2_primeira_no_fim.jpg", "img/lv2_3_segunda_linha.jpg",
+    "img/lv3_1_tres_linhas.jpg", "img/lv3_2_segunda_queimando.jpg", "img/lv3_3_terceira_linha.jpg"
+  ],
+  "tests": {"test_anubis_spells": "109 ok, 0 failures", "test_anubis_run": "56 ok, 0 failures"},
+  "notes": [
+    "Only the hanging-seal layer changed; Option B 3D wrap and spell rules (5/10/15 s, lock at top, no recharge) untouched.",
+    "The black-and-white flash at the cast instant is the game's normal impact frame for a PERFECT drawing grade.",
+    "Nothing committed or pushed by this session."
+  ]
+}

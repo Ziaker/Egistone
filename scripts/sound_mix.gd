@@ -53,6 +53,12 @@ const GROUPS := [
 		["anubis_linen_loop", "SND_ANUBIS_LINEN_LOOP"],
 		["anubis_linen_tick", "SND_ANUBIS_LINEN_TICK"],
 		["anubis_linen_end", "SND_ANUBIS_LINEN_END"],
+		["anubis_ankh_aim", "SND_ANUBIS_ANKH_AIM"],
+		["anubis_ankh_cast", "SND_ANUBIS_ANKH_CAST"],
+		["anubis_ankh_pick", "SND_ANUBIS_ANKH_PICK"],
+		["anubis_ankh_place", "SND_ANUBIS_ANKH_PLACE"],
+		["anubis_ankh_warn", "SND_ANUBIS_ANKH_WARN"],
+		["anubis_ankh_expire", "SND_ANUBIS_ANKH_EXPIRE"],
 	]},
 	{"key": "SET_SND_GROUP_UI", "items": [
 		["ui_charge", "SND_UI_CHARGE"],
@@ -102,6 +108,10 @@ const SFX_CHANNELS := {
 	"anubis_linen_aim": "anubis_linen_aim", "anubis_linen_cast": "anubis_linen_cast",
 	"anubis_linen_loop": "anubis_linen_loop", "anubis_linen_tick": "anubis_linen_tick",
 	"anubis_linen_end": "anubis_linen_end",
+	# Anubis spell 3 "Ankh of Return": creator's kit A "Pulso do Ankh" (2026-12-19)
+	"anubis_ankh_aim": "anubis_ankh_aim", "anubis_ankh_cast": "anubis_ankh_cast",
+	"anubis_ankh_pick": "anubis_ankh_pick", "anubis_ankh_place": "anubis_ankh_place",
+	"anubis_ankh_warn": "anubis_ankh_warn", "anubis_ankh_expire": "anubis_ankh_expire",
 }
 
 

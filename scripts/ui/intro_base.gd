@@ -37,6 +37,10 @@ var h_right := Vector2.ZERO
 var r_phase := 0.0
 var r_apep := 0.0
 var r_mummy := 0.0
+var h_coin := Vector2.ZERO
+var r_coin := 0.0
+var h_sand := Vector2.ZERO
+var r_sand := 0.0
 var h_left_cards: Array = []
 
 
@@ -53,6 +57,10 @@ func begin(g) -> void:
 	r_phase = g.hudb_phase.rotation
 	r_apep = g.apep_widget.rotation
 	r_mummy = g.mummy_widget.rotation
+	h_coin = g.coin_card.position
+	r_coin = g.coin_card.rotation
+	h_sand = g.sand_widget.position
+	r_sand = g.sand_widget.rotation
 	h_left_cards.clear()
 	for card in g.hudb_left_cards:
 		h_left_cards.append((card as Control).position)
@@ -123,6 +131,14 @@ func reset_all() -> void:
 	game.mummy_widget.rotation = r_mummy
 	game.mummy_widget.scale = Vector2.ONE
 	game.mummy_widget.modulate.a = 1.0
+	game.coin_card.position = h_coin
+	game.coin_card.rotation = r_coin
+	game.coin_card.scale = Vector2.ONE
+	game.coin_card.modulate.a = 1.0
+	game.sand_widget.position = h_sand
+	game.sand_widget.rotation = r_sand
+	game.sand_widget.scale = Vector2.ONE
+	game.sand_widget.modulate.a = 1.0
 	game.hudb_pause.position = h_pause
 	game.hudb_pause.rotation = 0.0
 	game.hudb_pause.scale = Vector2.ONE

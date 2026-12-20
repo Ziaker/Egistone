@@ -8,6 +8,12 @@
 1. **Ideias visuais no Blender (MCP):** 3 opções de visual do filtro/efeito sobre os blocos reais do jogo
    (`assets/art/stones/stone_*.obj` + texturas), com stills e vídeo; o **criador escolhe** uma. Só depois implementar.
 2. **Efeito no bloco:** o efeito transforma o próprio bloco (`docs/tile-effects-rule.md`); sem adesivos/overlays em cima.
+   **PERCEPTIBILIDADE DO DESGASTE/RACHA (regra do criador, 2026-12-19 — obrigatória):** o desgaste por toque/uso tem
+   que ser **óbvio à primeira vista NO PRÓPRIO BLOCO**, no tamanho do tile (80 px): rachaduras **grossas e reais que
+   atravessam o bloco** (pedaços de pedra se separando, lascas faltando, silhueta quebrada), não linhas finas
+   discretas nas bordas nem só um overlay por cima. **Cada toque/estágio tem que ser distinguível de relance.** Se o
+   criador precisa perguntar "cadê o bloco se rachando?", está errado. (Criador: "É PRA SER PERCEPTÍVEL O BLOCO SE
+   RACHANDO... TEM QUE ESFREGAR ISSO NA SUA CARA".)
 3. **Lógica no tabuleiro (`scripts/board.gd`):** regras de match, troca, gravidade, magias/Anubis, sinais e save
    (`scripts/run_state.gd`). Cobertura em teste dedicado + regressão.
 4. **Filtro visual no shader (`prototypes/egistone/stone_common.gdshaderinc`):** instance uniforms próprios
@@ -93,10 +99,18 @@ Decisões fechadas:
 Texto do criador (guardar; cada um terá sua própria entrega seguindo o checklist):
 
 1. **Bloco de areia** — *em implementação/entregue*: ver §3.
-2. **Bloco de selo** — "Este bloco pode ser destruido tocando 6 vezes, ele proíbe o jogador de realizar qualquer
-   magia, além de ter um efeito visual encima dos icones de magias que indica que estão seladas."
-   - Pendências: visual (3 opções no Blender: selo/sinete/cadeado?), ícone no HUD + anúncio na cor do bloco (definir),
-     onda própria, como entra no tabuleiro, partículas, testes.
+2. **Bloco de selo** — *visual escolhido: opção C "Bulla de Argila", aguardando aprovação visual*: "Este bloco pode ser
+   destruido tocando 6 vezes, ele proíbe o jogador de realizar qualquer magia, além de ter um efeito visual encima dos
+   icones de magias que indica que estão seladas." Correções do criador: "é um bloco universal que não compartilha
+   figura ou cor" (bloco de pedra cinza neutro, sem glifo); "opção C, mas o bloco deve se rachar"; e "É PRA SER
+   PERCEPTÍVEL O BLOCO SE RACHANDO" (regra de perceptibilidade acima). Aplicado no protótipo: o bloco de pedra é
+   construído em **3 peças grandes e irregulares** (topo, baixo-esquerda, baixo-direita) com rachaduras reais
+   atravessando o bloco; a cada toque as peças se afastam e inclinam (3 toques = fendas abertas; 5 toques = fendas
+   largas + lasca no chão); no 6º toque as peças e a argila se partem e caem. Protótipos:
+   `tools/art/seal_block_blender.py`, `docs/art-previews/bloco-selo-3-opcoes-2026-12-19/index.html`.
+   - Pendências: aprovação visual; cor do card/banner + ícone do HUD + texto do banner (amarelo? cinza/pedra?);
+     onda própria (como entra no tabuleiro); efeito de selo sobre os ícones das magias; regras (6 toques, trava de
+     magias, universal = não combina, não arrasta; magias?); partículas; testes.
 3. **Bloco de tinta** — "Este bloco pinta todos os outros blocos adjacentes (horizontal vertical e diagonal) ao seu
    redor, trocando seus tipos, ele também pode transformar blocos especiais em blocos normais, mas n cria blocos
    especiais a cada 5 segundos. Este bloco é do tipo universal, podendo ser match com qualquer outros."

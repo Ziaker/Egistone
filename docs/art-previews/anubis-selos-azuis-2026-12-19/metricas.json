@@ -1,0 +1,52 @@
+{
+  "date": "2026-12-19",
+  "theme": "Amarras de Linho - Opcao B (Pilares Enfaixados) + selos em fogo azul para indicar o tempo: 3 opcoes",
+  "request": "creator: 'opcao B mas com selos pegando fogo azul nas faixas pra indicar o tempo, nao tem como saber, faca 3 opcoes'",
+  "base": {
+    "wrap": "Option B - Pilares Enfaixados (assets/art/well/linen_wrap_2.glb, built in Blender via MCP, --wrap-fx=2): 7 spiral linen turns on each pillar + 3 long bands between pillars (H2 back, H1 middle, D diagonal front) + knots + hanging tails",
+    "change": "the 2D countdown beads are replaced by stamped seals burning with blue fire, drawn on the HUD overlay and projected onto the exact 3D band positions (same Catmull-Rom curves as the Blender builder)",
+    "flag": "--wrap-fx=4|5|6 (4 = seals on the band, 5 = master seal dial, 6 = hanging talisman); default remains 0; 1|2|3 keep the earlier 3D wraps"
+  },
+  "options": [
+    {
+      "id": 1,
+      "flag": 4,
+      "name": "Selos na Faixa",
+      "video": "videos/opcao_1_selos_na_faixa.mp4",
+      "stills": ["img/opt1_1_lv1_5s.jpg", "img/opt1_2_lv1_ultimo_segundo.jpg", "img/opt1_3_lv3_15s.jpg"],
+      "how_to_read": "one stamped seal per second (5/10/15) on the lower horizontal band (H2); every lit seal burns with a blue flame = 1 second left; each second the leftmost seal chars out (blue ember crack + smoke) and the next becomes active with a larger flame that shrinks through its second; last second the last flame grows",
+      "layout": "row centred on H2 (x 1.0-5.0 Lv.1, 0.9-5.1 Lv.3), seal radius 15 px (Lv.1/2) / 10.6 px (Lv.3)"
+    },
+    {
+      "id": 2,
+      "flag": 5,
+      "name": "Selo Mestre",
+      "video": "videos/opcao_2_selo_mestre.mp4",
+      "stills": ["img/opt2_1_lv1_5s.jpg", "img/opt2_2_lv1_ultimo_segundo.jpg", "img/opt2_3_lv3_15s.jpg"],
+      "how_to_read": "a dial: the big central Master Seal (3-loop coil emblem) burns in blue fire (wreath of 7 flames behind its top + glowing rim + 3 front tongues) and a ring of flame pips (one per second, clockwise from the top) counts the time; lit pip = second left; the active pip flares; spent pips are charred black; the wreath/emblem energy shrinks with remaining time and flares in the last second",
+      "layout": "master seal r=25 px at the centre of H2 (y ~ 276 logical), pip ring radius 52 px (top pip flame tip stays below the HUD); 5/10/15 pips"
+    },
+    {
+      "id": 3,
+      "flag": 6,
+      "name": "Talisma Pendurado",
+      "video": "videos/opcao_3_talisma_pendurado.mp4",
+      "stills": ["img/opt3_1_lv1_5s.jpg", "img/opt3_2_lv1_ultimo_segundo.jpg", "img/opt3_3_lv3_15s.jpg"],
+      "how_to_read": "a hanging linen strip with one stamped seal per second; the bottom seal is the current second and is engulfed in blue fire; when the second ends it burns away and the strip shortens (charred edge with blue ember line + rising sparks) - count the remaining seals or just read the strip length; last second: a single seal with a big blue flame",
+      "layout": "strip 44 px wide hanging from H1 centre, swinging like a pendulum; seal slot 27 px (Lv.1/2) or 18.7 px (Lv.3); on Lv.3 it reaches ~y 500 logical (centre column, 4th row)"
+    }
+  ],
+  "common": {
+    "video": {"fps": 30, "frames": 663, "length_seconds": 22.1, "resolution": "450x800"},
+    "timing_source": "spells.wrap_left / spells.wrap_total (5 / 10 / 15 s), secs = ceil(left)",
+    "gameplay_unchanged": "rise locked at the top, no recharge while active, resume after the wrap ends",
+    "code": "scripts/game_3d.gd: _parse_wrap_fx_style (0..6), _build_wrap_fx (base GLB 2 for 4..6), _update_wrap_fx (no golden cloth pulse in 4..6), _draw_wrap_top dispatch, section 'TIME SEALS': _wrap_b_catmull/_wrap_b_at_x/_wrap_b_screen, _seal_disc_pts, _draw_blue_flame, _draw_blue_smoke, _draw_linen_seal, _draw_wrap_seals/_1/_2/_3",
+    "probe": "tests/probe_wrap_fx.gd -- --fresh --wrap-fx=4|5|6",
+    "tests": {"test_anubis_spells": "109 ok, 0 failures", "test_anubis_run": "56 ok, 0 failures"}
+  },
+  "notes": [
+    "Base wrap = Option B (3D GLB from Blender MCP); only the time-seal layer varies between the 3 options.",
+    "The black-and-white flash at the cast instant in the videos is the game's normal impact frame for a PERFECT drawing grade.",
+    "Nothing committed or pushed by this session."
+  ]
+}

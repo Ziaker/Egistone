@@ -23,4 +23,33 @@
       "coverage": "x 0.03-5.98, z +0.12..-2.00 (logical y 200-370), tails to y ~436; top ~3 rows, HUD untouched"
     },
     {
-      "i
+      "id": 2,
+      "name": "Pilares Enfaixados",
+      "video": "videos/opcao_2_pilares_enfaixados.mp4",
+      "stills": ["img/opt2_1_lv1_5s.jpg", "img/opt2_2_lv1_ultimo_segundo.jpg", "img/opt2_3_lv3_15s.jpg"],
+      "model": "both pillars wrapped in 7 overlapping spiral turns each (arcs of radius 0.66 around the pillars, alternating slant); 3 long bands tied pillar to pillar across the mouth (H2 back, H1 middle, D diagonal front) with ends tucked under the pillar turns; one short knot per pillar; two hanging tails with frayed threads",
+      "animation": "pillar turns wrap in alternating left/right top-to-bottom, then H2 -> H1 -> D, knots, tails unfurl and sway",
+      "coverage": "pillars x -1.42..-0.14 and 6.14..7.43; bands x -0.43..6.50, z +0.12..-1.57; tails to y ~451; almost no center block coverage, HUD untouched"
+    },
+    {
+      "id": 3,
+      "name": "Rolo e Faixas",
+      "video": "videos/opcao_3_rolo_e_faixas.mp4",
+      "stills": ["img/opt3_1_lv1_5s.jpg", "img/opt3_2_lv1_ultimo_segundo.jpg", "img/opt3_3_lv3_15s.jpg"],
+      "model": "a rolled bandage (helix-wound ribbon, 3.35 turns, spiral ink end face) at the top-left (r_out 0.355); two wide bands unrolling from it in an X across the mouth (A behind, B in front) with frayed tips; twin cinch wraps at the crossing; one tail from the roll and one from the knot",
+      "animation": "the roll drops in with overshoot and rocks gently; bands A and B unroll, the cinches wrap in, the tails drop with overshoot and sway",
+      "coverage": "roll x 0.48-1.44 z -0.08..-1.00; X x 0.47-6.14 z +0.04..-1.86; tails to y ~450; center of the well stays visible, HUD untouched"
+    }
+  ],
+  "common": {
+    "video": {"fps": 30, "frames": 663, "length_seconds": 22.1, "resolution": "450x800"},
+    "countdown": "2D beads drawn by the HUD overlay at the foot of each wrap (5 for Lv.1, 15 for Lv.3); spent beads sepia, last second pulses red/orange and the cloth gets a golden pulse",
+    "gameplay_unchanged": "rise locked at the top, no recharge while active, resume after the wrap ends",
+    "tests": {"test_anubis_spells": "109 ok, 0 failures", "test_anubis_run": "56 ok, 0 failures"}
+  },
+  "notes": [
+    "Prototypes only: the game default remains the discreet strip (wrap_fx_style 0).",
+    "The black-and-white flash at the cast instant in the videos is the game's normal impact frame for a PERFECT drawing grade.",
+    "Nothing committed or pushed."
+  ]
+}

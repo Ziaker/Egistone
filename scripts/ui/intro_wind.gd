@@ -180,9 +180,11 @@ func _apply(tt: float) -> void:
 
 	# top HUD lifted from below-left in the order the diagonal front reaches them
 	_fly(game.hudb_score_slot, h_score, 0.0, 0.44, 0.48, -360.0, 190.0, 0.44, 46.0, 0.4)
+	_fly(game.coin_card, h_coin, r_coin, 0.47, 0.46, -420.0, 190.0, 0.42, 34.0, 0.9)
 	_fly(game.hudb_portrait_slot, h_portrait, 0.0, 0.51, 0.52, -540.0, 180.0, -0.40, 50.0, 1.7)
 	_fly(game.hudb_phase, h_phase, r_phase, 0.57, 0.54, -740.0, 200.0, 0.36, 44.0, 2.6)
 	_fly(game.hudb_pause, h_pause, 0.0, 0.64, 0.46, -800.0, 160.0, 0.46, 28.0, 3.2)
+	_fly(game.sand_widget, h_sand, r_sand, 0.60, 0.44, -700.0, 170.0, -0.44, 26.0, 3.7)
 	_fly(game.apep_widget, h_apep, r_apep, 0.62, 0.44, -720.0, 170.0, -0.48, 26.0, 4.1)
 	_fly(game.mummy_widget, h_mummy, r_mummy, 0.67, 0.44, -800.0, 170.0, 0.48, 26.0, 5.0)
 
