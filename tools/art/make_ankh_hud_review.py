@@ -28,7 +28,7 @@ for d in (RAW, VID, IMG):
 START, F0 = 40, 35
 SRC = {
     "b3": {"avi": "ankh_hud_b3.avi", "last": 212, "video": "opcao_b_3_escolhas_lv1.mp4"},
-    "b5": {"avi": "ankh_hud_b5.avi", "last": 208, "video": "opcao_b_5_escolhas_especiais_lv3.mp4"},
+    "b5": {"avi": "ankh_hud_b5.avi", "last": 208, "video": "opcao_b_5_escolhas_especiais_lv3_v4.mp4"},
     "ref": {"avi": "ankh_hud_0.avi", "last": 203, "video": "ref_hud_anterior.mp4"},
 }
 
@@ -244,11 +244,20 @@ metricas = {
                         "stills": {"escolha": 124, "aviso": 146, "colocacao": 172, "transformacao": 183, "repouso": 203},
                         "hover_frames": [101, 110, 119, 128, 137, 146]},
     },
+    "bugfix_fx_special": {
+        "report": "creator: 'esse bloco assim tá certo? quando troca parece bug nos ultimos segundos do video' (gilded ankh returned by the Lv.3 Ankh at the end of the 5-choice video)",
+        "cause": "in _pose_ankh_fx the FX tile is the returned block's own piece; styles 1-3 switched mesh/material but did not apply the special instance uniforms (gilded, wild, seal/sand/wrap, coin shine) of the block being shown. A returned gold block (sp='gold') showed as a normal teal block during the whole Virada do Ankh and only turned gold after the FX ended, which read as a glitch in the last seconds.",
+        "fix": "new _ankh_fx_apply_visual(mi, b) sets gilded/wild/wrap/sand/coin state; style 1 applies old_b while showing the old block and the new block from the half-turn swap on; style 2 live phase and style 3 stamped phase apply the new block; style 3 windup applies old_b. _ankh_fx_zero still zeroes everything at the end.",
+        "result": "the returned gilded ankh already appears gold with the gold flash at the swap (f183), with no teal phase; the final resting block is identical to the game's natural gold block (gold-leaf face + cream glyph, sp='gold'). Reference: a natural gold ankh placed beside the returned one in the same frame.",
+        "sheet": "img/correcao_bloco_dourado.jpg",
+        "re_recorded": "captures/anubis/ankh_hud_b5.avi and the b5 video/stills/sheets rebuilt with the fix; b3 unaffected (normal target block).",
+    },
     "halftone": {"note": "unchanged: block field has zero halftone during the choice (block_opacity 0.0 + block_rect (116,207,488,966)); only the environment around the board gets the veil", "sheet": "contato_halftone.jpg"},
     "files": {
         "contact_sheets": ["contato_hud.jpg", "contato_b5_hover.jpg", "contato_b5_entrada.jpg", "contato_b5_colocacao.jpg", "contato_b5_fluxo.jpg", "contato_halftone.jpg"],
         "stills": ["img/%s_%d_%s.jpg" % (k, n, nm) for k in ("b3", "b5") for n, nm in ((1, "escolha"), (2, "aviso"), (3, "colocacao"), (4, "transformacao"), (5, "repouso"))] + ["img/b5_0_hover1.jpg"],
         "zooms": ["img/zoom_b3_%s.jpg" % s for s in ("escolha", "aviso", "colocacao")] + ["img/zoom_b5_%s.jpg" % s for s in ("escolha", "aviso", "colocacao", "especiais")],
+        "extra": ["img/correcao_bloco_dourado.jpg"],
         "reference": ["img/ref_1_escolha.jpg", "img/ref_2_aviso.jpg", "img/ref_3_colocacao.jpg", "poster_ref.jpg"],
         "videos_meta": meta,
     },
