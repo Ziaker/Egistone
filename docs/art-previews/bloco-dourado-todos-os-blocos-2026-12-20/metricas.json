@@ -1,0 +1,65 @@
+{
+  "date": "2026-12-20",
+  "theme": "Bloco dourado (sp = gold): glifo em bronze escuro bem visível + sparkles/estrelas/brilho deslizante + TODOS os 6 blocos na variação dourada (sol, pirâmide, escaravelho, ankh, olho, lótus)",
+  "request": "creator: 'corrige o visual do bloco dourado então, o ankh deve estar notavelmente visivel nele' + 'me dê todos blocos com essa variação dourada, eu tbm tenho que ver se precisam de correção também' + 'eles n tem nenhum efeito de particulas de sparkles nem de brilho?' + 'e quanto a aquele bloco branco e azul cade a variação dourada dele?' (bloco branco e azul = lótus, símbolo 5, que entra no tabuleiro a partir da fase III: board.types = 6)",
+  "shader_change": {
+    "file": "prototypes/egistone/stone_common.gdshaderinc",
+    "glyph_and_gold_leaf": "if (gilded > 0.0): leaf = base * 0.24 + gold * vec3(0.95, 0.72, 0.32) * (0.66 + fx.g * 0.34); base = mix(base, leaf, gf * fx.g); base = mix(base, vec3(0.050, 0.022, 0.009), gf * glyph); base += gold * vec3(1.0, 0.90, 0.62) * gf * clamp(glyph * (1 - glyph) * 4, 0, 1) * 0.55",
+    "glint_sweep": "in if (shine > 0.0): e += vec3(1.0, 0.88, 0.56) * band * gilded * (0.25 + 0.48 * fx.g) — the same diagonal band used by the coin block now also sweeps the gold leaf and its glyph as a warm glint",
+    "effect": "painted face = rich gold leaf; carved glyph = dark bronze ink with a thin bright gold lip; plus a moving glint band. Applies to every sp = gold block (all 6 symbols), including Ankh-returned gold blocks, relic-spawned gold blocks and Ra's gilded bonus"
+  },
+  "code_gold_particles": {
+    "file": "scripts/game_3d.gd (_pose_piece)",
+    "sparkles": "elif b.sp == \"gold\": emits _spark gold motes drifting up off the face at ~3.2/s (life 0.5-0.9 s, growth 0.45) and a star twinkle via coin_fx.coin_twinkle(pos + random offset, false) every 0.62 s (-0.14..+0.32 s random) = additive 4-point star glint + specks",
+    "glint_drive": "for b.sp == \"gold\": _ip(mi, \"shine\", gk + 0.001 if gk < 1.0 else 0.0) with gk = fmod(time + P.phase * 0.47, 2.4) / 0.52 — a glint sweeps the gold leaf every 2.4 s, staggered per block",
+    "gif_check": "the old look had neither particles nor glint: gold blocks were just the shader tint (2D fallback had 3 little orbiting dots; 3D had nothing)"
+  },
+  "recording": {
+    "probe": "tests/probe_gold_blocks.gd (board.types = 6)",
+    "layout": "row 4 (top visible row) = 6 GOLD blocks: sun, pyramid, scarab, ankh, eye, lotus; row 5 = the same 6 symbols as NORMAL blocks; rows 6..11 = background (c + 2*(r-6) + 1) % 6; rise_speed 0; no matches (find_matches = 0)",
+    "old": "captures/anubis/gold_old.avi (old gilded formula only: cream/blue glyph on gold, no particles, no glint; 133 frames)",
+    "new": "captures/anubis/gold_new.avi (new dark bronze glyph + sparkles + star twinkles + glint sweep; 133 frames)",
+    "video": {
+      "file": "videos/bloco_dourado_todos.mp4",
+      "ffprobe": "450,800,3.100000,93",
+      "trim": "start_frame=40 -> frames 40..132 (93 frames, 3.1 s) showing the settled showcase with sparkles/glint"
+    },
+    "frame_used_for_stills": 58
+  },
+  "files": {
+    "sheets": [
+      "contato_gold_antes_depois.jpg (old gold vs new gold, 6 symbols, 180 px tiles)",
+      "contato_gold_todos.jpg (old gold / new gold / normal, 3 rows x 6 symbols)",
+      "contato_gold_sparkles.jpg (16 frames of the gold row showing sparkles, stars and the glint sweep)"
+    ],
+    "stills": [
+      "still_gold_new.jpg",
+      "still_gold_new_sparkles.jpg",
+      "still_gold_old.jpg",
+      "poster_gold.jpg"
+    ],
+    "closeups": [
+      "img/gold_sun.jpg",
+      "img/gold_pyramid.jpg",
+      "img/gold_scarab.jpg",
+      "img/gold_ankh.jpg",
+      "img/gold_eye.jpg",
+      "img/gold_lotus.jpg",
+      "img/normal_sun.jpg",
+      "img/normal_pyramid.jpg",
+      "img/normal_scarab.jpg",
+      "img/normal_ankh.jpg",
+      "img/normal_eye.jpg",
+      "img/normal_lotus.jpg"
+    ]
+  },
+  "tests": {
+    "test_ankh_audio": "67 ok",
+    "test_anubis_run": "56 ok",
+    "test_anubis_spells": "109 ok"
+  },
+  "notes": [
+    "The FX bug fix from the previous round stays: _ankh_fx_apply_visual applies gilded/wild/seal/sand/coin state from the swap on; HUD B Lv.3 video re-recorded with this gold look + sparkles.",
+    "Nothing committed by this session."
+  ]
+}

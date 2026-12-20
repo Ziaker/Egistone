@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Egistone - Bloco dourado (sp = gold): glifo visível + sparkles e brilho + todos os 6 blocos na variação dourada - aguardando julgamento do criador</title>
+<style>
+  :root { --bg:#0d0b09; --panel:#1b1611; --line:#3a2d1e; --ink:#f0e6d2; --dim:#b7a78d; --gold:#ffc24a; --hot:#fff3d0; --teal:#5fd6c9; --red:#e06a50; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:Georgia,'Times New Roman',serif; line-height:1.45; }
+  header { padding:26px 32px 16px; border-bottom:1px solid var(--line); background:linear-gradient(180deg,#1a130b,#0d0b09); }
+  h1 { margin:0 0 6px; font-size:28px; color:var(--gold); font-weight:normal; }
+  h1 em { color:var(--teal); }
+  h2 { margin:32px 0 10px; font-size:22px; color:var(--gold); font-weight:normal; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  h3 { margin:0 0 4px; font-size:19px; color:var(--hot); font-weight:normal; }
+  .wrap { padding:0 32px 60px; max-width:1400px; }
+  .sub { color:var(--dim); font-size:14px; }
+  .cap { color:var(--dim); font-size:12.5px; margin-top:4px; }
+  .note { background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--gold); padding:10px 14px; margin:12px 0; font-size:14px; }
+  .note.wait { border-left-color:#8d63d6; }
+  .note.rule { border-left-color:var(--teal); }
+  .note.ok { border-left-color:#6fd08c; }
+  .hero { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; display:grid; grid-template-columns:420px 1fr; gap:22px; align-items:start; }
+  .hero video { width:100%; display:block; background:#000; border:1px solid var(--line); border-radius:6px; }
+  .wide { max-width:1330px; width:100%; display:block; border:1px solid var(--line); border-radius:4px; }
+  .mid { max-width:980px; width:100%; display:block; border:1px solid var(--line); border-radius:4px; }
+  ul { margin:4px 0 6px 18px; padding:0; }
+  li { margin:3px 0; }
+  code { background:#120e0a; border:1px solid var(--line); border-radius:3px; padding:1px 5px; font-family:Consolas,monospace; font-size:13px; color:#ffe0a0; }
+  .cards { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; align-items:start; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; display:grid; grid-template-columns:1fr 1fr; gap:8px; align-items:start; }
+  .card img { width:100%; display:block; border:1px solid var(--line); border-radius:5px; }
+  .card .lbl { grid-column:1 / span 2; margin:0; font-size:16px; color:var(--hot); }
+  .card .sub2 { color:var(--dim); font-size:12px; margin-top:-4px; }
+  .twocol { display:grid; grid-template-columns:1fr 1fr; gap:16px; align-items:start; }
+  table { border-collapse:collapse; width:100%; font-size:13.5px; margin:8px 0 12px; }
+  th, td { text-align:left; border-bottom:1px solid var(--line); padding:5px 7px; vertical-align:top; }
+  th { color:var(--gold); font-weight:normal; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bloco dourado (<code>sp = gold</code>): <em>glifo em bronze bem vis&iacute;vel</em> + sparkles, estrelas e brilho + todos os 6 blocos na varia&ccedil;&atilde;o dourada</h1>
+  <div class="sub">Egistone &middot; 2026-12-20 &middot; a pedido do criador: o bloco dourado agora tem o glifo em <b>bronze escuro gravado sobre o ouro</b> (antes era creme/azul e sumia), ganhou <b>efeito de part&iacute;culas de sparkles</b> (pontinhos dourados subindo), <b>estrelas de brilho</b> (glints de 4 pontas) e um <b>brilho dourado que atravessa o bloco</b> a cada ~2,4 s. E esta p&aacute;gina mostra <b>todos os 6 blocos</b> na varia&ccedil;&atilde;o dourada &mdash; sol, pir&acirc;mide, escaravelho, ankh, olho e <b>l&oacute;tus</b> (o bloco branco e azul que entra a partir da fase III) &mdash; junto dos 6 normais para o criador conferir se algum ainda precisa de corre&ccedil;&atilde;o. V&iacute;deo real do jogo (Movie Maker, 450&times;800, 30 fps, 3,1 s). O julgamento &eacute; do criador.</div>
+</header>
+<div class="wrap">
+
+<div class="note ok"><b>Glifo vis&iacute;vel (shader, <code>prototypes/egistone/stone_common.gdshaderinc</code>):</b> em <code>if (gilded &gt; 0.0)</code>: a face pintada vira folha de ouro (<code>leaf = base * 0.24 + gold * vec3(0.95, 0.72, 0.32) * (0.66 + fx.g * 0.34)</code>), o glifo &eacute; misturado para <b>bronze escuro</b> (<code>vec3(0.050, 0.022, 0.009)</code>) e a borda do glifo ganha um <b>l&aacute;bio dourado claro</b>. No bloco <code>if (shine &gt; 0.0)</code> entrou o <b>brilho deslizante</b>: <code>e += vec3(1.0, 0.88, 0.56) * band * gilded * (0.25 + 0.48 * fx.g)</code>. Vale para <b>todo bloco dourado</b> (<code>sp = "gold"</code>), inclusive os devolvidos pelo Ankh e o b&ocirc;nus dourado de Ra.</div>
+
+<div class="note rule"><b>Sparkles e brilho (agora tem!):</b> em <code>scripts/game_3d.gd</code> (<code>_pose_piece</code>), <code>b.sp == "gold"</code>: (1) <b>part&iacute;culas</b> <code>_spark</code> douradas (~3,2/s por bloco) subindo e derivando na frente da face (vida 0,5&ndash;0,9 s, crescem um pouco); (2) <b>estrela de brilho</b> de 4 pontas via <code>coin_fx.coin_twinkle(pos + offset, false)</code> a cada ~0,62 s (o mesmo glint aditivo do bloco moeda, com fa&iacute;scas extras); (3) <b>glint deslizante</b> <code>shine</code> a cada ~2,4 s (defasado por pe&ccedil;a com <code>P.phase * 0.47</code>), atravessando o ouro e o glifo na diagonal. Antes o 3D n&atilde;o tinha nenhum dos tr&ecirc;s (s&oacute; o tingimento do shader; o fallback 2D antigo desenhava 3 pontinhos orbitando).</div>
+
+<div class="note wait"><b>Escopo e status:</b> mudan&ccedil;as no shader do bloco dourado e no ramo <code>sp == "gold"</code> de <code>_pose_piece</code> (+ probe e p&aacute;ginas). Regras, HUD e efeitos intactos. O bug de FX da Virada do Ankh (dourado s&oacute; aparecia no fim do giro) segue corrigido em <code>_ankh_fx_apply_visual</code>; o v&iacute;deo de Lv.3 do HUD B foi regravado com o bloco dourado novo (glifo + sparkles). <code>test_ankh_audio</code> 67 ok, <code>test_anubis_run</code> 56 ok, <code>test_anubis_spells</code> 109 ok. Nada commitado nem enviado por mim.</div>
+
+<h2>V&iacute;deo in-game: os 6 blocos dourados + os 6 normais</h2>
+<div class="hero">
+  <div>
+    <video src="videos/bloco_dourado_todos.mp4" poster="poster_gold.jpg" controls autoplay muted loop playsinline preload="auto"></video>
+    <div class="cap">Movie Maker 450&times;800 @ 30 fps, 93 quadros (3,1 s), come&ccedil;ando na vitrine assentada. Fileira de cima: <b>dourados</b> &mdash; sol, pir&acirc;mide, escaravelho, ankh, olho e <b>l&oacute;tus</b>. Fileira de baixo: os mesmos 6 s&iacute;mbolos <b>normais</b> para compara&ccedil;&atilde;o. D&aacute; para ver as estrelas de brilho, os pontinhos dourados e o brilho atravessando os blocos.</div>
+  </div>
+  <div>
+    <h3>Todos os 6 s&iacute;mbolos na varia&ccedil;&atilde;o dourada</h3>
+    <p>O probe <code>tests/probe_gold_blocks.gd</code> liga <code>board.types = 6</code> (o l&oacute;tus entra no tabuleiro a partir da fase III) e monta as duas fileiras: 6 blocos <code>sp = "gold"</code> em cima e os 6 normais embaixo (sem matches; <code>find_matches = 0</code>). No bloco dourado novo todos os glifos ficam em <b>bronze escuro</b> sobre o ouro, com brilho fino na borda do entalhe:</p>
+    <table>
+      <tr><th>S&iacute;mbolo</th><th>Como l&ecirc; no bloco dourado novo</th></tr>
+      <tr><td><b>Sol</b> (<code>sun</code>)</td><td>aro escuro grosso + ponto central escuro; imediato.</td></tr>
+      <tr><td><b>Pir&acirc;mide</b> (<code>pyramid</code>)</td><td>tri&acirc;ngulo e base em bronze escuro; contraste m&aacute;ximo.</td></tr>
+      <tr><td><b>Escaravelho</b> (<code>scarab</code>)</td><td>corpo e patas escuros; antes era o mais apagado.</td></tr>
+      <tr><td><b>Ankh</b> (<code>ankh</code>)</td><td>la&ccedil;o, barra e haste em bronze escuro com borda dourada; l&ecirc; de longe.</td></tr>
+      <tr><td><b>Olho</b> (<code>eye</code>)</td><td>sobrancelha, contorno, pupila e l&aacute;grima escuros; detalhes todos vis&iacute;veis.</td></tr>
+      <tr><td><b>L&oacute;tus</b> (<code>lotus</code>) &mdash; o bloco branco e azul</td><td>p&eacute;talas e caule da flor em bronze escuro sobre o ouro (o normal &eacute; creme com l&oacute;tus azul).</td></tr>
+    </table>
+  </div>
+</div>
+
+<h2>Sparkles, estrelas e brilho deslizante (quadros do v&iacute;deo)</h2>
+<img class="wide" src="contato_gold_sparkles.jpg" alt="quadros mostrando sparkles, estrelas de brilho e glint nos blocos dourados">
+<div class="cap">16 quadros da fileira dourada (f44 a f104): aparecem as <b>estrelas de 4 pontas</b> e os <b>pontinhos dourados</b> piscando em volta dos glifos e o <b>risco de brilho</b> atravessando um bloco de cada vez (defasado: f50 no sol, f65 na pir&acirc;mide, f74 no ankh, f77 no olho, f86 no escaravelho/olho, f98 no sol...). O glifo escuro continua leg&iacute;vel mesmo quando o brilho passa por cima.</div>
+
+<h2>Todos os 6 blocos: dourado antigo &times; dourado novo &times; normal</h2>
+<img class="mid" src="contato_gold_todos.jpg" alt="todos os 6 blocos na variacao dourada antes e depois, e normais">
+<div class="cap">Linha 1: dourado <b>antigo</b> (glifo creme/azul sobre ouro, sem part&iacute;culas nem brilho &mdash; o ankh, o escaravelho, o olho e o l&oacute;tus quase somem). Linha 2: dourado <b>novo</b> (glifo em bronze escuro gravado no ouro + brilho; e no v&iacute;deo, sparkles + estrelas + glint). Linha 3: os mesmos 6 s&iacute;mbolos no visual <b>normal</b> como refer&ecirc;ncia (o l&oacute;tus &eacute; o bloco creme/branco com a flor azul). Recortes ampliados do quadro da grava&ccedil;&atilde;o.</div>
+
+<h2>Antes &times; depois (dourado, ampliado)</h2>
+<img class="wide" src="contato_gold_antes_depois.jpg" alt="comparacao ampliada do bloco dourado antigo e novo nos 6 simbolos">
+<div class="cap">Os 6 blocos dourados lado a lado no mesmo enquadramento: em cima o visual antigo e embaixo o novo. A diferen&ccedil;a vem do shader <code>gilded</code> (glifo + brilho) e do ramo <code>sp == "gold"</code> em <code>_pose_piece</code> (sparkles + estrelas + <code>shine</code>).</div>
+
+<h2>Close de cada bloco dourado (novo) &times; normal</h2>
+<div class="cards">
+  <div class="card"><div class="lbl">Sol</div><img src="img/gold_sun.jpg" alt="sol dourado"><img src="img/normal_sun.jpg" alt="sol normal"><div class="sub2">dourado novo</div><div class="sub2">normal</div></div>
+  <div class="card"><div class="lbl">Pir&acirc;mide</div><img src="img/gold_pyramid.jpg" alt="piramide dourada"><img src="img/normal_pyramid.jpg" alt="piramide normal"><div class="sub2">dourado novo</div><div class="sub2">normal</div></div>
+  <div class="card"><div class="lbl">Escaravelho</div><img src="img/gold_scarab.jpg" alt="escaravelho dourado"><img src="img/normal_scarab.jpg" alt="escaravelho normal"><div class="sub2">dourado novo</div><div class="sub2">normal</div></div>
+  <div class="card"><div class="lbl">Ankh</div><img src="img/gold_ankh.jpg" alt="ankh dourado"><img src="img/normal_ankh.jpg" alt="ankh normal"><div class="sub2">dourado novo</div><div class="sub2">normal</div></div>
+  <div class="card"><div class="lbl">Olho</div><img src="img/gold_eye.jpg" alt="olho dourado"><img src="img/normal_eye.jpg" alt="olho normal"><div class="sub2">dourado novo</div><div class="sub2">normal</div></div>
+  <div class="card"><div class="lbl">L&oacute;tus (branco e azul)</div><img src="img/gold_lotus.jpg" alt="lotus dourado"><img src="img/normal_lotus.jpg" alt="lotus normal"><div class="sub2">dourado novo</div><div class="sub2">normal (creme + l&oacute;tus azul)</div></div>
+</div>
+<div class="cap">Recortes de 50&times;50 px do quadro da grava&ccedil;&atilde;o (o bloco tem 50 px no tabuleiro em 450&times;800), ampliados 5&times;. &Agrave; esquerda o bloco dourado novo; &agrave; direita o mesmo s&iacute;mbolo no visual normal. O l&oacute;tus s&oacute; existe no tabuleiro a partir da fase III (<code>board.types = 6</code>).</div>
+
+<h2>Como testar no jogo</h2>
+<ul>
+  <li><b>Gravar a vitrine (6 s&iacute;mbolos):</b> <code>Godot_v4.7.2-stable_win64.exe --path . --resolution 720x1280 --write-movie captures/anubis/gold_new.avi --fixed-fps 30 -s tests/probe_gold_blocks.gd -- --fresh</code>. O v&iacute;deo final usa os quadros 40..132 (93 quadros = 3,1 s). A grava&ccedil;&atilde;o antiga de compara&ccedil;&atilde;o &eacute; <code>captures/anubis/gold_old.avi</code> (mesmo probe com o shader/c&oacute;digo antigos: glifo creme/azul, sem part&iacute;culas nem brilho).</li>
+  <li><b>Onde os blocos dourados aparecem:</b> <code>sp = "gold"</code> &eacute; criado por <code>board.spawn_special("gold", n)</code> (recompensas de rel&iacute;quia) e pode ser devolvido pelo Ankh do Retorno no Lv.3; o b&ocirc;nus dourado de Ra (Divine Light Lv.3) usa o mesmo <code>gilded</code>. O l&oacute;tus &eacute; o 6&ordm; s&iacute;mbolo, ativo quando <code>board.types = 6</code> (fase III em diante).</li>
+  <li><b>Shader:</b> <code>prototypes/egistone/stone_common.gdshaderinc</code> &mdash; <code>if (gilded &gt; 0.0)</code> (folha de ouro + glifo bronze <code>vec3(0.050, 0.022, 0.009)</code> + l&aacute;bio dourado) e <code>if (shine &gt; 0.0)</code> (<code>e += vec3(1.0, 0.88, 0.56) * band * gilded * (0.25 + 0.48 * fx.g)</code>).</li>
+  <li><b>Part&iacute;culas e brilho:</b> <code>scripts/game_3d.gd</code>, <code>_pose_piece</code> &mdash; ramo <code>b.sp == "gold"</code>: <code>_ip(mi, "shine", gk + 0.001 if gk &lt; 1.0 else 0.0)</code> com <code>gk = fmod(time + P.phase * 0.47, 2.4) / 0.52</code>; no encadeamento de fa&iacute;scas, <code>coin_fx.coin_twinkle(pos + goff, false)</code> a cada ~0,62 s e <code>_spark(...)</code> a ~3,2/s (mota dourada <code>Color(1.0, 0.86, 0.46) * 1.3</code>, subindo 0,22&ndash;0,55, vida 0,5&ndash;0,9 s, tamanho 0,09&ndash;0,15, grow 0,45).</li>
+  <li><b>Arquivos desta entrega:</b> <code>prototypes/egistone/stone_common.gdshaderinc</code>, <code>scripts/game_3d.gd</code>, <code>tests/probe_gold_blocks.gd</code>, <code>tools/art/make_gold_blocks_review.py</code>, <code>docs/art-previews/bloco-dourado-todos-os-blocos-2026-12-20/</code> (esta p&aacute;gina), grava&ccedil;&otilde;es <code>captures/anubis/gold_{old,new}.avi</code>. A p&aacute;gina do HUD B foi atualizada com o v&iacute;deo de Lv.3 regravado com este bloco dourado (glifo + sparkles).</li>
+</ul>
+<div class="note ok"><b>Testes:</b> <code>test_ankh_audio</code> 67 ok &middot; <code>test_anubis_run</code> 56 ok &middot; <code>test_anubis_spells</code> 109 ok. Nada commitado nem enviado por mim.</div>
+<div class="note wait"><b>Julgamento do criador:</b> os 6 blocos na varia&ccedil;&atilde;o dourada (incluindo o l&oacute;tus branco e azul) est&atilde;o nas imagens e no v&iacute;deo acima, agora com glifo em bronze escuro, sparkles, estrelas e brilho deslizante. Se algum s&iacute;mbolo ainda precisar de mais contraste, espessura ou ajuste de tom do ouro &mdash; ou se os sparkles/brilho devem ficar mais fortes/fracos &mdash; me diga qual &mdash; aguardo seu julgamento.</div>
+
+</div>
+</body>
+</html>

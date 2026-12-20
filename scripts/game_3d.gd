@@ -1516,7 +1516,11 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 	else:
 		_ip(mi, "sand_film", 0.0)
 		_ip(mi, "sand_wear", 0.0)
-	if b.sp != "coin":
+	if b.sp == "gold":
+		# gold special (creator 2026-12-20): a warm glint sweeps the gold leaf every ~2.4 s, staggered per piece
+		var gk := fmod(time + float(P.get("phase", 0.0)) * 0.47, 2.4) / 0.52
+		_ip(mi, "shine", gk + 0.001 if gk < 1.0 else 0.0)
+	elif b.sp != "coin":
 		_ip(mi, "shine", 0.0)
 	var p2: Vector2 = board.visual_pos(r, c, b) + Vector2(40, 40)
 	var pos := Vector3(p2.x / PX, -p2.y / PX, Z_PIECE)
@@ -1539,6 +1543,17 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 		var col_r: Color = _sym_color(int(b.t))
 		_spark(P.pos + Vector3(randf_range(-0.35, 0.35), randf_range(-0.35, 0.35), 0.25), col_r.lightened(0.35),
 			Vector3(0, randf_range(0.4, 0.9), 0.2), 0.45, 0.15)
+	elif b.sp == "gold":
+		# gold special (creator 2026-12-20): twinkling star glints on the gold leaf + small gold sparkles drifting up
+		P.twinkle = float(P.get("twinkle", 0.3)) - delta
+		if P.twinkle <= 0.0 and coin_fx != null:
+			P.twinkle = 0.62 + randf_range(-0.14, 0.32)
+			var goff := Vector3(randf_range(-0.26, 0.26), randf_range(-0.24, 0.26), 0.40)
+			coin_fx.coin_twinkle(pos + goff, false)
+		if randf() < delta * 3.2:
+			_spark(pos + Vector3(randf_range(-0.34, 0.34), randf_range(-0.30, 0.30), 0.38 + randf_range(0.0, 0.14)),
+				Color(1.0, 0.86, 0.46) * 1.3, Vector3(randf_range(-0.16, 0.16), randf_range(0.22, 0.55), randf_range(0.05, 0.22)),
+				randf_range(0.5, 0.9), randf_range(0.09, 0.15), 0.45)
 	elif is_divine_lit and randf() < delta * 2.2:   # divine_motes: the lit stones breathe gold upward
 		_spark(P.pos + Vector3(randf_range(-0.35, 0.35), randf_range(-0.2, 0.3), 0.3), Color(1.0, 0.78, 0.32),
 			Vector3(randf_range(-0.15, 0.15), randf_range(0.7, 1.5), 0.2), randf_range(0.5, 0.9), 0.13)
@@ -3629,6 +3644,40 @@ func _ankh_fx_end(P: Dictionary, mi: MeshInstance3D, fx: Dictionary) -> void:
 	ankh_fx = {}
 
 
+## Applies the per-block special look (gold leaf, wild glyph, seal/sand/coin/wrap state) to the FX tile, so the
+## transforming stone shows the OLD block's look while turning and the RETURNED block's final look from the swap on
+## (creator, 2026-12-20: a returned gilded block stayed teal during the whole turn and only turned gold at the end).
+func _ankh_fx_apply_visual(mi: GeometryInstance3D, b) -> void:
+	if b == null:
+		return
+	var sp := String(b.sp)
+	mi.set_instance_shader_parameter("gilded", 1.0 if sp == "gold" else 0.0)
+	mi.set_instance_shader_parameter("wild", 1.0 if (sp == "wild" and int(b.get("walk", 0)) != 2) else 0.0)
+	var wrap_to := int(b.get("wrap_to", 0))
+	if wrap_to != 0:
+		mi.set_instance_shader_parameter("wrap_anim", clampf(1.0 - float(b.get("wrap_t", 0.0)) / Board.WRAP_TIME, 0.0, 1.0))
+		mi.set_instance_shader_parameter("wrap_white", 1.0 if wrap_to == 2 else 0.0)
+		mi.set_instance_shader_parameter("sand_film", 0.0)
+		mi.set_instance_shader_parameter("sand_wear", 0.0)
+	elif sp == "seal":
+		mi.set_instance_shader_parameter("wrap_anim", -1.0)
+		mi.set_instance_shader_parameter("wrap_white", clampf(float(int(b.get("hits", 0))) / float(Board.SEAL_HITS), 0.0, 1.0))
+		mi.set_instance_shader_parameter("sand_film", 0.0)
+		mi.set_instance_shader_parameter("sand_wear", 0.0)
+	elif sp == "sand":
+		mi.set_instance_shader_parameter("wrap_anim", 0.0)
+		mi.set_instance_shader_parameter("wrap_white", 0.0)
+		mi.set_instance_shader_parameter("sand_film", 1.0)
+		mi.set_instance_shader_parameter("sand_wear", clampf(float(b.get("sand_moves", 0)) / float(Board.SAND_MOVES), 0.0, 1.0))
+	else:
+		mi.set_instance_shader_parameter("wrap_anim", 0.0)
+		mi.set_instance_shader_parameter("wrap_white", 0.0)
+		mi.set_instance_shader_parameter("sand_film", 0.0)
+		mi.set_instance_shader_parameter("sand_wear", 0.0)
+	if sp != "coin":
+		mi.set_instance_shader_parameter("shine", 0.0)
+
+
 func _pose_ankh_fx(P: Dictionary, b, r: int, c: int, delta: float) -> bool:
 	var st := int(ankh_fx.get("style", 0))
 	var dur := float(ankh_fx.get("dur", 0.5))
@@ -3654,6 +3703,7 @@ func _pose_ankh_fx(P: Dictionary, b, r: int, c: int, delta: float) -> bool:
 			ankh_fx.shown = key
 			mi.mesh = meshes[key]
 			mi.material_override = mats[key]
+			_ankh_fx_apply_visual(mi, b if show_new else ankh_fx.get("old_b"))
 		rot.y = TAU * e
 		rot.x = 0.13 * sin(PI * ks)
 		rot.z = 0.07 * sin(PI * ks) * sin(PI * ks * 2.0 + float(ankh_fx.get("phase", 0.0)))
@@ -3713,12 +3763,7 @@ func _pose_ankh_fx(P: Dictionary, b, r: int, c: int, delta: float) -> bool:
 			var u2 := (p - 0.80) / 0.20
 			mi.mesh = meshes[new_key]
 			mi.material_override = mats[new_key]
-			mi.set_instance_shader_parameter("wrap_anim", 0.0)
-			mi.set_instance_shader_parameter("wrap_white", 0.0)
-			mi.set_instance_shader_parameter("sand_film", 0.0)
-			mi.set_instance_shader_parameter("sand_wear", 0.0)
-			mi.set_instance_shader_parameter("gilded", 1.0 if String(b.sp) == "gold" else 0.0)
-			mi.set_instance_shader_parameter("wild", 1.0 if (String(b.sp) == "wild" and int(b.get("walk", 0)) != 2) else 0.0)
+			_ankh_fx_apply_visual(mi, b)
 			mi.set_instance_shader_parameter("flash", 0.62 * exp(-u2 * 4.5))
 			mi.set_instance_shader_parameter("glow", 0.62 * exp(-u2 * 2.6))
 			mi.set_instance_shader_parameter("heat", 0.34 * exp(-u2 * 3.2))
@@ -3735,6 +3780,7 @@ func _pose_ankh_fx(P: Dictionary, b, r: int, c: int, delta: float) -> bool:
 			var ew := kw * kw
 			mi.mesh = meshes[old_key]
 			mi.material_override = mats[old_key]
+			_ankh_fx_apply_visual(mi, ankh_fx.get("old_b"))
 			mi.set_instance_shader_parameter("dim", 0.0)
 			mi.set_instance_shader_parameter("heat", 2.3 * ew)
 			mi.set_instance_shader_parameter("glow", 1.5 * ew)
@@ -3749,8 +3795,7 @@ func _pose_ankh_fx(P: Dictionary, b, r: int, c: int, delta: float) -> bool:
 			var u3 := (p - 0.44) / 0.56
 			mi.mesh = meshes[new_key]
 			mi.material_override = mats[new_key]
-			mi.set_instance_shader_parameter("gilded", 1.0 if String(b.sp) == "gold" else 0.0)
-			mi.set_instance_shader_parameter("wild", 1.0 if (String(b.sp) == "wild" and int(b.get("walk", 0)) != 2) else 0.0)
+			_ankh_fx_apply_visual(mi, b)
 			mi.set_instance_shader_parameter("dim", 0.0)
 			mi.set_instance_shader_parameter("flash", 0.95 * exp(-u3 * 8.0))
 			mi.set_instance_shader_parameter("glow", 1.1 * exp(-u3 * 4.0))

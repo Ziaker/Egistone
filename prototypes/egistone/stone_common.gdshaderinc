@@ -193,8 +193,16 @@ void fragment() {
 		vec3 fcol = mix(vec3(0.05, 0.16, 0.65), vec3(0.36, 0.64, 1.0), smoothstep(0.55, 0.95, tongue));
 		base = mix(base, fcol, tongue * 0.40 * burn);
 	}
-	// gold special: the paint becomes gold leaf
-	base = mix(base, base * 0.35 + gold * vec3(0.85, 0.7, 0.42) * (0.6 + fx.g * 0.4), gilded * fx.g);
+	// gold special (creator 2026-12-20: the symbol must be clearly visible on it): the painted face becomes gold
+	// leaf and the carved glyph turns dark bronze ink with a thin bright lip, so every symbol reads at a glance.
+	if (gilded > 0.0) {
+		float gf = clamp(gilded, 0.0, 1.0);
+		float gm = clamp(glyph, 0.0, 1.0);
+		vec3 leaf = base * 0.24 + gold * vec3(0.95, 0.72, 0.32) * (0.66 + fx.g * 0.34);
+		base = mix(base, leaf, gf * fx.g);
+		base = mix(base, vec3(0.050, 0.022, 0.009), gf * gm);
+		base += gold * vec3(1.0, 0.90, 0.62) * gf * clamp(gm * (1.0 - gm) * 4.0, 0.0, 1.0) * 0.55;
+	}
 	// matched: the face warms in its own colour (no white wash)
 	base = mix(base, base + own_color * 0.12 * fx.g, heat);
 	base *= 1.0 - dim * 0.55;
@@ -233,11 +241,13 @@ void fragment() {
 		e += vec3(1.0, 0.25, 0.1) * line * crack * 4.0;
 	}
 	e += base * fx.g * night * 0.28 * (1.0 - seal_on);
-	// coin block: a narrow glint crosses the struck gold diagonally (strong on the flan, soft on the glass)
+	// coin block: a narrow glint crosses the struck gold diagonally (strong on the flan, soft on the glass);
+	// gold special (sp = gold): the same shine uniform sweeps a warm glint over the gold leaf and its carved glyph
 	if (shine > 0.0) {
 		float d = (obj_pos.x + obj_pos.y) * 0.7071 - (shine * 1.6 - 0.8);
 		float band = exp(-d * d * 90.0) * sin(shine * 3.14159);
 		e += vec3(1.0, 0.86, 0.52) * band * (0.55 + 2.6 * (1.0 - fx.g) * (1.0 - fx.r));
+		e += vec3(1.0, 0.88, 0.56) * band * gilded * (0.25 + 0.48 * fx.g);
 	}
 	EMISSION = e;
 #ifndef GHOST

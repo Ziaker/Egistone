@@ -290,10 +290,44 @@ sim múltiplas faixas não-simétricas".
   (3 escolhas × 5 escolhas + especiais), close ampliado das 5 placas com anéis/medalhões, contatos de abertura, hover
   nos 5 chips + aviso, colocação, fluxo de 6 quadros, antes × depois do halftone e legenda dos 9 especiais; montagem
   `tools/art/make_ankh_hud_review.py`; aberta no Browser; aguardando julgamento visual do criador.
+- **Correção (2026-12-20, bloco especial na Virada do Ankh):** o criador estranhou o bloco dourado devolvido pelo Ankh
+  no vídeo de Lv.3 ("esse bloco assim tá certo? quando troca parece bug nos ultimos segundos"). Diagnóstico: o bloco
+  final é o bloco dourado normal do jogo (`sp = "gold"`: face em folha de ouro + glifo creme, idêntico a um bloco
+  dourado natural); o bug real era que `_pose_ankh_fx` trocava malha/material sem aplicar os uniforms especiais do
+  bloco mostrado — o ankh dourado ficava teal durante todo o giro e só virava dourado quando o FX terminava.
+  Correção: `_ankh_fx_apply_visual(mi, b)` (gilded, wild, wrap_anim/wrap_white, sand_film/sand_wear, shine) aplicado
+  no estilo 1 (antigo enquanto gira, novo a partir da meia-volta), no estilo 2 (fase viva) e no estilo 3 (preparo =
+  antigo, cunhagem = novo). Vídeo de Lv.3, stills, contatos e `img/correcao_bloco_dourado.jpg` (antes × depois +
+  natural × devolvido) refeitos. Se o criador quiser mais contraste no glifo do bloco dourado, é ajuste à parte no
+  shader `gilded` (vale para todos os blocos dourados).
+- **Bloco dourado com glifo visível + todos os blocos na variação dourada (2026-12-20):** o criador pediu "corrige o
+  visual do bloco dourado então, o ankh deve estar notavelmente visivel nele" e "me dê todos blocos com essa variação
+  dourada, eu tbm tenho que ver se precisam de correção também". Em `prototypes/egistone/stone_common.gdshaderinc`
+  (`if (gilded > 0.0)`): a face pintada vira folha de ouro mais rica (`base * 0.24 + gold * vec3(0.95, 0.72, 0.32) *
+  (0.66 + fx.g * 0.34)`) e o glifo passa a ser **bronze escuro** (`vec3(0.050, 0.022, 0.009)`) com um lábio dourado
+  claro na borda (`gold * vec3(1.0, 0.90, 0.62) * clamp(glyph*(1-glyph)*4,0,1) * 0.55`). Vale para todo bloco `sp =
+  "gold"` (inclusive devolvidos pelo Ankh e o bônus dourado de Ra); face segue metálica e glifo fosco. Evidência:
+  `docs/art-previews/bloco-dourado-todos-os-blocos-2026-12-20/index.html` — vídeo Movie Maker 450×800 30 fps 3,1 s
+  (93 quadros) da vitrine com os 5 símbolos dourados (sol, pirâmide, escaravelho, ankh, olho) na fileira de cima e os 5
+  normais embaixo, contatos antigo × novo × normal, closes de cada símbolo; probe `tests/probe_gold_blocks.gd`,
+  montagem `tools/art/make_gold_blocks_review.py`, gravações `captures/anubis/gold_{old,new}.avi`; aberta no Browser;
+  aguardando julgamento do criador (se algum símbolo ainda precisar de ajuste). A página do HUD B foi atualizada com o
+  vídeo de Lv.3 regravado com este bloco dourado e a folha `img/correcao_bloco_dourado.jpg` refeita.
+- **Bloco dourado v2 — sparkles, brilho e o 6º bloco (lótus) (2026-12-20):** o criador perguntou por partículas de sparkles/brilho
+  e pela variação dourada do "bloco branco e azul" (lótus, símbolo 5, ativo com `board.types = 6` a partir da fase III).
+  Em `scripts/game_3d.gd` (`_pose_piece`, ramo `b.sp == "gold"`): `_spark` dourado ~3,2/s (motas subindo, vida 0,5–0,9 s,
+  tamanho 0,09–0,15, grow 0,45), estrela de brilho de 4 pontas via `coin_fx.coin_twinkle(pos + off, false)` a cada ~0,62 s
+  e glint deslizante `shine` (`gk = fmod(time + P.phase * 0.47, 2.4) / 0.52`). No shader (`if (shine > 0.0)`):
+  `e += vec3(1.0, 0.88, 0.56) * band * gilded * (0.25 + 0.48 * fx.g)`. O probe `tests/probe_gold_blocks.gd` agora usa
+  `board.types = 6` e mostra os 6 dourados (sol, pirâmide, escaravelho, ankh, olho, lótus) sobre os 6 normais;
+  `captures/anubis/gold_old.avi` (fórmula antiga, sem partículas/brilho) × `gold_new.avi`; página
+  `docs/art-previews/bloco-dourado-todos-os-blocos-2026-12-20/index.html` reaberta no Browser com vídeo, contato de
+  sparkles (16 quadros), contatos antigo × novo × normal e closes dos 6; vídeo de Lv.3 do HUD B regravado (`_v4`) e
+  folha `img/correcao_bloco_dourado.jpg` refeita com o bloco dourado novo.
 - **Testes:** `test_ankh_audio` 67 ok, `test_anubis_run` 56 ok, `test_anubis_spells` 109 ok. Nada commitado por esta sessão.
 
 
-## 8. Ajuste das ondas negativas (criador, 2026-12-20)
+## 10. Ajuste das ondas negativas (criador, 2026-12-20)
 
 Criador: "quero que faça com que Selo e mumia sejam mais raros por numero de fase; ja areia seja mais constante e
 normal e surge desde a fase 2, as pedras devem surgir apartir da fase 5 e o selo só começa a surgir apartir da fase 6,

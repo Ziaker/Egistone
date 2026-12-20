@@ -127,6 +127,14 @@
       ]
     }
   },
+  "bugfix_fx_special": {
+    "report": "creator: 'esse bloco assim tá certo? quando troca parece bug nos ultimos segundos do video' (gilded ankh returned by the Lv.3 Ankh at the end of the 5-choice video)",
+    "cause": "in _pose_ankh_fx the FX tile is the returned block's own piece; styles 1-3 switched mesh/material but did not apply the special instance uniforms (gilded, wild, seal/sand/wrap, coin shine) of the block being shown. A returned gold block (sp='gold') showed as a normal teal block during the whole Virada do Ankh and only turned gold after the FX ended, which read as a glitch in the last seconds.",
+    "fix": "new _ankh_fx_apply_visual(mi, b) sets gilded/wild/wrap/sand/coin state; style 1 applies old_b while showing the old block and the new block from the half-turn swap on; style 2 live phase and style 3 stamped phase apply the new block; style 3 windup applies old_b. _ankh_fx_zero still zeroes everything at the end.",
+    "result": "the returned gilded ankh already appears gold with the gold flash at the swap (f183), with no teal phase; the final resting block is identical to the game's natural gold block (gold-leaf face + cream glyph, sp='gold'). Reference: a natural gold ankh placed beside the returned one in the same frame.",
+    "sheet": "img/correcao_bloco_dourado.jpg",
+    "re_recorded": "captures/anubis/ankh_hud_b5.avi and the b5 video/stills/sheets rebuilt with the fix; b3 unaffected (normal target block)."
+  },
   "halftone": {
     "note": "unchanged: block field has zero halftone during the choice (block_opacity 0.0 + block_rect (116,207,488,966)); only the environment around the board gets the veil",
     "sheet": "contato_halftone.jpg"
@@ -162,6 +170,9 @@
       "img/zoom_b5_colocacao.jpg",
       "img/zoom_b5_especiais.jpg"
     ],
+    "extra": [
+      "img/correcao_bloco_dourado.jpg"
+    ],
     "reference": [
       "img/ref_1_escolha.jpg",
       "img/ref_2_aviso.jpg",
@@ -175,7 +186,7 @@
         "ffprobe": "450,800,5.766667,173"
       },
       "b5": {
-        "video": "videos/opcao_b_5_escolhas_especiais_lv3.mp4",
+        "video": "videos/opcao_b_5_escolhas_especiais_lv3_v4.mp4",
         "source": "captures/anubis/ankh_hud_b5.avi",
         "ffprobe": "450,800,5.633333,169"
       },
