@@ -11,47 +11,11 @@ GOD_ISIS_NAME,Isis,Ísis
 GOD_ISIS_TITLE,Mistress of Magic,Senhora da Magia
 GOD_ANUBIS_NAME,Anubis,Anúbis
 GOD_ANUBIS_TITLE,Guardian of the Duat,Guardião do Duat
-GOD_HORUS_NAME,Horus,Hórus
-GOD_HORUS_TITLE,Falcon of the Sky,Falcão do Céu
-GOD_THOTH_NAME,Thoth,Thoth
-GOD_THOTH_TITLE,Lord of the Moon,Senhor da Lua
-GOD_SEKHMET_NAME,Sekhmet,Sekhmet
-GOD_SEKHMET_TITLE,Eye of Ra,Olho de Rá
 GOD_SET_NAME,Set,Seth
 GOD_SET_TITLE,Lord of the Red Land,Senhor da Terra Vermelha
-GOD_BASTET_NAME,Bastet,Bastet
-GOD_BASTET_TITLE,Protector of the Home,Protetora do Lar
-POWER_RA_NAME,Solar Fury,Fúria Solar
-POWER_RA_DESC,Clears every tile of the most common symbol.,Destrói todos os blocos do símbolo mais comum.
-POWER_ISIS_NAME,Transmutation,Transmutação
-POWER_ISIS_DESC,The rarest symbol becomes the most common one.,O símbolo mais raro vira o mais comum.
-POWER_HORUS_NAME,Falcon's Flight,Voo do Falcão
-POWER_HORUS_DESC,Clears the two tallest columns.,Destrói as duas colunas mais altas.
-POWER_THOTH_NAME,Word of Thoth,Palavra de Thoth
-POWER_THOTH_DESC,Freezes the rise for 10 s and cracks every scale of Apep.,Congela a subida por 10 s e racha todas as escamas de Apep.
-POWER_SEKHMET_NAME,Roar,Rugido
-POWER_SEKHMET_DESC,Clears 12 tiles in the upper half.,Destrói 12 blocos na metade de cima.
-POWER_SET_NAME,Storm,Tempestade
-POWER_SET_DESC,Shuffles the upper half and clears two symbols there.,Embaralha a metade de cima e destrói dois símbolos ali.
-POWER_BASTET_NAME,Nine Lives,Sete Vidas
-POWER_BASTET_DESC,Clears the top 2 rows. Bastet also saves you once per run.,Destrói as 2 fileiras do topo. Bastet também te salva uma vez por partida.
-PASSIVE_RA,+15% score.,+15% de pontos.
-PASSIVE_ISIS,Chains charge the power 50% more.,Chains carregam o poder 50% a mais.
-PASSIVE_HORUS,Sky items fall 25% more often.,Itens do céu caem 25% mais vezes.
-PASSIVE_THOTH,Combos freeze the rise 50% longer.,Combos congelam a subida 50% mais tempo.
-PASSIVE_SEKHMET,Combos of 4+ score 50% more.,Combos de 4+ valem 50% mais pontos.
-PASSIVE_SET,"+40% score, but the stack rises 15% faster.","+40% de pontos, mas a pilha sobe 15% mais rápido."
-PASSIVE_BASTET,+25% gold.,+25% de ouro.
-INFO_PASSIVE_TITLE,%s · passive,%s · passivo
-INFO_POWER_HOWTO_TITLE,How to use the power,Como usar o poder
-INFO_POWER_HOWTO,"Fill the power bar with matches and chains, then tap it to unleash %s.",Encha a barra de poder com matches e chains e toque nela para soltar %s.
 RARITY_COMMON,Common,Comum
 RARITY_RARE,Rare,Rara
 RARITY_LEGENDARY,Legendary,Lendária
-CHAMBER_SANDS,Chamber of Sands,Câmara do Areal
-CHAMBER_FIRE,Chamber of Fire,Câmara do Fogo
-CHAMBER_WIND,Chamber of Wind,Câmara do Vento
-CHAMBER_DUAT,Chamber of the Duat,Câmara do Duat
 SYNERGY_RHYTHM_OF_THE_NILE,Rhythm of the Nile,Ritmo do Nilo
 SYNERGY_ROYAL_TREASURE,Royal Treasure,Tesouro Real
 SYNERGY_DIVINE_FURY,Divine Fury,Fúria Divina
@@ -87,8 +51,6 @@ RELIC_KHEPRESH_CROWN_NAME,Blue Crown,Coroa Azul
 RELIC_KHEPRESH_CROWN_DESC,+35% score.,+35% de pontos.
 RELIC_ANKH_AMULET_NAME,Ankh Amulet,Amuleto Ankh
 RELIC_ANKH_AMULET_DESC,Ra's spells charge 40% faster.,As magias de Rá carregam 40% mais rápido.
-RELIC_EYE_OF_RA_AMULET_NAME,Eye of Ra Amulet,Amuleto Olho de Rá
-RELIC_EYE_OF_RA_AMULET_DESC,Sky items fall 25% more often.,Itens do céu caem 25% mais vezes.
 RELIC_INK_POT_NAME,Ink Pot,Tinteiro
 RELIC_INK_POT_DESC,Line Cut's ink bar is 25% longer.,A barra de tinta do Corte de Linha fica 25% maior.
 RELIC_SUN_LENS_NAME,Sun Lens,Lente Solar
@@ -101,8 +63,6 @@ RELIC_BOOK_OF_THE_DEAD_NAME,Book of the Dead,Livro dos Mortos
 RELIC_BOOK_OF_THE_DEAD_DESC,+100% gold and +20% score.,+100% de ouro e +20% de pontos.
 RELIC_RED_CROWN_OF_SET_NAME,Red Crown of Set,Coroa Vermelha de Seth
 RELIC_RED_CROWN_OF_SET_DESC,"+60% score, but the stack rises 30% faster.","+60% de pontos, mas a pilha sobe 30% mais rápido."
-RELIC_COIL_OF_APEP_NAME,Coil of Apep,Anel de Apep
-RELIC_COIL_OF_APEP_DESC,"+80% score, but sky items fall half as often.","+80% de pontos, mas os itens do céu caem metade das vezes."
 RELIC_CLEPSYDRA_NAME,Clepsydra,Clepsidra
 RELIC_CLEPSYDRA_DESC,Sequence window +1 s per copy (max 5 s).,Janela da Sequência +1 s por cópia (máx. 5 s).
 RELIC_STILL_WATER_NAME,Still Water,Água Parada
@@ -113,48 +73,6 @@ RELIC_ECHO_SISTRUM_NAME,Echo Sistrum,Sistrum do Eco
 RELIC_ECHO_SISTRUM_DESC,A chain keeps the Sequence window open (restarts it).,Uma chain mantém a janela da Sequência aberta (a reinicia).
 RELIC_RESTLESS_SANDS_NAME,Restless Sands,Areias Inquietas
 RELIC_RESTLESS_SANDS_DESC,"Chain bonus doubled, but combos and chains give no stop time.","Bônus de chain dobrado, mas combos e chains não param a subida."
-ITEM_SUN_RAY_NAME,Sun Ray,Raio Solar
-ITEM_SUN_RAY_DESC,Clears the tapped column.,Destrói a coluna tocada.
-ITEM_FLAMING_DISK_NAME,Flaming Disk,Disco Flamejante
-ITEM_FLAMING_DISK_DESC,Clears the tapped row.,Destrói a fileira tocada.
-ITEM_FIRE_RAIN_NAME,Fire Rain,Chuva de Fogo
-ITEM_FIRE_RAIN_DESC,Clears 6 tiles at the top.,Destrói 6 blocos do topo.
-ITEM_TYET_KNOT_NAME,Tyet Knot,Nó de Tyet
-ITEM_TYET_KNOT_DESC,Neighbours become the tapped symbol.,Vizinhos viram o símbolo tocado.
-ITEM_NILE_WATER_NAME,Nile Water,Água do Nilo
-ITEM_NILE_WATER_DESC,Removes the top row.,Remove a fileira de cima.
-ITEM_WINGS_OF_ISIS_NAME,Wings of Isis,Asas de Ísis
-ITEM_WINGS_OF_ISIS_DESC,Levels the stack.,Nivela a pilha.
-ITEM_FALCON_FEATHER_NAME,Falcon Feather,Pena de Falcão
-ITEM_FALCON_FEATHER_DESC,Clears the tapped column.,Destrói a coluna tocada.
-ITEM_WEDJAT_EYE_NAME,Wedjat Eye,Olho Wedjat
-ITEM_WEDJAT_EYE_DESC,Clears a cross through the tapped tile.,Destrói uma cruz no bloco tocado.
-ITEM_TALON_NAME,Talon,Garra
-ITEM_TALON_DESC,Clears a 2×2 block and its neighbours.,Destrói um bloco 2×2 e seus vizinhos.
-ITEM_CRESCENT_MOON_NAME,Crescent Moon,Lua Crescente
-ITEM_CRESCENT_MOON_DESC,Freezes the rise for 6 s.,Congela a subida por 6 s.
-ITEM_IBIS_NAME,Ibis,Íbis
-ITEM_IBIS_DESC,"Cracks every scale of Apep; without scales, clears 4 top tiles.","Racha todas as escamas de Apep; sem escamas, destrói 4 blocos do topo."
-ITEM_SCRIBES_REED_NAME,Scribe's Reed,Junco do Escriba
-ITEM_SCRIBES_REED_DESC,Clears the tapped row.,Destrói a fileira tocada.
-ITEM_FLAME_NAME,Flame,Chama
-ITEM_FLAME_DESC,Clears 3×3 around the tapped tile.,Destrói 3×3 em volta do bloco tocado.
-ITEM_SPEAR_NAME,Spear,Lança
-ITEM_SPEAR_DESC,Clears the tapped column.,Destrói a coluna tocada.
-ITEM_HOT_BREATH_NAME,Hot Breath,Bafo Quente
-ITEM_HOT_BREATH_DESC,Clears the top 2 rows.,Destrói as 2 fileiras do topo.
-ITEM_WHIRLWIND_NAME,Whirlwind,Redemoinho
-ITEM_WHIRLWIND_DESC,Shuffles the top 4 rows.,Embaralha as 4 fileiras do topo.
-ITEM_SETS_BOLT_NAME,Set's Bolt,Raio de Seth
-ITEM_SETS_BOLT_DESC,Clears a diagonal through the tapped tile.,Destrói uma diagonal no bloco tocado.
-ITEM_RED_SAND_NAME,Red Sand,Areia Vermelha
-ITEM_RED_SAND_DESC,Clears every tile of the tapped symbol.,Destrói todos os blocos do símbolo tocado.
-ITEM_SISTRUM_NAME,Sistrum,Sistro
-ITEM_SISTRUM_DESC,Neighbours become the tapped symbol.,Vizinhos viram o símbolo tocado.
-ITEM_YARN_NAME,Ball of Yarn,Novelo
-ITEM_YARN_DESC,Clears the tapped row.,Destrói a fileira tocada.
-ITEM_FELINE_GAZE_NAME,Feline Gaze,Olhar Felino
-ITEM_FELINE_GAZE_DESC,Clears every tile of the rarest symbol.,Destrói todos os blocos do símbolo mais raro.
 ACH_HIDDEN_DESC,A secret of the sands. Keep playing.,Um segredo das areias. Continue jogando.
 ACH_RESULT_TITLE,Achievements of the run,Conquistas da partida
 ACH_RESULT_COUNT,%d achievements,%d conquistas
@@ -171,10 +89,6 @@ ACH_COMBO_NAME,Hand of %s %s,Mão de %s %s
 ACH_COMBO_DESC,Clear %d tiles in one combo as %s.,Destrua %d blocos em um só combo com %s.
 ACH_CLEARED_NAME,Keeper of the %s %s,Guardião · %s %s
 ACH_CLEARED_DESC,Clear %s tiles of the %s.,Destrua %s blocos de %s.
-ACH_ITEM_NAME,Gift of the %s %s,Dádiva: %s %s
-ACH_ITEM_DESC,Catch the %s %d times.,Pegue %s %d vezes.
-ACH_POWER_NAME,Voice of %s %s,Voz de %s %s
-ACH_POWER_DESC,Unleash the power of %s %d times.,Solte o poder de %s %d vezes.
 ACH_STARS_NAME,Stars over %s %s,Estrelas sobre %s %s
 ACH_STARS_DESC,Earn %d stars in %s.,Ganhe %d estrelas em %s.
 ACH_STAGES_NAME,Pilgrim %s,Peregrino %s
@@ -199,20 +113,6 @@ ACH_ALTAR_NAME,Altar of Thoth %s,Altar de Thoth %s
 ACH_ALTAR_DESC,Spin the Altar of Thoth %d times.,Gire o Altar de Thoth %d vezes.
 ACH_ASCENSION_NAME,Ascension %d · %s,Ascensão %d · %s
 ACH_ASCENSION_DESC,Reach phase %d at Ascension %d.,Chegue à fase %d na Ascensão %d.
-ACH_SECRET_DANGER_CHAIN_NAME,Calm in the Storm · %s,Calma na Tempestade · %s
-ACH_SECRET_DANGER_CHAIN_DESC,Make a chain while the stack is in danger as %s.,Faça uma chain com a pilha em perigo com %s.
-ACH_SECRET_EMPTY_BOARD_NAME,Clean Temple · %s,Templo Limpo · %s
-ACH_SECRET_EMPTY_BOARD_DESC,Clear every tile on the board as %s.,Destrua todos os blocos do tabuleiro com %s.
-ACH_SECRET_PACIFIST_NAME,Silent God · %s,Deus Silencioso · %s
-ACH_SECRET_PACIFIST_DESC,Reach phase 5 without using the power of %s.,Chegue à fase 5 sem usar o poder de %s.
-ACH_SECRET_COLLECTOR_NAME,Hands to the Sky · %s,Mãos ao Céu · %s
-ACH_SECRET_COLLECTOR_DESC,Catch 5 sky items in one run as %s.,Pegue 5 itens do céu em uma partida com %s.
-ACH_SECRET_PHOENIX_NAME,Bennu Rises · %s,O Bennu Renasce · %s
-ACH_SECRET_PHOENIX_DESC,Be saved from defeat and then reach a new phase as %s.,Seja salvo da derrota e depois chegue a uma nova fase com %s.
-ACH_SECRET_SCALE_BREAKER_NAME,Shatter the Serpent · %s,Estilhaça a Serpente · %s
-ACH_SECRET_SCALE_BREAKER_DESC,Crack 3 scales of Apep with one chain as %s.,Rache 3 escamas de Apep com uma só chain com %s.
-ACH_SECRET_MIDNIGHT_NAME,Night Watch,Vigília Noturna
-ACH_SECRET_MIDNIGHT_DESC,Play a run between midnight and 4 a.m.,Jogue uma partida entre meia-noite e 4 da manhã.
 REGION_RA,the Horizon of Ra,o Horizonte de Rá
 REGION_ISIS,the Delta of Isis,o Delta de Ísis
 REGION_ANUBIS,the Necropolis of Anubis,a Necrópole de Anúbis
@@ -222,8 +122,6 @@ REGION_SEKHMET,the Burning Fields of Sekhmet,os Campos Ardentes de Sekhmet
 REGION_SET,the Red Land of Set,a Terra Vermelha de Seth
 REGION_BASTET,the Dawn Gardens of Bastet,os Jardins da Aurora de Bastet
 REGION_DUAT,the Duat,o Duat
-ACH_ITEM_DESC_ONE,Catch the %s once.,Pegue %s uma vez.
-ACH_POWER_DESC_ONE,Unleash the power of %s once.,Solte o poder de %s uma vez.
 ACH_STARS_DESC_ONE,Earn a star in %s.,Ganhe uma estrela em %s.
 ACH_STAGES_DESC_ONE,Clear a Journey stage.,Complete uma fase da Jornada.
 ACH_SCALES_DESC_ONE,Crack a scale of Apep.,Rache uma escama de Apep.
@@ -256,7 +154,6 @@ MOD_COIN_CHAIN,gold/chain,ouro/chain
 MOD_POWER_NOW,power now,poder agora
 MOD_DOUBLE_POWER,power x2,poder x2
 MOD_FREE_RETRY,save,salvamento
-MOD_ITEM_RATE,sky items,itens do céu
 MOD_SEQ_BONUS,sequence window,janela da sequência
 MOD_TOTAL,Total: %s,Total: %s
 CHOICE_HEADER,PHASE %d  ·  %s,FASE %d  ·  %s
@@ -309,7 +206,6 @@ MENU_ACHIEVEMENTS,ACHIEVEMENTS,CONQUISTAS
 MENU_ALTAR,ALTAR,ALTAR
 MENU_SETTINGS,SETTINGS,AJUSTES
 MENU_ACH_COUNT,Achievements %d / %d,Conquistas %d / %d
-GODS_PASSIVE,Passive,Passivo
 GODS_SELECT,Choose,Escolher
 GODS_SELECTED,Chosen,Escolhido
 GODS_LOCKED,"Locked. Clear the Trial of %s in the Journey, or reach phase %d in Endless.",Bloqueado. Vença o Desafio de %s na Jornada ou chegue à fase %d no Infinito.
@@ -600,3 +496,6 @@ SPELL_ANKH_PLACE,Tap a block to replace it,Toque num bloco para substituí-lo
 SPELL_ANKH_NONE,No recent block,Nenhum bloco recente
 SPELL_ANKH_LOST,Charge lost!,Carga perdida!
 SPELL_MUMMY_PICK,Pick %d block(s),Escolha %d bloco(s)
+GOD_SOBEK_NAME,Sobek,Sobek
+GOD_SOBEK_TITLE,Lord of the Nile,Senhor do Nilo
+GODS_SOON,Coming in a future update.,Em breve.

@@ -12,11 +12,6 @@ func new_block(t: int, seed_value: int = -1) -> Dictionary:
 	return b
 
 
-func _draw() -> void:
-	pass
-
-
-## Top-left of the block in board pixels, matching 2D drag/swap coordinates.
 func visual_pos(r: int, c: int, b) -> Vector2:
 	var p := Vector2(c * CELL + b.sx, r * CELL - rise_offset + b.fy + b.sy)
 	if drag_active and Vector2i(c, r) == drag_cell and b.s == S.IDLE:

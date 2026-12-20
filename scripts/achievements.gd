@@ -1,11 +1,14 @@
 extends Node
-## 870 achievements (was 888; Anubis zeroed on 2026-12-19 removed its item and power entries), generated from families × tiers (docs/settings-and-app-basics.md §5).
-## Each one reads a lifetime stat from Save.stats; unlocking credits gold at once and emits `unlocked`.
+## 551 achievements implemented today; the official target is 888 by the 1.0 release (creator, 2026-12-20) — the
+## remaining entries return as new content (gods, items/powers if they return, secrets) enters the game.
+## Generated from families × tiers (docs/settings-and-app-basics.md §5). The 2D-era item, power and secret
+## families were removed with the 2D version purge (2026-12-20). Each one reads a lifetime stat from Save.stats;
+## unlocking credits gold at once and emits `unlocked`.
 ## Texts: ACH_<FAMILY>_NAME / ACH_<FAMILY>_DESC with format args; an arg starting with "@" is a translation key.
 
 signal unlocked(def: Dictionary)
 
-const TOTAL := 870
+const TOTAL := 551
 const ROMAN := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV",
 	"XV", "XVI", "XVII", "XVIII", "XIX", "XX", "XXI", "XXII", "XXIII", "XXIV", "XXV", "XXVI", "XXVII",
 	"XXVIII", "XXIX", "XXX", "XXXI", "XXXII", "XXXIII"]
@@ -19,11 +22,9 @@ const SCORE_TOTAL := [8000, 18000, 35000, 60000, 100000, 150000, 220000, 310000,
 const CHAIN := [3, 4, 5, 6, 7, 8, 9, 10]
 const COMBO := [6, 8, 10, 12, 15, 18]
 const CLEARED := [100, 250, 500, 900, 1400, 2000, 2800, 3800, 5000, 6500, 8500, 11000]
-const ITEM_TIERS := [5, 20, 60, 150]
-const POWER_TIERS := [3, 10, 25, 50, 90, 150]
 const STARS := [2, 4, 6, 8, 10, 12]
 const SCALES := [10, 30, 75, 150, 300, 500, 750, 1000, 1500, 2200, 3200, 4500, 6000, 8000, 11000, 15000]
-const RELICS_DISTINCT := [3, 6, 9, 12, 15, 17, 19, 21, 24, 28]
+const RELICS_DISTINCT := [3, 6, 9, 12, 15, 17, 19, 21, 23, 25]
 const RELICS_PICKED := [10, 25, 45, 75, 110, 150, 200, 270, 350, 450, 600, 800, 1050, 1400, 1900, 2600]
 const PHASES := [4, 6, 8, 10, 13, 16, 19, 23, 27, 32]
 const STREAK := [3, 5, 7, 10, 14, 21, 30, 45, 60, 90, 130, 180]
@@ -33,8 +34,6 @@ const GOLD := [250, 600, 1200, 2200, 3800, 6000, 9000, 13000, 18000, 25000, 3400
 	140000, 180000, 230000, 290000, 360000]
 const ALTAR := [5, 12, 25, 45, 70, 100, 140, 190, 260, 350]
 const ASC_PHASES := [5, 8, 11, 14]
-## Secret families: one per god each, plus one global (48 + 1 = 49).
-const SECRET_FAMILIES := ["danger_chain", "empty_board", "pacifist", "collector", "phoenix", "scale_breaker"]
 const REGIONS := ["ra", "isis", "anubis", "horus", "thoth", "sekhmet", "set", "bastet", "duat"]
 const JOURNEY_STAGES := 33
 
@@ -89,18 +88,6 @@ func _build() -> void:
 		for i in CLEARED.size():
 			_add("cleared", "cleared_%s_%d" % [s, i + 1], "cleared_" + s, CLEARED[i], i + 1,
 				["@SYMBOL_" + s.to_upper(), ROMAN[i]], [CLEARED[i], "@SYMBOL_" + s.to_upper()])
-	for g in Data.GOD_IDS:
-		for it in Data.ITEMS[g]:
-			for i in ITEM_TIERS.size():
-				_add("item", "item_%s_%d" % [it.id, i + 1], "item_" + it.id, ITEM_TIERS[i], i + 1,
-					["@ITEM_%s_NAME" % it.id.to_upper(), ROMAN[i]],
-					["@ITEM_%s_NAME" % it.id.to_upper(), ITEM_TIERS[i]], {"god": g})
-	for g in Data.GOD_IDS:
-		if not Data.has_power(g):
-			continue
-		for i in POWER_TIERS.size():
-			_add("power", "power_%s_%d" % [g, i + 1], "power_" + g, POWER_TIERS[i], i + 1,
-				[_god_arg(g), ROMAN[i]], [_god_arg(g), POWER_TIERS[i]], {"god": g})
 	for rg in REGIONS:
 		for i in STARS.size():
 			_add("stars", "stars_%s_%d" % [rg, i + 1], "journey_stars_" + rg, STARS[i], i + 1,
@@ -137,11 +124,6 @@ func _build() -> void:
 		for i in ASC_PHASES.size():
 			_add("ascension", "ascension_%d_%d" % [a + 1, ASC_PHASES[i]], "ascension_%d_phase" % (a + 1),
 				ASC_PHASES[i], a * 4 + i + 1, [a + 1, ROMAN[i]], [ASC_PHASES[i], a + 1], {"mode": "endless"})
-	for fam in SECRET_FAMILIES:
-		for g in Data.GOD_IDS:
-			_add("secret_" + fam, "secret_%s_%s" % [fam, g], "secret_%s_%s" % [fam, g], 1, 1,
-				[_god_arg(g)], [_god_arg(g)], {"hidden": true, "god": g})
-	_add("secret_midnight", "secret_midnight", "secret_midnight", 1, 1, [], [], {"hidden": true})
 
 
 func get_def(id: String) -> Dictionary:
@@ -239,6 +221,6 @@ func check() -> Array:
 ## Stat keys the game itself must increment (tests check each one appears in the game scripts).
 func stat_prefixes() -> Array:
 	return ["score_best_endless_", "score_best_daily_", "score_total", "chain_best_", "combo_best_",
-		"cleared_", "item_", "power_", "journey_stars_", "journey_stages", "scales_cracked", "relic_seen_",
+		"cleared_", "journey_stars_", "journey_stages", "scales_cracked", "relic_seen_",
 		"relics_picked", "phase_best_", "daily_streak_best", "daily_played", "\"runs\"", "gold_total",
-		"altar_spins", "ascension_", "secret_"]
+		"altar_spins", "ascension_"]

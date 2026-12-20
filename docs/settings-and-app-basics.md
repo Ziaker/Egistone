@@ -3,7 +3,8 @@
 > Creator requirements (2026-12-06, relayed from a side chat):
 > 1. *"deixe absolutamente tudo em inglês e implemente também outras coisas básicas de configuração que um
 >    aplicativo jogo de celular tem como idioma automático e outras coisas, pesquisa por elas"*
-> 2. *"adicione também 888 achievements"*
+> 2. *"adicione também 888 achievements"* — official target 888 by 1.0; 551 implemented today after the 2D
+>    purge of 2026-12-20 (see §5)
 >
 > **English is the source language** of the project: UI text, data, docs, code comments, identifiers, test
 > messages and captured screens. Other languages are translations of the English strings.
@@ -78,42 +79,42 @@
 - **Save safety:** profile saved atomically (write temp file then rename); run state saved every 2 s while
   playing and on focus loss.
 
-## 5. Achievements — 870 currently (original target: 888)
+## 5. Achievements — 551 implemented today; official target 888 by 1.0 (creator, 2026-12-20)
 
 - Data-driven generator (`scripts/achievements.gd`) builds the list from families × tiers; **count is pinned
-  by the test** (888 originally; 870 since Anubis was zeroed on 2026-12-19: −12 item, −6 power). Each entry: `id`, `name_key`, `desc_key`, `condition` (`stat`, `target`, optional
-  `god`/`mode`/`region`), `reward_gold`, `tier`, `hidden` (secret).
+  by the test** (551 after the 2D purge of 2026-12-20 removed the 4 gods without art, the item/power families
+  and the secret families that only the 2D game wrote). The creator's official target remains **888 by the 1.0
+  release**: the missing entries come back as content not yet in the game (gods, items/powers if they return,
+  secrets) is added. Each entry: `id`, `name_key`, `desc_key`, `condition`
+  (`stat`, `target`, optional `god`/`mode`/`region`), `reward_gold`, `tier`, `hidden`.
 - Families (target counts):
 
 | Family | Scope | Tiers (targets after the 2026-12-19 rebalance) | Count |
 |---|---|---|---|
-| Best score in one run | per mode (Endless, Daily) × per god (8) | 12 (1,500 → 110,000) | 192 |
+| Best score in one run | per mode (Endless, Daily) × per god (5) | 12 (1,500 → 110,000) | 120 |
 | Total score (lifetime) | global | 24 (8,000 → 22,000,000) | 24 |
-| Longest chain | per god (8) | 8 (x3 → x10) | 64 |
-| Biggest combo | per god (8) | 6 (6 → 18 tiles) | 48 |
+| Longest chain | per god (5) | 8 (x3 → x10) | 40 |
+| Biggest combo | per god (5) | 6 (6 → 18 tiles) | 30 |
 | Tiles cleared per symbol | 6 symbols | 12 (100 → 11,000) | 72 |
-| Sky items caught | per item (21; Anubis zeroed) | 4 (5 / 20 / 60 / 150) | 84 |
-| Powers used | per god (7; Anubis zeroed) | 6 (3 / 10 / 25 / 50 / 90 / 150) | 42 |
 | Journey stars | per region (9) | 6 (2 → 12 stars) | 54 |
 | Journey stages cleared | global | 33 stages (one per stage) | 33 |
 | Apep scales cracked | global | 16 (10 → 15,000) | 16 |
 | Relics collected (distinct) / picked (total) | global | 10 (3 → 28) + 16 (10 → 2,600) | 26 |
-| Phases reached in Endless | per god (8) | 10 (4 → 32) | 80 |
+| Phases reached in Endless | per god (5) | 10 (4 → 32) | 50 |
 | Daily run streak / daily runs played | global | 12 (3 → 180 days) + 12 (5 → 550) | 24 |
 | Runs played | global | 20 (5 → 2,500) | 20 |
 | Gold earned (lifetime) | global | 20 (250 → 360,000) | 20 |
 | Altar of Thoth spins | global | 10 (5 → 350) | 10 |
 | Ascension levels cleared | 3 levels × phases | 4 (phases 5 / 8 / 11 / 14) | 12 |
-| Secrets (hidden) | special events (e.g. clear the board, chain while in danger) | — (still instant: one-shot feats) | 49 |
-| **Total** | | | **870** |
+| **Total** | | | **551** |
 
-- **Rebalance (2026-12-19, creator):** "any little thing" was unlocking an achievement — first tiers used to be 1 item / 1 power / 1 scale / 1 relic / first run / phase 2 / 1-star etc. The tier arrays in `scripts/achievements.gd` now start a few sessions in (see the table) and scale up; counts, ids pattern, texts and rewards are unchanged. Secret one-shot feats still unlock at once on purpose.
+- **Rebalance (2026-12-19, creator):** "any little thing" was unlocking an achievement — first tiers used to be 1 item / 1 power / 1 scale / 1 relic / first run / phase 2 / 1-star etc. The tier arrays in `scripts/achievements.gd` now start a few sessions in (see the table) and scale up; counts, ids pattern, texts and rewards are unchanged.
 
 - Progress lives in the profile save (`achievements: {id: unlocked_unix_time}` + the lifetime stats they read).
 - **Achievements screen:** filters (All / Unlocked / Locked / per god / per mode), overall progress bar
-  (`n / 870`), each row shows progress toward the target. Hidden ones show "???" until unlocked.
+  (`n / 551`), each row shows progress toward the target.
 - **Unlock toast:** non-blocking banner at the top (stacked, max 3 visible), sound cue, gold credited at once. During play an unlock appears only as this toast; when a free run ends and the summary opens, any toast still in flight is cleared and the run's achievements are listed in the summary as gold **ribbons** below the record line (tier seal with Roman level, title, reward): a compact ribbon deck with a second ribbon peeking plus a bouncing down-arrow that opens a scrollable stone panel with every ribbon of the run (wheel / drag / touch). Single achievement → centred ribbon, no arrow. `scripts/ui/results_achievements.gd`, hooked in `game_3d._show_results()`; tests `tests/test_ach_ribbons.gd` (33 ok).
-- **Tests:** count == 870; ids unique; every name/description key exists in English; every condition targets a
+- **Tests:** count == 551; ids unique; every name/description key exists in English; every condition targets a
   stat that the game actually increments and a reachable value (target ≤ theoretical max per stat).
 
 ## 6. Out of scope until the Android/iOS export

@@ -8,7 +8,6 @@ signal continue_pressed(data: Dictionary)
 signal stage_pressed(stage_id: String, god_id: String)
 
 
-const REGION_DIR := "res://assets/art/regions/bg_%s.png"
 const DrawBox = preload("res://scripts/draw_box.gd")
 const Motion = preload("res://scripts/ui/ui_motion.gd")
 const Elastic = preload("res://scripts/ui/elastic_button.gd")
@@ -396,11 +395,6 @@ func _build_gods() -> Control:
 		img.material = mul
 		img.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hero.add_child(img)
-	else:
-		# no approved art for this god yet: the earlier drawn portrait stays (gap recorded in the Nilo matrix)
-		var por := Nilo.portrait(g, 320.0)
-		por.position = Vector2((W - 320) * 0.5, 160)
-		hero.add_child(por)
 	var ids: Array = Data.GOD_IDS
 	var idx := ids.find(g)
 	for k in 2:
@@ -453,10 +447,6 @@ func _build_gods() -> Control:
 			hi.material = mul2
 			hi.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			b.add_child(hi)
-		else:
-			var pp := Nilo.portrait(gid, 92.0)
-			pp.position = Vector2(7, 20)
-			b.add_child(pp)
 		b.modulate.a = 1.0 if gid == g else 0.68
 		if gid == g:
 			var bar := ColorRect.new()
@@ -473,14 +463,11 @@ func _build_gods() -> Control:
 	var desc := Label.new()
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if unlocked:
-		if Data.has_power(g) and Data.has_passive(g):
-			desc.text = "%s · %s\n%s · %s" % [Data.power_name(g), Data.power_desc(g), tr("GODS_PASSIVE"), Data.passive_desc(g)]
-		else:
-			# kit with spells only (Anubis, 2026-12-19): list the 4 spell names instead of power/passive
-			var spell_names := []
-			for sp in Data.spell_list(g):
-				spell_names.append(tr(String(sp.name_key)))
-			desc.text = " · ".join(spell_names)
+		# every playable god lists its 4 spell names
+		var spell_names := []
+		for sp in Data.spell_list(g):
+			spell_names.append(tr(String(sp.name_key)))
+		desc.text = " · ".join(spell_names)
 	else:
 		desc.text = _unlock_hint(g)
 	desc.add_theme_font_override("font", Ui.font("body"))
@@ -515,9 +502,9 @@ func _build_gods() -> Control:
 
 
 func _unlock_hint(g: String) -> String:
-	var idx := Journey.REGIONS.find(g)
-	var prev: String = Journey.REGIONS[idx - 1] if idx > 0 else "ra"
-	return tr("GODS_LOCKED") % [Data.god_name(prev), int(Data.GOD_UNLOCK.get(g, 0))]
+	if not (g in Data.ACTIVE_GOD_IDS):
+		return tr("GODS_SOON")
+	return tr("GODS_LOCKED") % [Data.god_name("ra"), int(Data.GOD_UNLOCK.get(g, 0))]
 
 
 # ---------------- journey ----------------

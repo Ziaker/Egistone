@@ -2,8 +2,6 @@ class_name Board
 extends Control
 ## Board: a rising stack, swaps by dragging, matches, gravity, chains, combos, Apep's scales and red mummies.
 
-const TileFx = preload("res://scripts/tile_fx.gd")
-
 ## A tile transforms itself; nothing is drawn on top of it (docs/tile-effects-rule.md).
 const FX_TIME := 0.45
 
@@ -93,10 +91,9 @@ var push_from := 0.0
 var rise_speed := 10.0
 var rise_mult := 1.0
 var rise_pause := 0.0
-var freeze_mult := 1.0           # Thoth's passive: combos freeze the rise longer
+var freeze_mult := 1.0           # Still Water relic: combos and chains freeze the rise longer
 var no_stop := false             # Restless Sands: combos and chains give no stop time
 var rock_hits := ROCK_HITS       # taps that break Apep's rock (Mason's Chisel sets 6)
-var draw_background := true      # subclasses that paint their own well turn this off
 var hang_time := HANG_TIME
 var grace_time := GRACE_TIME
 var running := true
@@ -122,16 +119,12 @@ var _buf_t := 0.0
 ## Up/down swaps are off: blocks only move left and right (creator, 2026-12-12). Kept for a character that may
 ## use them later; turn this on for that character.
 var allow_vertical_swap := false
-var anim_time := 0.0
-var colors: Array = [Color("d9452f"), Color("e3b23c"), Color("3d9a4b"), Color("2db3ab"), Color("2f5fc8"), Color("8e4fc2")]
-var particles: Array = []
 var radiant_enabled := false
 ## Coin block: one coin rises in the incoming row about every `coin_every` rows (0 = off). Decided when the
 ## row is generated, so the coin is already visible coming up from below before it enters the board.
 var coin_every := 0
 var next_coin_col := -1
 var coin_gap := -1
-var _styles := {}
 ## Anubis spell 2 (linen wrap): while true the rise locks at the top and reaching it never tops out.
 var top_wrap := false
 ## Anubis spell 3 (Ankh): recent destroyed blocks [{t, sp}], oldest first.
@@ -284,7 +277,6 @@ func _roll_next_coin() -> void:
 func _process(delta: float) -> void:
 	if running and not over:
 		step(delta)
-	anim_time += delta
 	for r in ROWS:
 		for c in COLS:
 			var b = grid[r][c]
@@ -296,8 +288,6 @@ func _process(delta: float) -> void:
 				b.fx_t = maxf(0.0, b.fx_t - delta)
 				if b.fx_t <= 0.0:
 					b.mode = ""
-	_update_particles(delta)
-	queue_redraw()
 
 
 func step(delta: float) -> void:
@@ -562,34 +552,6 @@ func _resolve_wildcards() -> void:
 					break
 
 
-## Special rewards: turns idle blocks into blocks with an effect.
-func spawn_special(kind: String, count: int) -> int:
-	var places := []
-	for r in ROWS - 2:
-		for c in COLS:
-			var b = grid[r][c]
-			if b == null or (b.s == S.IDLE and b.sp == ""):
-				places.append(Vector2i(c, r))
-	# Shuffle so they do not always appear in the same corner or the bottom rows.
-	for i in range(places.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var tmp: Vector2i = places[i]
-		places[i] = places[j]
-		places[j] = tmp
-	var made := 0
-	for p in places:
-		if made >= count:
-			break
-		var old = grid[p.y][p.x]
-		var t: int = rng.randi_range(0, types - 1) if old == null else int(old.t)
-		var b = new_block(t)
-		b.sp = kind
-		grid[p.y][p.x] = b
-		b.pop = POP_TIME
-		made += 1
-	return made
-
-
 ## Anubis spell 4 (Duat Flames): true while the current blocks_cleared emit came from a burned block detonating its
 ## symbol (set at the start of _start_matches, cleared at the next _start_matches / destroy_cells emit).
 var last_duat_blast := false
@@ -723,7 +685,6 @@ func _mark_clear(cells: Array, symbol: int = -1, count: int = 0) -> Vector2:
 	if cells.is_empty():
 		return Vector2.ZERO
 	cells.sort_custom(func(a, b): return a.y < b.y or (a.y == b.y and a.x < b.x))
-	var det := "" if symbol < 0 else TileFx.mode_for(symbol, count)
 	var center := Vector2.ZERO
 	var cracked := 0
 	for p in cells:
@@ -739,8 +700,6 @@ func _mark_clear(cells: Array, symbol: int = -1, count: int = 0) -> Vector2:
 	for p in cells:
 		var b = grid[p.y][p.x]
 		b.s = S.CLEAR
-		if b.mode == "" and det != "" and b.sp != "mummy" and b.sp != "sand" and b.sp != "seal":
-			b.mode = det
 		var delay := mini(i, 12) * CLEAR_STAGGER
 		b.timer = CLEAR_TIME + delay
 		b.fx_total = FX_TIME + delay
@@ -1114,45 +1073,6 @@ func spawn_radiant(count: int = 1) -> int:
 	return made
 
 
-# ---------------- God powers (each god has its own visual signature on the tiles) ----------------
-
-## Ra: clears every tile of the most common symbol.
-func power_clear_most_common(mode: String = "") -> int:
-	var counts := idle_counts()
-	var best := -1
-	for t in counts.size():
-		if counts[t] > 0 and (best < 0 or counts[t] > counts[best]):
-			best = t
-	if best < 0:
-		return 0
-	return destroy_cells(_cells_of_type(best), false, mode)
-
-
-## Isis: the rarest symbol present becomes the most common one.
-func power_transmute() -> int:
-	var counts := idle_counts()
-	var most := -1
-	var least := -1
-	for t in counts.size():
-		if counts[t] <= 0:
-			continue
-		if most < 0 or counts[t] > counts[most]:
-			most = t
-	for t in counts.size():
-		if counts[t] <= 0 or t == most:
-			continue
-		if least < 0 or counts[t] < counts[least]:
-			least = t
-	if most < 0 or least < 0:
-		return 0
-	var cells := _cells_of_type(least)
-	for p in cells:
-		grid[p.y][p.x].t = most
-		grid[p.y][p.x].mode = "drop"
-		grid[p.y][p.x].fx_t = FX_TIME
-	return cells.size()
-
-
 func is_empty() -> bool:
 	for r in ROWS:
 		for c in COLS:
@@ -1169,7 +1089,7 @@ func top_idle_row() -> int:
 	return -1
 
 
-## Bastet (and the retry): clears the n highest rows that hold idle blocks.
+## Revive (ad continue / Heavy Heart): clears the n highest rows that hold idle blocks.
 func power_clear_top(n: int, silent: bool = false, mode: String = "") -> int:
 	var top := top_idle_row()
 	if top < 0:
@@ -1238,19 +1158,6 @@ func drop_scales(count: int) -> int:
 		grid[r][c] = b
 		made += 1
 	return made
-
-
-## Thoth's power and the Ibis: every scale cracks at once.
-func crack_all_scales() -> int:
-	var n := 0
-	for r in ROWS:
-		for c in COLS:
-			var b = grid[r][c]
-			if b != null and b.sp == "scale" and b.s == S.IDLE:
-				n += _crack(b)
-	if n > 0:
-		scales_cracked.emit(n, 1)
-	return n
 
 
 # ---------------- Red mummies ----------------
@@ -1942,98 +1849,6 @@ func burn_count() -> int:
 	return n
 
 
-## Horus: clears the `n` tallest columns.
-func power_clear_tallest(n: int, mode: String = "") -> int:
-	var order := []
-	for c in COLS:
-		if column_height(c) > 0:
-			order.append(c)
-	order.sort_custom(func(a, b): return column_height(a) > column_height(b))
-	var cells := []
-	for c in order.slice(0, n):
-		for r in ROWS:
-			cells.append(Vector2i(c, r))
-	return destroy_cells(cells, false, mode)
-
-
-## Sekhmet: clears `n` random idle tiles in the upper half of the stack.
-func power_roar(n: int, mode: String = "") -> int:
-	var pool := _upper_half_cells()
-	var pick := []
-	while pick.size() < n and not pool.is_empty():
-		pick.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
-	return destroy_cells(pick, false, mode)
-
-
-## Set: shuffles the upper half, then clears its two most common symbols there.
-func power_storm(mode: String = "") -> int:
-	var cells := _upper_half_cells()
-	shuffle_cells(cells)
-	var counts := {}
-	for p in cells:
-		var t: int = grid[p.y][p.x].t
-		counts[t] = counts.get(t, 0) + 1
-	var syms := counts.keys()
-	syms.sort_custom(func(a, b): return counts[a] > counts[b])
-	var hit := []
-	for p in cells:
-		if grid[p.y][p.x].t in syms.slice(0, 2):
-			hit.append(p)
-	# a destructive sky power also blasts the seal blocks resting in the upper half
-	var top_s := top_idle_row()
-	if top_s >= 0:
-		var mid_s := top_s + int(ceil(float(ROWS - top_s) / 2.0))
-		for r in range(top_s, mid_s):
-			for c in COLS:
-				var sb = grid[r][c]
-				if sb != null and sb.sp == "seal" and sb.s == S.IDLE:
-					var ps := Vector2i(c, r)
-					if not hit.has(ps):
-						hit.append(ps)
-	return destroy_cells(hit, false, mode)
-
-
-## Idle, non-scale cells in the upper half of the current stack.
-func _upper_half_cells() -> Array:
-	var top := top_idle_row()
-	if top < 0:
-		return []
-	var mid := top + int(ceil(float(ROWS - top) / 2.0))
-	var out := []
-	for r in range(top, mid):
-		for c in COLS:
-			if _is_idle(r, c) and grid[r][c].sp != "scale" and grid[r][c].sp != "seal":
-				out.append(Vector2i(c, r))
-	return out
-
-
-## Shuffles the symbols of the given idle cells in place (whirlwind, storm). Never creates a ready match
-## on purpose; matches that appear are resolved by the normal flow.
-func shuffle_cells(cells: Array) -> int:
-	var ts := []
-	for p in cells:
-		ts.append(grid[p.y][p.x].t)
-	for i in range(ts.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var tmp = ts[i]
-		ts[i] = ts[j]
-		ts[j] = tmp
-	for i in cells.size():
-		var b = grid[cells[i].y][cells[i].x]
-		b.t = ts[i]
-		b.pop = POP_TIME
-	return cells.size()
-
-
-func rarest_symbol() -> int:
-	var counts := idle_counts()
-	var least := -1
-	for t in counts.size():
-		if counts[t] > 0 and (least < 0 or counts[t] < counts[least]):
-			least = t
-	return least
-
-
 ## Continue after losing: clears the top and freezes the rise.
 func revive() -> void:
 	over = false
@@ -2041,8 +1856,6 @@ func revive() -> void:
 	power_clear_top(4, true)
 	rise_pause = 3.0
 
-
-# ---------------- Sky items ----------------
 
 func column_top(c: int) -> int:
 	for r in ROWS:
@@ -2054,207 +1867,6 @@ func column_top(c: int) -> int:
 func column_height(c: int) -> int:
 	var t := column_top(c)
 	return 0 if t < 0 else ROWS - t
-
-
-## Target cell of a tapped item: if the point is empty, use the highest block of the column.
-func item_target(cell: Vector2i) -> Vector2i:
-	if cell.x < 0 or cell.x >= COLS:
-		return Vector2i(-1, -1)
-	if cell.y >= 0 and cell.y < ROWS and grid[cell.y][cell.x] != null:
-		return cell
-	var t := column_top(cell.x)
-	if t < 0:
-		return Vector2i(-1, -1)
-	if cell.y >= 0 and cell.y > t:
-		return Vector2i(cell.x, cell.y)
-	return Vector2i(cell.x, t)
-
-
-func apply_item(id: String, cell: Vector2i) -> int:
-	var tg := item_target(cell)
-	match id:
-		"sun_ray", "falcon_feather", "spear":
-			return _clear_column(tg)
-		"flaming_disk", "scribes_reed", "yarn":
-			return _clear_row(tg)
-		"fire_rain":
-			return _clear_random_top(6, 4)
-		"tyet_knot", "sistrum":
-			return _convert_neighbours(tg)
-		"nile_water":
-			return power_clear_top(1)
-		"hot_breath":
-			return power_clear_top(2)
-		"wings_of_isis":
-			return level_stack()
-		"flame":
-			return _clear_area(tg, [-1, 0, 1], [-1, 0, 1])
-		"wedjat_eye":
-			if tg.x < 0:
-				return 0
-			var cells := []
-			for r in ROWS:
-				cells.append(Vector2i(tg.x, r))
-			for c in COLS:
-				cells.append(Vector2i(c, tg.y))
-			return destroy_cells(cells)
-		"talon":
-			if tg.x < 0:
-				return 0
-			var x0 := mini(tg.x, COLS - 2)
-			var cells := []
-			for dy in [-1, 0, 1, 2]:
-				for dx in [-1, 0, 1, 2]:
-					var corner: bool = (dy == -1 or dy == 2) and (dx == -1 or dx == 2)
-					if not corner:
-						cells.append(Vector2i(x0 + dx, tg.y + dy))
-			return destroy_cells(cells)
-		"crescent_moon":
-			rise_pause = maxf(rise_pause, 6.0)
-			return 1
-		"ibis":
-			var n := crack_all_scales()
-			return n if n > 0 else _clear_random_top(4, 2)
-		"whirlwind":
-			var top := top_idle_row()
-			if top < 0:
-				return 0
-			var cells := []
-			for r in range(top, mini(ROWS, top + 4)):
-				for c in COLS:
-					if _is_idle(r, c) and grid[r][c].sp == "":
-						cells.append(Vector2i(c, r))
-			return shuffle_cells(cells)
-		"sets_bolt":
-			if tg.x < 0:
-				return 0
-			var cells := []
-			for k in range(-ROWS, ROWS):
-				cells.append(Vector2i(tg.x + k, tg.y + k))
-			return destroy_cells(cells)
-		"red_sand":
-			if tg.x < 0 or not _is_idle(tg.y, tg.x) or grid[tg.y][tg.x].sp == "scale" or grid[tg.y][tg.x].sp == "seal":
-				return 0
-			return destroy_cells(_cells_of_type(grid[tg.y][tg.x].t))
-		"feline_gaze":
-			var t := rarest_symbol()
-			return 0 if t < 0 else destroy_cells(_cells_of_type(t))
-	return 0
-
-
-func _clear_column(tg: Vector2i) -> int:
-	if tg.x < 0:
-		return 0
-	var cells := []
-	for r in ROWS:
-		cells.append(Vector2i(tg.x, r))
-	return destroy_cells(cells)
-
-
-func _clear_row(tg: Vector2i) -> int:
-	if tg.x < 0:
-		return 0
-	var cells := []
-	for c in COLS:
-		cells.append(Vector2i(c, tg.y))
-	return destroy_cells(cells)
-
-
-func _clear_area(tg: Vector2i, dxs: Array, dys: Array) -> int:
-	if tg.x < 0:
-		return 0
-	var cells := []
-	for dr in dys:
-		for dc in dxs:
-			cells.append(Vector2i(tg.x + dc, tg.y + dr))
-	return destroy_cells(cells)
-
-
-## `n` random idle tiles among the top `rows` rows of the stack.
-func _clear_random_top(n: int, rows: int) -> int:
-	var top := top_idle_row()
-	if top < 0:
-		return 0
-	var pool := []
-	for r in range(top, mini(ROWS, top + rows)):
-		for c in COLS:
-			if _is_idle(r, c) and grid[r][c].sp != "scale":
-				pool.append(Vector2i(c, r))
-	var pick := []
-	for i in n:
-		if pool.is_empty():
-			break
-		pick.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
-	return destroy_cells(pick)
-
-
-func _convert_neighbours(tg: Vector2i) -> int:
-	if tg.x < 0 or not _is_idle(tg.y, tg.x) or grid[tg.y][tg.x].sp == "scale" or grid[tg.y][tg.x].sp == "seal":
-		return 0
-	var t: int = grid[tg.y][tg.x].t
-	var n := 0
-	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-		var p: Vector2i = tg + d
-		if _is_idle(p.y, p.x) and grid[p.y][p.x].sp != "scale" and grid[p.y][p.x].sp != "seal":
-			grid[p.y][p.x].t = t
-			n += 1
-	return n
-
-
-## Wings of Isis: moves blocks from the top of the tallest columns to the lowest ones.
-func level_stack() -> int:
-	var moves := 0
-	for i in 40:
-		var hi := -1
-		var lo := -1
-		for c in COLS:
-			var top := column_top(c)
-			if top >= 0 and (not _is_idle(top, c) or (grid[top][c] != null and grid[top][c].sp == "seal")):
-				continue
-			if hi < 0 or column_height(c) > column_height(hi):
-				hi = c
-			if lo < 0 or column_height(c) < column_height(lo):
-				lo = c
-		if hi < 0 or lo < 0 or column_height(hi) - column_height(lo) <= 1:
-			break
-		var from_r := column_top(hi)
-		var b = grid[from_r][hi]
-		grid[from_r][hi] = null
-		var to_r := column_top(lo)
-		to_r = ROWS - 1 if to_r < 0 else to_r - 1
-		grid[to_r][lo] = b
-		b.fy = -CELL * 0.6
-		moves += 1
-	return moves
-
-
-# ---------------- Particles ----------------
-
-func burst(at: Vector2, col: Color, amount: int = 10) -> void:
-	for i in amount:
-		var gold := i % 2 == 0
-		var a := rng.randf_range(0.0, TAU)
-		var sp := rng.randf_range(80.0, 260.0)
-		particles.append({
-			"p": at + Vector2(rng.randf_range(-20, 20), rng.randf_range(-20, 20)),
-			"v": Vector2(cos(a), sin(a)) * sp + Vector2(0, -120),
-			"life": rng.randf_range(0.45, 0.8), "max": 0.8,
-			"col": Color("ffd86a") if gold else col.lightened(0.2),
-			"size": rng.randf_range(2.5, 4.5) if gold else rng.randf_range(4.0, 7.0),
-			"sq": not gold,
-		})
-
-
-func _update_particles(delta: float) -> void:
-	var keep := []
-	for q in particles:
-		q.life -= delta
-		if q.life <= 0.0:
-			continue
-		q.v.y += 520.0 * delta
-		q.p += q.v * delta
-		keep.append(q)
-	particles = keep
 
 
 # ---------------- Input (dragging) ----------------
@@ -2269,22 +1881,6 @@ func pos_to_cell(pos: Vector2) -> Vector2i:
 	if c < 0 or c >= COLS or r < 0 or r >= ROWS:
 		return Vector2i(-1, -1)
 	return Vector2i(c, r)
-
-
-func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed:
-			press(event.position)
-		else:
-			release()
-		accept_event()
-	elif event is InputEventMouseMotion:
-		if drag_active:
-			drag(event.position)
-			accept_event()
-		elif _buf_active:
-			_buf_pos = event.position
-			accept_event()
 
 
 func _update_input_buffer(delta: float) -> void:
@@ -2378,253 +1974,3 @@ func drag(pos: Vector2) -> void:
 			drag_cell.x += dir
 		else:
 			break
-
-
-# ---------------- Drawing ----------------
-
-func _tile_styles(t: int) -> Array:
-	if not _styles.has(t):
-		var base: Color = colors[t]
-		match t:
-			-1: base = Color("d9bd85")  # areia
-			-2: base = Color("e8b84a")  # ouro
-			-3: base = Color("9a9a9e")  # curinga: cinza
-		var outer := StyleBoxFlat.new()
-		outer.bg_color = base.darkened(0.6)
-		outer.set_corner_radius_all(12)
-		outer.anti_aliasing = true
-		var inner := StyleBoxFlat.new()
-		inner.bg_color = base.darkened(0.08)
-		inner.set_corner_radius_all(10)
-		inner.border_width_top = 3
-		inner.border_width_left = 2
-		inner.border_color = base.lightened(0.3)
-		inner.anti_aliasing = true
-		_styles[t] = [outer, inner]
-	return _styles[t]
-
-
-func _draw() -> void:
-	if draw_background:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.165, 0.122, 0.102, 0.9))
-		for c in COLS:
-			if c % 2 == 0:
-				draw_rect(Rect2(c * CELL, 0, CELL, size.y), Color(1, 0.9, 0.7, 0.03))
-	var danger_cols := {}
-	if in_danger() and draw_background:
-		var a := 0.14 + 0.1 * sin(anim_time * 8.0)
-		draw_rect(Rect2(0, 0, size.x, CELL * 3), Color(0.9, 0.12, 0.05, a))
-		for c in COLS:
-			var t := column_top(c)
-			if t >= 0 and t <= 2:
-				danger_cols[c] = true
-	for r in ROWS:
-		for c in COLS:
-			var b = grid[r][c]
-			if b == null:
-				continue
-			var p := Vector2(c * CELL + b.sx, r * CELL - rise_offset + b.fy + b.sy)
-			if danger_cols.has(c) and b.s == S.IDLE:
-				p.y -= absf(sin(anim_time * 9.0 + c * 0.9)) * 6.0
-			if b.s == S.SWAP:
-				var k: float = 1.0 - clampf(b.timer / SWAP_TIME, 0.0, 1.0)
-				p.y -= sin(k * PI) * 12.0
-			if b.sp == "mummy" and mummy_shake(b):
-				p.x += sin(anim_time * 38.0 + c * 1.7) * 3.0
-				p.y += cos(anim_time * 31.0 + r * 1.3) * 1.5
-			if drag_active and Vector2i(c, r) == drag_cell and b.s == S.IDLE:
-				p.x += clampf(drag_px - (c * CELL + CELL * 0.5), -CELL * DRAG_LEAN, CELL * DRAG_LEAN)
-			var sc := _pop_scale(b)
-			var rot := 0.0
-			if sc != Vector2.ONE or rot != 0.0:
-				draw_set_transform(p + Vector2(CELL * 0.5, CELL * 0.5), rot, sc)
-				_draw_block(Vector2(-CELL * 0.5, -CELL * 0.5), b.t, b, b.seed)
-				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			else:
-				_draw_block(p, b.t, b, b.seed)
-	for c in COLS:
-		var p := Vector2(c * CELL, ROWS * CELL - rise_offset)
-		_draw_block(p, next_row[c], null, next_seeds[c])
-		draw_rect(Rect2(p, Vector2(CELL, CELL)), Color(0, 0, 0, 0.6))
-	if drag_active and drag_cell.y >= 0:
-		var b = grid[drag_cell.y][drag_cell.x]
-		if b != null:
-			var p := Vector2(drag_cell.x * CELL + b.sx, drag_cell.y * CELL - rise_offset + b.fy + b.sy)
-			if b.s == S.IDLE:
-				p.x += clampf(drag_px - (drag_cell.x * CELL + CELL * 0.5), -CELL * DRAG_LEAN, CELL * DRAG_LEAN)
-			draw_rect(Rect2(p + Vector2(1, 1), Vector2(CELL - 2, CELL - 2)), Ui.GOLD, false, 4.0)
-	for q in particles:
-		var col: Color = q.col
-		col.a = clampf(q.life / 0.5, 0.0, 1.0)
-		if q.sq:
-			draw_rect(Rect2(q.p - Vector2(q.size, q.size) * 0.5, Vector2(q.size, q.size)), col)
-		else:
-			draw_circle(q.p, q.size, col)
-
-
-func _pop_scale(b) -> Vector2:
-	if b == null or b.pop <= 0.0:
-		return Vector2.ONE
-	var k: float = clampf(b.pop / POP_TIME, 0.0, 1.0)
-	var s := k * k
-	return Vector2(1.0 + 0.24 * s, 1.0 - 0.18 * s)
-
-
-func _draw_block(pos: Vector2, t: int, b, seed_value: int) -> void:
-	var rect := Rect2(pos + Vector2(3, 3), Vector2(CELL - 6, CELL - 6))
-	var k := 1.0
-	# The tile stays visible while it transforms; it only shrinks at the end, slowly.
-	if b != null and b.s == S.CLEAR and b.timer < 0.28:
-		k = maxf(0.0, b.timer / 0.28)
-		if k <= 0.02:
-			return
-		rect = rect.grow(-(1.0 - k) * rect.size.x * 0.42)
-	if b != null and b.mode != "":
-		TileFx.draw(self, rect, t, b.mode, clampf(1.0 - b.fx_t / b.fx_total, 0.0, 1.0), anim_time, b.seed)
-		return
-	if b != null and b.sp == "scale":
-		_draw_scale(rect, seed_value, 1.0, 0.0)
-		return
-	if b != null and b.sp == "mummy":
-		_draw_mummy(rect, seed_value, b)
-		return
-	var is_sand: bool = b != null and b.sp == "sand"
-	var is_gold: bool = b != null and b.sp == "gold"
-	var is_wild: bool = b != null and b.sp == "wild"
-	var style_id := t
-	if is_sand:
-		style_id = -1
-	elif is_gold:
-		style_id = -2
-	elif is_wild:
-		style_id = -3
-	var st := _tile_styles(style_id)
-	draw_style_box(st[0], rect)
-	var face := Rect2(rect.position + Vector2(3, 2), rect.size - Vector2(6, 8))
-	draw_style_box(st[1], face)
-	var base: Color = colors[style_id] if style_id >= 0 else st[1].bg_color
-	# Texture: grainy sand with dunes and cracks, or speckled stone.
-	if is_sand and k >= 1.0:
-		var h0 := seed_value
-		for i in 26:
-			h0 = (h0 * 1103515245 + 12345) & 0x7fffffff
-			var gx := face.position.x + 4.0 + float(h0 % 1000) / 1000.0 * (face.size.x - 8.0)
-			h0 = (h0 * 1103515245 + 12345) & 0x7fffffff
-			var gy := face.position.y + 4.0 + fmod(float(h0 % 1000) / 1000.0 * (face.size.y - 8.0) + anim_time * 6.0, face.size.y - 8.0)
-			draw_circle(Vector2(gx, gy), 1.0 + float(i % 3) * 0.5,
-				Color("8a6a3c") if i % 3 == 0 else Color("f4e3bb"))
-		for i in 3:
-			var yy := face.position.y + face.size.y * (0.3 + 0.22 * float(i))
-			draw_line(Vector2(face.position.x + 5, yy),
-				Vector2(face.end.x - 5, yy + sin(float(seed_value + i) * 1.7) * 5.0),
-				Color("a8864e"), 1.2, true)
-		draw_rect(Rect2(face.position.x, face.end.y - 8.0, face.size.x, 8.0), Color("b8935b"))
-	elif k >= 1.0:
-		var h := seed_value
-		for i in 7:
-			h = (h * 1103515245 + 12345) & 0x7fffffff
-			var fx := 6.0 + float(h % 1000) / 1000.0 * (face.size.x - 12.0)
-			h = (h * 1103515245 + 12345) & 0x7fffffff
-			var fy := 6.0 + float(h % 1000) / 1000.0 * (face.size.y - 12.0)
-			var dark := i % 2 == 0
-			draw_circle(face.position + Vector2(fx, fy), 1.6 + float(i % 3) * 0.6,
-				Color(0, 0, 0, 0.16) if dark else Color(1, 1, 1, 0.12))
-	# Carved hieroglyph: dark groove, light lower edge and cream inlay.
-	var c := face.get_center()
-	var s := CELL * 0.27 * k * (1.0 + 0.025 * sin(anim_time * 2.0 + float(seed_value % 100)))
-	var groove := base.darkened(0.6)
-	Ui.draw_symbol(self, c + Vector2(0, 2.0 * k), t, s * 1.08, base.lightened(0.35), base.lightened(0.35))
-	Ui.draw_symbol(self, c, t, s * 1.12, groove, groove)
-	Ui.draw_symbol(self, c, t, s, Color("f3e6c8"), base.darkened(0.25))
-	if is_gold:
-		var spin := anim_time * 1.4 + float(seed_value % 100)
-		for i in 3:
-			var a := TAU * float(i) / 3.0 + spin
-			var bob := sin(anim_time * 3.5 + float(i) * 2.0) * 4.0
-			var pc := c + Vector2(cos(a), sin(a)) * s * 0.9 + Vector2(0, bob)
-			draw_circle(pc, 5.5, Color("f0c14b"))
-			draw_arc(pc, 5.5, 0, TAU, 12, Color("7a5410"), 1.2, true)
-		draw_arc(c, s * 1.32, -PI * 0.3 + spin * 0.4, PI * 1.2 + spin * 0.4, 28, Color("ffe7a0"), 2.5, true)
-		if fmod(anim_time * 1.6 + float(seed_value % 7) * 0.2, 1.0) < 0.18:
-			draw_line(c + Vector2(-s * 1.5, 0), c + Vector2(s * 1.5, 0), Color("fff6c8"), 2.0, true)
-			draw_line(c + Vector2(0, -s * 1.5), c + Vector2(0, s * 1.5), Color("fff6c8"), 2.0, true)
-	elif is_wild:
-		var spin := anim_time * 1.1
-		var hue := 0.5 + 0.5 * sin(anim_time * 2.6 + float(seed_value % 100))
-		var wc := Color("c8d6e8").lerp(Color("f0d8a0"), hue)
-		for i in 4:
-			var a := TAU * float(i) / 4.0 + spin
-			var p0 := c + Vector2(cos(a), sin(a)) * s * 0.7
-			var p1 := c + Vector2(cos(a + 0.5), sin(a + 0.5)) * s * 1.25
-			draw_line(p0, p1, wc, 3.0, true)
-		draw_circle(c, s * 0.45, Color("6f7480"))
-		Ui.draw_symbol(self, c, t, s * 0.5, Color("eef2f6"), Color("6f7480"))
-		draw_arc(c, s * 1.38, spin, spin + PI * 1.4, 30, wc, 2.5, true)
-		var dot := c + Vector2(cos(spin * 2.0), sin(spin * 2.0)) * s * 1.38
-		draw_circle(dot, 3.5, Color("f6ead0"))
-	if b != null and b.crack_t > 0.0:
-		# the scale's skin splits and falls away from the tile it was hiding
-		var q: float = b.crack_t / CRACK_TIME
-		_draw_scale(rect, seed_value, q, 1.0 - q)
-
-
-## Apep's scale, after the Inherkhau tomb painting (MET 30.4.1): serpent blue body, rows of carbon spots
-## along the edges, dark contour. `alpha` fades it, `crack` 0..1 opens it along jagged lines.
-func _draw_scale(rect: Rect2, seed_value: int, alpha: float, crack: float) -> void:
-	var body := Color("9898b8", alpha)
-	var shade := Color("495372", alpha)
-	var ink := Color("2e2626", alpha)
-	var r := rect.grow(-2.0)
-	if crack <= 0.0:
-		draw_rect(r, body)
-		draw_rect(Rect2(r.position + Vector2(0, r.size.y * 0.62), Vector2(r.size.x, r.size.y * 0.38)), shade)
-		var h := seed_value
-		for row in 2:
-			for i in 5:
-				h = (h * 1103515245 + 12345) & 0x7fffffff
-				var x := r.position.x + (float(i) + 0.5 + float(h % 100) / 400.0) * r.size.x / 5.0
-				var y := r.position.y + (0.18 if row == 0 else 0.8) * r.size.y + float(h % 7) - 3.0
-				draw_circle(Vector2(x, y), 3.2 + float(h % 3) * 0.4, ink)
-		draw_rect(r, ink, false, 3.0)
-		return
-	# cracking: two halves slide apart and fall
-	var off := crack * r.size.y * 0.6
-	var left := PackedVector2Array([r.position, r.position + Vector2(r.size.x * 0.55, 0),
-		r.position + Vector2(r.size.x * 0.4, r.size.y * 0.5), r.position + Vector2(r.size.x * 0.5, r.size.y),
-		r.position + Vector2(0, r.size.y)])
-	var right := PackedVector2Array([r.position + Vector2(r.size.x * 0.55, 0), r.position + Vector2(r.size.x, 0),
-		r.end, r.position + Vector2(r.size.x * 0.5, r.size.y), r.position + Vector2(r.size.x * 0.4, r.size.y * 0.5)])
-	for poly_side in [[left, -1.0], [right, 1.0]]:
-		var pts: PackedVector2Array = poly_side[0]
-		var moved := PackedVector2Array()
-		for v in pts:
-			moved.append(v + Vector2(poly_side[1] * off * 0.5, off))
-		draw_colored_polygon(moved, body)
-		moved.append(moved[0])
-		draw_polyline(moved, ink, 2.5, true)
-
-
-## Placeholder red mummy (2D legacy board): crimson wrappings crossed by pale bandage bands; dark chips show
-## tap damage. The final art arrives after the prototypes are approved.
-func _draw_mummy(rect: Rect2, seed_value: int, b) -> void:
-	var outer := Color("4a0f0c")
-	var body := Color("b2261c")
-	var shade := Color("7e1812")
-	var band := Color("e0a48f")
-	draw_rect(rect, outer)
-	var r := rect.grow(-4.0)
-	draw_rect(r, body)
-	draw_rect(Rect2(r.position + Vector2(0, r.size.y * 0.58), Vector2(r.size.x, r.size.y * 0.42)), shade)
-	var cx := r.get_center().x
-	var half := r.size.x * 0.5 - 3.0
-	var slant := r.size.y * 0.12
-	for i in 4:
-		var yy := r.position.y + r.size.y * (float(i) + 0.5) / 4.0
-		draw_line(Vector2(cx - half, yy - slant), Vector2(cx + half, yy + slant), band, 5.0, true)
-	var hits := int(b.get("hits", 0)) if b != null else 0
-	for i in mini(hits, MUMMY_HITS - 1):
-		var h := (seed_value + i * 997) & 0x7fffffff
-		var q := r.position + Vector2(8.0 + float(h % 1000) / 1000.0 * (r.size.x - 16.0),
-			8.0 + float((h / 7) % 1000) / 1000.0 * (r.size.y - 16.0))
-		draw_circle(q, 3.0 + float(i % 2), Color(0.12, 0.03, 0.02, 0.75))
-	draw_rect(r, outer, false, 2.5)

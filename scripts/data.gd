@@ -1,5 +1,5 @@
 extends Node
-## Static game data: symbols, gods, sky items, relics, chambers and the difficulty curve.
+## Static game data: symbols, gods, relics, negative-block wave curves and spell definitions.
 ## Every player-facing text is a translation key (locale/strings.csv); call `tr()` when displaying it.
 
 ## The six tile symbols. Ids are stable (saves, achievements); text comes from SYMBOL_<ID>.
@@ -18,10 +18,11 @@ func symbol_name(t: int) -> String:
 	return tr("SYMBOL_" + SYMBOLS[t].to_upper())
 
 
-## The eight gods. `accent` is the god's single UI signature color (docs/ui-motion-direction.md):
-## hues of Egyptian pigments at full strength. Texts: GOD_<ID>_NAME/_TITLE, POWER_<ID>_NAME/_DESC, PASSIVE_<ID>.
-const GOD_IDS := ["ra", "isis", "anubis", "horus", "thoth", "sekhmet", "set", "bastet"]
-## Currently playable gods in the overhauled 3D mode.
+## The gods that have approved art. `accent` is the god's single UI signature color.
+## Only ACTIVE_GOD_IDS are playable for now; the others stay in the gallery as upcoming.
+## Texts: GOD_<ID>_NAME/_TITLE.
+const GOD_IDS := ["ra", "isis", "anubis", "set", "sobek"]
+## Currently playable gods in the 3D mode.
 const ACTIVE_GOD_IDS := ["ra", "anubis"]
 const SPELL_SLOWMO_TIME := 4.0
 const SPELL_FAIL_COOLDOWN := 10.0
@@ -114,21 +115,12 @@ var GODS := [
 	{"id": "ra", "accent": Color("e07a2f"), "region": "ra"},
 	{"id": "isis", "accent": Color("3f9a6e"), "region": "isis"},
 	{"id": "anubis", "accent": Color("8a6bd1"), "region": "anubis"},
-	{"id": "horus", "accent": Color("2f5fc8"), "region": "horus"},
-	{"id": "thoth", "accent": Color("8a86d6"), "region": "thoth"},
-	{"id": "sekhmet", "accent": Color("e8b13a"), "region": "sekhmet"},
 	{"id": "set", "accent": Color("b5392c"), "region": "set"},
-	{"id": "bastet", "accent": Color("2fa8a0"), "region": "bastet"},
+	{"id": "sobek", "accent": Color("3f8f7a"), "region": "sobek"},
 ]
 
 ## Phase (Endless) the player must have reached once to unlock each god, until the Journey frees them.
-const GOD_UNLOCK := {"ra": 0, "isis": 2, "anubis": 3, "horus": 4, "thoth": 5, "sekhmet": 6, "set": 7, "bastet": 8}
-
-## Passive numbers (one place, so balance edits stay local).
-const PASSIVE := {
-	"ra_score": 0.15, "isis_chain_power": 0.5, "horus_item_rate": 1.25,
-	"thoth_freeze": 1.5, "sekhmet_combo4": 0.5, "set_score": 0.4, "set_rise": 1.15, "bastet_gold": 0.25,
-}
+const GOD_UNLOCK := {"ra": 0, "isis": 2, "anubis": 3, "set": 7}
 
 
 func god(id: String) -> Dictionary:
@@ -139,55 +131,15 @@ func god(id: String) -> Dictionary:
 
 
 func god_name(id: String) -> String:
-	return tr("GOD_%s_NAME" % id.to_upper())
+	var k := "GOD_%s_NAME" % id.to_upper()
+	var s := tr(k)
+	return s if s != k else tr("GOD_RA_NAME")
 
 
 func god_title(id: String) -> String:
-	return tr("GOD_%s_TITLE" % id.to_upper())
-
-
-func has_power(id: String) -> bool:
-	var k := "POWER_%s_NAME" % id.to_upper()
-	return tr(k) != k
-
-
-func has_passive(id: String) -> bool:
-	var k := "PASSIVE_%s" % id.to_upper()
-	return tr(k) != k
-
-
-func power_name(id: String) -> String:
-	var k := "POWER_%s_NAME" % id.to_upper()
+	var k := "GOD_%s_TITLE" % id.to_upper()
 	var s := tr(k)
-	return "" if s == k else s
-
-
-func power_desc(id: String) -> String:
-	var k := "POWER_%s_DESC" % id.to_upper()
-	var s := tr(k)
-	return "" if s == k else s
-
-
-func passive_desc(id: String) -> String:
-	var k := "PASSIVE_%s" % id.to_upper()
-	var s := tr(k)
-	return "" if s == k else s
-
-
-## The six cards of the left pillar explain ONLY the god in play: power, passive, three items, how to use the power.
-## Gods waiting for their kit (Anubis zeroed on 2026-12-19) simply list no cards.
-func symbol_info(god_id: String) -> Array:
-	var col: Color = god(god_id).accent
-	var out := []
-	if has_power(god_id):
-		out.append({"title": "%s · %s" % [god_name(god_id), power_name(god_id)], "text": power_desc(god_id), "color": col})
-	if has_passive(god_id):
-		out.append({"title": tr("INFO_PASSIVE_TITLE") % god_name(god_id), "text": passive_desc(god_id), "color": col})
-	for it in ITEMS[god_id]:
-		out.append({"title": item_name(it.id), "text": item_desc(it.id), "color": col})
-	if has_power(god_id):
-		out.append({"title": tr("INFO_POWER_HOWTO_TITLE"), "text": tr("INFO_POWER_HOWTO") % power_name(god_id), "color": col})
-	return out
+	return s if s != k else tr("GOD_RA_TITLE")
 
 
 const RARITIES := ["common", "rare", "legendary"]
@@ -202,7 +154,7 @@ func rarity_name(r: String) -> String:
 ## Longest Sequence window reachable by stacking the Clepsydra relic (base 2 s + 3 copies of +1 s).
 const SEQ_WINDOW_MAX := 5.0
 
-## Relics. Texts: RELIC_<ID>_NAME/_DESC. `mods` are summed by game.gd.
+## Relics. Texts: RELIC_<ID>_NAME/_DESC. `mods` are summed by game_3d.gd.
 var RELICS := [
 	{"id": "feather_of_maat", "rarity": "common", "stack": true, "mods": {"score_mult": 0.2}},
 	{"id": "hourglass", "rarity": "common", "stack": true, "mods": {"rise_mult": 0.9}},
@@ -221,7 +173,6 @@ var RELICS := [
 	{"id": "lapis_collar", "rarity": "rare", "stack": true, "mods": {"power_now": 50}},
 	{"id": "khepresh_crown", "rarity": "rare", "stack": true, "mods": {"score_mult": 0.35}},
 	{"id": "ankh_amulet", "rarity": "rare", "stack": true, "mods": {"power_mult": 0.4}},
-	{"id": "eye_of_ra_amulet", "rarity": "rare", "stack": true, "mods": {"item_rate": 0.25}},
 	{"id": "ink_pot", "rarity": "rare", "stack": true, "mods": {"ink_bonus": 0.25}},
 	{"id": "sun_lens", "rarity": "legendary", "stack": false, "mods": {"sun_cols": 1}},
 	{"id": "heavy_heart", "rarity": "legendary", "stack": false, "mods": {"free_retry": 1}},
@@ -235,8 +186,6 @@ var RELICS := [
 var CURSED_RELICS := [
 	{"id": "red_crown_of_set", "rarity": "legendary", "stack": false, "cursed": true,
 		"mods": {"score_mult": 0.6, "rise_curse": 0.3}},
-	{"id": "coil_of_apep", "rarity": "legendary", "stack": false, "cursed": true,
-		"mods": {"score_mult": 0.8, "item_rate": -0.5}},
 	{"id": "restless_sands", "rarity": "legendary", "stack": false, "cursed": true,
 		"mods": {"chain_bonus_mult": 2.0, "no_stop": true}},
 ]
@@ -275,75 +224,7 @@ func ascension_unlocked(best_level: int) -> int:
 	return clampi(best_level - (ASCENSION_FIRST_LEVEL - 1), 0, ASCENSION_MAX)
 
 
-## Sky items: 3 per god, all act on the board. Texts: ITEM_<ID>_NAME/_DESC.
-var ITEMS := {
-	"ra": [
-		{"id": "sun_ray", "weight": 3, "min_level": 1},
-		{"id": "flaming_disk", "weight": 2, "min_level": 2},
-		{"id": "fire_rain", "weight": 1, "min_level": 3},
-	],
-	"isis": [
-		{"id": "tyet_knot", "weight": 3, "min_level": 1},
-		{"id": "nile_water", "weight": 2, "min_level": 2},
-		{"id": "wings_of_isis", "weight": 1, "min_level": 3},
-	],
-	"anubis": [],   # zeroed 2026-12-19: to be rebuilt from scratch
-	"horus": [
-		{"id": "falcon_feather", "weight": 3, "min_level": 1},
-		{"id": "wedjat_eye", "weight": 2, "min_level": 2},
-		{"id": "talon", "weight": 1, "min_level": 3},
-	],
-	"thoth": [
-		{"id": "crescent_moon", "weight": 3, "min_level": 1},
-		{"id": "ibis", "weight": 2, "min_level": 2},
-		{"id": "scribes_reed", "weight": 1, "min_level": 3},
-	],
-	"sekhmet": [
-		{"id": "flame", "weight": 3, "min_level": 1},
-		{"id": "spear", "weight": 2, "min_level": 2},
-		{"id": "hot_breath", "weight": 1, "min_level": 3},
-	],
-	"set": [
-		{"id": "whirlwind", "weight": 3, "min_level": 1},
-		{"id": "sets_bolt", "weight": 2, "min_level": 2},
-		{"id": "red_sand", "weight": 1, "min_level": 3},
-	],
-	"bastet": [
-		{"id": "sistrum", "weight": 3, "min_level": 1},
-		{"id": "yarn", "weight": 2, "min_level": 2},
-		{"id": "feline_gaze", "weight": 1, "min_level": 3},
-	],
-}
-const ITEM_MIN_TIME := 25.0
-const ITEM_MAX_TIME := 40.0
-const FIRST_LEVEL_SCORE := 500.0
-const LEVEL_SCORE_GROWTH := 1.5
-
-
-func all_item_ids() -> Array:
-	var out := []
-	for g in GOD_IDS:
-		for it in ITEMS[g]:
-			out.append(it.id)
-	return out
-
-
-func item(id: String) -> Dictionary:
-	for g in ITEMS:
-		for it in ITEMS[g]:
-			if it.id == id:
-				return it
-	return {}
-
-
-func item_name(id: String) -> String:
-	return tr("ITEM_%s_NAME" % id.to_upper())
-
-
-func item_desc(id: String) -> String:
-	return tr("ITEM_%s_DESC" % id.to_upper())
-
-
+## Rarity weights per phase: strong rarities gain room with depth.
 func relic(id: String) -> Dictionary:
 	for r in RELICS:
 		if r.id == id:
@@ -366,13 +247,7 @@ func roll_rarity(rng: RandomNumberGenerator) -> String:
 	return "common"
 
 
-## Difficulty curve per phase. Phase 1 values are the tuned prototype values.
-const LEVEL_HANG := 0.25
-const LEVEL_GRACE := 1.6
-const LEVEL_ITEM_MIN := 25.0
-const LEVEL_ITEM_MAX := 40.0
-
-## Phase from which Apep starts dropping scales on the stack in Endless (GDD §4); 3D free run: from phase 5.
+## Phase from which Apep starts dropping scales on the stack in Endless; 3D free run: from phase 5.
 const APEP_FIRST_LEVEL := 5
 ## Free-run Apep waves (3D run): first timer 30 s, first interval 36 s, first count 1 rock; active only from phase 5
 ## (no time bypass: rocks only start once the run reaches phase 5).
@@ -510,31 +385,6 @@ func seal_count_for_phase(phase: int) -> int:
 func seal_wave_active(phase: int, _time: float) -> bool:
 	return phase >= SEAL_ACTIVE_LEVEL
 
-const CHAMBERS := [
-	{"id": "sands", "power_bonus": 0.0, "rise_bonus": 0.0, "item_speed": 1.0},
-	{"id": "fire", "power_bonus": 0.1, "rise_bonus": 0.0, "item_speed": 1.0},
-	{"id": "wind", "power_bonus": 0.0, "rise_bonus": 0.0, "item_speed": 1.3},
-	{"id": "duat", "power_bonus": 0.0, "rise_bonus": 0.1, "item_speed": 1.0},
-]
-
-
-func chamber_name(ch: Dictionary) -> String:
-	return tr("CHAMBER_%s" % String(ch.id).to_upper())
-
-
-func chamber_for_level(level: int) -> Dictionary:
-	return CHAMBERS[clampi(level - 2, 0, CHAMBERS.size() - 1)]
-
-
-func level_params(level: int) -> Dictionary:
-	var t := maxi(0, level - 1)
-	return {"hang": maxf(0.15, LEVEL_HANG - 0.02 * t),
-		"grace": maxf(1.0, LEVEL_GRACE - 0.1 * t),
-		"item_min": maxf(15.0, LEVEL_ITEM_MIN - 1.0 * t),
-		"item_max": maxf(24.0, LEVEL_ITEM_MAX - 2.0 * t),
-		"chamber": chamber_for_level(level)}
-
-
 static func spell_list(god_id: String) -> Array:
 	return ANUBIS_SPELLS if god_id == "anubis" else RA_SPELLS
 
@@ -594,28 +444,6 @@ func weighted_pick(ids: Array, rng: RandomNumberGenerator, weights: Dictionary =
 		if x <= 0.0:
 			return ids[i]
 	return ids[ids.size() - 1]
-
-
-## Sky item: only items unlocked at the current phase, stronger ones weigh less.
-func pick_item(god_id: String, level: int, rng: RandomNumberGenerator) -> String:
-	var pool := []
-	var weights := []
-	var total := 0.0
-	for it in ITEMS[god_id]:
-		if level < int(it.min_level):
-			continue
-		var w := float(it.weight)
-		pool.append(it.id)
-		weights.append(w)
-		total += w
-	if pool.is_empty():
-		return ITEMS[god_id][0].id if not ITEMS[god_id].is_empty() else ""
-	var x := rng.randf_range(0.0, total)
-	for i in pool.size():
-		x -= weights[i]
-		if x <= 0.0:
-			return pool[i]
-	return pool[pool.size() - 1]
 
 
 ## Old (Portuguese) ids from the prototype saves -> new ids.

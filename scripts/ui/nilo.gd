@@ -20,7 +20,7 @@ const LINE := Color("b38962")
 const HUD_LABEL := Color("edc187")
 const HUD_TEXT := Color("ffe8bd")
 const DIR := "res://assets/ui/nilo/"
-## art index of the kit -> catalogue id; ids without art keep the earlier code-drawn portrait (Art.draw_portrait)
+## art index of the kit -> catalogue id (all gods in Data.GOD_IDS have art)
 const ART_IDS := ["ra", "anubis", "set", "isis", "sobek"]
 
 static var _tex := {}
@@ -234,7 +234,7 @@ static func coin(pos: Vector2, width := 172.0, color := Color("6c361c")) -> Cont
 
 
 ## A circular portrait (.portrait): the kit's head art fitted like the HTML (center 69% / 114%), a light ring and a
-## dark outer ring. Gods without art keep the earlier drawn profile.
+## dark outer ring.
 static func portrait(god_id: String, d := 90.0) -> Control:
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(d, d)
@@ -258,17 +258,7 @@ static func portrait(god_id: String, d := 90.0) -> Control:
 				var p := ctr + Vector2.from_angle(TAU * i / 48.0) * r
 				pts.append(p)
 				uvs.append(Vector2((p.x - ox) / w, (p.y - oy) / hh))
-			c.draw_colored_polygon(pts, Color.WHITE, uvs, h)
-		else:
-			# no approved art yet: the earlier drawn profile where one exists, else the god's initial in its accent
-			if god_id in ["ra", "isis", "anubis"]:
-				Art.draw_portrait(c, ctr, r, god_id)
-			else:
-				var ini := Data.god_name(god_id).substr(0, 1)
-				var fs := int(r * 1.1)
-				var f := Ui.font("head")
-				var tw := f.get_string_size(ini, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-				c.draw_string(f, ctr + Vector2(-tw.x * 0.5, fs * 0.36), ini, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Data.god(god_id).accent))
+			c.draw_colored_polygon(pts, Color.WHITE, uvs, h))
 	return c
 
 

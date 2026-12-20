@@ -205,27 +205,29 @@ func test_destroyed_by_spells_and_powers() -> void:
 	check(b.grid[11][2] != seal and b.seal_count() == 0, "seal: destroyed by a destructive spell/power")
 	check(broken.size() == 1 and String(broken[0][1]) == "power" and (broken[0][0] as Array).has(Vector2i(2, 11)),
 		"seal: seal_broken([cell], 'power') emitted when a spell/power destroys it")
-	# A destructive item routed through destroy_cells also removes it (sun ray clears the column).
+	# Another destructive spell routed through destroy_cells also removes it.
 	var seal2 = place_seal(b, 9, 4, 0)
-	b.apply_item("sun_ray", Vector2i(4, 9))
+	var col_cells := []
+	for rr in b.ROWS:
+		col_cells.append(Vector2i(4, rr))
+	b.destroy_cells(col_cells, "sun_beam", false)
 	run_for(b, 1.0)
-	check(b.grid[9][4] != seal2 and b.seal_count() == 0, "seal: sun ray column clear destroys the seal block in its path")
-	check(broken.size() == 2, "seal: seal_broken emitted again for the item kill")
+	check(b.grid[9][4] != seal2 and b.seal_count() == 0, "seal: a column-clearing spell destroys the seal block in its path")
+	check(broken.size() == 2, "seal: seal_broken emitted again for the spell kill")
 	# Non-destructive conversion still ignores it (no symbol to copy) and it never joins symbol lists.
 	var seal3 = place_seal(b, 10, 1, 0)
-	check(b._convert_neighbours(Vector2i(1, 10)) == 0, "seal: conversion items ignore the seal block")
 	check(int(seal3.t) == 0, "seal: symbol never converted")
 	var st := {Vector2i(1, 10): int(seal3.t)}
 	var sps := {Vector2i(1, 10): "seal"}
 	var idle := {Vector2i(1, 10): true}
 	check(b._walk_sim_type(Vector2i(1, 10), st, sps, idle) == -1, "seal: walking mummy simulation treats it as unmatchable")
-	# power_clear_top (sky power) clears the top idle row including a seal block sitting in it.
+	# power_clear_top (revive) clears the top idle row including a seal block sitting in it.
 	var b2 = make()
 	var seal_top = place_seal(b2, 0, 2, 0)
 	place(b2, 1, 0, 1)
 	b2.power_clear_top(1)
 	run_for(b2, 1.0)
-	check(b2.grid[0][2] != seal_top, "seal: a destructive sky power (top row clear) destroys the seal block")
+	check(b2.grid[0][2] != seal_top, "seal: the top-row clear (revive) destroys the seal block")
 	b2.free()
 	b.free()
 

@@ -1,129 +1,416 @@
-# EGISTONE — Overhaul GDD (v2)
+# EGISTONE — Game Design Document (v3, 2026-12-20)
 
-> Creator authorization (2026-12-06): *"quero um overhaul EXTREMO … mude e melhore tudo pra ser um jogo
-> comercial completo seguindo a ideia estética de Arzach (Moebius) e Tartakovsky, Duna, com deuses egípcios"*
-> and *"ignore todas decisões, eu quero que você faça tudo sem me perguntar nada"*. Every choice below was made
-> under that authorization. **The creator validates the visuals and the sound.**
+> This is the single source of truth for the game as it is today. It was rewritten from scratch on
+> 2026-12-20 after the creator ordered the complete removal of the old 2D version ("oblitera literalmente
+> TUDO relacionado a versão antiga 2D do jogo") and answered every open design question. Block-creation rules
+> and the delivery checklist live in [decisions.md](decisions.md) (Portuguese); settings details in
+> [settings-and-app-basics.md](settings-and-app-basics.md); art sources in [art-references.md](art-references.md);
+> audio credits in [audio-credits.md](audio-credits.md); the tile-effect rule in
+> [tile-effects-rule.md](tile-effects-rule.md).
 >
-> Later requirements (2026-12-06): everything in **English** (source language), standard **mobile settings**
-> and **888 achievements** — see [settings-and-app-basics.md](settings-and-app-basics.md). Art must come from
-> real references — see [art-references.md](art-references.md).
+> **English is the source language.** All UI strings, data, code comments and docs are written in English;
+> Portuguese (pt_BR) is a translation in `locale/strings.csv`. The creator validates every visual and every
+> sound.
 
 ## 1. Premise
 
 On a nameless desert planet, the gods of Egypt sleep inside colossal stone heads half buried in the dunes.
-Beneath the sand swims **Apep**, the Serpent of Chaos (in Egyptian painting: a blue-grey serpent with black
-spots, coiled in loops), who pushes the **living stones** — the *egistones* — upward, trying to swallow the
-temples. The player is **the Scribe**, a lone rider on a long-winged bird (an Arzach homage) who crosses the
-desert and wakes each god by ordering the stones: every aligned trio gives a little light back to the temple.
+Beneath the sand swims **Apep**, the Serpent of Chaos, who pushes the **living stones** — the *egistones* —
+upward, trying to swallow the temples. The player is **the Scribe**, a lone rider on a long-winged bird who
+crosses the desert and wakes each god by ordering the stones: every aligned trio gives a little light back to
+the temple.
 
 The rising stack **is** the sand advancing over the temple. Losing means the temple is swallowed.
 
-## 2. Pillars
+## 2. Design pillars
 
-1. **Instant readability** — the board is the calmest part of the screen; visual noise stays at the edges.
-2. **Every tile is a living object** — effects are transformations of the tile itself (creator's rule,
-   [tile-effects-rule.md](tile-effects-rule.md)).
-3. **Illustration, not interface** — every panel is papyrus, stone or painted sky; no generic boxes.
-4. **Short run, long journey** — runs of 3–8 min; permanent progress through the Journey.
+1. **Read, plan, chain.** The pleasure comes from the chain the player built. Nothing hides information.
+2. **One clear peak.** Rising tension, an explosion, a breath.
+3. **The stone tells everything.** Feedback happens in the world (stone, sun, sand), never in stickers.
+4. **Depth before quantity.** Few modes, well made.
+5. **No trap.** Luck only with in-game currency, odds in plain sight, no pressure timers.
 
-## 3. Art direction
+## 3. Art direction and presentation
 
 | Source | What we take |
 |---|---|
 | **Arzach / Moebius** | fine ink line, stippling and short marks for texture, form-following hatching, one dominant saturated hue per scene with a warm × cool complement, wet-in-wet skies, big empty fields. |
-| **Tartakovsky** (Primal, Samurai Jack; backgrounds by Scott Wills) | strong silhouettes, value layers (dark foreground, hazy middle, glowing background), limited palette with one accent, cinematic negative space. |
+| **Tartakovsky** (Primal, Samurai Jack) | strong silhouettes, value layers (dark foreground, hazy middle, glowing background), limited palette with one accent, cinematic negative space. |
 | **Dune** | monumental scale, endless dunes, solid black masses for drama. |
 | **Egypt** | silhouettes taken from real museum pieces (CC0/public domain), canonical profiles, flat-color painting with black contour and patterns for tiles and icons. |
 
-**Production:** art is *baked* offline by `tools/art/` (Python + NumPy + OpenCV): an ink-and-watercolor
-renderer (paper fiber, granulating washes with dark edges, pressure-sensitive strokes, tone-driven hatching,
-stippling). Output goes to `assets/art/` (2× PNG). No flat primitives at runtime.
+- **Rule (creator, 2026-12-06):** every shape, palette and texture starts from a real reference listed in
+  [art-references.md](art-references.md). Nothing invented, nothing that looks AI-made.
+- **Production:** art is baked offline by `tools/art/` (Python + NumPy + OpenCV / Blender): ink-and-watercolor
+  renderer, carved stones, well, pillars, maps, relics, UI textures. Runtime uses the baked assets.
+- **The 3D well:** the run is presented as a 3D stone well (`scripts/game_3d.gd` + `prototypes/egistone/*.gdshader*`):
+  3D carved stones (`assets/art/stones/stone_*.obj` + albedo/normal/fx textures; `seal.glb`; mummy cut, coin),
+  a rock/sand well, pillars, sky/desert maps (`assets/art/maps`, `assets/art/pillars`), ink-outline and
+  paper-grain filters, day/night sky shift by phase.
+- **Ink & Papyrus filter:** reaching a chain of x15 in a run unlocks the "Ink & Papyrus" visual filter
+  (`Save.INK_FILTER_CHAIN_REQ = 15`); it can be switched on/off in Settings > Gameplay & accessibility (Visual
+  Filter: Standard / Ink & Papyrus).
+- **Tiles are living objects:** every effect is a transformation of the tile itself, never an overlay drawn on
+  top ([tile-effects-rule.md](tile-effects-rule.md)).
+- **Nilo UI kit (2026-12-18):** the menus use paper, painted full-figure god art (`assets/ui/nilo/full_*.webp`,
+  `head_*.webp` for Ra, Anubis, Set, Isis, Sobek), a single accent per screen, Cormorant Garamond (titles),
+  Barlow Condensed (numbers/labels) and Lato (body). Screens: title, gods, journey, achievements, altar,
+  settings, advanced sound, credits, quit confirmation.
+- **HUD B (Nilo) in the run:** painted top cards (god portrait + phase bar, score, gold/coins, pause), the four
+  spell cards on the left pillar (symbol, charge, level, seal overlay when sealed), the raise pillar on the
+  right, sequence timeline, callouts, threat announcement cards, banner, toasts, pause and results panels.
+- **Block colour identity:** every negative block has its own colour, HUD glyph, banner text and banner art
+  (table in §4.3 and in [decisions.md](decisions.md) §2).
 
-**Creator rule (2026-12-06):** every shape, palette and texture starts from a real reference listed in
-[art-references.md](art-references.md). Nothing invented, nothing that looks AI-made. The Ra scene v1–v4 was
-discarded by the diagnosis in section 3 of that document.
+## 4. Core loop
 
-**Typography** (OFL, in `assets/fonts/`): Italiana (logo and large titles), Young Serif (headings), Jura (body),
-Big Shoulders (numbers).
+### 4.1 Board and controls
 
-## 4. Core loop (kept and tested)
+- **Board:** 6 columns × 12 rows (cell 80 px on the 720×1280 layout). A stack rises from the bottom
+  continuously; the player starts with a generated stack of uneven height (4–7 rows) with no ready match and at
+  least one possible move.
+- **Swap:** drag a block **horizontally** to swap it with its neighbour (up/down swaps are off by default;
+  `allow_vertical_swap` exists for a future character). A short drag on a negative block that needs taps is
+  treated as a tap (≤ 14 px movement), a longer drag as a swap.
+- **Match:** 3 or more equal symbols in a row or column clear. Cleared blocks leave gaps; blocks above hang
+  briefly (0.25 s) before falling (0.05 s per cell step), so a falling block can complete a new match — a
+  **chain**.
+- **Chain vs combo:** a **chain** is a cascade (x2, x3, …) caused by falling blocks; a **combo** is clearing
+  4 or more blocks in one match.
+- **Sequence:** a match made by the player's own swap opens a **2.0 s window** (timeline under the god plaque).
+  The next swap that makes a match in the window doubles the points (×2, ×4, ×8, …) and resets the window. A
+  swap without a match, or the window running out, ends the sequence. Cascades and spell/power clears never
+  advance the sequence and never take its multiplier. `Clepsydra` adds +1 s per copy (hard cap 5.0 s);
+  `Echo Sistrum` keeps the window open when a chain happens.
+- **Scoring:** each cleared block = 10 points; a combo adds 30 per block beyond 3 (× combo bonuses); a chain
+  adds 50 × chain² (× chain bonuses); everything is multiplied by score bonuses and then by the sequence
+  multiplier. Spell/power destruction scores 25 % of the normal value (Solar Slash Lv.3 × 1.35; Divine Light
+  × 1.5, or × 2.0 while gilded at Lv.3). Raising the stack manually gives +1 point.
+- **Rise:** the stack advances one row every 14.0 s at phase 1, linearly faster to 2.5 s per row at phase 8
+  and after (`RISE_SPR_P1 = 14.0`, `RISE_SPR_P8 = 2.5`). The Sand Hourglass relic slows it (×0.9 per copy);
+  Red Crown of Set speeds it up (+30 %).
+- **Stop time:** a combo pauses the rise for 0.4 s × (blocks − 3); a chain pauses it for 1.0 s; capped at 4.0 s
+  (× Still Water bonus, +25 % per copy). Restless Sands removes stop time. Manual raise cancels the pause.
+- **Danger and top out:** the stack is in danger while any of the top 3 rows is occupied (alarm glow, shake,
+  tension music). If the stack reaches the top and stays blocked for the 1.6 s grace period, the run is lost.
+  The right pillar (swipe up) raises the stack one row manually (+1 point) when the top row is free; Linen
+  Bindings locks the rise at the top without topping out while active.
+- **Revive:** after losing, a rewarded ad (simulated) offers one continue per run: clears the top 4 rows,
+  freezes the rise for 3 s and resumes. The Heavy Heart relic does the same once per run for free.
 
-> **Board and HUD redesign (2026-12-07):** the board becomes one day of the sun under the sky goddess Nut —
-> Nut's body frames the stack, Ra's barque crossing her body is the phase clock (day/night, Apep at the 7th hour),
-> rows are registers (higher rows score more), tiles are carved sunk relief lit by the moving sun, matched glyphs
-> come alive, the power meter is the Weighing of the Heart. Full researched concept:
-> [board-hud-concept.md](board-hud-concept.md).
+### 4.2 Symbols and special blocks
 
-A 6×12 stack rises nonstop; dragging swaps tiles (horizontally and vertically); 3+ equal tiles clear; tiles
-above a gap hang briefly before falling (deliberate chains); combos/chains freeze the rise; swiping up on a
-pillar raises the stack (+1 point). The god's power charges with matches. Items fall from the sky and are tapped.
+- **Symbols (6):** Sun (red), Pyramid (gold), Scarab (green), Ankh (turquoise), Eye (lapis blue), Lotus (purple).
+  Free runs start with 5 symbols; **Lotus joins from phase 3** (Journey stages from stage level 3).
+  Colour-blind-safe palette (Okabe-Ito based) and distinct shapes are available in Settings.
+- **Wildcard ("universal"):** a block that matches with any symbol (wild block, white universal walking
+  mummy, shop rainbow card). *"Universal" always means wildcard/combining* (creator, 2026-12-20); the seal
+  block is **not** universal — it has no figure and no colour and never matches.
+- **Gold block:** a gilded stone; clearing it pays 10 gold.
+- **Coin block:** a coin rises in the incoming row about every 15 rows (`COIN_EVERY = [15, 12, 8, 5]`, Nub
+  Purse moves one step per copy, max 3 copies). Detonating it pays 2–15 coins (`COIN_MIN = 2`,
+  `COIN_MAX = 15`) with a ribbon payout and slot-machine clinks. In free runs coins go to the **shop purse**
+  (`Save.shop_coins`); in Journey they join the run's gold.
+- **Radiant stone:** a marked stone that charges spells at 1.5× (base); it appears in the incoming row
+  (`radiant_enabled`, ~8 % chance) and pulses in the well.
+- **Light-burst mark:** a stone marked by Ra's Light Burst; breaking it in a match also breaks its 8
+  neighbours.
+- **Walking mummy (Anubis spell):** a block wrapped for 1.5 s, then a mummy of its own colour that walks to
+  close a match of that colour; a wildcard becomes a white universal mummy.
+- **Burned block (Anubis spell):** a bottom block marked by Duat Flames; matching it detonates every block of
+  its symbol on the board (specials stay intact).
 
-### New: Apep's Scales
-Petrified tiles (dark stone with scales). They cannot be matched or dragged. When a match happens next to one,
-the scale **cracks and turns into a normal tile**. Apep drops them on top of the columns: in Journey Trials and,
-in Endless, from phase 4 on (periodic attacks, announced by a tremor and the serpent crossing the background).
+### 4.3 Negative blocks (the creator's block queue, 2026-12-19)
 
-## 5. Pantheon (8 gods)
+Every negative block has its own HUD glyph, banner in the block colour, particles, wave and tests (see
+[decisions.md](decisions.md) §1–§4). Exact wave curves are in §5.
 
-| God | Power | Passive | Sky items |
+| Block | `sp` | Rules | Colour / glyph / banner |
 |---|---|---|---|
-| **Ra** | Solar Fury — clears the most common symbol | +15% score | Sun Ray (column), Flaming Disk (row), Fire Rain (6 tiles at the top) |
-| **Isis** | Transmutation — the rarest symbol becomes the most common | chains charge +50% power | Tyet Knot (neighbors become the tapped symbol), Nile Water (top row), Wings of Isis (levels the stack) |
-| **Anubis** | 4 spells (same system as Ra: symbol charge, Lv.1-3, 5000-point upgrades, 4 s slow-mo): Wandering Mummy (walking mummy that seeks a match), Linen Bindings (locks the rise at the top for 5/10/15 s), Ankh of Return (revive one of the last destroyed blocks in 3 s), Duat Flames (burned bottom blocks detonate their symbol) | - (no passive: spells only) | - (no sky items: spells only) |
-| **Horus** | Falcon's Flight — clears the 2 tallest columns | items fall 25% more often | Falcon Feather (column), Wedjat Eye (cross), Talon (2×2 + neighbors) |
-| **Thoth** | Word of Thoth — freezes 10 s and cracks every scale | combos freeze +50% longer | Crescent Moon (freeze 6 s), Ibis (cracks scales), Scribe's Reed (tapped row) |
-| **Sekhmet** | Roar — clears 12 tiles in the upper half | 4+ combos score +50% | Flame (3×3), Spear (column), Hot Breath (top 2 rows) |
-| **Set** | Storm — shuffles the upper half and clears 2 symbols | +40% score, rise +15% | Whirlwind (shuffles the top), Set's Bolt (diagonal), Red Sand (tapped symbol) |
-| **Bastet** | Nine Lives — 1 extra save per run + clears the top | +25% gold | Sistrum (neighbors become the tapped symbol), Yarn (row), Feline Gaze (rarest symbol) |
+| **Red mummy** | `mummy` | Never matches and cannot be dragged. **5 taps** break it (`MUMMY_HITS = 5`). Any match orthogonally next to it destroys it. Destructive spells/powers destroy it. Every **4.0 s** of board time (`MUMMY_CYCLE`) an idle mummy shakes from 2.0 s, locks an orthogonal partner in the last 0.45 s and swaps with a safe partner (never creating a match; not a player move). Red mummies do not swap with sand or seal blocks. | `#a9433a` red; glyph 11; banner `mummy` (carnelian, **11 non-symmetric bandage strips**, cream text with wine outline, no sheen) — "RED MUMMIES!" / "MÚMIAS VERMELHAS!" |
+| **Apep rock** | `scale` | Never matches and cannot be swapped. **10 taps** break and remove it (`ROCK_HITS = 10`; Mason's Chisel sets 6). A match orthogonally next to it **cracks it into the normal tile it hides** (its symbol). Destructive spells crack it instead of destroying it; non-destructive conversion ignores it. | `#8a8a86` grey stone; glyph 12; banner `apep` — "STONES FALLING!" / "PEDRAS CAINDO!" |
+| **Sand block** | `sand` | Never matches (breaks lines); **swappable** by the player; falls by normal gravity; does not move on its own. Each player swap wears it (`sand_moves` 1→3, visual veil erodes top-down in 3 stages); on the 3rd swap it crumbles after the animation, opens the cell and blocks above fall marked for chain. A falling block landing on it crushes it and continues into the cell. Destructive spells destroy it. Walking Mummy cannot pick it (Lv.3 converts negatives); red mummy does not swap with it. | `#c48e2b` burnt yellow (not gold); glyph 16 (dune + falling grains); banner `sandwave` (no sheen, sand filter overlay) — "SAND FALLING!" / "AREIA CAINDO!" |
+| **Seal block** | `seal` | Never matches (breaks lines); **swappable**; falls normally. **6 taps** break it (`SEAL_HITS = 6`; a tap without dragging = 1 tap). While **any** seal is on the board, **all spells are blocked** (`seal_blocking()`): the four spell cards show the petrified clay seal overlay and tapping a spell is refused; a seal falling during an aim cancels the aim. **Destructive spells/powers destroy the seal** (`destroy_cells` includes it; `seal_broken(cells, "power")`, no symbol tally). Non-destructive effects ignore it; not targetable by Walking Mummy (Lv.3 can convert it as a negative). | `#8a8a86` grey stone (choice C); glyph 17 (clay seal, choice A); banner `sealwave` — "SEALS FALLING!" / "SELOS CAINDO!" |
 
-Ra starts unlocked. Each completed Journey region frees the next god.
+## 5. Negative-block waves
 
-## 6. Modes
+All four waves run on the board clock in free runs (Endless and Daily). In **Journey** stages sand, mummy and
+seal waves still follow the stage's phase/time, while **Apep rocks only attack in stages that define `apep`**
+(the Trials and the Duat finale), with the stage's own interval.
 
-- **Journey** — a desert map with 8 regions (one per god) + the Duat. Each region: 3 stages and 1 Trial
-  (Apep attacks). Goals: score, clear N of a symbol, make chains, survive Apep. 1–3 stars. Rewards: gold and
-  freeing gods. Finale: **The Belly of Apep** (every mechanic).
-- **Endless** — the current roguelite loop: phases by score, relic cards, chambers, rerolls, ascension, best
-  score, seed in the summary.
-- **Daily run** — seed of the day, random god, separate best score.
+### 5.1 Wave table
 
-## 7. Meta
+| Wave | Active from | First timer | Interval | Count per wave | Notes |
+|---|---|---|---|---|---|
+| **Sand** | phase ≥ 2 (no time bypass) | 30 s | **32 s constant** | random **1–5** | 5 has chance 10 % + 2 % × phase (cap 60 %: 14 % at phase 2, 20 % at 5, 30 % at 10, 60 % at 25+); the rest splits over 1–4 with weights `[max(18, 44−1.4·phase), 30, 14+0.6·phase, 12+0.6·phase]` (1 always most likely). First count is rolled when the wave first becomes live. |
+| **Apep rocks** | phase ≥ 5 (free run, no time bypass); Journey: only stages with `apep` | 30 s | `max(20, 36 − 2·(phase−5))` s (36 s at 5, 30 s at 8, floor 20 s) | `clamp(1 + (phase−5)/2, 1, 4)` (1 at 5–6, 2 at 7–8, 3 at 9–10, 4 from 11) | Journey Trials: interval = `stage.apep` (12 s + 2 s per region index in the legacy map), count from stage level. |
+| **Red mummy** | phase ≥ 2 **or** run time > 20 s (time bypass kept by the creator, 2026-12-20) | 22 s | `30 + 3·(phase−2)` s (30 s at 2, 39 s at 5, 54 s at 10, 84 s at 20) | 1 up to phase 7, 2 from phase 8 (max 2) | |
+| **Seal** | phase ≥ 6 (no time bypass) | 38 s | `46 + 4·(phase−6)` s (46 s at 6, 62 s at 10, 102 s at 20) | almost always 1; chance of 2 = `clamp(2 % + 1 %·(phase−6), 2 %, 10 %)`; never 3 | |
 
-- **Gold** (single currency) → **Altar of Thoth** (relic draws; never bought with real money).
-- **Relics**: 18 normal + 2 cursed, rarities Common / Rare / Legendary, synergies.
-- **Achievements**: **870** currently — 888 originally, minus the 12 item and 6 power entries of
-  Anubis, zeroed on 2026-12-19 — data-driven, with gold rewards, filters and unlock toasts
-  (spec in [settings-and-app-basics.md](settings-and-app-basics.md) §5).
-- **Codex**: illustrated entries for gods, items, relics and Apep, unlocked on discovery.
-- **Statistics** and run history.
+The first count of Apep and sand waves is armed on the first live frame (`apep_armed`, `sand_armed`). All
+curves live in `scripts/data.gd` (`*_wave_active`, `*_interval_for_phase`, `*_count_for_phase`,
+`*_FIRST_TIMER/INTERVAL/COUNT`, `*_ACTIVE_LEVEL/TIME`).
 
-## 8. Monetization (ethical)
+### 5.2 Threat announcement cards (creator, 2026-12-20)
 
-Only **rewarded, optional** ads: continue after losing (once), extra reroll, double the end-of-run gold. No
-forced ads, energy timers, paid loot boxes or purchasable power
-(`.claude/skills/ethical-monetization-patterns`). The real SDK + consent flow arrive with the Android export
-(simulated today).
+- **No permanent cards on the HUD.** A wave's card appears only in the last **10 s** before its drop
+  (`THREAT_LEAD_TIME := 10.0`), when the wave is live and `0 < timer ≤ 10`.
+- The card shows the block glyph, the **count that will really fall** in that wave and a **countdown in
+  seconds** (`10s → 1s`); it turns gold and shakes in the last 3 s.
+- Visible cards line up side by side from the right (`px = 674 − 66·(n−1−j)`), in the fixed order sand, Apep,
+  mummy, seal (68×68, rotations sand −4.5°, Apep −3°, mummy 4°, seal 3.5°). A card pops in (0.72→1) and,
+  when the wave drops, lingers ~0.46 s for the recoil ring and hides.
+- The run entrance (`intro_wind.gd`) does not capture or reset the threat cards (they stay hidden during the
+  intro).
+- Wave drop feedback: banner in the block colour (table in §4.3) and wave sound (sand: sand crumble at 0.86×;
+  Apep: shatter at 0.7×; mummy: shatter at 0.62×; seal: `seal_wave`).
 
-## 9. Sound
+## 6. Gods and spells
 
-Generated by code (`tools/audio/`, NumPy): Hijaz scale, oud (Karplus-Strong), ney (breath + additive),
-darbuka (doum/tek/ka), gong, wind. Layered music (calm / danger) with crossfade; SFX with pitch variation.
-Buses Master / Music / SFX with volume in Settings.
+### 6.1 Playable gods
 
-## 10. Settings, accessibility and app basics
+Only **Ra** and **Anubis** are playable today (`Data.ACTIVE_GOD_IDS`). Ra starts unlocked; Anubis unlocks by
+reaching **phase 3** in Endless or by clearing the previous region's Trial in the Journey. Ra is the fallback
+for any unknown god id.
 
-Full list in [settings-and-app-basics.md](settings-and-app-basics.md): automatic language (device locale,
-English fallback) with manual override, audio sliders and mute, shake intensity, reduce motion/flashes,
-haptics, colorblind-safe tiles, text size, FPS cap / battery saver, keep screen awake, safe areas, back button,
-pause on interruption, privacy and data options, credits and licenses, version number.
+**Spell system (shared by Ra and Anubis):**
 
-## 11. First-time experience
+- Each god has **4 spells**, each bound to a symbol (shown on the left card) and charging when that symbol is
+  cleared: **10 % charge per block**. Symbols not bound to any of the god's spells (Ankh and Lotus for Ra; Sun
+  and Pyramid for Anubis) charge all four spells at a 40 % share. Radiant stones charge
+  1.5× (base). Unit destructions (spell/power clears) give 25 % charge and never recharge the source spell.
+  Linen Bindings does not recharge while active.
+- **Ready → tap the card:** time slows for **4.0 s** (`SPELL_SLOWMO_TIME`) to aim/draw/pick. A failed or
+  expired gesture keeps the 100 % charge and puts the spell on a **10 s cooldown**
+  (`SPELL_FAIL_COOLDOWN`). A successful cast spends the charge.
+- **Levels 1–3:** every **5,000 points** (`SPELL_UPGRADE_SCORE_STEP`) the player picks one spell to raise a
+  level (up to 3). Spells with max level are not offered. The choice is a modal card pick (Sun Revelation
+  choreography, `card_choice_fx.gd`).
+- **Drawing spells** (Divine Light triangle, Light Burst X; Anubis: Linen Bindings 3-loop coil, Ankh Return
+  ankh, Duat Flames scales) show the stencil while aiming and grade the drawing (PERFECT ≥ 90 %, GOOD ≥ 50 %,
+  NICE ≥ 25 %, TRY AGAIN below) with bonus points 1000 / 500 / 100 / 0. Any attempted drawing still casts the
+  spell (TRY AGAIN earns no bonus).
+- Run relics that modify spells: Djed Pillar, Ankh Amulet, Double Crown (+charge), Lapis Collar (+50 % charge
+  once), Ink Pot (Line Cut ink +25 %), Sun Lens (Sun Beam +1 column), Echo Sistrum (chain keeps the sequence
+  window open).
 
-Interactive tutorial on the first run (5 steps: swap, chain, raise the stack, power, sky item) on a scripted
-board. Can be replayed from Settings.
+**Ra — 4 spells:**
 
-## 12. Out of scope for this version
+| # | Spell | Symbol | Lv.1 | Lv.2 | Lv.3 |
+|---|---|---|---|---|---|
+| 1 | **Solar Slash** (`line_cut`) | Scarab | Draw a line across stones while time slows; every stone it touches breaks; limited ink. | 2 strokes, +40 % ink. | +80 % ink; clear scores ×1.35. |
+| 2 | **Sun Beam** (`sun_beam`) | Sun | Tap a column: burns it top to bottom, breaking every stone. | Covers 2 columns. | Also clears the bottom row. |
+| 3 | **Divine Light** (`divine_light`) | Pyramid | For 5 s every stone that can make a match in one swap lights up. | Matching pyramids renews the light. | Lit stones turn gold (+50 % charge while active); score ×2.0 while active. |
+| 4 | **Light Burst** (`light_burst`) | Eye | Marks a stone near the bottom: when it breaks in a match it also breaks its 8 neighbours. | Marks 2 stones. | Marks 3 stones. |
 
-Android/iOS export with real ad SDK, consent, notifications and cloud save; multiplayer. Each has a
-placeholder entry point.
+**Anubis — 4 spells (2026-12-19, same charge/levels/upgrade rules; no draw-to-destroy: the glyph drawings are
+the spell emblems and the cast gesture):**
+
+| # | Spell | Symbol | Lv.1 | Lv.2 | Lv.3 |
+|---|---|---|---|---|---|
+| 1 | **Wandering Mummy** (`mummy_path`) | Scarab | Pick a block: it becomes a mummy in its own colour and walks to the nearest match. A wildcard becomes a white universal mummy; coins and negatives cannot be picked. | Pick 2 blocks. | Pick 3 blocks; up to 3 negative blocks on the board also become white universal mummies. |
+| 2 | **Linen Bindings** (`linen_wrap`) | Lotus | Draw 3 loops together: linen wraps the top for 5 s, locking the rise there so reaching the top never ends the run. Only recharges after the wraps end. | 10 s. | 15 s. |
+| 3 | **Ankh of Return** (`ankh_return`) | Ankh | Draw an ankh: within 3 s pick one of the last 3 destroyed blocks, then tap a board block to replace it with it. | Last 5 destroyed blocks. | Last 5 destroyed blocks, special blocks included. |
+| 4 | **Duat Flames** (`duat_flames`) | Eye | Draw a scale: dark flames burn 1 bottom block; matching a burned block detonates every block of its symbol on the board. | 2 burned blocks. | 3 burned blocks. |
+
+### 6.2 Gods in the gallery (not playable yet)
+
+The gods with approved art are **Ra, Isis, Anubis, Set and Sobek** (`Data.GOD_IDS`). Isis, Set and Sobek appear
+in the Gods screen as upcoming ("Coming in a future update") and have no playable kit yet. **Horus, Thoth,
+Sekhmet and Bastet were removed from the game** (2D purge, 2026-12-20).
+
+## 7. Relics
+
+- **24 normal relics + 2 cursed relics + 3 synergies** (`scripts/data.gd`). Rarities: Common / Rare / Legendary
+  with base weights 60 / 30 / 10 (rarity weights shift with phase: Common −5 per phase, Rare +2, Legendary +3,
+  Common floor 30).
+- **Starting relics (6, owned from the start):** Feather of Maat, Sand Hourglass, Papyrus Sandals, Djed Pillar,
+  Papyrus Scroll, Clepsydra. The other relics are unlocked permanently at the **Altar of Thoth** (gold) and
+  then enter the run offer pool.
+- **Run offers:** at every phase-up the player chooses **1 of 3** offered relics (weighted by rarity, soft
+  anti-duplicate: each owned copy divides the weight by 1 + 0.5·copies; non-stacking relics already in the run
+  leave the pool). From **phase 3** a **cursed relic** is added below as a fourth option (strong bonus with a
+  cost). Unusable relics (Nub Purse beyond 3 copies, Clepsydra beyond the 5 s cap) leave the offer pool.
+- **Synergies** (automatic while both relics are in the run): Rhythm of the Nile (Papyrus Scroll + Was Scepter,
+  +15 % chain), Royal Treasure (Oil Lamp + Copper Bracelet, +20 % gold), Divine Fury (Djed Pillar + Lapis
+  Collar, +10 % spell charge).
+- **Cursed relics (2):** Red Crown of Set (+60 % score, rise +30 %), Restless Sands (chain bonus ×2, no stop
+  time).
+- **Relic art:** creator-supplied badges (`assets/art/relics/icons`) and animated atlases
+  (`assets/art/relics/anim`, 14 relics; can be turned off in Settings).
+
+## 8. Modes
+
+### 8.1 Endless (free run)
+
+The main roguelite run, played with the selected god (Ra or Anubis).
+
+- **Phases by score:** `PHASE_POINTS = [0, 2500, 6500, 12000, 19000, 28000, 40000, 55000]` → phase 2 at 2,500,
+  phase 3 at 6,500, phase 4 at 12,000, phase 5 at 19,000, phase 6 at 28,000, phase 7 at 40,000, phase 8 at
+  55,000. **Design (creator, 2026-12-20): phases continue past 8** (the achievement tiers go to phase 32 and
+  the negative-wave curves are defined up to phase 20+). *Current code still caps free runs at phase 8 — see
+  §13.*
+- **Per phase:** rise speeds up (§4.1), Lotus joins from phase 3, one relic choice, phase banner and day/night
+  sky shift; Apep, sand, mummy and seal waves follow §5.
+- **Every 5,000 points:** a spell upgrade choice (one spell Lv.+1).
+- **End of run:** the stack tops out (or the run is ended from the pause menu). Results show the score, best
+  score / new record, best chain, phase reached, gold earned, achievements of the run as gold ribbons, and
+  buttons Play again / Menu. A rewarded ad offers one continue per run (§10).
+- **Gold:** `floor((score/150 + phase·2) × (1 + coin_mult)) + chain_gold + tile_gold` (+ coin blocks' coins in
+  Journey only); the free-run coin-block coins go to the shop purse (`Save.shop_coins`). Gold and shop coins
+  are added to the profile; the best score (`Save.best`), best phase, runs and stats are recorded.
+- **Resume:** a free run autosaves every 3 s and on focus loss (`run.json`); the title screen shows **Resume**
+  while an unfinished run exists. Pause menu: Resume, Restart, Powers (spell rules/descriptions), Settings
+  (quick) and Quit to menu.
+- **Ascension (planned, not implemented in 3D):** 3 permanent difficulty levels unlocked by best phase
+  (`ASCENSION_MAX = 3`, first level at phase 3, rise +10 % per level); save fields and 12 achievements exist,
+  but the 3D run neither offers nor applies it yet.
+
+### 8.2 Daily run
+
+- Same seed (UTC date: `YYYYMMDD`) and the same god for everyone on the same day; the god is drawn from the
+  active gods (Ra or Anubis) by the date seed. Shown on the title screen ("Today's god: …").
+- Same rules as Endless; separate best score (`Save.best_daily`), daily played count and daily streak
+  (consecutive days; 12 achievement tiers each for streak and days played).
+
+### 8.3 Journey (intended design; code rework pending — see §13)
+
+- **Design (creator, 2026-12-20): the Journey covers Ra, Anubis and the Duat only** — **9 stages**:
+  **Horizon of Ra** (3 stages + 1 Trial), **Necropolis of Anubis** (3 stages + 1 Trial) and the finale
+  **The Duat — Belly of Apep**. Each region opens with its gate; stages are round tablets along a dotted sand
+  path; the next stage pulses in lapis, locked ones are dulled.
+- **Goals:** score N points, clear N tiles of a symbol, make N chains (x2 or more), survive N seconds while
+  Apep attacks (Trials and finale). The finale uses every mechanic.
+- **Stars (1–3):** timed goals — 3 stars within par, 2 within 1.5× par, else 1; survive goals — 1 star for
+  surviving, 2 for cracking the target scales, 3 for twice that. The best stars per stage are saved.
+- **Rewards:** gold per win (`10·stars + 10·stage index + 40 if first clear + coin blocks' coins`); the first
+  clear of a region's Trial frees the next god (in the intended 3-region Journey: Ra's Trial frees Anubis).
+  Losing a stage keeps recorded stars and offers retry/menu and the one ad continue.
+- Stage Apep attacks use the stage's own interval/count; sand, mummy and seal waves follow the stage phase.
+- **Current code:** `scripts/journey.gd` still holds the legacy 33-stage map (8 god regions + Duat); the
+  rework to Ra + Anubis + Duat is pending (the GDD is the reference; the creator ordered only the GDD
+  registration for now).
+
+## 9. Meta and progression
+
+- **Gold** (`Save.coins`, single currency): earned in runs, Journey wins, achievements; starting balance 80.
+  Spent at the **Altar of Thoth**.
+- **Altar of Thoth:** 40 gold per spin (`ALTAR_COST`), 60/30/10 % rarity roll; unlocks a relic of that rarity
+  that is still locked; if all of that rarity are owned, 15 gold is refunded (`ALTAR_REFUND`). The collection
+  grid shows every relic by rarity (dulled "?" until found); tapping a tablet shows what it does. Never bought
+  with real money.
+- **Shop coins** (`Save.shop_coins`): earned from coin blocks in free runs; used at the **Feira do Nilo**.
+- **Feira do Nilo (official Endless shop — menu entry to be defined):** 11 shop-exclusive cards in three
+  colours — orange **Forja** (combat/stones/gold), green **Nilo** (special blocks/harvest), purple **Arcano**
+  (time/spells): Obsidian Chisel, Rainbow, Eclipse, Spell Vessel, Living Ink, Nile Offering, Blessing of Ra,
+  Radiant Heart, Echo of Isis, Blacksmith's Blow, Spell Level. Prices in shop coins (70–160; Spell Level 115 per
+  level); reroll costs 40. The shop UI (ShopUi style 2 "Feira do Nilo" + ShopFeiraFx presentation layer) and
+  catalogue are implemented; the cards' effects on the board are not wired yet and there is no menu entry yet.
+- **Achievements:** **551 implemented today**; the creator's official target is **888 by the 1.0 release**
+  (the rest returns as content not yet in the game). Data-driven families × tiers with gold rewards
+  (10 + 5·tier), filters (All / Unlocked / Locked / per god / per mode), progress bar, live toasts
+  (max 2 on screen) and gold ribbons in the results panel. Families: best score per mode × god (12 tiers),
+  total score (24), chain per god (8), combo per god (6), tiles cleared per symbol (12), Journey stars per
+  region (6), Journey stages (33), Apep scales cracked (16), relics distinct (10) / picked (16), phases reached
+  per god (10), daily streak (12) / daily runs (12), runs played (20), gold earned (20), Altar spins (10),
+  ascension levels (3 × 4). Full table in [settings-and-app-basics.md](settings-and-app-basics.md) §5.
+- **Planned / not implemented:** interactive tutorial (first run: swap, chain, raise, spell, negative blocks;
+  replay from Settings), illustrated Codex (gods, relics, blocks, Apep), Statistics and run history screen
+  (the profile already records lifetime stats and the last 10 runs), Ascension.
+
+## 10. Monetization (ethical)
+
+- **Only rewarded, optional ads.** No forced ads, no energy timers, no paid loot boxes, no purchasable power.
+- **Implemented today (simulated ad in `scripts/ads.gd`):** **continue once per run** after losing (clears the
+  top 4 rows, freezes the rise 3 s, resumes; also offered on lost Journey stages).
+- **Planned (creator, 2026-12-20: keep all 3 planned for the mobile export):** extra reroll and double the
+  end-of-run gold, alongside the continue.
+- The real SDK + consent flow (UMP), age gate and privacy placeholders arrive with the Android/iOS export.
+
+## 11. Sound
+
+- **Buses:** Master (with a hard limiter at −0.8 dB) / Music / SFX; volumes in Settings; "Mute all".
+- **Music:** two looping beds generated by code (`assets/audio/duat/music_calm.wav`,
+  `music_tension.wav`), crossfaded by phase and danger (calm at −9 dB, tension rises with phase/danger).
+- **SFX:** 96 WAVs in `assets/audio/duat` (music beds, board, coins, spells, negatives, banners, results) + 9
+  UI sounds (`assets/audio/ui`) + 9 shop sounds (`assets/audio/shop`); stone match notes climb an 8-entry ladder
+  (`LADDER = [0, 2, 4, 5, 7, 9, 10, 11]` → `note_00` … `note_11`); SFX with pitch variation and round-robin
+  voice stealing.
+- **Character voices (chain ≥ 4):** Ra — "Ancestral Falcon" (1 WAV); Anubis — "Uivo do Lobo" + "Uivo do
+  Guardião" (50/50 per play, ≤ 0.8 s, dedicated player, never overlaps itself).
+- **Anubis spell audio kits:** Mummy Path (kit C "Sopro do Duat"), Linen Bindings (kit B "Tranca do
+  Sarcófago", with a 2.0 s loop bed), Ankh of Return (kit A "Pulso do Ankh"), Duat Flames (kit A "Brasa Azul",
+  with a 2.0 s loop bed). Sand block: option B "Ampulheta". Seal block: option A "Barro Seco" (tap/break/wave).
+- **Advanced sound options:** one 0–100 % slider per in-game channel (`SoundMix.GROUPS`, stored as `snd_<id>`
+  in Settings) plus one per character voice, with a search field; Master/Music/SFX/Mute still apply on top.
+- **Credits and licenses:** [audio-credits.md](audio-credits.md).
+
+## 12. Settings, accessibility and app basics
+
+Full specification in [settings-and-app-basics.md](settings-and-app-basics.md). Summary of what exists:
+
+- **Audio:** Master / Music / SFX sliders, Mute all, keep other apps' music (placeholder), Advanced sound
+  options.
+- **Gameplay & accessibility:** screen shake 0–100 %, reduce motion (auto/on/off), flash mode
+  (normal/reduced/off), visual filter picker (Standard / Ink & Papyrus, unlocked at chain x15), haptics,
+  colour-blind-safe palette, text size (Normal / Large / Extra large).
+- **Performance:** 30/60 FPS, battery saver (30 FPS), keep screen awake during a run.
+- **Graphics:** quality presets low/medium/high/custom, render scale 70/85/100 %, shadows, antialiasing, glow,
+  ambient FX, model detail, pillar style (rock/papiro/pilone/djed), map style (deserto/nilo/piramide/vila/
+  templo/oasis), animated relic badges.
+- **Language:** system default / English / Português (Brasil), applied immediately; automatic on first launch.
+- **Notifications:** daily run reminder (placeholder until export).
+- **Privacy & data:** personalized ads toggle, privacy policy / terms links, backup progress (export save to
+  a file) / restore, cloud save placeholder, reset progress, delete all local data.
+- **Support:** replay tutorial (resets the flag; tutorial itself planned), rate, contact, restore purchases
+  (none), credits & licenses, version.
+- **App lifecycle:** portrait lock; safe areas; back button pauses a run / goes back a screen / asks "Quit
+  Egistone?"; focus loss pauses the run and autosaves; atomic saves (`save.json`, `settings.cfg`,
+  `run.json`).
+
+## 13. Pending implementation and known divergences
+
+The GDD above is the design of record. These points are still different in the current code and are tracked
+here so nothing is ambiguous:
+
+1. **Journey map:** code still runs the legacy 33-stage map (8 regions + Duat) instead of Ra + Anubis + Duat
+   (9 stages). Removed gods' region titles remain only as strings for that legacy map.
+2. **Phases past 8:** free runs currently cap at phase 8 (55,000 points); the design says phases continue
+   (achievement tiers go to 32, negative-wave curves to phase 20+). Wave curves already accept any phase.
+3. **Ascension:** save fields and 12 achievements exist; the 3D run does not offer or apply ascension yet.
+4. **Feira do Nilo:** shop UI + 11-card catalogue exist; no menu entry yet and the cards do not change the
+   board yet.
+5. **Achievements:** 551 implemented; official target 888 by 1.0 (new content returns the missing entries).
+6. **Planned features not built:** interactive tutorial, Codex, statistics/run history screen, extra reroll
+   and double-gold rewarded ads, real ad SDK/consent/notifications/cloud save.
+7. **Gods:** Isis, Set and Sobek have art and appear in the gallery but have no playable kit; Horus, Thoth,
+   Sekhmet and Bastet are removed from the game.
+8. **Stage Apep count:** legacy Journey stages still derive their Apep count from the old stage levels; the
+   3-region Journey rework replaces them.
+
+## 14. Out of scope for this version
+
+Android/iOS export with real ad SDK, consent, notifications and cloud save; multiplayer; purchases/IAP.
+Each has a placeholder entry point where applicable so wiring it later does not change the UI.
+
+## 15. Technical notes
+
+- **Engine:** Godot 4.7.2 (`Godot_v4.7.2-stable_win64.exe`), portrait mobile layout designed at 720×1280
+  (project window overrides 450×800).
+- **Main scripts:** `scripts/main.gd` (screen switching, halftone wipe), `scripts/game_3d.gd` (3D run, HUD B,
+  waves, spells, results), `scripts/board.gd` + `scripts/stone_board.gd` (board rules; no 2D drawing code),
+  `scripts/data.gd` (symbols, gods, spells, relics, wave curves), `scripts/journey.gd`,
+  `scripts/save.gd`, `scripts/settings.gd`, `scripts/achievements.gd`, `scripts/menu.gd`,
+  `scripts/locale.gd`, `scripts/sound_mix.gd`, `scripts/spells/spell_controller.gd`, `scripts/fx/*`,
+  `scripts/ui/*` (Nilo kit, Stone UI, ShopUi/ShopFeiraFx, intro, results ribbons).
+- **Data-driven:** every user-facing string is a key in `locale/strings.csv` (EN + pt_BR); `tests/test_meta.gd`
+  fails if a key is missing or a `tr("KEY")` has no row. Every visual effect follows
+  [tile-effects-rule.md](tile-effects-rule.md).
+- **Tests:** headless suites in `tests/test_*.gd` (run with `--headless --path . -s res://tests/<test>.gd --
+  --fresh`) and visual probes `tests/probe*.gd`; the delivery checklist and commands are in
+  [decisions.md](decisions.md) §1 and §5. Visual deliveries require a real video + stills embedded in a
+  review page in `docs/art-previews/` and opened in the Browser; the creator validates the visual.
+- **2D purge (2026-12-20):** `scripts/game.gd`, `scripts/sky_item.gd`, `scripts/tile_fx.gd`, the 2D canvas
+  drawing in `board.gd`, the 2D-era tests/docs/assets (capture, region backgrounds, Tetris study, old design
+  direction), the 4 gods without art, the power/passive/sky-item data and the item/power/secret achievement
+  families were deleted. No 2D-version code remains.

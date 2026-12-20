@@ -61,7 +61,7 @@ func _run() -> void:
 	_test_echo_sistrum()
 	_test_restless_sands()
 	_test_altar_and_offer()
-	check(root.get_node("Achievements").defs.size() == 870, "achievements stay at exactly 870 (888 minus Anubis's removed entries)")
+	check(root.get_node("Achievements").defs.size() == 551, "achievements stay at exactly 551 after the 2D purge")
 	print("RESULT: %d ok, %d failures" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -206,7 +206,7 @@ func _test_altar_and_offer() -> void:
 	var offer: Array = game._roll_relic_offer()
 	check("still_water" in offer and "masons_chisel" in offer and "echo_sistrum" in offer,
 		"unlocked new relics are offered on phase change")
-	game.relics = ["red_crown_of_set", "coil_of_apep"]
+	game.relics = ["red_crown_of_set"]
 	game.phase = 3
 	game.rng_relics.seed = 7
 	offer = game._roll_relic_offer()

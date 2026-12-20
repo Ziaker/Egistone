@@ -113,7 +113,7 @@ func _run() -> void:
 	await _frames(4)
 	var ach: Node = root.get_node("Achievements")
 	var defs := [ach.get_def("combo_ra_6"), ach.get_def("score_endless_ra_3"), ach.get_def("chain_ra_4"),
-		ach.get_def("item_sun_ray_1"), ach.get_def("cleared_sun_3"), ach.get_def("gold_1")]
+		ach.get_def("cleared_sun_3"), ach.get_def("combo_ra_6"), ach.get_def("gold_1")]
 	if mode == "single":
 		_end_summary([defs[0]], 14206)
 		await _wait(2.6)

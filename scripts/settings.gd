@@ -69,8 +69,6 @@ func _ready() -> void:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	else:
 		_load()
-	if "--capture" in OS.get_cmdline_user_args():
-		values["language"] = "en"   # captures document the English source text
 	_ensure_buses()
 	apply_all()
 

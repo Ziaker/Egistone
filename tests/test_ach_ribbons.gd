@@ -43,8 +43,8 @@ func _run() -> void:
 	var loc: Node = root.get_node("Locale")
 	for k in ["ACH_RESULT_TITLE", "ACH_RESULT_COUNT", "ACH_RESULT_LEVEL"]:
 		check(loc.text_in("en", k) != "" and loc.text_in("pt_BR", k) != "", "string %s has EN and PT text" % k)
-	var defs := [ach.get_def("combo_ra_6"), ach.get_def("score_endless_ra_3"), ach.get_def("item_sun_ray_1"),
-		ach.get_def("secret_midnight"), ach.get_def("runs_1")]
+	var defs := [ach.get_def("combo_ra_6"), ach.get_def("score_endless_ra_3"), ach.get_def("cleared_sun_3"),
+		ach.get_def("phase_ra_4"), ach.get_def("runs_1")]
 	# ---------------- module: shelf + panel ----------------
 	var layer := Control.new()
 	layer.size = Vector2(720, 1280)
