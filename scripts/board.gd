@@ -33,6 +33,11 @@ signal mummy_throw_started(cell: Vector2i, target: Vector2i)
 ## falling block lands on it, or when a power/spell destroys it. `reason`: "moves", "fall" or "power".
 signal sand_worn(cell: Vector2i, moves: int)
 signal sand_crumbled(cells: Array, reason: String)
+
+## Negative seal block (universal: no figure, no symbol colour): broken by 6 taps; while one is on the board the
+## player cannot cast any spell. `seal_hit` fires on every tap (broken = 6th), `seal_broken` when it leaves the board.
+signal seal_hit(cell: Vector2i, hits: int, broken: bool)
+signal seal_broken(cells: Array, reason: String)
 ## Anubis spell 1: a wrapped block finished its 1.5 s bandaging animation and is now a walking mummy.
 signal walker_ready(cell: Vector2i, white: bool)
 ## Anubis spell 1: a walking mummy starts one step (grid swap begins) while the rise is stopped.
@@ -60,6 +65,9 @@ const MUMMY_WARN := 2.0          # s: from here to MUMMY_CYCLE the mummy shakes 
 const MUMMY_THROW := 0.45        # s: last window before the self-swap in which it locks the partner
 ## Negative sand block: self-destructs after this many player swaps (and when a block falls on top of it).
 const SAND_MOVES := 3
+
+## Negative seal block: taps that break it (creator: "destruido tocando 6 vezes").
+const SEAL_HITS := 6
 ## Orthogonal neighbours only: a red mummy never moves diagonally.
 const MUMMY_DIRS := [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]
 ## Anubis spell 1 (walking mummies). A chosen block is bandaged for WRAP_TIME (1.5 s) before becoming a mummy;
@@ -478,12 +486,12 @@ func _update_gravity(delta: float) -> void:
 
 func _idle_type(r: int, c: int) -> int:
 	var b = grid[r][c]
-	if b == null or b.s != S.IDLE or b.sp == "scale" or b.sp == "mummy" or b.sp == "sand":
+	if b == null or b.s != S.IDLE or b.sp == "scale" or b.sp == "mummy" or b.sp == "sand" or b.sp == "seal":
 		return -1
 	return b.t
 
 
-## Cells (Vector2i) that form lines of 3+ equal idle blocks. Apep's scales, red mummies and sand never match.
+## Cells (Vector2i) that form lines of 3+ equal idle blocks. Apep's scales, red mummies, sand and seal never match.
 func find_matches() -> Dictionary:
 	var mark := {}
 	for r in ROWS:
@@ -677,7 +685,7 @@ func _tally_clear(cells: Array) -> Dictionary:
 		var b = grid[p.y][p.x]
 		if b == null:
 			continue
-		if b.sp == "mummy" or b.sp == "sand":
+		if b.sp == "mummy" or b.sp == "sand" or b.sp == "seal":
 			continue
 		var sym := int(b.t)
 		symbol_counts[sym] = int(symbol_counts.get(sym, 0)) + 1
@@ -716,7 +724,7 @@ func _mark_clear(cells: Array, symbol: int = -1, count: int = 0) -> Vector2:
 	for p in cells:
 		var b = grid[p.y][p.x]
 		b.s = S.CLEAR
-		if b.mode == "" and det != "" and b.sp != "mummy" and b.sp != "sand":
+		if b.mode == "" and det != "" and b.sp != "mummy" and b.sp != "sand" and b.sp != "seal":
 			b.mode = det
 		var delay := mini(i, 12) * CLEAR_STAGGER
 		b.timer = CLEAR_TIME + delay
@@ -845,7 +853,7 @@ func raise_now() -> bool:
 
 
 func _swappable(b) -> bool:
-	if b != null and (b.sp == "scale" or b.sp == "mummy"):
+	if b != null and (b.sp == "scale" or b.sp == "mummy" or b.sp == "seal"):
 		return false
 	return b == null or b.s == S.IDLE or b.s == S.SWAP
 
@@ -924,7 +932,7 @@ func idle_counts() -> Array:
 	for r in ROWS:
 		for c in COLS:
 			var b = grid[r][c]
-			if b != null and b.s == S.IDLE and b.sp != "scale" and b.sp != "mummy" and b.sp != "sand":
+			if b != null and b.s == S.IDLE and b.sp != "scale" and b.sp != "mummy" and b.sp != "sand" and b.sp != "seal":
 				counts[b.t] += 1
 	return counts
 
@@ -934,7 +942,7 @@ func _cells_of_type(t: int) -> Array:
 	for r in ROWS:
 		for c in COLS:
 			var b = grid[r][c]
-			if b != null and b.s == S.IDLE and b.t == t and b.sp != "scale" and b.sp != "mummy" and b.sp != "sand":
+			if b != null and b.s == S.IDLE and b.t == t and b.sp != "scale" and b.sp != "mummy" and b.sp != "sand" and b.sp != "seal":
 				cells.append(Vector2i(c, r))
 	return cells
 
@@ -964,6 +972,8 @@ func destroy_cells(cells: Array, arg2 = false, arg3 = "") -> int:
 	for p in cells:
 		if _is_idle(p.y, p.x) and grid[p.y][p.x].sp == "scale":
 			cracked += _crack(grid[p.y][p.x])
+		elif _is_idle(p.y, p.x) and grid[p.y][p.x].sp == "seal":
+			continue   # the seal block is immune to spells and powers: only the 6 taps break it
 		elif _is_idle(p.y, p.x) and not valid.has(p):
 			valid.append(p)
 	if cracked > 0:
@@ -1309,6 +1319,60 @@ func sand_count() -> int:
 	return n
 
 
+## Drops negative seal blocks from the sky on top of random non-full columns (own wave): universal grey stone
+## blocks with no figure and no symbol colour. They fall like any block and stay until tapped 6 times.
+func drop_seal(count: int) -> int:
+	var cols := []
+	for c in COLS:
+		if column_top(c) != 0:
+			cols.append(c)
+	var made := 0
+	while made < count and not cols.is_empty():
+		var c: int = cols.pop_at(rng.randi_range(0, cols.size() - 1))
+		var top := column_top(c)
+		var r := ROWS - 1 if top < 0 else top - 1
+		if r < 0:
+			continue
+		var b = new_block(rng.randi_range(0, types - 1))
+		b.sp = "seal"
+		b.hits = 0
+		b.fy = -CELL * float(r + 2)
+		b.pop = POP_TIME
+		grid[r][c] = b
+		made += 1
+	return made
+
+
+func seal_count() -> int:
+	var n := 0
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null and b.sp == "seal":
+				n += 1
+	return n
+
+
+## Taps a seal block (only while idle and settled). Each tap emits seal_hit(cell, hits, false); the sixth tap removes
+## it from the grid, emits seal_hit(cell, 6, true) and seal_broken([cell], "tap"), and the blocks above fall.
+func tap_seal(cell: Vector2i) -> void:
+	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS:
+		return
+	var b = grid[cell.y][cell.x]
+	if b == null or b.sp != "seal" or b.s != S.IDLE or b.fy < 0.0:
+		return
+	b.hits = int(b.get("hits", 0)) + 1
+	b.pop = POP_TIME * 0.7
+	if b.hits >= SEAL_HITS:
+		_remember_destroyed(b)
+		grid[cell.y][cell.x] = null
+		b.pop = 0.0
+		seal_hit.emit(cell, b.hits, true)
+		seal_broken.emit([cell], "tap")
+	else:
+		seal_hit.emit(cell, b.hits, false)
+
+
 ## Taps a red mummy: only while idle. The fifth tap removes it from the grid (`grid[r][c] = null`), the blocks
 ## above fall, and both mummy_hit and mummies_removed ("tap") are emitted.
 func tap_mummy(cell: Vector2i) -> void:
@@ -1380,7 +1444,7 @@ func _update_mummies(delta: float) -> void:
 func _mummy_partner_ok(b) -> bool:
 	if b == null or b.s != S.IDLE:
 		return false
-	if b.sp == "scale" or b.sp == "mummy" or b.sp == "sand":
+	if b.sp == "scale" or b.sp == "mummy" or b.sp == "sand" or b.sp == "seal":
 		return false
 	if b.fy < 0.0:
 		return false
@@ -1598,16 +1662,16 @@ func can_mummy_target(cell: Vector2i) -> bool:
 		return false
 	if int(b.get("walk", 0)) != 0:
 		return false
-	return not (String(b.sp) in ["coin", "mummy", "scale", "sand"])
+	return not (String(b.sp) in ["coin", "mummy", "scale", "sand", "seal"])
 
 
-## Idle negative blocks on the board (red mummies, Apep rocks and sand blocks), row-major, for Lv.3 conversion.
+## Idle negative blocks on the board (red mummies, Apep rocks, sand and seal blocks), row-major, for Lv.3 conversion.
 func negative_cells() -> Array:
 	var out := []
 	for r in ROWS:
 		for c in COLS:
 			var b = grid[r][c]
-			if b != null and b.s == S.IDLE and b.fy >= 0.0 and (b.sp == "mummy" or b.sp == "scale" or b.sp == "sand"):
+			if b != null and b.s == S.IDLE and b.fy >= 0.0 and (b.sp == "mummy" or b.sp == "scale" or b.sp == "sand" or b.sp == "seal"):
 				out.append(Vector2i(c, r))
 	return out
 
@@ -1626,7 +1690,7 @@ func make_walk_mummy(cell: Vector2i, white: bool = false) -> bool:
 		return false
 	var to := 0
 	if white:
-		if not (b.sp == "mummy" or b.sp == "scale" or b.sp == "sand"):
+		if not (b.sp == "mummy" or b.sp == "scale" or b.sp == "sand" or b.sp == "seal"):
 			return false
 		to = 2
 	elif b.sp == "wild":
@@ -1754,7 +1818,7 @@ func walk_next_cell(cell: Vector2i, mummy) -> Vector2i:
 			var nb = grid[q.y][q.x]
 			if nb == null or nb.s != S.IDLE or nb.fy < 0.0 or int(nb.get("walk", 0)) != 0:
 				continue
-			if nb.sp == "scale" or nb.sp == "mummy" or nb.sp == "sand":
+			if nb.sp == "scale" or nb.sp == "mummy" or nb.sp == "sand" or nb.sp == "seal":
 				continue
 			paths[q] = path + [q]
 			queue.append(q)
@@ -1822,7 +1886,7 @@ func _walk_sim_type(p: Vector2i, sim_types: Dictionary, sim_sps: Dictionary, sim
 	if not sim_types.has(p) or not bool(sim_idle.get(p, false)):
 		return -1
 	var sp := String(sim_sps.get(p, ""))
-	if sp == "scale" or sp == "mummy":
+	if sp == "scale" or sp == "mummy" or sp == "seal":
 		return -1
 	return int(sim_types[p])
 
@@ -1913,7 +1977,7 @@ func _upper_half_cells() -> Array:
 	var out := []
 	for r in range(top, mid):
 		for c in COLS:
-			if _is_idle(r, c) and grid[r][c].sp != "scale":
+			if _is_idle(r, c) and grid[r][c].sp != "scale" and grid[r][c].sp != "seal":
 				out.append(Vector2i(c, r))
 	return out
 
@@ -2044,7 +2108,7 @@ func apply_item(id: String, cell: Vector2i) -> int:
 				cells.append(Vector2i(tg.x + k, tg.y + k))
 			return destroy_cells(cells)
 		"red_sand":
-			if tg.x < 0 or not _is_idle(tg.y, tg.x) or grid[tg.y][tg.x].sp == "scale":
+			if tg.x < 0 or not _is_idle(tg.y, tg.x) or grid[tg.y][tg.x].sp == "scale" or grid[tg.y][tg.x].sp == "seal":
 				return 0
 			return destroy_cells(_cells_of_type(grid[tg.y][tg.x].t))
 		"feline_gaze":
@@ -2089,7 +2153,7 @@ func _clear_random_top(n: int, rows: int) -> int:
 	var pool := []
 	for r in range(top, mini(ROWS, top + rows)):
 		for c in COLS:
-			if _is_idle(r, c) and grid[r][c].sp != "scale":
+			if _is_idle(r, c) and grid[r][c].sp != "scale" and grid[r][c].sp != "seal":
 				pool.append(Vector2i(c, r))
 	var pick := []
 	for i in n:
@@ -2100,13 +2164,13 @@ func _clear_random_top(n: int, rows: int) -> int:
 
 
 func _convert_neighbours(tg: Vector2i) -> int:
-	if tg.x < 0 or not _is_idle(tg.y, tg.x) or grid[tg.y][tg.x].sp == "scale":
+	if tg.x < 0 or not _is_idle(tg.y, tg.x) or grid[tg.y][tg.x].sp == "scale" or grid[tg.y][tg.x].sp == "seal":
 		return 0
 	var t: int = grid[tg.y][tg.x].t
 	var n := 0
 	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 		var p: Vector2i = tg + d
-		if _is_idle(p.y, p.x) and grid[p.y][p.x].sp != "scale":
+		if _is_idle(p.y, p.x) and grid[p.y][p.x].sp != "scale" and grid[p.y][p.x].sp != "seal":
 			grid[p.y][p.x].t = t
 			n += 1
 	return n
@@ -2120,7 +2184,7 @@ func level_stack() -> int:
 		var lo := -1
 		for c in COLS:
 			var top := column_top(c)
-			if top >= 0 and not _is_idle(top, c):
+			if top >= 0 and (not _is_idle(top, c) or (grid[top][c] != null and grid[top][c].sp == "seal")):
 				continue
 			if hi < 0 or column_height(c) > column_height(hi):
 				hi = c
@@ -2235,6 +2299,9 @@ func press(pos: Vector2) -> void:
 		return
 	if b.sp == "mummy":
 		tap_mummy(cell)
+		return
+	if b.sp == "seal":
+		tap_seal(cell)
 		return
 	drag_active = true
 	drag_cell = cell

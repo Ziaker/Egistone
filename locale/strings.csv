@@ -1,4 +1,4 @@
-keys,en,pt_BR
+﻿keys,en,pt_BR
 SYMBOL_SUN,Sun of Ra,Sol de Rá
 SYMBOL_PYRAMID,Pyramid,Pirâmide
 SYMBOL_SCARAB,Scarab,Escaravelho
@@ -403,6 +403,7 @@ QUIT_NO,Stay,Ficar
 BANNER_APEP_ATTACK,STONES FALLING!,PEDRAS CAINDO!
 BANNER_RED_MUMMY_ATTACK,RED MUMMIES!,MÚMIAS VERMELHAS!
 BANNER_SAND_ATTACK,SAND FALLING!,AREIA CAINDO!
+BANNER_SEAL_ATTACK,SEALS FALLING!,SELOS CAINDO!
 BANNER_PHASE,PHASE %s,FASE %s
 HUD_INCOMING_APEP,APEP ×%d,APEP ×%d
 HUD_INCOMING_RED_MUMMY,MUMMY ×%d,MÚMIA ×%d
@@ -544,6 +545,12 @@ SND_ANUBIS_LINEN_CAST,Anubis Bindings: cast (tie the top),Anúbis Amarras: lanç
 SND_ANUBIS_LINEN_LOOP,Anubis Bindings: bindings bed,Anúbis Amarras: cama das amarras
 SND_ANUBIS_LINEN_TICK,Anubis Bindings: second pip,Anúbis Amarras: pip do segundo
 SND_ANUBIS_LINEN_END,Anubis Bindings: release,Anúbis Amarras: soltar
+SND_ANUBIS_ANKH_AIM,Anubis Ankh: aim,Anúbis Ankh: mira
+SND_ANUBIS_ANKH_CAST,Anubis Ankh: cast (open picker),Anúbis Ankh: lançar (abrir escolha)
+SND_ANUBIS_ANKH_PICK,Anubis Ankh: pick destroyed block,Anúbis Ankh: escolher bloco destruído
+SND_ANUBIS_ANKH_PLACE,Anubis Ankh: revive block,Anúbis Ankh: bloco volta
+SND_ANUBIS_ANKH_WARN,Anubis Ankh: last second warning,Anúbis Ankh: aviso do último segundo
+SND_ANUBIS_ANKH_EXPIRE,Anubis Ankh: charge lost,Anúbis Ankh: carga perdida
 SND_VOICE_FMT,Voice - %s,Voz - %s
 SND_UI_CHARGE,Spell full charge,Magia carregada
 SND_UI_STROKE,Drawing gesture,Traço do desenho

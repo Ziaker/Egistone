@@ -16,6 +16,7 @@ Run inside Blender MCP:
     build_still('A'); build_still('B'); build_still('C')
 """
 import bpy
+import bmesh
 import math
 import os
 import random
@@ -337,29 +338,163 @@ def build_bronze_still():
 
 # ------------------------------------------------------------------ Option C: Bulla de Argila
 
-def build_clay_block(name, kind, loc, taps, clay, clay_d, rope, crack):
+
+def _jag(p0, p1, n, amp, seed):
+    """Jagged polyline points between p0 and p1 (perpendicular zigzag)."""
+    out = []
+    dx, dz = p1[0] - p0[0], p1[1] - p0[1]
+    L = math.hypot(dx, dz) or 1.0
+    nx, nz = -dz / L, dx / L
+    for i in range(1, n):
+        t = i / float(n)
+        off = amp * math.sin(i * 2.3 + seed) * (0.65 + 0.35 * math.sin(i * 1.1 + seed * 2.0))
+        out.append((p0[0] + dx * t + nx * off, p0[1] + dz * t + nz * off))
+    return out
+
+
+def seal_piece_polys():
+    """Three big irregular stone pieces (top, bottom-left, bottom-right) whose shared jagged borders are real cracks
+    running through the whole block face and edges (creator: the block itself must crack, visibly)."""
+    A = (-0.5, 0.0)
+    X = (0.05, 0.05)
+    B = (0.5, 0.11)
+    C = (0.02, -0.5)
+    h1 = [A] + _jag(A, X, 5, 0.034, 1.0) + [X]
+    h2 = [X] + _jag(X, B, 5, 0.032, 2.0) + [B]
+    h = h1 + h2[1:]
+    v = [X] + _jag(X, C, 6, 0.036, 3.0) + [C]
+    top = [(-0.5, 0.5), (0.5, 0.5)] + list(reversed(h))
+    bl = h1 + v[1:] + [(-0.5, -0.5)]
+    br = h2 + [(0.5, -0.5)] + list(reversed(v[1:]))
+    return [top, bl, br]
+
+
+def make_prism(name, poly_xz, mat, y0=-0.232, y1=0.232, bevel=0.020):
+    """Extruded stone piece from an XZ polygon (front face at y0, back at y1), beveled edges."""
+    bm = bmesh.new()
+    front = [bm.verts.new((x, y0, z)) for (x, z) in poly_xz]
+    back = [bm.verts.new((x, y1, z)) for (x, z) in poly_xz]
+    bm.faces.new(front)
+    bm.faces.new(list(reversed(back)))
+    n = len(poly_xz)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new([front[i], front[j], back[j], back[i]])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(ob)
+    activate(ob)
+    bev = ob.modifiers.new("bev", "BEVEL")
+    bev.width = bevel
+    bev.segments = 2
+    bpy.ops.object.modifier_apply(modifier=bev.name)
+    ob.data.materials.append(mat)
+    return ob
+
+
+PIECE_STEPS = [0.0, 0.028, 0.055, 0.090, 0.130, 0.170]
+PIECE_ROTS = [0.0, 0.014, 0.028, 0.050, 0.075, 0.100]
+
+
+def _piece_offsets(taps):
+    """Outward shift / tilt of the three stone pieces: 0 taps = tight; 3 taps = open gaps; 5 taps = wide gaps."""
+    k = max(0, min(5, int(taps)))
+    d, r = PIECE_STEPS[k], PIECE_ROTS[k]
+    return [((0.0, 0.0, d), (0.0, r, 0.0)),
+            ((-0.8 * d, 0.0, -0.6 * d), (0.0, 0.8 * r, 0.0)),
+            ((0.8 * d, 0.0, -0.6 * d), (0.0, -0.8 * r, 0.0))]
+
+
+def build_seal_pieces(name, loc, taps, mat):
+    """The universal grey stone block as 3 cracking pieces (no glyph, no symbol colour)."""
     x0, y0, z0 = loc
-    stone = import_blank_stone(name, loc)
+    polys = seal_piece_polys()
+    offs = _piece_offsets(taps)
+    out = []
+    for i, poly in enumerate(polys):
+        ob = make_prism("%s_piece%d" % (name, i), poly, mat)
+        (ox, oy, oz), (rx, ry, rz) = offs[i]
+        ob.location = (x0 + ox, y0 + oy, z0 + oz)
+        ob.rotation_euler = (rx, ry, rz)
+        out.append(ob)
+    return out
+
+
+def add_crack_path(prefix, cx, y, cz, pts, mat, w0=0.018, w1=0.004, depth=0.005):
+    """Tapered jagged crack lying flush on the surface, through points pts = [(x, z), ...] relative to (cx, cz)."""
+    out = []
+    n = len(pts) - 1
+    for i in range(n):
+        ax, az = pts[i]
+        bx, bz = pts[i + 1]
+        dx, dz = bx - ax, bz - az
+        L = math.hypot(dx, dz)
+        if L < 1e-4:
+            continue
+        t = i / float(max(1, n - 1))
+        w = w0 * (1.0 - t) + w1 * t
+        b = make_box("%s_%d" % (prefix, i), (L * 0.56, depth * 0.5, w * 0.5),
+                     (cx + (ax + bx) * 0.5, y, cz + (az + bz) * 0.5), mat, bevel=min(0.003, w * 0.3))
+        b.rotation_euler = (0.0, -math.atan2(dz, dx), 0.0)
+        out.append(b)
+    return out
+
+
+def radial_crack_paths(count, r0, r1, seed=1.0, jitter=0.45, start_angle=0.0, branch=True):
+    """Jagged radial crack polylines (relative x,z) from r0 to r1 around the seal; optional short forks."""
+    paths = []
+    for k in range(count):
+        ang = start_angle + 2.0 * math.pi * k / float(count) + jitter * 0.55 * math.sin(k * 2.7 + seed * 3.1)
+        L = r1 - r0
+        p = [(math.cos(ang) * r0, math.sin(ang) * r0)]
+        segs = 5
+        for i in range(1, segs + 1):
+            t = i / float(segs)
+            r = r0 + L * t
+            lat = 0.030 * math.sin(i * 2.1 + k * 1.7 + seed) * (0.55 + 0.45 * t)
+            a = ang + lat / max(0.05, r)
+            p.append((math.cos(a) * r, math.sin(a) * r))
+        paths.append(p)
+        if branch and k % 2 == 0:
+            bx, bz = p[2]
+            b_ang = ang + (0.75 if k % 4 == 0 else -0.75)
+            q = [(bx, bz)]
+            for i in range(1, 4):
+                rr = 0.055 * i / 3.0
+                lat = 0.012 * math.sin(i * 2.3 + k)
+                q.append((bx + math.cos(b_ang) * rr - math.sin(b_ang) * lat, bz + math.sin(b_ang) * rr + math.cos(b_ang) * lat))
+            paths.append(q)
+    return paths
+
+
+def build_clay_block(name, kind, loc, taps, clay, clay_d, rope, crack, stone_mat):
+    x0, y0, z0 = loc
+    pieces = build_seal_pieces(name, loc, taps, stone_mat)
     # crossed hemp ropes behind the clay slab (ends show around the slab)
     add_cyl(name + "_ropeV", 0.030, 1.04, (x0, y0 - 0.250, z0), rope, rot=(0.0, 0.0, 0.0))
     add_cyl(name + "_ropeH", 0.030, 1.04, (x0, y0 - 0.250, z0), rope, rot=(0.0, math.radians(90), 0.0))
-    # lumpy clay slab pressed over the face (reuses the crust chunk builder: box + bevel + subdiv + displace)
-    slab = make_crust_chunk(name + "_clay", [((0.35, 0.036, 0.35), (0.0, 0.0, 0.0))], clay,
-                            (x0, y0 - 0.262, z0), seed=1.0 + taps)
+    # lumpy clay slab pressed over the face
+    make_crust_chunk(name + "_clay", [((0.35, 0.036, 0.35), (0.0, 0.0, 0.0))], clay,
+                     (x0, y0 - 0.262, z0), seed=1.0 + taps)
     # stamped seal impression: two pressed rings + shen bar + boss (darker clay)
     add_torus(name + "_ring1", 0.150, 0.022, (x0, y0 - 0.306, z0), clay_d)
     add_torus(name + "_ring2", 0.078, 0.020, (x0, y0 - 0.308, z0 + 0.020), clay_d, segs=32)
     make_box(name + "_bar", (0.070, 0.018, 0.022), (x0, y0 - 0.308, z0 - 0.088), clay_d, bevel=0.008)
     add_sphere(name + "_boss", 0.040, (x0, y0 - 0.306, z0 + 0.020), clay_d, scale=(1.0, 0.5, 1.0))
-    # cracks across the clay slab
+    # cracks across the clay slab: jagged, tapered, flush on the clay surface (not rods standing proud)
+    cy = y0 - 0.305
     if taps >= 3:
-        add_cracks(name + "_crk", x0, y0 - 0.326, z0, radial_cracks(4, 0.05, 0.30, seed=1.2, jitter=0.45), crack, depth=0.007, thickness=0.014)
+        for ci, pts in enumerate(radial_crack_paths(4, 0.19, 0.335, seed=1.2, jitter=0.45, start_angle=0.5)):
+            add_crack_path("%s_crk%d" % (name, ci), x0, cy, z0, pts, crack, w0=0.020, w1=0.006)
     if taps >= 5:
-        add_cracks(name + "_crk2", x0, y0 - 0.326, z0, radial_cracks(7, 0.08, 0.34, seed=2.4, jitter=0.55, start_angle=0.35), crack, depth=0.007, thickness=0.014)
-        split = make_box(name + "_split", (0.32, 0.008, 0.012), (x0, y0 - 0.327, z0 + 0.012), crack)
-        split.rotation_euler = (0.0, 0.30, 0.0)
+        for ci, pts in enumerate(radial_crack_paths(7, 0.17, 0.340, seed=2.4, jitter=0.55, start_angle=0.2)):
+            add_crack_path("%s_crkB%d" % (name, ci), x0, cy, z0, pts, crack, w0=0.024, w1=0.007)
         add_shard(name + "_clayShard", (0.085, 0.035, 0.06), (x0 + 0.44, y0 - 0.58, z0 - 0.49), (0.2, 0.5, 0.3), clay)
-    return stone
+        add_shard(name + "_stoneChip", (0.085, 0.03, 0.065), (x0 - 0.42, y0 - 0.60, z0 - 0.49), (0.25, 0.4, 0.35), stone_mat)
+    return pieces
 
 
 def build_clay_still():
@@ -369,8 +504,9 @@ def build_clay_still():
     clay_d = clay_material("ClayDark_C", dark=True)
     rope = rope_material("Rope_C")
     crack = crack_material("ClayCrack_C", (0.03, 0.014, 0.006, 1.0))
+    stone_mat = blank_stone_material("BlankStone_C")
     for i in range(3):
-        build_clay_block("ClayBlock%d" % i, KINDS[i], (XS[i], 0.0, 0.0), TAPS[i], clay, clay_d, rope, crack)
+        build_clay_block("ClayBlock%d" % i, KINDS[i], (XS[i], 0.0, 0.0), TAPS[i], clay, clay_d, rope, crack, stone_mat)
     bpy.context.scene.frame_set(1)
 
 
@@ -543,8 +679,21 @@ def build_clay_video():
     clay_d = clay_material("ClayDark_VC", dark=True)
     rope = rope_material("Rope_VC")
     crack = crack_material("ClayCrack_VC", (0.03, 0.014, 0.006, 1.0))
-    stone = import_blank_stone("SealBlock", (0, 0, 0))
-    block_taps(stone)
+    stone_mat = blank_stone_material("BlankStone_VC")
+    polys = seal_piece_polys()
+    pieces = [make_prism("piece%d" % i, poly, stone_mat) for i, poly in enumerate(polys)]
+
+    def apply_step(f, k):
+        offs = _piece_offsets(k)
+        for i, ob in enumerate(pieces):
+            (ox, oy, oz), (rx, ry, rz) = offs[i]
+            key_loc(ob, f, (ox, oy, oz))
+            key_rot(ob, f, (rx, ry, rz))
+
+    apply_step(1, 0)
+    for k, f in enumerate(TAP_F, start=1):
+        apply_step(f - 1, k - 1)
+        apply_step(f + 2, k)
     rv = add_cyl("ropeV", 0.030, 1.04, (0, -0.250, 0), rope, rot=(0.0, 0.0, 0.0))
     rh = add_cyl("ropeH", 0.030, 1.04, (0, -0.250, 0), rope, rot=(0.0, math.radians(90), 0.0))
     slab = make_crust_chunk("claySlab", [((0.35, 0.036, 0.35), (0.0, 0.0, 0.0))], clay, (0, -0.262, 0), seed=3.0)
@@ -552,15 +701,34 @@ def build_clay_video():
     ring2 = add_torus("ring2", 0.078, 0.020, (0, -0.308, 0.020), clay_d, segs=32)
     bar = make_box("shenBar", (0.070, 0.018, 0.022), (0, -0.308, -0.088), clay_d, bevel=0.008)
     boss = add_sphere("boss", 0.040, (0, -0.306, 0.020), clay_d, scale=(1.0, 0.5, 1.0))
+    # jagged tapered cracks flush on the clay, revealed one group per tap (same look as the still)
+    cy = -0.305
+    p3 = radial_crack_paths(4, 0.19, 0.335, seed=1.2, jitter=0.45, start_angle=0.5)
+    p5 = radial_crack_paths(7, 0.17, 0.340, seed=2.4, jitter=0.55, start_angle=0.2)
+
+    def mk(prefix, paths, w0, w1):
+        out = []
+        for ci, pts in enumerate(paths):
+            out.extend(add_crack_path("%s_%d" % (prefix, ci), 0, cy, 0, pts, crack, w0=w0, w1=w1))
+        return out
+
     groups = [
-        add_cracks("g1", 0, -0.326, 0, [(0.35, 0.17, 0.14, 0.0)], crack, depth=0.007, thickness=0.015),
-        add_cracks("g2", 0, -0.326, 0, [(2.7, 0.17, 0.13, 0.0)], crack, depth=0.007, thickness=0.015),
-        add_cracks("g3", 0, -0.326, 0, [(1.35, 0.18, 0.15, 0.0), (4.7, 0.16, 0.13, 0.0)], crack, depth=0.007, thickness=0.015),
-        add_cracks("g4", 0, -0.326, 0, [(5.5, 0.17, 0.14, 0.0)], crack, depth=0.007, thickness=0.015),
-        add_cracks("g5", 0, -0.326, 0, [(3.6, 0.18, 0.15, 0.0), (0.9, 0.12, 0.12, 0.0)], crack, depth=0.007, thickness=0.015),
+        mk("g1", p3[0:2], 0.020, 0.006),
+        mk("g2", p3[2:4], 0.020, 0.006),
+        mk("g3", p3[4:6] + p5[0:2], 0.022, 0.006),
+        mk("g4", p5[2:5], 0.024, 0.007),
+        mk("g5", p5[5:8] + p5[8:11], 0.024, 0.007),
     ]
     for f, g in zip(TAP_F, groups):
         reveal(g, f)
+    # 6th tap: the three stone pieces split apart and fall to the ground; clay, ropes and emblem drop with them
+    apply_step(BREAK_F - 1, 5)
+    key_loc(pieces[0], BREAK_F + 14, (0.08, 0.34, -0.33))
+    key_rot(pieces[0], BREAK_F + 14, (0.62, 0.38, 0.16))
+    key_loc(pieces[1], BREAK_F + 14, (-0.48, -0.42, -0.32))
+    key_rot(pieces[1], BREAK_F + 14, (0.50, 0.34, 0.60))
+    key_loc(pieces[2], BREAK_F + 14, (0.48, -0.42, -0.32))
+    key_rot(pieces[2], BREAK_F + 14, (0.56, -0.34, -0.50))
     fall(slab, BREAK_F, BREAK_F + 15, (0.0, -0.52, -0.44), (1.3, 0.2, 0.25))
     fall(rv, BREAK_F + 1, BREAK_F + 12, (0.32, -0.38, -0.46), (0.4, 0.5, 1.0))
     fall(rh, BREAK_F + 1, BREAK_F + 12, (-0.34, -0.38, -0.46), (0.3, 0.5, -0.8))
@@ -604,3 +772,76 @@ def render_opt_still(opt):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     build_still(opt)
     render_still(path)
+
+
+# ------------------------------------------------------------------ in-game mesh (assets/art/stones/seal.glb)
+# One joined mesh, rest pose (taps = 0). Vertex color encodes what each vertex belongs to so the game shader
+# (prototypes/egistone/stone_common.gdshaderinc, seal branch) can colour the parts and slide the 3 stone pieces apart:
+#   COLOR.r = piece id: 0.0 top stone piece, 0.25 bottom-left, 0.5 bottom-right, 1.0 static (clay, ropes, seal stamp)
+#   COLOR.g = part: 0.0 grey stone, 0.25 terracotta clay slab, 0.5 hemp rope, 0.75 dark stamped seal
+
+GAME_OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                        "assets", "art", "stones", "seal.glb")
+
+
+def _tag_vcol(ob, r, g):
+    me = ob.data
+    ca = me.color_attributes.get("Col")
+    if ca is None:
+        ca = me.color_attributes.new(name="Col", type='FLOAT_COLOR', domain='CORNER')
+    for d in ca.data:
+        d.color = (r, g, 0.0, 1.0)
+    try:
+        me.color_attributes.active_color = ca
+    except Exception:
+        pass
+    try:
+        me.color_attributes.render_color_index = list(me.color_attributes).index(ca)
+    except Exception:
+        pass
+
+
+def export_game_mesh():
+    clear_scene()
+    mat = bpy.data.materials.new("SealMesh")
+    mat.use_nodes = True
+    objs = []
+    for i, poly in enumerate(seal_piece_polys()):
+        ob = make_prism("stone%d" % i, poly, mat)
+        _tag_vcol(ob, i * 0.25, 0.0)
+        objs.append(ob)
+    rv = add_cyl("ropeV", 0.030, 1.04, (0, -0.250, 0), mat, rot=(0.0, 0.0, 0.0))
+    _tag_vcol(rv, 1.0, 0.5)
+    objs.append(rv)
+    rh = add_cyl("ropeH", 0.030, 1.04, (0, -0.250, 0), mat, rot=(0.0, math.radians(90), 0.0))
+    _tag_vcol(rh, 1.0, 0.5)
+    objs.append(rh)
+    slab = make_crust_chunk("claySlab", [((0.35, 0.036, 0.35), (0.0, 0.0, 0.0))], mat, (0, -0.262, 0), seed=3.0)
+    _tag_vcol(slab, 1.0, 0.25)
+    objs.append(slab)
+    for ob in [add_torus("ring1", 0.150, 0.022, (0, -0.306, 0), mat),
+               add_torus("ring2", 0.078, 0.020, (0, -0.308, 0.020), mat, segs=32),
+               make_box("shenBar", (0.070, 0.018, 0.022), (0, -0.308, -0.088), mat, bevel=0.008),
+               add_sphere("boss", 0.040, (0, -0.306, 0.020), mat, scale=(1.0, 0.5, 1.0))]:
+        _tag_vcol(ob, 1.0, 0.75)
+        objs.append(ob)
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    bpy.ops.object.join()
+    ob = bpy.context.active_object
+    ob.name = "seal"
+    ob.data.name = "seal"
+    # one material slot only (the game overrides the material anyway)
+    while len(ob.data.materials) > 1:
+        ob.data.materials.pop(index=len(ob.data.materials) - 1)
+    bpy.ops.object.select_all(action='DESELECT')
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    os.makedirs(os.path.dirname(GAME_OUT), exist_ok=True)
+    bpy.ops.export_scene.gltf(filepath=GAME_OUT, export_format='GLB', use_selection=True, export_yup=True,
+                              export_apply=True, export_vertex_color='ACTIVE', export_vertex_color_name='Col',
+                              export_all_vertex_colors=False)
+    print("GAME MESH EXPORTED", GAME_OUT, len(ob.data.vertices), len(ob.data.polygons))

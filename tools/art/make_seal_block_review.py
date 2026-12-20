@@ -25,8 +25,8 @@ OPTIONS = [
      "Cera carmesim + fita; o bloco cinza continua aparecendo em volta."),
     ("B", "Grilhão de Bronze", "Duas <b>cintas de bronze escuro</b> com rebites e uma <b>placa de fechadura</b> central em bronze com anel de Shen em relevo; 6 toques soltam rebites, racham a placa e arrebentam as cintas.",
      "Bronze escuro com pátina; leitura de &ldquo;trancado&rdquo;."),
-    ("C", "Bulla de Argila", "Uma <b>placa de argila</b> amassada cobrindo a face, amarrada por duas cordas de cânhamo cruzadas atrás, com o selo de anéis + barra de Shen carimbado na argila; 6 toques racham e partem a argila.",
-     "Barro/argila terrosa + corda; o mais &ldquo;selado à mão&rdquo;."),
+    ("C", "Bulla de Argila", "Uma <b>placa de argila</b> amassada cobrindo a face, amarrada por duas cordas de cânhamo cruzadas atrás, com o selo de anéis + barra de Shen carimbado na argila. <b>O próprio bloco de pedra cinza é feito de 3 peças grandes e irregulares</b> (topo, baixo-esquerda, baixo-direita): a cada toque as peças se afastam e inclinam, abrindo <b>fendas reais que atravessam o bloco de lado a lado</b>; a argila também racha; no 6&ordm; toque as 3 peças e a argila se partem e caem.",
+     "Barro/argila terrosa + corda; o bloco universal racha em 3 peças com fendas abertas."),
 ]
 
 
@@ -38,7 +38,7 @@ def main():
         mp4 = os.path.join(VID, "seal_%s.mp4" % opt)
         cmd = [FFMPEG, "-y", "-framerate", "30", "-start_number", "1", "-i", os.path.join(src, "f%04d.png"),
                "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-movflags", "+faststart", mp4]
-        r = subprocess.run(cmd, capture_output=True, text=True)
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
         print("mp4", opt, r.returncode, os.path.getsize(mp4) if os.path.exists(mp4) else 0)
         # contact sheet: 7 moments across the 5 taps and the break
         idx = [8, 32, 50, 60, 76, 92, 104]
@@ -110,7 +110,7 @@ def main():
 </header>
 <div class="wrap">
 
-<p class="note wait"><b>Aguardando a escolha do criador.</b> Nenhuma op&ccedil;&atilde;o foi implementada no jogo ainda; as tr&ecirc;s est&atilde;o s&oacute; como prot&oacute;tipo visual (Blender MCP: stills + anima&ccedil;&atilde;o).</p>
+<p class="note"><b>Escolha do criador: op&ccedil;&atilde;o C &middot; Bulla de Argila</b>, com a corre&ccedil;&atilde;o: &ldquo;mas o bloco deve se rachar&rdquo; &mdash; e depois &ldquo;&Eacute; PRA SER PERCEPT&Iacute;VEL O BLOCO SE RACHANDO&rdquo;. Refazer: o bloco de pedra cinza agora &eacute; montado em <b>3 pe&ccedil;as grandes e irregulares</b> com contornos serrilhados; a cada toque as pe&ccedil;as se afastam e inclinam, abrindo <b>fendas reais e largas que atravessam o bloco</b> (3 toques: fendas abertas; 5 toques: fendas largas + lasca de pedra no ch&atilde;o), e a argila racha junto. No 6&ordm; toque as 3 pe&ccedil;as se partem e caem. Aguardando o julgamento visual antes de implementar no jogo.</p>
 
 <p class="note"><b>Regras do bloco (do criador):</b> &eacute; destru&iacute;do com <b>6 toques</b>; enquanto est&aacute; no tabuleiro, <b>pro&iacute;be o jogador de realizar qualquer magia</b>; tem um <b>efeito visual sobre os &iacute;cones de magias</b> indicando que est&atilde;o seladas; &eacute; um <b>bloco universal</b> que <b>n&atilde;o compartilha figura nem cor</b> com os blocos normais (pedra cinza neutra, sem glifo). O efeito nos &iacute;cones de magia, a cor do card/banner de amea&ccedil;a e o &iacute;cone do HUD ser&atilde;o definidos depois da escolha do visual.</p>
 
@@ -122,7 +122,7 @@ def main():
 <h2>O que &eacute; comum &agrave;s tr&ecirc;s</h2>
 <ul>
   <li><b>Bloco base:</b> mesh real de pedra do jogo (<code>assets/art/stones/stone_sun.obj</code>) com material de calc&aacute;rio cinza neutro procedural, <b>sem glifo e sem cor de s&iacute;mbolo</b> &mdash; o bloco universal.</li>
-  <li><b>Leitura dos 6 toques:</b> 0 toques = selo intacto; 1&ndash;5 toques = rachaduras/rebites soltos crescentes; 6&ordm; toque = o selo quebra e o bloco desaba. Nos stills: intacto, 3 toques, 5 toques.</li>
+  <li><b>Leitura dos 6 toques:</b> 0 toques = selo intacto; 1&ndash;5 toques = desgaste crescente; 6&ordm; toque = o selo quebra e o bloco desaba. Na op&ccedil;&atilde;o C o bloco de pedra &eacute; feito de <b>3 pe&ccedil;as grandes</b> que se afastam e inclinam a cada toque, abrindo fendas reais atravessando o bloco (3 toques = fendas abertas; 5 toques = fendas largas + lascas). Nos stills: intacto, 3 toques, 5 toques.</li>
   <li><b>Efeito no pr&oacute;prio bloco</b> (regra <code>docs/tile-effects-rule.md</code>): o selo &eacute; geometria/material do bloco, sem adesivos por cima.</li>
   <li><b>Refer&ecirc;ncias:</b> selos eg&iacute;pcios (an&eacute;is de Shen, escaravelhos de cora&ccedil;&atilde;o, bullae de argila com cord&atilde;o), cera de lacre romana/eg&iacute;pcia (lacre vermelho), bronze com p&aacute;tina e argila queimada &mdash; registrar em <code>docs/art-references.md</code> ap&oacute;s a escolha.</li>
 </ul>

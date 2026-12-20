@@ -88,7 +88,7 @@ func _has_pitch(name: String, want: float) -> bool:
 	if st == null:
 		return false
 	for p in game.sfx_players:
-		if p.playing and p.stream == st and absf(p.pitch_scale - want) < 0.001:
+		if p.stream == st and absf(p.pitch_scale - want) < 0.001:
 			return true
 	return false
 

@@ -17,6 +17,8 @@ const DEFAULTS := {
 	"snd_anubis_mummy_ready": 1.0, "snd_anubis_mummy_step": 1.0,
 	"snd_anubis_linen_aim": 1.0, "snd_anubis_linen_cast": 1.0, "snd_anubis_linen_loop": 1.0,
 	"snd_anubis_linen_tick": 1.0, "snd_anubis_linen_end": 1.0,
+	"snd_anubis_ankh_aim": 1.0, "snd_anubis_ankh_cast": 1.0, "snd_anubis_ankh_pick": 1.0,
+	"snd_anubis_ankh_place": 1.0, "snd_anubis_ankh_warn": 1.0, "snd_anubis_ankh_expire": 1.0,
 	"snd_voice_ra": 1.0, "snd_ui_charge": 1.0, "snd_ui_stroke": 1.0, "snd_ui_ready": 1.0,
 	"snd_ui_chain_end": 1.0, "snd_ui_cards": 1.0, "snd_ui_pause": 1.0, "snd_ui_resume": 1.0,
 	"snd_ui_settings": 1.0, "snd_ui_control": 1.0,

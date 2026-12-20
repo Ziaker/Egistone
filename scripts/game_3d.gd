@@ -105,6 +105,8 @@ var glows: Array = []
 var sand_mm: MultiMesh
 var sand_grains: Array = []     # negative sand block particles: {p, v, life, max, s, c}
 var sand_break_cells := {}      # cell -> frame until which a crumbled sand block plays the sand dissolve break
+var seal_mm: MultiMesh
+var seal_chips: Array = []      # negative seal block particles: tumbling clay/stone crumbs {p, v, life, max, s, c}
 var souls: Array = []
 var chunk_src := {}
 var chunks: Array = []        # live breaking fragments (Item 1): {mi, style, t, dur, ...}
@@ -197,6 +199,17 @@ var mummy_next_count := 1
 var sand_timer := 34.0
 var sand_interval := 40.0
 var sand_next_count := 1
+
+# Negative seal block forecast and waves (values/curves documented in scripts/data.gd). While the creator picks the
+# visuals, the three options of each choice are selectable: --seal-color=0|1|2, --seal-glyph=0|1|2, --seal-spellfx=0|1|2
+var seal_timer := 38.0
+var seal_interval := 46.0
+var seal_next_count := 1
+var seal_recoil := 0.0
+var seal_opt_color := 0
+var seal_opt_glyph := 0
+var seal_opt_spellfx := 0
+var seal_deny_t := 0.0
 var run_save_timer := 0.0       # 16. free-run autosave every 3 s
 var _active_power_score_mult := 1.0   # 12. Line Cut level 3 bonus while its clear is scored
 
@@ -233,6 +246,7 @@ var seq_widget: Control
 var apep_widget: Control
 var mummy_widget: Control
 var sand_widget: Control
+var seal_widget: Control
 var left_pillar: Control
 var right_pillar: Control
 var drag_marks: Control
@@ -276,6 +290,7 @@ var _mummy_step_i := 0            # pitch cycle counter for walking-mummy steps 
 var linen_loop_player: AudioStreamPlayer   # Anubis spell 2: seamless 2.0 s loop bed under the 5/10/15 s wrap
 var _linen_was_active := false            # wrap timing/audio tracking (loop, per-second ticks, release)
 var _linen_prev_secs := 0
+var _ankh_warned := false                 # Ankh picker: warning pulse already played for this 3 s window
 var ankh_overlay: DrawBox        # Ankh of Return: destroyed-block picker + board target tap
 var ankh_rects: Array = []       # chip rects of the current Ankh offer (filled while drawing)
 var wrap_overlay: DrawBox        # Linen Bindings: wrap effect indicator / prototypes (full-screen)
@@ -302,10 +317,29 @@ func _init(p_god_id: String = "ra", is_daily: bool = false, resume: Dictionary =
 	stage = Journey.stage(stage_id) if stage_id != "" else {}
 
 
+## Negative seal block visual options (review page bloco-selo-opcoes-2026-12-19): `--seal-color=A|B|C`,
+## `--seal-glyph=A|B|C`, `--seal-spellfx=A|B|C` (also 0|1|2); defaults to option A.
+func _parse_seal_opts() -> void:
+	for a in OS.get_cmdline_user_args():
+		for key in ["color", "glyph", "spellfx"]:
+			if a.begins_with("--seal-%s=" % key):
+				var v := a.trim_prefix("--seal-%s=" % key).to_lower()
+				var idx: int = int({"a": 0, "b": 1, "c": 2}.get(v, -1))
+				if idx < 0:
+					idx = clampi(int(v), 0, 2)
+				if key == "color":
+					seal_opt_color = idx
+				elif key == "glyph":
+					seal_opt_glyph = idx
+				else:
+					seal_opt_spellfx = idx
+
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wrap_fx_style = _parse_wrap_fx_style()
+	_parse_seal_opts()
 	spells = SpellCtrl.new(god_id)
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
@@ -604,6 +638,24 @@ func _build_world() -> void:
 	wwmat.set_shader_parameter("wrap", 1.0)
 	wwmat.next_pass = outline
 	mats["mummy_walk_white"] = wwmat
+	# negative seal block (creator's pick C "Bulla de Argila", 2026-12-19): custom Blender mesh (3 grey stone pieces
+	# + clay bulla + crossed ropes + stamped seal; part ids in vertex colors) drawn by the seal branch of stone_common
+	meshes["seal"] = _glb_mesh("res://assets/art/stones/seal.glb")
+	var seal_mat := ShaderMaterial.new()
+	seal_mat.shader = PIECE_SHADER
+	seal_mat.set_shader_parameter("albedo_tex", load("res://assets/art/stones/stone_sun_albedo.png"))
+	seal_mat.set_shader_parameter("normal_tex", load("res://assets/art/stones/stone_sun_normal.png"))
+	seal_mat.set_shader_parameter("fx_tex", load("res://assets/art/stones/stone_sun_fx.png"))
+	seal_mat.set_shader_parameter("own_color", Color("8a8a86"))
+	seal_mat.set_shader_parameter("noise_tex", STONE_NOISE)
+	seal_mat.next_pass = outline
+	mats["seal"] = seal_mat
+	var seal_g := ShaderMaterial.new()
+	seal_g.shader = GHOST_SHADER
+	for pns in ["albedo_tex", "normal_tex", "fx_tex", "own_color", "noise_tex"]:
+		seal_g.set_shader_parameter(pns, seal_mat.get_shader_parameter(pns))
+	ghost_mats["seal"] = seal_g
+	raw_ghosts["seal"] = raw_ghosts["sun"]
 	# coin block: one struck-gold cut, one cloisonné map set per symbol (tools/art/coin_stone_blender.py); it keeps
 	# its symbol's own_color so the match light, dissolve edge and ghosts read as that colour
 	var coin_mesh: Mesh = load("res://assets/art/stones/coin.obj")
@@ -1071,6 +1123,8 @@ func _build_board() -> void:
 	board.mummy_moved.connect(_on_mummy_moved)
 	board.sand_worn.connect(_on_sand_worn)
 	board.sand_crumbled.connect(_on_sand_crumbled)
+	board.seal_hit.connect(_on_seal_hit)
+	board.seal_broken.connect(_on_seal_broken)
 	board.walker_ready.connect(_on_walker_ready)
 	board.walker_stepped.connect(_on_walker_stepped)
 	board.topped_out.connect(_on_topped_out)
@@ -1087,6 +1141,17 @@ func _new_piece_node() -> MeshInstance3D:
 	mi.set_instance_shader_parameter("seed", randf() * 10.0)
 	world.add_child(mi)
 	return mi
+
+
+## Mesh of the first MeshInstance3D inside a glTF/GLB scene (the seal block's custom mesh, exported from Blender).
+func _glb_mesh(path: String) -> Mesh:
+	var root: Node = (load(path) as PackedScene).instantiate()
+	var found := root.find_children("*", "MeshInstance3D", true, false)
+	var m: Mesh = null
+	if not found.is_empty():
+		m = (found[0] as MeshInstance3D).mesh
+	root.free()
+	return m
 
 
 func _take_piece() -> MeshInstance3D:
@@ -1113,6 +1178,8 @@ func _mat_key(b) -> String:
 		return "scale"
 	if b.sp == "mummy":
 		return "mummy"
+	if b.sp == "seal":
+		return "seal"
 	var wk := int(b.get("walk", 0))
 	if wk == 2:
 		return "mummy_walk_white"
@@ -1243,6 +1310,65 @@ func _sand_burst(at: Vector3, n: int, power := 1.0) -> void:
 			d * randf_range(0.8, 2.2) * power, randf_range(0.5, 0.95), randf_range(0.04, 0.085))
 
 
+# ---------------- Negative seal block: particles, tap and break feedback ----------------
+
+## Negative seal block colour options (visual options page bloco-selo-opcoes-2026-12-19): A argila terracota,
+## B barro escuro, C pedra cinza. Card tint, banner slab tint, particle palette [clay, dark clay, stone].
+const SEAL_CARD_COLS := [Color("b07a48"), Color("7a5236"), Color("8a8a86")]
+const SEAL_BANNER_COLS := [Color(0.72, 0.50, 0.30), Color(0.48, 0.32, 0.20), Color(0.56, 0.55, 0.53)]
+const SEAL_PART_COLS := [
+	[Color(0.72, 0.50, 0.31), Color(0.50, 0.34, 0.20), Color(0.58, 0.56, 0.52)],
+	[Color(0.50, 0.34, 0.21), Color(0.33, 0.22, 0.13), Color(0.50, 0.48, 0.45)],
+	[Color(0.62, 0.60, 0.56), Color(0.42, 0.41, 0.38), Color(0.76, 0.74, 0.69)]]
+const MAX_SEAL_CHIPS := 140
+
+
+func _seal_chip(at: Vector3, v: Vector3, life: float, s: float, c: Color) -> void:
+	if seal_chips.size() >= MAX_SEAL_CHIPS:
+		return
+	seal_chips.append({"p": at, "v": v, "life": life, "max": life, "s": s, "c": c})
+
+
+## A burst of solid clay / stone crumbs flying off the seal block face (`power` scales the spread, `n` the count).
+func _seal_burst(at: Vector3, n: int, power := 1.0) -> void:
+	var cols: Array = SEAL_PART_COLS[seal_opt_color]
+	for i in n:
+		var a := randf() * TAU
+		var d := Vector3(cos(a), sin(a) * 0.7 + 0.35, randf_range(0.3, 1.0))
+		var c: Color = cols[0] if randf() < 0.55 else (cols[1] if randf() < 0.6 else cols[2])
+		_seal_chip(at + Vector3(randf_range(-0.26, 0.26), randf_range(-0.26, 0.26), 0.24),
+			d * randf_range(0.7, 2.0) * power, randf_range(0.45, 0.9), randf_range(0.07, 0.14), c)
+
+
+## A tap on the seal block: clay grit jumps off the face, the block knocks and the hits are counted by the shader.
+func _on_seal_hit(cell: Vector2i, hits: int, broken: bool) -> void:
+	var p2 := Vector2(cell.x * Board.CELL + 40.0, cell.y * Board.CELL + 40.0 - board.rise_offset)
+	var at := Vector3(p2.x / PX, -p2.y / PX, Z_PIECE + 0.28)
+	_seal_burst(at, 5 + hits * 2, 0.7 + 0.12 * hits)
+	Settings.haptic(7 + hits * 2, 0.18 + 0.04 * hits)
+	if broken:
+		_shake(0.26)
+		_sfx("shatter", 0.8, -2.0)
+	else:
+		_shake(0.035 + 0.012 * hits)
+		_sfx("shatter", 1.5 + 0.04 * hits, -13.0)
+
+
+## The sixth tap broke the seal block: it leaves the board, the 3 stone pieces burst into grey chunks and a cloud of
+## clay and stone crumbs falls from the cell.
+func _on_seal_broken(cells: Array, _reason: String) -> void:
+	for cell in cells:
+		var p2 := Vector2(cell.x * Board.CELL + 40.0, cell.y * Board.CELL + 40.0 - board.rise_offset)
+		var at := Vector3(p2.x / PX, -p2.y / PX, Z_PIECE + 0.2)
+		_seal_burst(at, 26, 1.25)
+
+
+## True while at least one negative seal block is on the board: every spell is sealed (blocked) and the spell cards
+## carry the seal overlay.
+func seal_blocking() -> bool:
+	return board != null and board.seal_count() > 0
+
+
 func _sync_pieces(delta: float) -> void:
 	frame += 1
 	_scan_mummy_throws()
@@ -1318,6 +1444,10 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 	if wrap_to != 0:
 		_ip(mi, "wrap_anim", clampf(1.0 - float(b.get("wrap_t", 0.0)) / Board.WRAP_TIME, 0.0, 1.0))
 		_ip(mi, "wrap_white", 1.0 if wrap_to == 2 else 0.0)
+	elif b.sp == "seal":
+		# negative seal block: wrap_anim = -1 selects the seal branch of stone_common; wrap_white = hits / SEAL_HITS
+		_ip(mi, "wrap_anim", -1.0)
+		_ip(mi, "wrap_white", clampf(float(int(b.get("hits", 0))) / float(Board.SEAL_HITS), 0.0, 1.0))
 	else:
 		_ip(mi, "wrap_anim", 0.0)
 		_ip(mi, "wrap_white", 0.0)
@@ -1342,6 +1472,13 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 		var sgp := pos + Vector3(randf_range(-0.34, 0.34), randf_range(-0.34, 0.34), 0.30 + randf_range(0.0, 0.22))
 		_sand_grain(sgp, Vector3(randf_range(-0.28, 0.28), randf_range(-0.95, -0.35), randf_range(0.05, 0.32)),
 			randf_range(0.45, 0.85), randf_range(0.04, 0.085))
+	elif b.sp == "seal" and randf() < delta * (0.7 + 1.9 * float(int(b.get("hits", 0)))):
+		# negative seal block: clay/stone crumbs trickle from the cracked face, more with every tap
+		var scp := pos + Vector3(randf_range(-0.30, 0.30), randf_range(-0.36, 0.18), 0.30 + randf_range(0.0, 0.08))
+		var scols: Array = SEAL_PART_COLS[seal_opt_color]
+		var scc: Color = scols[1] if randf() < 0.62 else (scols[0] if randf() < 0.55 else scols[2])
+		_seal_chip(scp, Vector3(randf_range(-0.22, 0.22), randf_range(-0.85, -0.35), randf_range(0.04, 0.22)),
+			randf_range(0.45, 0.8), randf_range(0.055, 0.10), scc)
 	elif b.sp == "radiant" and randf() < delta * 5.0:
 		var col_r: Color = _sym_color(int(b.t))
 		_spark(P.pos + Vector3(randf_range(-0.35, 0.35), randf_range(-0.35, 0.35), 0.25), col_r.lightened(0.35),
@@ -1638,6 +1775,10 @@ func _piece_gone(P: Dictionary) -> void:
 		_sand_burst(mi.transform.origin, 34, 1.35)
 		Settings.haptic(18, 0.35)
 		return
+	if String(P.key) == "seal":
+		# negative seal block: the 3 grey stone pieces burst into grey stone chunks (clay crumbs come from _on_seal_broken)
+		_break_stone(mi.transform, "scale", -1, plan)
+		return
 	_break_stone(mi.transform, _chunk_kind(String(P.key)), int(plan.get("style", -1)), plan)
 	_sfx("shatter", randf_range(0.9, 1.15), -9.0, 0.05)
 
@@ -1832,6 +1973,26 @@ func _build_fx() -> void:
 	sand_mi.multimesh = sand_mm
 	sand_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	world.add_child(sand_mi)
+
+	# Negative seal block particles: solid clay / stone crumbs (small cubes, not additive) falling off the block.
+	var chip := BoxMesh.new()
+	chip.size = Vector3(1, 1, 1)
+	var chip_mat := StandardMaterial3D.new()
+	chip_mat.albedo_color = Color(1, 1, 1, 1)
+	chip_mat.vertex_color_use_as_albedo = true
+	chip_mat.roughness = 1.0
+	chip_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	chip.material = chip_mat
+	seal_mm = MultiMesh.new()
+	seal_mm.transform_format = MultiMesh.TRANSFORM_3D
+	seal_mm.use_colors = true
+	seal_mm.mesh = chip
+	seal_mm.instance_count = MAX_SEAL_CHIPS
+	seal_mm.visible_instance_count = 0
+	var seal_mi := MultiMeshInstance3D.new()
+	seal_mi.multimesh = seal_mm
+	seal_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(seal_mi)
 
 
 func _load_chunks() -> void:
@@ -2052,6 +2213,30 @@ func _update_fx(delta: float) -> void:
 			sand_mm.set_instance_color(sn, sg.c)
 			sn += 1
 		sand_mm.visible_instance_count = sn
+
+	# negative seal block crumbs: tumbling clay / stone chips
+	i = 0
+	while i < seal_chips.size():
+		var sc = seal_chips[i]
+		sc.life -= delta
+		if sc.life <= 0.0:
+			seal_chips.remove_at(i)
+			continue
+		sc.v.y -= 8.5 * delta
+		sc.v *= 1.0 - 1.2 * delta
+		sc.p += sc.v * delta
+		i += 1
+	if seal_mm != null:
+		var cn := 0
+		for sc in seal_chips:
+			if cn >= MAX_SEAL_CHIPS:
+				break
+			var csz: float = float(sc.s) * clampf(float(sc.life) / float(sc.max) * 2.4, 0.0, 1.0)
+			var cr := float(sc.max - sc.life) * 11.0 + float(sc.p.x) * 4.0
+			seal_mm.set_instance_transform(cn, Transform3D(Basis.from_euler(Vector3(cr, cr * 0.7, cr * 0.45)).scaled(Vector3.ONE * csz), sc.p))
+			seal_mm.set_instance_color(cn, sc.c)
+			cn += 1
+		seal_mm.visible_instance_count = cn
 
 	i = 0
 	while i < glows.size():
@@ -2768,6 +2953,12 @@ func _roman(n: int) -> String:
 func _begin_spell_aim(spell_id: String) -> void:
 	if paused or game_over or choosing_upgrade or spells.ankh_phase != "":
 		return
+	if seal_blocking():
+		# negative seal block: every spell is sealed while one is on the board (creator: "proíbe o jogador de realizar
+		# qualquer magia")
+		seal_deny_t = 0.45
+		_sfx("shatter", 1.7, -18.0)
+		return
 	if not spells.begin_aim(spell_id):
 		return
 	Engine.time_scale = 0.25
@@ -2789,6 +2980,9 @@ func _begin_spell_aim(spell_id: String) -> void:
 	elif spell_id == "linen_wrap":
 		# Creator's pick 2026-12-19 (kit B "Tranca do Sarcofago"): Linen Bindings' own aim sound.
 		_sfx("anubis_linen_aim", 1.0, -4.0)
+	elif spell_id == "ankh_return":
+		# Creator's pick 2026-12-19 (kit A "Pulso do Ankh"): Ankh of Return's own aim sound.
+		_sfx("anubis_ankh_aim", 1.0, -4.0)
 	else:
 		_sfx("cutin", 1.15, -4.0)
 
@@ -3158,10 +3352,24 @@ func _update_linen_audio(real_delta: float) -> void:
 			linen_loop_player.stop()
 		if _linen_was_active:
 			_linen_was_active = false
-			# a natural expiry ends after the 1-second tick; resets (spell reset / new run) stay silent
-			if _linen_prev_secs == 1 and not paused and not game_over and not choosing_upgrade:
+			# natural expiry (resets clear the flag in demo_reset, so they stay silent)
+			if not paused and not game_over and not choosing_upgrade:
 				_sfx("anubis_linen_end", 1.0, -5.0)
 			_linen_prev_secs = 0
+
+
+## Anubis spell 3 "Ankh of Return" (creator's kit A "Pulso do Ankh", 2026-12-19): one warning pulse when the picker's
+## time bar turns red (last 34% of the 3 s window, same threshold as the overlay bar colour).
+func _update_ankh_warn() -> void:
+	if spells.ankh_phase != "choose":
+		_ankh_warned = false
+		return
+	if _ankh_warned:
+		return
+	var choose_t: float = float(Data.spell_def("ankh_return").get("choose_time", SpellCtrl.ANKH_CHOOSE_TIME))
+	if spells.ankh_choose_left <= choose_t * 0.34:
+		_ankh_warned = true
+		_sfx("anubis_ankh_warn", 1.0, -7.0)
 
 
 func _duat_mark_fx(cells: Array) -> void:
@@ -3184,9 +3392,11 @@ func _begin_ankh_flow() -> void:
 	if choices.is_empty():
 		_update_ankh_overlay()
 		_popup_text(tr("SPELL_ANKH_NONE"), BOARD_POS + Vector2(240, 460), 34, Color("fbe9d2"))
-		_sfx("shatter", 0.7, -6.0)
+		# no destroyed block in history: lighter/shorter release instead of the full lost-charge cue
+		_sfx("anubis_ankh_expire", 1.06, -7.0)
 		return
-	_sfx("cutin", 1.05, -6.0)
+	# Creator's pick 2026-12-19 (kit A "Pulso do Ankh"): own cast when the 3 s picker opens; the grade plays on top.
+	_sfx("anubis_ankh_cast", 1.0, -4.0)
 	_update_ankh_overlay()
 
 
@@ -3225,7 +3435,7 @@ func _build_ankh_dim() -> void:
 
 func _on_ankh_expired() -> void:
 	_update_ankh_overlay()
-	_sfx("shatter", 0.7, -6.0)
+	_sfx("anubis_ankh_expire", 1.0, -5.0)
 	_popup_text(tr("SPELL_ANKH_LOST"), BOARD_POS + Vector2(240, 460), 36, Color("fbe9d2"))
 
 
@@ -3235,7 +3445,7 @@ func _on_ankh_input(ev: InputEvent) -> void:
 	if spells.ankh_phase == "choose":
 		for i in ankh_rects.size():
 			if (ankh_rects[i] as Rect2).has_point(ev.position) and spells.ankh_pick_choice(i):
-				_sfx("land", 1.12, -5.0)
+				_sfx("anubis_ankh_pick", 1.0, -5.0)
 				ankh_overlay.queue_redraw()
 				return
 	elif spells.ankh_phase == "place":
@@ -3247,7 +3457,7 @@ func _on_ankh_input(ev: InputEvent) -> void:
 				var a := TAU * float(k) / 10.0
 				_spark(wp, Color(0.96, 0.86, 0.55), Vector3(cos(a) * randf_range(0.6, 1.5), sin(a) * randf_range(0.6, 1.5), 0.3),
 					randf_range(0.3, 0.5), 0.16)
-			_sfx("land", 0.86, -4.0)
+			_sfx("anubis_ankh_place", 1.0, -3.0)
 			_update_ankh_overlay()
 
 
@@ -3335,6 +3545,10 @@ func _draw_wrap_top(ci: Control) -> void:
 		var fade3 := clampf(left3 / 0.3, 0.0, 1.0) * clampf((total3 - left3) / 0.25, 0.0, 1.0)
 		_draw_wrap_beads(ci, 360.0, float(WRAP_FX_BEAD_Y.get(wrap_fx_style, 380.0)), left3, total3, fade3, 15.0)
 		return
+	if wrap_fx_style >= 4 and wrap_fx_style <= 7:
+		# Option B (3D Pilares Enfaixados) + time seals burning with blue fire (overlay projected on the bands)
+		_draw_wrap_seals(ci, wrap_fx_style - 3)
+		return
 	var left := spells.wrap_left
 	var appear := clampf((spells.wrap_total - left) / 0.2, 0.0, 1.0)
 	var fade := clampf(left / 0.35, 0.0, 1.0) * (0.35 + 0.65 * appear)
@@ -3390,7 +3604,7 @@ const WRAP_FX_BEAD_Y := {1: 378.0, 2: 372.0, 3: 386.0}
 func _parse_wrap_fx_style() -> int:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--wrap-fx="):
-			return clampi(int(a.trim_prefix("--wrap-fx=")), 0, 3)
+			return clampi(int(a.trim_prefix("--wrap-fx=")), 0, 7)
 	return 0
 
 
@@ -3411,10 +3625,13 @@ func _ease_out_back(k: float, s := 1.5) -> float:
 
 
 func _build_wrap_fx() -> void:
-	if wrap_fx_style < 1 or wrap_fx_style > 3 or wrap_fx_loaded:
+	if wrap_fx_style < 1 or wrap_fx_style > 7 or wrap_fx_loaded:
 		return
 	wrap_fx_loaded = true
-	var path := "res://assets/art/well/linen_wrap_%d.glb" % wrap_fx_style
+	# 1..3 = the three 3D wrap options; 4..7 = Option B (Pilares Enfaixados) + blue-fire time seals:
+	# 4 Selos na Faixa, 5 Selo Mestre, 6 Talisma Pendurado (1 tira), 7 Talisma em linhas (1/2/3 tiras de 5)
+	var base_style := wrap_fx_style if wrap_fx_style <= 3 else 2
+	var path := "res://assets/art/well/linen_wrap_%d.glb" % base_style
 	if not ResourceLoader.exists(path):
 		return
 	var ps: PackedScene = load(path)
@@ -3434,7 +3651,7 @@ func _build_wrap_fx() -> void:
 	outline.shader = OUTLINE_SHADER
 	outline.set_shader_parameter("width", 0.011)
 	wrap_fx_mat.next_pass = outline
-	var order: Array = WRAP_FX_ORDER.get(wrap_fx_style, [])
+	var order: Array = WRAP_FX_ORDER.get(base_style, [])
 	for mi in src.find_children("*", "MeshInstance3D", true, false):
 		var node := mi as MeshInstance3D
 		var nm := String(node.name)
@@ -3478,7 +3695,7 @@ func _update_wrap_fx() -> void:
 	var enter: float = st.enter
 	var fade: float = st.fade
 	var left: float = st.left
-	var pulse := clampf(1.0 - left, 0.0, 1.0) if left < 1.0 else 0.0
+	var pulse := clampf(1.0 - left, 0.0, 1.0) if (left < 1.0 and wrap_fx_style <= 3) else 0.0
 	if wrap_fx_mat != null:
 		wrap_fx_mat.set_shader_parameter("pulse", pulse)
 	for it in wrap_fx_items:
@@ -3526,6 +3743,476 @@ func _draw_wrap_beads(ci: Control, cx: float, y: float, left: float, total: floa
 			ci.draw_circle(Vector2(bx - 1.2, y - 1.4), r * 0.36, Color(1.0, 0.96, 0.82, 0.85 * fade))
 		else:
 			ci.draw_circle(Vector2(bx, y), 3.3, Color(0.23, 0.11, 0.09, 0.42 * fade))
+
+
+# =====================================================================================================
+# Anubis spell 2 — TIME SEALS (creator, 2026-12-19): Option B (Pilares Enfaixados) + stamped linen seals burning
+# with BLUE FIRE to show how much wrap time is left. Three options, chosen with --wrap-fx=4|5|6:
+#   4 = "Selos na Faixa"     one seal per second laid on the lower band; each leftover second burns blue
+#   5 = "Selo Mestre"        one big master seal with a blue fire wreath + clock ring of burning pips
+#   6 = "Talismã Pendurado"  a hanging seal strip that burns up from the bottom, one seal per second
+# The bands are still the 3D GLB of Option B (assets/art/well/linen_wrap_2.glb); the seals + blue fire are drawn
+# on the HUD overlay, projected onto the exact world positions of the bands (so they ride the 3D cloth).
+# =====================================================================================================
+
+const SEAL_INK := Color("3a2417")
+const SEAL_PAPER := Color("f4e9d0")
+const SEAL_CHAR := Color("33241d")
+const WRAP_B_Z := 0.62
+# Option B band control points as exported from Blender (x right, y = depth towards camera in Blender, z = up)
+const WRAP_B_H1 := [Vector3(-0.36, -0.40, -0.10), Vector3(1.30, -0.22, -0.26), Vector3(3.00, -0.14, -0.32), Vector3(4.70, -0.22, -0.26), Vector3(6.36, -0.40, -0.08)]
+const WRAP_B_H2 := [Vector3(-0.36, -0.26, -0.58), Vector3(1.20, -0.16, -0.74), Vector3(3.00, -0.10, -0.82), Vector3(4.80, -0.16, -0.76), Vector3(6.36, -0.26, -0.56)]
+
+
+## Catmull-Rom through the band control points (identical to the Blender builder's `catmull`).
+func _wrap_b_catmull(ctrl: Array, per: int) -> Array:
+	var pts: Array = []
+	var n := ctrl.size()
+	for i in range(n - 1):
+		var p0: Vector3 = ctrl[maxi(i - 1, 0)]
+		var p1: Vector3 = ctrl[i]
+		var p2: Vector3 = ctrl[i + 1]
+		var p3: Vector3 = ctrl[mini(i + 2, n - 1)]
+		for k in per:
+			var t := float(k) / float(per)
+			var t2 := t * t
+			var t3 := t2 * t
+			pts.append(0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3))
+	pts.append(ctrl[n - 1])
+	return pts
+
+
+## Point of a band dense path (monotonic in x) at world x.
+func _wrap_b_at_x(path: Array, x: float) -> Vector3:
+	var n := path.size()
+	for i in range(n - 1):
+		var a: Vector3 = path[i]
+		var b: Vector3 = path[i + 1]
+		if x >= a.x and x <= b.x:
+			var u := clampf((x - a.x) / maxf(0.0001, b.x - a.x), 0.0, 1.0)
+			return a.lerp(b, u)
+	return path[0]
+
+
+## Blender-export coords (x, depth, up) -> logical screen pixel on the game camera (root of the GLB at z = 0.62).
+func _wrap_b_screen(bp: Vector3) -> Vector2:
+	var vis := get_viewport().get_visible_rect().size
+	var wz := WRAP_B_Z - bp.y
+	var d := 30.4 - wz
+	var px := 80.0 * 30.0 / d
+	var cym := -((vis.y * 0.5) - BOARD_POS.y) / 80.0
+	var cy := -1.6 + (cym + 1.6) * d / 30.0
+	return Vector2(vis.x * 0.5 + (bp.x - 3.0) * px, vis.y * 0.5 - (bp.z - cy) * px)
+
+
+func _seal_disc_pts(c: Vector2, r: float, seed_v: float, n := 22) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in n:
+		var a := TAU * float(i) / float(n)
+		var rr := r * (1.0 + 0.045 * sin(a * 3.0 + seed_v * 2.1) + 0.03 * sin(a * 5.0 + seed_v * 3.7))
+		pts.append(c + Vector2(cos(a), sin(a)) * rr)
+	return pts
+
+
+## Blue fire: 4 nested teardrop layers (deep blue rim -> azure -> cyan -> white-cyan core), glow bed and sparks.
+func _draw_blue_flame(ci: Control, base: Vector2, h: float, w: float, phase: float, heat: float, alpha: float, lean := 0.0) -> void:
+	var a := clampf(alpha, 0.0, 1.0)
+	if a <= 0.01 or h <= 1.5 or w <= 1.0:
+		return
+	var t := time
+	ci.draw_circle(base + Vector2(lean * w * 0.4, -h * 0.42), h * 0.62, Color(0.10, 0.30, 1.0, 0.10 * a * heat))
+	ci.draw_circle(base + Vector2(lean * w * 0.2, -h * 0.28), h * 0.40, Color(0.20, 0.52, 1.0, 0.11 * a * heat))
+	var layers := [
+		[1.0, 1.0, Color(0.08, 0.26, 0.96, 0.94)],
+		[0.80, 0.76, Color(0.18, 0.52, 1.0, 0.96)],
+		[0.58, 0.52, Color(0.44, 0.82, 1.0, 0.97)],
+		[0.35, 0.30, Color(0.92, 0.98, 1.0, 0.98)],
+	]
+	for li in layers.size():
+		var sc: float = layers[li][0]
+		var wsc: float = layers[li][1]
+		var col: Color = layers[li][2]
+		col.a *= a
+		var hh := h * sc * (0.9 + 0.1 * heat)
+		var hw := w * wsc * (0.9 + 0.1 * heat)
+		var n := 10
+		var pts := PackedVector2Array()
+		for i in n + 1:
+			var u := float(i) / float(n)
+			var env := pow(sin(PI * pow(clampf(u, 0.0, 1.0), 0.70)), 0.85)
+			var ph := phase * 2.1 + float(li) * 0.5
+			var wob := sin(t * 8.5 + ph + u * 5.0) * 0.22 * u + sin(t * 14.0 + ph * 1.7 + u * 8.5) * 0.10 * u * u
+			pts.append(base + Vector2(-env * hw + (wob + lean * u) * hw, -u * hh))
+		for i in range(n - 1, -1, -1):
+			var u2 := float(i) / float(n)
+			var env2 := pow(sin(PI * pow(clampf(u2, 0.0, 1.0), 0.70)), 0.85)
+			var ph2 := phase * 2.1 + float(li) * 0.5 + 0.9
+			var wob2 := sin(t * 8.1 + ph2 + u2 * 5.4) * 0.22 * u2 + sin(t * 13.3 + ph2 * 1.7 + u2 * 8.0) * 0.10 * u2 * u2
+			pts.append(base + Vector2(env2 * hw + (wob2 + lean * u2) * hw, -u2 * hh))
+		ci.draw_colored_polygon(pts, col)
+	ci.draw_circle(base, maxf(1.6, w * 0.26), Color(0.80, 0.95, 1.0, 0.88 * a))
+	for k in 4:
+		var s := fmod(t * 0.82 + phase * 0.37 + float(k) * 0.29, 1.0)
+		if s < 0.06:
+			continue
+		var sx := base.x + sin(float(k) * 2.1 + phase + s * 5.0) * w * 1.1 + lean * s * h * 0.9
+		var sy := base.y - h * (0.30 + s * 1.30)
+		var sr := (1.1 + 1.5 * (1.0 - s)) * clampf(w / 8.0, 0.65, 1.5)
+		ci.draw_circle(Vector2(sx, sy), sr, Color(0.62, 0.90, 1.0, (1.0 - s) * 0.85 * a))
+
+
+func _draw_blue_smoke(ci: Control, pos: Vector2, rise: float, age: float, alpha: float, phase: float) -> void:
+	var a := clampf(alpha, 0.0, 1.0)
+	if a <= 0.01 or age <= 0.0 or age >= 1.0:
+		return
+	for k in 4:
+		var s := clampf(age * 1.15 - float(k) * 0.12, 0.0, 1.0)
+		if s <= 0.0:
+			continue
+		var p := pos + Vector2(sin(phase + float(k) * 1.9 + s * 4.0) * 5.0 * s, -rise * s - float(k) * 2.0)
+		var r := (2.4 + 4.2 * s) * (0.7 + 0.3 * sin(float(k) * 2.2 + phase))
+		var c := Color(0.62, 0.74, 0.92, 0.22 * a * (1.0 - s))
+		ci.draw_circle(p, maxf(0.8, r), c)
+		ci.draw_circle(p + Vector2(2.0, -1.5), maxf(0.6, r * 0.7), c)
+
+
+## Stamped linen seal: wax-edge paper disc, sepia ink rings + rope ticks, the 3-loop coil emblem, and the
+## burn state (charred blotches + glowing blue ember cracks) or the lit blue rim.
+func _draw_linen_seal(ci: Control, c: Vector2, r: float, burn: float, lit: float, alpha: float, seed_v: float,
+		emblem_sz: float, emblem_col: Color, boil: int) -> void:
+	var a := clampf(alpha, 0.0, 1.0)
+	if a <= 0.01 or r <= 0.6:
+		return
+	var b := clampf(burn, 0.0, 1.0)
+	var l := clampf(lit, 0.0, 1.0)
+	var paper := SEAL_PAPER.lerp(SEAL_CHAR, b * 0.90)
+	var ink := SEAL_INK.lerp(Color(0.10, 0.08, 0.07), b * 0.82)
+	var k := r / 12.0
+	ci.draw_colored_polygon(_seal_disc_pts(c + Vector2(1.3, 2.2) * k, r * 1.03, seed_v), Color(0.07, 0.045, 0.035, 0.34 * a))
+	if l > 0.02:
+		ci.draw_circle(c, r * 1.38, Color(0.16, 0.42, 1.0, 0.14 * l * a))
+		ci.draw_circle(c, r * 1.12, Color(0.30, 0.64, 1.0, 0.16 * l * a))
+		ci.draw_arc(c, r + 1.5 * k, 0.0, TAU, 22, Color(0.50, 0.82, 1.0, 0.62 * l * a), maxf(1.6, 1.8 * k), true)
+	ci.draw_colored_polygon(_seal_disc_pts(c, r, seed_v), Color(paper, a))
+	ci.draw_arc(c, r * 0.56, 0.0, TAU, 18, Color(paper.darkened(0.18), 0.35 * a), maxf(1.0, r * 0.22), true)
+	ci.draw_arc(c, r * 0.80, 0.0, TAU, 22, Color(ink, 0.92 * a), maxf(1.2, r * 0.11), true)
+	ci.draw_arc(c, r * 0.945, 0.0, TAU, 22, Color(ink, 0.96 * a), maxf(1.4, r * 0.13), true)
+	for j in 12:
+		var ang := TAU * float(j) / 12.0 + seed_v * 0.7
+		ci.draw_line(c + Vector2(cos(ang), sin(ang)) * r * 0.82, c + Vector2(cos(ang), sin(ang)) * r * 0.925,
+			Color(ink, 0.55 * a), maxf(1.0, r * 0.085), true)
+	if emblem_sz >= 7.0 and b < 0.82 and a > 0.85:
+		_draw_spell_emblem(ci, c, "linen_wrap", emblem_sz, Color(emblem_col, 0.96), boil)
+	if b > 0.03:
+		for j in 6:
+			var ja := seed_v * 1.9 + float(j) * 1.37
+			var jr := r * (0.30 + 0.42 * absf(sin(seed_v + float(j) * 2.3)))
+			var jc := c + Vector2(cos(ja), sin(ja)) * jr * b
+			ci.draw_circle(jc, r * (0.20 + 0.18 * absf(sin(float(j) * 1.7 + seed_v))), Color(SEAL_CHAR, 0.50 * b * a))
+		ci.draw_arc(c, r * 0.965, 0.0, TAU, 22, Color(0.60, 0.54, 0.47, 0.40 * b * a), maxf(1.2, r * 0.10), true)
+		ci.draw_arc(c, r * 0.97, 0.0, TAU, 22, Color(0.05, 0.04, 0.035, 0.55 * b * a), maxf(1.6, r * 0.16), true)
+		if b < 0.96:
+			var fl := 0.55 + 0.45 * sin(time * 17.0 + seed_v * 3.1)
+			for j in 3:
+				var ea := seed_v * 2.3 + float(j) * 2.1 + 0.5
+				var p0 := c + Vector2(cos(ea), sin(ea)) * r * 0.78
+				var p1 := c + Vector2(cos(ea + 0.55), sin(ea + 0.55)) * r * 0.46
+				var p2 := c + Vector2(cos(ea - 0.25), sin(ea - 0.25)) * r * 0.20
+				var emc := Color(0.55, 0.86, 1.0, (0.78 - 0.56 * b) * fl * a)
+				ci.draw_line(p0, p1, emc, maxf(1.3, r * 0.13), true)
+				ci.draw_line(p1, p2, emc, maxf(1.0, r * 0.10), true)
+
+
+func _draw_wrap_seals(ci: Control, variant: int) -> void:
+	if spells == null or not spells.is_wrap_active():
+		return
+	var left := spells.wrap_left
+	var total := maxf(0.1, spells.wrap_total)
+	var elapsed := total - left
+	var fade := clampf(left / 0.22, 0.0, 1.0)
+	if variant == 1:
+		_draw_wrap_seals_1(ci, left, total, elapsed, fade)
+	elif variant == 2:
+		_draw_wrap_seals_2(ci, left, total, elapsed, fade)
+	elif variant == 3:
+		_draw_wrap_seals_3(ci, left, total, elapsed, fade)
+	else:
+		_draw_wrap_seals_4(ci, left, total, elapsed, fade)
+
+
+## Option 4 - "Selos na Faixa": one stamped seal per second along the lower band (H2); every seal of a second that
+## is still left burns with blue fire. The active seal's flame shrinks through its second; expired seals char, smoke.
+func _draw_wrap_seals_1(ci: Control, left: float, total: float, elapsed: float, fade: float) -> void:
+	var maxs := int(round(maxf(1.0, total)))
+	var secs := clampi(int(ceil(left)), 0, maxs)
+	var frac := clampf(left - float(maxi(0, secs - 1)), 0.0, 1.0) if secs > 0 else 0.0
+	var path := _wrap_b_catmull(WRAP_B_H2, 4)
+	var spacing_x := minf(0.60, 4.2 / float(maxi(1, maxs - 1)))
+	var x0 := 3.0 - spacing_x * float(maxs - 1) * 0.5
+	for i in maxs:
+		var enter := clampf((elapsed - 0.26 - 0.024 * float(i)) / 0.15, 0.0, 1.0)
+		if enter <= 0.0:
+			continue
+		var c := _wrap_b_screen(_wrap_b_at_x(path, x0 + spacing_x * float(i)))
+		var sc := _ease_out_back(enter, 2.2) * fade
+		if sc <= 0.04:
+			continue
+		var r := minf(15.0, spacing_x * 80.0 * 0.44) * clampf(sc, 0.06, 1.25)
+		var lit := i >= maxs - secs
+		var active := secs > 0 and i == maxs - secs
+		var burn := 0.0 if lit else 1.0
+		var seed_v := 1.3 + float(i) * 1.71
+		if lit:
+			var hgt := 18.0 + 1.15 * r
+			var wdt := maxf(7.5, r * 0.66)
+			if active:
+				hgt = 12.0 + (18.0 + 1.30 * r) * (0.40 + 0.60 * frac)
+				if left < 1.0:
+					hgt *= 1.0 + 0.40 * (1.0 - left)
+				wdt *= 1.0 + 0.15 * (1.0 - left)
+			_draw_blue_flame(ci, c + Vector2(0.0, -r * 0.45), hgt * clampf(sc, 0.4, 1.0), wdt, 0.6 + float(i) * 0.61, 1.0 if active else 0.80, fade)
+		elif i == maxs - secs - 1 and frac > 0.50:
+			_draw_blue_smoke(ci, c + Vector2(0.0, -r * 0.3), 22.0, clampf((frac - 0.50) / 0.50, 0.0, 1.0), fade, 0.9 + float(i) * 1.3)
+		var ecol := SEAL_INK.lerp(Color(0.72, 0.93, 1.0), 0.88 if lit else 0.0)
+		_draw_linen_seal(ci, c, r, burn, 1.0 if lit else 0.0, 1.0, seed_v, r * 1.18, ecol, int(time * 9.0 + float(i) * 1.3) % 3)
+
+
+## Option 5 - "Selo Mestre": one big central seal wreathed in blue fire + a clock ring of flame pips (one per
+## second). Lit pips = seconds left; the active pip (next to go out) flares; the seal flame shrinks with time.
+func _draw_wrap_seals_2(ci: Control, left: float, total: float, elapsed: float, fade: float) -> void:
+	var maxs := int(round(maxf(1.0, total)))
+	var secs := clampi(int(ceil(left)), 0, maxs)
+	var frac := clampf(left - float(maxi(0, secs - 1)), 0.0, 1.0) if secs > 0 else 0.0
+	var path := _wrap_b_catmull(WRAP_B_H2, 4)
+	var bc := _wrap_b_screen(_wrap_b_at_x(path, 3.0)) + Vector2(0.0, 6.0)
+	var ke := clampf((elapsed - 0.34) / 0.24, 0.0, 1.0)
+	if ke <= 0.0:
+		return
+	var es := _ease_out_back(ke, 2.4)
+	var scn := clampf(es, 0.04, 1.22) * fade
+	if scn <= 0.04:
+		return
+	var big_r := 25.0 * clampf(scn, 0.22, 1.15)
+	var energy := 0.45 + 0.55 * clampf(left / maxf(0.1, total), 0.0, 1.0)
+	if left < 1.0:
+		energy = minf(1.55, energy + 0.55 * (1.0 - left))
+	var ign := clampf((elapsed - 0.46) / 0.20, 0.0, 1.0)
+	var nfl := 7
+	for k in nfl:
+		var u := float(k) / float(nfl - 1)
+		var a := lerpf(-PI * 0.94, -PI * 0.06, u)
+		var fp := bc + Vector2(cos(a), sin(a) * 0.84) * big_r * 1.02
+		var hh := (15.0 + 23.0 * energy) * (0.60 + 0.40 * sin(PI * u)) * (0.86 + 0.14 * sin(time * 9.0 + float(k) * 1.7))
+		_draw_blue_flame(ci, fp + Vector2(0.0, 5.0), hh * ign * clampf(scn, 0.3, 1.1), 8.0 + 3.0 * energy, 1.3 + float(k) * 0.93, 1.0, fade * 0.95)
+	ci.draw_circle(bc, big_r * 1.55, Color(0.14, 0.38, 1.0, 0.13 * fade * energy * ign))
+	ci.draw_arc(bc, big_r + 3.4, 0.0, TAU, 40, Color(0.42, 0.78, 1.0, 0.58 * fade * energy), 2.2, true)
+	var emb_col := SEAL_INK.lerp(Color(0.80, 0.96, 1.0), clampf(0.30 + 0.70 * energy * ign, 0.0, 1.0))
+	_draw_linen_seal(ci, bc, big_r, 0.0, energy * ign, fade, 5.2, big_r * 1.28, emb_col, int(time * 10.0) % 3)
+	for k in 3:
+		var a3 := lerpf(PI * 0.25, PI * 0.75, float(k) / 2.0)
+		var fp3 := bc + Vector2(cos(a3), sin(a3) * 0.84) * big_r * 0.98
+		_draw_blue_flame(ci, fp3 + Vector2(0.0, 3.0), (9.0 + 10.0 * energy) * ign, 6.5, 4.4 + float(k) * 1.1, 0.8, fade * 0.85)
+	var ring_r := 52.0
+	for i in maxs:
+		var kp := clampf((elapsed - 0.44 - 0.018 * float(i)) / 0.16, 0.0, 1.0)
+		if kp <= 0.0:
+			continue
+		var a2 := -PI * 0.5 + TAU * float(i) / float(maxs)
+		var ps := clampf(_ease_out_back(kp, 2.0), 0.05, 1.2) * fade
+		if ps <= 0.04:
+			continue
+		var pp := bc + Vector2(cos(a2), sin(a2)) * ring_r * clampf(scn, 0.45, 1.0)
+		var lit := i >= maxs - secs
+		var active := secs > 0 and i == maxs - secs
+		var pr := 5.9 * clampf(ps, 0.3, 1.1)
+		if lit:
+			var fh := 12.0
+			if active:
+				fh = 8.0 + 16.0 * frac
+				if left < 1.0:
+					fh *= 1.35
+			_draw_blue_flame(ci, pp + Vector2(0.0, -pr * 0.25), fh, 6.0, 2.0 + float(i) * 0.71, 1.0 if active else 0.8, fade)
+		elif i == maxs - secs - 1 and frac > 0.55:
+			_draw_blue_smoke(ci, pp + Vector2(0.0, -pr * 0.3), 13.0, clampf((frac - 0.55) / 0.45, 0.0, 1.0), fade * 0.85, 2.4 + float(i) * 1.2)
+		_draw_linen_seal(ci, pp, pr, 0.0 if lit else 1.0, 1.0 if lit else 0.0, 1.0, 2.2 + float(i) * 1.13, 0.0, SEAL_INK, 0)
+
+
+## Option 6 - "Talismã Pendurado": a hanging seal strip (one seal per second) that burns up from the bottom; the
+## bottom seal is the current second, engulfed in blue fire; the strip visibly shortens as each second burns away.
+func _draw_wrap_seals_3(ci: Control, left: float, total: float, elapsed: float, fade: float) -> void:
+	var maxs := int(round(maxf(1.0, total)))
+	var secs := clampi(int(ceil(left)), 0, maxs)
+	if secs <= 0:
+		return
+	var frac := clampf(left - float(secs - 1), 0.0, 1.0)
+	var path := _wrap_b_catmull(WRAP_B_H1, 4)
+	var anchor := _wrap_b_screen(_wrap_b_at_x(path, 3.0)) + Vector2(0.0, 14.0)
+	var slot := minf(27.0, 280.0 / float(maxs))
+	var seal_r := minf(10.6, slot * 0.40)
+	var strip_hw := 22.0
+	var top_pad := 10.0
+	var rem_frac := 0.28 + 0.72 * frac
+	var ke := clampf((elapsed - 0.36) / 0.36, 0.0, 1.0)
+	var ek := _ease_out_back(ke, 1.5)
+	var body_len := top_pad + float(secs - 1) * slot + slot * rem_frac
+	var vis_len := (body_len + 8.0) * clampf(ek, 0.03, 1.08) * fade
+	if vis_len <= 6.0:
+		return
+	var sway := (sin(time * 2.1) * 0.030 + sin(time * 4.9 + 0.7) * 0.012) * clampf(ek, 0.0, 1.0)
+	ci.draw_set_transform(anchor, sway, Vector2.ONE)
+	var draw_len := minf(vis_len, body_len + 8.0)
+	var strip := PackedVector2Array()
+	var nseg := 12
+	for j in range(0, nseg + 1):
+		var u := float(j) / float(nseg)
+		var yy := lerpf(-2.0, draw_len, u)
+		var edge_w := strip_hw * (1.0 + 0.035 * sin(u * 17.0 + 1.1))
+		strip.append(Vector2(-edge_w + sin(time * 1.7 + u * 5.0) * 1.2 * u, yy))
+	for j in range(nseg - 1, 0, -1):
+		var u2 := float(j) / float(nseg)
+		var yy2 := lerpf(-2.0, draw_len, u2)
+		var rag := sin(float(j) * 2.7 + time * 0.6) * 3.2
+		strip.append(Vector2(strip_hw * (1.0 + 0.035 * sin(u2 * 17.0 + 2.3)) + rag - sin(time * 1.7 + u2 * 5.0) * 1.2 * u2, yy2 + rag * 0.4))
+	strip.append(Vector2(strip_hw, -2.0))
+	var sh := PackedVector2Array()
+	for p in strip:
+		sh.append(p + Vector2(2.2, 2.6))
+	ci.draw_colored_polygon(sh, Color(0.07, 0.045, 0.03, 0.30 * fade))
+	ci.draw_colored_polygon(strip, Color(SEAL_PAPER, 0.98))
+	ci.draw_line(Vector2(-strip_hw + 4.0, 1.0), Vector2(-strip_hw + 4.0, draw_len - 3.0), Color(SEAL_INK, 0.42), 1.3, true)
+	ci.draw_line(Vector2(strip_hw - 4.0, 1.0), Vector2(strip_hw - 4.0, draw_len - 3.0), Color(SEAL_INK, 0.42), 1.3, true)
+	ci.draw_polyline(PackedVector2Array([Vector2(-strip_hw, -2.0), Vector2(-strip_hw, draw_len), Vector2(strip_hw, draw_len), Vector2(strip_hw, -2.0)]), Color(SEAL_INK, 0.92), 2.2, true)
+	if draw_len > 8.0:
+		var char_h := minf(18.0, draw_len * 0.5)
+		var cy0 := maxf(0.0, draw_len - char_h)
+		ci.draw_colored_polygon(PackedVector2Array([Vector2(-strip_hw + 1.0, cy0), Vector2(strip_hw - 1.0, cy0), Vector2(strip_hw - 1.0, draw_len - 1.0), Vector2(-strip_hw + 1.0, draw_len - 1.0)]),
+			Color(SEAL_CHAR, 0.55 * clampf(fade, 0.0, 1.0)))
+	for i in maxs:
+		if i >= secs:
+			break
+		var sy := top_pad + float(i) * slot + slot * 0.5
+		if sy - seal_r > draw_len:
+			continue
+		var c := Vector2(0.0, sy)
+		if i == secs - 1:
+			if rem_frac > 0.46:
+				var cb := (1.0 - frac) * 0.82
+				_draw_linen_seal(ci, c, seal_r, cb, 1.0, 1.0, 3.3 + float(i) * 1.9, seal_r * 1.22, SEAL_INK.lerp(Color(0.74, 0.93, 1.0), 0.82), 1)
+			var fl_h := 24.0 + 18.0 * frac
+			if left < 1.0:
+				fl_h = 36.0 + 24.0 * (1.0 - left)
+			_draw_blue_flame(ci, Vector2(0.0, minf(sy + seal_r * 0.55, draw_len - 1.0)), fl_h, 12.5 if maxs > 8 else 12.0, 3.4, 0.95, fade)
+		else:
+			_draw_linen_seal(ci, c, seal_r, 0.0, 0.0, 1.0, 3.3 + float(i) * 1.9, seal_r * 1.22, SEAL_INK, 0)
+	var secs_f := float(secs)
+	if rem_frac < 0.62 and ek > 0.6:
+		for k in 3:
+			var s := fmod(time * 1.3 + float(k) * 0.37, 1.0)
+			var ep := Vector2(sin(float(k) * 2.4 + time * 2.0) * strip_hw * 0.55, draw_len - 2.0 - s * 12.0)
+			ci.draw_circle(ep, 1.8 * (1.0 - s * 0.5), Color(0.65, 0.92, 1.0, 0.8 * (1.0 - s) * fade))
+		ci.draw_line(Vector2(-strip_hw + 3.0, draw_len - 1.5), Vector2(strip_hw - 3.0, draw_len - 1.5), Color(0.55, 0.86, 1.0, 0.75 * fade), 2.0, true)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Option 7 (creator pick, Option C refined) - "Talismã em Linhas": hanging linen seal strips, one strip per 5 s
+## block: Lv.1 = 1 strip (5 seals), Lv.2 = 2 strips (5 seals each), Lv.3 = 3 strips (5 seals each). The strips burn
+## one after the other: the active strip burns up from its bottom seal (blue fire) and shortens; when it is fully
+## consumed, the next strip ignites (flare + taller flame). Untouched strips stand full with 5 stamped seals, so
+## the remaining time is the seals left in the burning strip + 5 for every full strip still hanging to its right.
+func _draw_wrap_seals_4(ci: Control, left: float, total: float, elapsed: float, fade: float) -> void:
+	var maxs := int(round(maxf(1.0, total)))
+	var per := 5
+	var nlines := maxi(1, int(ceil(float(maxs) / float(per))))
+	var secs := clampi(int(ceil(left)), 0, maxs)
+	if secs <= 0:
+		return
+	var frac := clampf(left - float(secs - 1), 0.0, 1.0)
+	var full_ahead := int((secs - 1) / per)          # untouched strips standing to the right of the active one
+	var cur := nlines - 1 - full_ahead               # index of the active (burning) strip
+	var in_cur := secs - per * full_ahead            # seals still remaining in the active strip (1..5)
+	var path := _wrap_b_catmull(WRAP_B_H1, 4)
+	var anchor := _wrap_b_screen(_wrap_b_at_x(path, 3.0)) + Vector2(0.0, 14.0)
+	var slot := 25.0
+	var seal_r := 9.4
+	var strip_hw := 17.5
+	var pitch := 43.0
+	var top_pad := 9.0
+	var full_len := top_pad + float(per) * slot + 8.0
+	var x0 := -pitch * float(nlines - 1) * 0.5
+	var strip_t := elapsed - 5.0 * float(cur)        # seconds since the active strip started burning
+	var rem_frac := 0.28 + 0.72 * frac
+	for si in range(cur, nlines):
+		var is_cur := si == cur
+		var ke := clampf((elapsed - 0.34 - 0.07 * float(si)) / 0.34, 0.0, 1.0)
+		if ke <= 0.0:
+			continue
+		var ek := _ease_out_back(ke, 1.5)
+		var body_len := full_len - 8.0
+		if is_cur:
+			body_len = top_pad + float(in_cur - 1) * slot + slot * rem_frac
+		var vis_len := (body_len + 8.0) * clampf(ek, 0.03, 1.08) * fade
+		if vis_len <= 6.0:
+			continue
+		var sway := (sin(time * 2.1 + float(si) * 0.9) * 0.028 + sin(time * 4.9 + 0.7 + float(si) * 1.3) * 0.011) * clampf(ek, 0.0, 1.0)
+		ci.draw_set_transform(anchor + Vector2(x0 + pitch * float(si), 0.0), sway, Vector2.ONE)
+		var draw_len := minf(vis_len, body_len + 8.0)
+		# parchment strip (ragged, slightly wavy lower edge)
+		var strip := PackedVector2Array()
+		var nseg := 10
+		for j in range(0, nseg + 1):
+			var u := float(j) / float(nseg)
+			var yy := lerpf(-2.0, draw_len, u)
+			var ew := strip_hw * (1.0 + 0.035 * sin(u * 17.0 + 1.1 + float(si) * 2.0))
+			strip.append(Vector2(-ew + sin(time * 1.7 + u * 5.0 + float(si)) * 1.0 * u, yy))
+		for j in range(nseg - 1, 0, -1):
+			var u2 := float(j) / float(nseg)
+			var yy2 := lerpf(-2.0, draw_len, u2)
+			var rag := sin(float(j) * 2.7 + time * 0.6 + float(si) * 1.7) * 2.6
+			strip.append(Vector2(strip_hw * (1.0 + 0.035 * sin(u2 * 17.0 + 2.3 + float(si) * 2.0)) + rag - sin(time * 1.7 + u2 * 5.0 + float(si)) * 1.0 * u2, yy2 + rag * 0.4))
+		strip.append(Vector2(strip_hw, -2.0))
+		var sh := PackedVector2Array()
+		for p in strip:
+			sh.append(p + Vector2(2.0, 2.4))
+		ci.draw_colored_polygon(sh, Color(0.07, 0.045, 0.03, 0.30 * fade))
+		ci.draw_colored_polygon(strip, Color(SEAL_PAPER, 0.98))
+		ci.draw_line(Vector2(-strip_hw + 3.4, 1.0), Vector2(-strip_hw + 3.4, draw_len - 3.0), Color(SEAL_INK, 0.42), 1.2, true)
+		ci.draw_line(Vector2(strip_hw - 3.4, 1.0), Vector2(strip_hw - 3.4, draw_len - 3.0), Color(SEAL_INK, 0.42), 1.2, true)
+		ci.draw_polyline(PackedVector2Array([Vector2(-strip_hw, -2.0), Vector2(-strip_hw, draw_len), Vector2(strip_hw, draw_len), Vector2(strip_hw, -2.0)]), Color(SEAL_INK, 0.92), 2.0, true)
+		if is_cur and draw_len > 8.0:
+			var char_h := minf(17.0, draw_len * 0.5)
+			var cy0 := maxf(0.0, draw_len - char_h)
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(-strip_hw + 1.0, cy0), Vector2(strip_hw - 1.0, cy0), Vector2(strip_hw - 1.0, draw_len - 1.0), Vector2(-strip_hw + 1.0, draw_len - 1.0)]),
+				Color(SEAL_CHAR, 0.55 * clampf(fade, 0.0, 1.0)))
+		# seals: untouched strip = 5 intact stamps; active strip = in_cur seals, the bottom one burning
+		var nseals := in_cur if is_cur else per
+		for i in range(0, nseals):
+			var sy := top_pad + float(i) * slot + slot * 0.5
+			if sy - seal_r > draw_len:
+				continue
+			var c := Vector2(0.0, sy)
+			var seed_v := 3.3 + float(i) * 1.9 + float(si) * 5.3
+			if is_cur and i == in_cur - 1:
+				if rem_frac > 0.46:
+					var cb := (1.0 - frac) * 0.82
+					_draw_linen_seal(ci, c, seal_r, cb, 1.0, 1.0, seed_v, seal_r * 1.24, SEAL_INK.lerp(Color(0.74, 0.93, 1.0), 0.82), 1)
+				var ign := clampf(1.0 - strip_t / 0.55, 0.0, 1.0)
+				var fl_h := (23.0 + 17.0 * frac) * (1.0 + 0.75 * ign)
+				if left < 1.0:
+					fl_h = 36.0 + 24.0 * (1.0 - left)
+				if ign > 0.02 and frac > 0.5:
+					ci.draw_circle(Vector2(0.0, sy), seal_r * (1.5 + 1.4 * ign), Color(0.35, 0.72, 1.0, 0.28 * ign * fade))
+					ci.draw_arc(Vector2(0.0, sy), seal_r * (1.25 + 1.7 * (1.0 - ign)), 0.0, TAU, 26, Color(0.62, 0.90, 1.0, 0.55 * ign * fade), 2.0, true)
+				_draw_blue_flame(ci, Vector2(0.0, minf(sy + seal_r * 0.55, draw_len - 1.0)), fl_h, 11.0, 3.4 + float(si) * 0.8, 0.95 + 0.2 * ign, fade)
+			else:
+				_draw_linen_seal(ci, c, seal_r, 0.0, 0.0, 1.0, seed_v, seal_r * 1.24, SEAL_INK, 0)
+		# embers + glowing burn line at the foot of the burning strip
+		if is_cur and rem_frac < 0.62 and ek > 0.6:
+			for k in 3:
+				var s := fmod(time * 1.3 + float(k) * 0.37 + float(si) * 0.21, 1.0)
+				var ep := Vector2(sin(float(k) * 2.4 + time * 2.0 + float(si)) * strip_hw * 0.55, draw_len - 2.0 - s * 11.0)
+				ci.draw_circle(ep, 1.7 * (1.0 - s * 0.5), Color(0.65, 0.92, 1.0, 0.8 * (1.0 - s) * fade))
+			ci.draw_line(Vector2(-strip_hw + 3.0, draw_len - 1.5), Vector2(strip_hw - 3.0, draw_len - 1.5), Color(0.55, 0.86, 1.0, 0.75 * fade), 1.8, true)
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 # =====================================================================================================
@@ -3891,10 +4578,15 @@ void fragment() {
 	seq_widget.visible = false
 	hud.add_child(seq_widget)
 
-	# threats: three small crayon cards (sand blocks burnt yellow / grey stones / red mummies and the count); a bottom line runs out to the next attack
-	sand_widget = _hudb_node(Vector2(482, 126), Vector2(68, 68), -4.5, _draw_sand_forecast)
-	apep_widget = _hudb_node(Vector2(560, 122), Vector2(68, 68), -3.0, _draw_apep_forecast)
-	mummy_widget = _hudb_node(Vector2(638, 128), Vector2(68, 68), 4.0, _draw_mummy_forecast)
+	# threats: four small crayon cards (sand blocks burnt yellow / grey stones / red mummies / seal blocks and the count);
+	# a bottom line runs out to the next attack. They share the 240 px under the phase card: 68 px cards drawn at 0.88.
+	sand_widget = _hudb_node(Vector2(466, 126), Vector2(68, 68), -4.5, _draw_sand_forecast)
+	apep_widget = _hudb_node(Vector2(526, 122), Vector2(68, 68), -3.0, _draw_apep_forecast)
+	mummy_widget = _hudb_node(Vector2(586, 126), Vector2(68, 68), 4.0, _draw_mummy_forecast)
+	seal_widget = _hudb_node(Vector2(646, 124), Vector2(68, 68), 3.5, _draw_seal_forecast)
+	for w in [sand_widget, apep_widget, mummy_widget, seal_widget]:
+		w.set_meta("base_scale", 0.88)
+		w.scale = Vector2(0.88, 0.88)
 
 	# pause: a 46 px paper square in the god's colour, with a 72 px touch area around it
 	var pause := Button.new()
@@ -4031,9 +4723,9 @@ func _hudb_preload() -> void:
 		names.append_array(["card_paper_%d" % i, "card_hatch_%d" % i, "card_shadow_%d" % i])
 		for b in 3:
 			names.append("card_halo_%d_%d" % [i, b])
-	for n in ["score_front", "score_back", "phase_front", "phase_back", "pause", "apep", "mummy", "stamp"]:
+	for n in ["score_front", "score_back", "phase_front", "phase_back", "pause", "apep", "mummy", "stamp", "sand", "seal"]:
 		names.append_array([n + "_paper", n + "_shadow"])
-		if n in ["score_front", "phase_front", "apep", "mummy", "stamp"]:
+		if n in ["score_front", "phase_front", "apep", "mummy", "stamp", "sand", "seal"]:
 			for b in 3:
 				names.append("%s_halo_%d" % [n, b])
 	names.append("score_front_hatch")
@@ -4225,10 +4917,11 @@ func _draw_phase_bar(_ci: Control) -> void:
 ## The threat card that just fired jumps back (squash + wobble around its resting tilt). Only touches the
 ## widgets while a recoil runs, and puts them back at rest on its last frame, so the intros keep owning them.
 func _threat_recoil_step(rd: float) -> void:
-	for pair in [[sand_widget, "sand", -4.5], [apep_widget, "apep", -3.0], [mummy_widget, "mummy", 4.0]]:
+	for pair in [[sand_widget, "sand", -4.5], [apep_widget, "apep", -3.0], [mummy_widget, "mummy", 4.0], [seal_widget, "seal", 3.5]]:
 		var w: Control = pair[0]
 		var key: String = pair[1]
-		var r: float = sand_recoil if key == "sand" else (apep_recoil if key == "apep" else mummy_recoil)
+		var bs: float = float(w.get_meta("base_scale", 1.0)) if w.has_meta("base_scale") else 1.0
+		var r: float = sand_recoil if key == "sand" else (apep_recoil if key == "apep" else (mummy_recoil if key == "mummy" else seal_recoil))
 		if r <= 0.0:
 			continue
 		r = maxf(0.0, r - rd * 2.2)
@@ -4236,15 +4929,17 @@ func _threat_recoil_step(rd: float) -> void:
 			sand_recoil = r
 		elif key == "apep":
 			apep_recoil = r
-		else:
+		elif key == "mummy":
 			mummy_recoil = r
+		else:
+			seal_recoil = r
 		if intro_active or Settings.reduce_motion() or r <= 0.0:
-			w.scale = Vector2.ONE
+			w.scale = Vector2.ONE * bs
 			w.rotation_degrees = pair[2]
 			continue
 		var k := 1.0 - r
 		var bump := sin(k * PI) * r
-		w.scale = Vector2(1.0 + 0.22 * bump, 1.0 - 0.14 * bump)
+		w.scale = Vector2(1.0 + 0.22 * bump, 1.0 - 0.14 * bump) * bs
 		w.rotation_degrees = float(pair[2]) + sin(k * TAU * 1.5) * 8.0 * r
 
 
@@ -4348,6 +5043,65 @@ func _draw_sand_forecast(ci: Control) -> void:
 	_threat_tag(ci, "sand", sand_next_count, Color("be8226"), 16, sand_timer <= 3.0, frac, sand_recoil)
 
 
+## Incoming negative seal blocks: crayon card in the creator's colour option (A argila terracota / B barro escuro /
+## C pedra cinza) with the glyph option (17 clay bulla stamp / 18 cracked block + seal / 19 cracked seal) and count.
+func _draw_seal_forecast(ci: Control) -> void:
+	var frac := 1.0 - clampf(seal_timer / maxf(1.0, seal_interval), 0.0, 1.0)
+	_threat_tag(ci, "seal", seal_next_count, SEAL_CARD_COLS[seal_opt_color], 17 + seal_opt_glyph, seal_timer <= 3.0, frac, seal_recoil)
+
+
+## Seal filter drawn over the seal-wave ribbon (780 x 110 face + 80 px below it): clay speckles, faint stamped bulla
+## rings along the foot, jagged cracks crossing the ribbon and clay crumbs falling out of the bottom edge (matte).
+func _draw_seal_banner(ci: Control) -> void:
+	var w := 780.0
+	var h := 110.0
+	var t := float(Time.get_ticks_msec()) / 1000.0
+	var base_col: Color = SEAL_BANNER_COLS[seal_opt_color]
+	var dark := base_col.darkened(0.45)
+	var light := base_col.lightened(0.30)
+	var hsh := 20261220
+	for i in 150:
+		hsh = (hsh * 1103515245 + 12345) & 0x7fffffff
+		var x := float(hsh % 1000) / 1000.0 * w
+		hsh = (hsh * 1103515245 + 12345) & 0x7fffffff
+		var y := 6.0 + float(hsh % 1000) / 1000.0 * (h - 16.0)
+		hsh = (hsh * 1103515245 + 12345) & 0x7fffffff
+		var r := 0.8 + float(hsh % 100) / 100.0 * 1.6
+		var col := Color(dark, 0.30) if i % 3 == 0 else (Color(light, 0.26) if i % 3 == 1 else Color(dark.lerp(light, 0.5), 0.24))
+		ci.draw_circle(Vector2(x, y), r, col)
+	# stamped bulla seals repeating along the bottom edge (two rings + shen bar + boss), faint
+	for k in 7:
+		var cx := 56.0 + float(k) * 112.0 + sin(float(k) * 2.1) * 8.0
+		var cy := h - 27.0 + sin(float(k) * 1.3) * 3.0
+		var a := 0.30
+		ci.draw_arc(Vector2(cx, cy), 15.0, 0.0, TAU, 26, Color(dark, a), 2.2, true)
+		ci.draw_arc(Vector2(cx, cy - 2.0), 7.5, 0.0, TAU, 20, Color(dark, a), 2.0, true)
+		ci.draw_line(Vector2(cx - 7.0, cy + 9.0), Vector2(cx + 7.0, cy + 9.0), Color(dark, a), 2.6, true)
+		ci.draw_circle(Vector2(cx, cy - 2.0), 2.2, Color(dark, a))
+	# jagged cracks crossing the ribbon
+	for k in 3:
+		var pts := PackedVector2Array()
+		var y0 := 24.0 + float(k) * 26.0
+		for j in 25:
+			var x2 := 20.0 + float(j) / 24.0 * (w - 40.0)
+			var zz := sin(x2 * 0.21 + float(k)) * 3.0 if j % 2 == 0 else -sin(x2 * 0.19 + float(k)) * 2.0
+			pts.append(Vector2(x2, y0 + sin(x2 * 0.05 + float(k) * 2.0) * 4.0 + zz))
+		ci.draw_polyline(pts, Color(dark, 0.34), 2.0, true)
+	# clay crumbs falling out of the bottom edge (looped, deterministic per index)
+	for k in 28:
+		var hx := sin(float(k) * 12.9898) * 43758.5453
+		var fx: float = hx - floor(hx)
+		var hy := sin(float(k) * 78.233 + 1.3) * 12345.678
+		var ph: float = hy - floor(hy)
+		var spd := 0.5 + 0.35 * fmod(fx * 7.0, 1.0)
+		var u := fmod(t * spd + ph, 1.0)
+		var gx: float = fx * (w - 24.0) + 12.0 + sin(u * 6.0 + float(k)) * 4.0
+		var gy := h - 8.0 + u * 84.0
+		var sz := 1.6 + 2.0 * fmod(ph * 5.0, 1.0)
+		var ccol := Color(light, 0.85 * (1.0 - u * 0.75)) if k % 3 != 0 else Color(dark, 0.80 * (1.0 - u * 0.65))
+		ci.draw_rect(Rect2(gx, gy, sz * 1.5, sz * 1.2), ccol)
+
+
 ## Spell centres on the left pillar (kit .powers: four round buttons down the pillar), pillar-local y.
 const SPELL_Y0 := 158.0
 const SPELL_DY := 168.0
@@ -4443,6 +5197,19 @@ func _hudb_glyph(sym: int) -> Dictionary:
 			dune.append_array(_qcurve(Vector2(22, 32), Vector2(29, 24), Vector2(36, 33), 10).slice(1))
 			return _bbox_of({"strokes": [dune, PackedVector2Array([Vector2(4, 34), Vector2(36, 34)])],
 				"dots": [Vector3(12, 11, 1.7), Vector3(20, 7, 1.9), Vector3(28, 12, 1.7), Vector3(16, 17, 1.4), Vector3(25, 18, 1.5)]})
+		17:  # seal block option A "Lacre de argila": round bulla stamp (outer ring, inner ring, shen bar, boss)
+			return _bbox_of({"strokes": [_ring(Vector2(20, 20), 14, 14, 36), _ring(Vector2(20, 18), 7.5, 7.5, 24),
+				PackedVector2Array([Vector2(13, 32), Vector2(27, 32)])],
+				"dots": [Vector3(20, 18, 2.8)]})
+		18:  # seal block option B "Bloco rachado + selo": cracked stone block outline with the round bulla on the front
+			return _bbox_of({"strokes": [PackedVector2Array([Vector2(6, 8), Vector2(34, 7), Vector2(35, 33), Vector2(5, 34), Vector2(6, 8)]),
+				PackedVector2Array([Vector2(10, 10), Vector2(14, 16), Vector2(11, 20), Vector2(13, 23)]),
+				PackedVector2Array([Vector2(30, 9), Vector2(26, 15), Vector2(29, 19), Vector2(27, 22)]),
+				_ring(Vector2(20, 21), 8.5, 8.5, 26), _ring(Vector2(20, 20), 3.8, 3.8, 16)], "dots": []})
+		19:  # seal block option C "Selo rachado": a round bulla seal split by a jagged crack
+			return _bbox_of({"strokes": [_ring(Vector2(20, 20), 14, 14, 36), _ring(Vector2(20, 19), 7.0, 7.0, 22),
+				PackedVector2Array([Vector2(9, 8), Vector2(16, 15), Vector2(13, 20), Vector2(22, 25), Vector2(19, 31), Vector2(29, 35)])],
+				"dots": []})
 	return {}
 
 
@@ -4595,6 +5362,9 @@ func _draw_spell_card(ci: Control, i: int) -> void:
 		var txt := "%ds" % int(ceil(cd))
 		ci.draw_string(Ui.font("num"), c + Vector2(-34, 13.5), txt, HORIZONTAL_ALIGNMENT_CENTER, 68, 32, Color("3a1c18"))
 		ci.draw_string(Ui.font("num"), c + Vector2(-35.5, 12), txt, HORIZONTAL_ALIGNMENT_CENTER, 68, 32, Color("fbe9d2"))
+	if seal_blocking():
+		# negative seal block: the sealed spell cards carry the seal overlay (3 visual options: --seal-spellfx=A|B|C)
+		_draw_spell_seal(ci, c, side, i)
 	var rb: float = float(spell_ready_burst[i])
 	if rb > 0.0:
 		var rk := 1.0 - rb
@@ -4603,6 +5373,96 @@ func _draw_spell_card(ci: Control, i: int) -> void:
 		ci.draw_arc(c, rad, 0.0, TAU, 36, ring_col, 4.5 * rb, true)
 	if absf(tilt_ang) > 0.001:
 		ci.draw_set_transform(Vector2.ZERO)
+
+
+## Round clay bulla stamp drawn over a sealed spell card (rings + shen bar + boss in pressed dark clay, optional cracks).
+func _draw_clay_seal(ci: Control, c: Vector2, r: float, seed_i: float, cracks := 0.0) -> void:
+	ci.draw_circle(c + Vector2(r * 0.07, r * 0.11), r * 1.02, Color(0.08, 0.05, 0.03, 0.35))
+	var pts := PackedVector2Array()
+	var n := 22
+	for k in n:
+		var a := TAU * float(k) / float(n)
+		var rr := r * (1.0 + 0.055 * sin(a * 3.0 + seed_i * 1.7) + 0.03 * sin(a * 5.0 + seed_i * 2.3))
+		pts.append(c + Vector2(cos(a) * rr, sin(a) * rr))
+	ci.draw_colored_polygon(pts, Color(0.70, 0.48, 0.30))
+	ci.draw_arc(c, r * 0.94, PI * 0.15, PI * 0.85, 18, Color(0.42, 0.27, 0.15, 0.55), r * 0.10, true)
+	ci.draw_arc(c, r * 0.90, PI * 1.05, PI * 1.85, 18, Color(0.90, 0.68, 0.46, 0.55), r * 0.08, true)
+	var ink := Color(0.30, 0.18, 0.09, 0.92)
+	ci.draw_arc(c, r * 0.62, 0.0, TAU, 28, ink, maxf(2.0, r * 0.10), true)
+	ci.draw_arc(c + Vector2(0, -r * 0.10), r * 0.32, 0.0, TAU, 22, ink, maxf(1.8, r * 0.09), true)
+	ci.draw_line(c + Vector2(-r * 0.34, r * 0.36), c + Vector2(r * 0.34, r * 0.36), ink, maxf(2.2, r * 0.11), true)
+	ci.draw_circle(c + Vector2(0, -r * 0.10), r * 0.11, ink)
+	if cracks > 0.0:
+		for k in 3:
+			var a0 := seed_i * 1.3 + float(k) * 2.1
+			var p := c + Vector2(cos(a0), sin(a0)) * r * 0.55
+			var pv := PackedVector2Array([p])
+			for j in 4:
+				var aa := a0 + 0.35 * sin(float(j) * 2.2 + seed_i + float(k))
+				p += Vector2(cos(aa), sin(aa)) * r * 0.16
+				pv.append(p)
+			ci.draw_polyline(pv, Color(0.16, 0.09, 0.05, 0.85 * cracks), maxf(1.6, r * 0.07), true)
+
+
+## Seal overlay drawn on every spell card while a negative seal block is on the board. Three visual options
+## (creator's pick pending, --seal-spellfx=A|B|C): 0 = clay bulla seal on the dimmed card, 1 = crossed hemp ropes +
+## clay seal, 2 = cracked clay plate covering the face with the bulla stamp pressed into it.
+func _draw_spell_seal(ci: Control, c: Vector2, side: float, i: int) -> void:
+	var full := side * 240.0 / 176.0
+	var dst := Rect2(c - Vector2(full, full) * 0.5, Vector2(full, full))
+	var seed_i := float(i) * 1.7 + 0.6
+	var shake := Vector2.ZERO
+	if seal_deny_t > 0.0 and not Settings.reduce_motion():
+		shake = Vector2(sin(seal_deny_t * 70.0) * 4.0 * seal_deny_t, 0.0)
+	var cc := c + shake
+	match seal_opt_spellfx:
+		0:
+			# A "Lacre de argila no centro": the card dims to a clay-brown shadow and a round clay bulla seals its centre
+			ci.draw_texture_rect(_hudb("card_paper_%d" % i), Rect2(dst.position + shake, dst.size), false, Color(0.22, 0.15, 0.11, 0.80))
+			_draw_clay_seal(ci, cc, side * 0.30, seed_i, 0.8)
+		1:
+			# B "Cordas cruzadas + lacre": the block's crossed hemp ropes run over the dimmed card and the bulla sits on top
+			ci.draw_texture_rect(_hudb("card_paper_%d" % i), Rect2(dst.position + shake, dst.size), false, Color(0.24, 0.16, 0.12, 0.62))
+			var bw := side * 0.13
+			for horiz in [true, false]:
+				var r: Rect2 = Rect2(cc.x - side * 0.46, cc.y - bw, side * 0.92, bw * 2.0) if horiz else Rect2(cc.x - bw, cc.y - side * 0.46, bw * 2.0, side * 0.92)
+				ci.draw_rect(r, Color(0.58, 0.44, 0.26))
+				var n := 7
+				for k in n:
+					var u := (float(k) + 0.5) / float(n)
+					if horiz:
+						var x := r.position.x + u * r.size.x
+						ci.draw_line(Vector2(x - 4.0, r.position.y + 2.0), Vector2(x + 4.0, r.end.y - 2.0), Color(0.36, 0.25, 0.13, 0.75), 2.2, true)
+					else:
+						var y := r.position.y + u * r.size.y
+						ci.draw_line(Vector2(r.position.x + 2.0, y - 4.0), Vector2(r.end.x - 2.0, y + 4.0), Color(0.36, 0.25, 0.13, 0.75), 2.2, true)
+				ci.draw_rect(r, Color(0.30, 0.20, 0.10, 0.75), false, 2.4)
+			_draw_clay_seal(ci, cc, side * 0.28, seed_i, 0.7)
+		_:
+			# C "Ícone petrificado": a lumpy cracked clay plate covers the whole face with the bulla stamp pressed into it
+			var r2 := side * 0.46
+			var pts := PackedVector2Array()
+			for k in 28:
+				var a := TAU * float(k) / 28.0
+				var q := 1.0 + 0.05 * sin(a * 4.0 + seed_i) + 0.035 * sin(a * 7.0 + seed_i * 2.0) - 0.10 * pow(absf(cos(a)), 8.0) - 0.10 * pow(absf(sin(a)), 8.0)
+				pts.append(cc + Vector2(cos(a), sin(a)) * r2 * q)
+			ci.draw_colored_polygon(pts, Color(0.62, 0.42, 0.26))
+			ci.draw_arc(cc, r2 * 0.86, PI * 1.1, PI * 1.9, 16, Color(0.84, 0.62, 0.40, 0.55), side * 0.035, true)
+			ci.draw_arc(cc, r2 * 0.88, PI * 0.1, PI * 0.9, 16, Color(0.30, 0.19, 0.10, 0.60), side * 0.045, true)
+			var ink := Color(0.29, 0.18, 0.09, 0.92)
+			ci.draw_arc(cc, side * 0.25, 0.0, TAU, 28, ink, side * 0.045, true)
+			ci.draw_arc(cc + Vector2(0, -side * 0.03), side * 0.13, 0.0, TAU, 22, ink, side * 0.040, true)
+			ci.draw_line(cc + Vector2(-side * 0.14, side * 0.15), cc + Vector2(side * 0.14, side * 0.15), ink, side * 0.045, true)
+			ci.draw_circle(cc + Vector2(0, -side * 0.03), side * 0.045, ink)
+			for k in 5:
+				var a0 := seed_i + float(k) * TAU / 5.0 + 0.3
+				var p := cc + Vector2(cos(a0), sin(a0)) * side * 0.42
+				var pv := PackedVector2Array([p])
+				for j in 4:
+					var aa := a0 + 0.35 * sin(float(j) * 2.1 + float(k) * 1.3 + seed_i)
+					p += Vector2(cos(aa), sin(aa)) * side * 0.055
+					pv.append(p)
+				ci.draw_polyline(pv, Color(0.16, 0.09, 0.05, 0.88), maxf(2.0, side * 0.03), true)
 
 
 func _on_left_pillar_input(ev: InputEvent) -> void:
@@ -5514,12 +6374,17 @@ func _banner(text: String, kind := "sand") -> void:
 	elif kind == "sandwave":
 		slab_kind = "sand"   # negative sand blocks: matte burnt-yellow sand ribbon ("amarelo queimado"), no sheen
 		text_col = StoneUi.ENGRAVE
+	elif kind == "sealwave":
+		slab_kind = "sand"   # negative seal blocks: matte clay ribbon in the chosen seal colour, no sheen
+		text_col = StoneUi.ENGRAVE
 	text = text.to_upper()
 	var slab := StoneUi.panel(slab_kind, Vector2(-30, 10), Vector2(780, 110))
 	if kind == "apep":
 		slab.self_modulate = Color(0.6, 0.58, 0.56)
 	elif kind == "sandwave":
 		slab.self_modulate = Color(0.72, 0.50, 0.15)
+	elif kind == "sealwave":
+		slab.self_modulate = SEAL_BANNER_COLS[seal_opt_color]
 	root.add_child(slab)
 	if kind == "sandwave":
 		# sand filter over the ribbon: wind ripples, grain speckles, a drift along the foot and grains falling out of
@@ -5530,6 +6395,15 @@ func _banner(text: String, kind := "sand") -> void:
 		root.add_child(ov)
 		var redraw_tw := root.create_tween().set_ignore_time_scale(true)
 		redraw_tw.tween_method(func(_v: float): ov.queue_redraw(), 0.0, 1.0, 1.85)
+	elif kind == "sealwave":
+		# seal filter over the ribbon: clay speckles, stamped bulla rings along the foot, jagged cracks and crumbs
+		# falling out of the bottom edge (matte, no sheen)
+		var ovs := DrawBox.new(_draw_seal_banner, Vector2(780, 190))
+		ovs.position = Vector2(-30, 10)
+		ovs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(ovs)
+		var redraw_tws := root.create_tween().set_ignore_time_scale(true)
+		redraw_tws.tween_method(func(_v: float): ovs.queue_redraw(), 0.0, 1.0, 1.85)
 	var l := _font_label(text, 46, text_col, "num")
 	l.size = Vector2(720, 110)
 	l.position = Vector2(0, 10)
@@ -5545,8 +6419,8 @@ func _banner(text: String, kind := "sand") -> void:
 		ltw.set_parallel(true)
 		ltw.tween_property(l, "position:x", 0.0, 0.30).set_delay(0.05).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		ltw.tween_property(l, "scale", Vector2.ONE, 0.28).set_delay(0.05).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		if kind != "sandwave":
-			StoneUi.sheen(slab, 0.08, 3.0)   # the sand ribbon stays matte: no sheen (creator, 2026-12-19)
+		if kind != "sandwave" and kind != "sealwave":
+			StoneUi.sheen(slab, 0.08, 3.0)   # the sand and seal ribbons stay matte: no sheen (creator, 2026-12-19)
 	root.modulate.a = 0.0
 	var tw := root.create_tween().set_ignore_time_scale(true)
 	tw.set_parallel(true)
@@ -5651,6 +6525,26 @@ func _process(delta: float) -> void:
 					_banner(tr("BANNER_SAND_ATTACK"), "sandwave")
 				sand_next_count = Data.sand_count_for_phase(phase)
 
+		# Negative seal block waves: own wave; the card announces the exact count that drops, the banner "SEALS FALLING!"
+		# / "SELOS CAINDO!" and the card recoil use the chosen seal colour. A drop seals any gesture being aimed.
+		if Data.seal_wave_active(phase, time) and not ankh_freeze:
+			seal_timer -= delta
+			if seal_timer <= 0.0:
+				seal_interval = Data.seal_interval_for_phase(phase)
+				seal_timer = seal_interval
+				var planned_seal := seal_next_count
+				var dropped_seal: int = board.drop_seal(planned_seal)
+				if dropped_seal > 0:
+					seal_recoil = 1.0
+					_shake(0.22)
+					_sfx("shatter", 0.74, -4.0)
+					_banner(tr("BANNER_SEAL_ATTACK"), "sealwave")
+					if spells.aiming_spell != "":
+						spells.aiming_spell = ""
+						spells.aim_time_left = 0.0
+						_end_aim_ui()
+				seal_next_count = Data.seal_count_for_phase(phase)
+
 		if not ankh_freeze:
 			if not stage.is_empty():
 				_check_stage()
@@ -5690,6 +6584,7 @@ func _process(delta: float) -> void:
 			wrap_overlay.visible = false
 	_update_wrap_fx()
 	_update_linen_audio(real_delta)
+	_update_ankh_warn()
 	var want_flame := 1.0 if (board != null and board.burn_count() > 0) else 0.0
 	flame_amt = move_toward(flame_amt, want_flame, delta * 1.6)
 	if flames_mat != null:
@@ -5703,6 +6598,8 @@ func _process(delta: float) -> void:
 	apep_widget.queue_redraw()
 	mummy_widget.queue_redraw()
 	sand_widget.queue_redraw()
+	seal_widget.queue_redraw()
+	seal_deny_t = maxf(0.0, seal_deny_t - real_delta)
 	_threat_recoil_step(real_delta)
 
 	_update_fx(delta)
@@ -5908,10 +6805,14 @@ func demo_reset(seed_value := 7, height := 8) -> void:
 	sand_timer = 1e9
 	sand_interval = Data.SAND_FIRST_INTERVAL
 	sand_next_count = Data.SAND_FIRST_COUNT
+	seal_timer = 1e9
+	seal_interval = Data.SEAL_FIRST_INTERVAL
+	seal_next_count = Data.SEAL_FIRST_COUNT
 	spells.reset()
 	_spell_audio_watch(true)
 	_linen_was_active = false
 	_linen_prev_secs = 0
+	_ankh_warned = false
 	if linen_loop_player != null and linen_loop_player.playing:
 		linen_loop_player.stop()
 	hour = 0.0
@@ -6627,6 +7528,72 @@ func probe_scenario(name: String, probe) -> void:
 					await probe._shot("sand_7_after_crush")
 			_showcase_caption("")
 			await _real_wait(0.4)
+			get_viewport().gui_disable_input = false
+		"seal_block":
+			# Negative seal block (creator's pick C "Bulla de Argila"): own wave, 6 taps (cracks open the 3 stone
+			# pieces), spells sealed while it is on the board (cards carry the seal overlay, aiming is refused).
+			get_viewport().gui_disable_input = true
+			var s_movie := Engine.get_write_movie_path() != ""
+			demo_reset(11, 8)
+			for sid in spells.order:
+				spells.spells[sid].charge = 100.0
+			_showcase_caption("BLOCO DE SELO: UNIVERSAL, 6 TOQUES, SELA AS MAGIAS")
+			await _real_wait(0.5)
+			time = 31.0
+			seal_interval = 46.0
+			seal_next_count = 2
+			seal_timer = 1.6
+			await _real_wait(1.0)
+			if not s_movie:
+				await probe._shot("seal_0_forecast")
+			await _real_wait(0.95)
+			if not s_movie:
+				await probe._shot("seal_0b_banner")
+			await _real_wait(1.8)
+			if not s_movie:
+				await probe._shot("seal_1_intact")
+			_showcase_caption("MAGIAS SELADAS: TENTAR CONJURAR E RECUSADO")
+			_begin_spell_aim("line_cut")
+			await _real_wait(0.30)
+			if not s_movie:
+				await probe._shot("seal_2_spell_denied")
+			var cell := Vector2i(-1, -1)
+			for r in Board.ROWS:
+				for c in Board.COLS:
+					var b = board.grid[r][c]
+					if b != null and b.sp == "seal" and b.s == Board.S.IDLE and b.fy >= 0.0 and cell.x < 0:
+						cell = Vector2i(c, r)
+			if cell.x >= 0:
+				for i in 5:
+					_showcase_caption("TOQUE %d DE 6: O BLOCO RACHA" % (i + 1))
+					board.tap_seal(cell)
+					await _real_wait(0.40 if i < 4 else 0.55)
+					if not s_movie and i in [0, 2, 4]:
+						await probe._shot("seal_3_tap%d" % (i + 1))
+				_showcase_caption("6o TOQUE: O SELO QUEBRA")
+				board.tap_seal(cell)
+				await _real_wait(0.14)
+				if not s_movie:
+					await probe._shot("seal_4_break")
+				await _real_wait(1.2)
+				if not s_movie:
+					await probe._shot("seal_5_after")
+			_showcase_caption("")
+			await _real_wait(0.4)
+			get_viewport().gui_disable_input = false
+		"seal_options":
+			# One still for the visual options page: seal wave banner + forecast card + sealed spell cards, using the
+			# options passed on the command line (--seal-color= --seal-glyph= --seal-spellfx=).
+			get_viewport().gui_disable_input = true
+			demo_reset(11, 8)
+			for sid in spells.order:
+				spells.spells[sid].charge = 100.0
+			time = 31.0
+			seal_interval = 46.0
+			seal_next_count = 3
+			seal_timer = 0.9
+			await _real_wait(1.95)
+			await probe._shot("seal_opt")
 			get_viewport().gui_disable_input = false
 		"review_rock":
 			get_viewport().gui_disable_input = true
