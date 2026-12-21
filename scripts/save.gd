@@ -2,6 +2,8 @@ extends Node
 ## Persistent profile (gold, records, relics, lifetime stats, achievements) and the state of the current run.
 ## Files are written atomically (temp file, then replace) so a crash never leaves half a save.
 
+const CliOpts = preload("res://scripts/util/cli_opts.gd")
+
 signal stats_changed
 
 const VERSION := 2
@@ -39,7 +41,7 @@ var active_filter := "none"
 
 func _ready() -> void:
 	_reset_fields()
-	if "--fresh" in OS.get_cmdline_user_args():
+	if CliOpts.has("--fresh"):
 		path = "user://test_save.json"
 		run_path = "user://test_run.json"
 		for p in [path, run_path]:
@@ -47,7 +49,7 @@ func _ready() -> void:
 				DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 	else:
 		load_data()
-	if "--unlock-filter" in OS.get_cmdline_user_args():
+	if CliOpts.has("--unlock-filter"):
 		if not (INK_FILTER_ID in unlocked_filters):
 			unlocked_filters.append(INK_FILTER_ID)
 

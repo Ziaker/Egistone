@@ -11,6 +11,8 @@ extends Control
 ## reroll costs 40 shop coins, gate prompt before entering. Driven by tests/probe_shop_video.gd with real
 ## mouse events; emits `closed`, `bought(id, tier)`, `rerolled` so the run can later apply the effects.
 
+const Easing = preload("res://scripts/util/easing.gd")
+
 signal closed
 signal bought(id: String, tier: int)
 signal rerolled
@@ -249,7 +251,7 @@ func _process(delta: float) -> void:
 		if state == "shop":
 			var delay := float(i) * 0.14
 			var k := clampf((shop_t - delay) / 0.44, 0.0, 1.0)
-			o.reveal = _ease_out_back(k)
+			o.reveal = Easing.out_back(k, 1.35)
 		else:
 			o.reveal = move_toward(float(o.reveal), 0.0, delta * 4.0)
 		var want := 1.0 if (hover_card == i and state == "shop" and not bool(o.sold) and float(o.reveal) > 0.85) else 0.0
@@ -411,13 +413,6 @@ func _draw_lines_px(lines: Array, font_key: String, x: float, y_top: float, widt
 func _ease_out(k: float) -> float:
 	k = clampf(k, 0.0, 1.0)
 	return 1.0 - pow(1.0 - k, 3.0)
-
-
-func _ease_out_back(k: float) -> float:
-	k = clampf(k, 0.0, 1.0)
-	var c1 := 1.35
-	var c3 := c1 + 1.0
-	return 1.0 + c3 * pow(k - 1.0, 3.0) + c1 * pow(k - 1.0, 2.0)
 
 
 func _coin(x: float, y: float, r: float, alpha := 1.0) -> void:

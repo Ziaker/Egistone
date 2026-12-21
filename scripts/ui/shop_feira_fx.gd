@@ -20,6 +20,8 @@ extends Control
 ##   fx.shop = shop
 ##   shop.add_child(fx)          # fx.position is (0, 0) and fx.size becomes 720 x 1280 on _ready
 
+const Easing = preload("res://scripts/util/easing.gd")
+
 const Catalog = preload("res://scripts/ui/shop_catalog.gd")
 const SoundMix = preload("res://scripts/sound_mix.gd")
 const VEIL_SHADER = preload("res://assets/shaders/ui/halftone_dissolve.gdshader")
@@ -566,12 +568,12 @@ func _update_veil(delta: float) -> void:
 	match _veil_mode:
 		"intro":
 			var k := clampf(_veil_t / INTRO_S, 0.0, 1.0)
-			_set_veil(1.0 - _ease_out_cubic(k), 1.0)
+			_set_veil(1.0 - Easing.out_cubic(k), 1.0)
 			if k >= 1.0:
 				_end_veil()
 		"enter":
 			var k := clampf(_veil_t / ENTER_S, 0.0, 1.0)
-			_set_veil(1.0 - _ease_out_cubic(k), -1.0)
+			_set_veil(1.0 - Easing.out_cubic(k), -1.0)
 			if k >= 1.0:
 				_end_veil()
 		"exit_cover":
@@ -585,14 +587,14 @@ func _update_veil(delta: float) -> void:
 				_set_veil(1.0, -1.0)
 		"exit_uncover":
 			var k := clampf(_veil_t / EXIT_UNCOVER_S, 0.0, 1.0)
-			_set_veil(1.0 - _ease_out_cubic(k), -1.0)
+			_set_veil(1.0 - Easing.out_cubic(k), -1.0)
 			if k >= 1.0:
 				_end_veil()
 				_exiting = false
 				_exit_done = true
 		"exit_drop":
 			var k := clampf(_veil_t / EXIT_UNCOVER_S, 0.0, 1.0)
-			_set_veil(1.0 - _ease_out_cubic(k), 1.0)
+			_set_veil(1.0 - Easing.out_cubic(k), 1.0)
 			if k >= 1.0:
 				_end_veil()
 				_exit_done = true
@@ -779,21 +781,9 @@ func _card_pos(i: int) -> Vector2:
 	return Vector2(cx, cy)
 
 
-func _ease_out_cubic(k: float) -> float:
-	k = clampf(k, 0.0, 1.0)
-	return 1.0 - pow(1.0 - k, 3.0)
-
-
 func _ease_in_out(k: float) -> float:
 	k = clampf(k, 0.0, 1.0)
 	return k * k * (3.0 - 2.0 * k)
-
-
-func _ease_out_back(k: float) -> float:
-	k = clampf(k, 0.0, 1.0)
-	var c1 := 1.70158
-	var c3 := c1 + 1.0
-	return 1.0 + c3 * pow(k - 1.0, 3.0) + c1 * pow(k - 1.0, 2.0)
 
 
 func _bez(p0: Vector2, p1: Vector2, p2: Vector2, k: float) -> Vector2:
@@ -874,7 +864,7 @@ func _draw_selection(i: int, a: float) -> void:
 	var frame_c := pos
 	var hw := CARD_W * 0.5 - 4.5
 	var hh := CARD_H * 0.5 - 4.5
-	var sweep := _ease_out_cubic(clampf(float(_sel_t[i]) / SEL_SWEEP_S, 0.0, 1.0))
+	var sweep := Easing.out_cubic(clampf(float(_sel_t[i]) / SEL_SWEEP_S, 0.0, 1.0))
 	var phase := float(shop.t) * 0.9 + float(i) * 1.3
 	_draw_frame(frame_c, hw, hh, 12.0, phase, sweep, Color(cat, 0.94 * a), 5.0)
 	var sweep2 := clampf((sweep - 0.18) / 0.82, 0.0, 1.0)
@@ -887,7 +877,7 @@ func _draw_selection(i: int, a: float) -> void:
 		[Vector2(-hw + 6.5, -hh + 6.5), 0.97],
 	]
 	for sd in seals:
-		var pop := _ease_out_back(clampf((sweep - float(sd[1])) / 0.14, 0.0, 1.0))
+		var pop := Easing.out_back(clampf((sweep - float(sd[1])) / 0.14, 0.0, 1.0))
 		if pop > 0.02:
 			var p: Vector2 = frame_c + (sd[0] as Vector2)
 			var r := 5.6 * pop
@@ -953,7 +943,7 @@ func _draw_landing_burst(i: int, lt: float) -> void:
 	var cat: Color = ci.base
 	var light: Color = ci.light
 	var k := clampf(lt / LAND_S, 0.0, 1.0)
-	var e := _ease_out_cubic(k)
+	var e := Easing.out_cubic(k)
 	var center := _card_pos(i)
 	var hw := CARD_W * 0.5 + 3.0
 	var hh := CARD_H * 0.5 + 3.0
@@ -1000,7 +990,7 @@ func _draw_transients() -> void:
 			pos = _card_pos(card_i) + Vector2(0.0, SEAL_DY)
 		elif bool(rg["coin"]):
 			pos = REROLL_COIN + Vector2(sin(float(shop.t) * 62.0) * 9.0 * float(shop.btn_shake), 0.0)
-		var r := lerpf(float(rg["r0"]), float(rg["r1"]), _ease_out_cubic(k))
+		var r := lerpf(float(rg["r0"]), float(rg["r1"]), Easing.out_cubic(k))
 		var col: Color = rg["col"]
 		var a := (1.0 - k) * (1.0 - k) * col.a
 		_draw_wobble_circle(pos, r, float(rg["width"]) * (1.0 - 0.4 * k), Color(col.r, col.g, col.b, a), int(rg["bends"]), float(rg["seed"]) + k * 2.0)
@@ -1070,7 +1060,7 @@ func _draw_deny() -> void:
 	if el < 0.6:
 		var tk := clampf(el / 0.6, 0.0, 1.0)
 		var ta := 1.0 - _ease_in_out(clampf((tk - 0.62) / 0.38, 0.0, 1.0))
-		var tsweep := _ease_out_cubic(clampf(el / 0.2, 0.0, 1.0))
+		var tsweep := Easing.out_cubic(clampf(el / 0.2, 0.0, 1.0))
 		_draw_frame(Vector2(W * 0.5, 1214.0), 285.0, 27.5, 11.0, 1.3 + el * 5.0, tsweep, Color(CARMINE, 0.92 * ta), 4.4)
 		_draw_frame(Vector2(W * 0.5, 1214.0), 280.5, 23.0, 9.0, 0.4 - el * 3.0, clampf((tsweep - 0.25) / 0.75, 0.0, 1.0), Color(1.0, 0.9, 0.75, 0.65 * ta), 1.6)
 
@@ -1198,7 +1188,7 @@ func _draw_coins() -> void:
 			var kk := clampf(e - 0.045 * float(m + 1), 0.0, 1.0)
 			var tp := _bez(c["from"], c["ctrl"], c["to"], kk)
 			_glow(tp, 15.0 - float(m) * 3.0, Color(1.0, 0.78, 0.36, 0.20 * (1.0 - k) * (1.0 - float(m) * 0.28)))
-		var sz := lerpf(float(c["size"]), 18.0, _ease_out_cubic(k))
+		var sz := lerpf(float(c["size"]), 18.0, Easing.out_cubic(k))
 		_glow(p, sz * 1.15, Color(1.0, 0.8, 0.38, 0.45 * (1.0 - k * 0.5)))
 		var spin := cos(float(c["spin"]) * el * 7.2)
 		var w := sz * (0.3 + 0.7 * absf(spin))

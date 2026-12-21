@@ -15,6 +15,8 @@ extends Control
 ## chips and gold sparks. The layer fades out at 1.20-1.42 s and `closed` is emitted so the caller can apply the
 ## reward. Settings > reduce motion swaps all of this for a short fade + smooth rise.
 
+const Easing = preload("res://scripts/util/easing.gd")
+
 signal closed
 
 class FxCanvas extends Control:
@@ -415,7 +417,7 @@ func _entrance_C(time: float) -> void:
 		var rest_c: Vector2 = card["rest_center"]
 		var rs: float = C_RISE_T0 + C_RISE_STAG * i
 		var k: float = clampf((time - rs) / C_RISE_DUR, 0.0, 1.0)
-		var e: float = _ease_out_cubic(k)
+		var e: float = Easing.out_cubic(k)
 		var center := Vector2(rest_c.x, lerpf(rest_c.y + C_RISE_DROP, rest_c.y, e))
 		var sc: float = lerpf(0.90, 1.0, e)
 		_set_pose(card, center, 0.0, sc, sc, _smooth(appear), int(card["rest_z"]))
@@ -478,7 +480,7 @@ func pick(index: int, target_scale: float) -> bool:
 func _update_pick_reduced(time: float) -> void:
 	var u: float = time - pick_t
 	var ch: Dictionary = cards[pick_i]
-	var k: float = _ease_out_cubic(clampf(u / RED_RISE, 0.0, 1.0))
+	var k: float = Easing.out_cubic(clampf(u / RED_RISE, 0.0, 1.0))
 	var c: Vector2 = pick_start_center.lerp(pick_target_center, k)
 	var sc: float = lerpf(1.0, pick_target_scale, k)
 	_set_pose(ch, c, 0.0, sc, sc, 1.0, 60)
@@ -495,9 +497,9 @@ func _chosen_pose(u: float) -> Dictionary:
 		var dip: float = sin(PI * clampf(u / 0.06, 0.0, 1.0))
 		return {"center": c0, "rot": 0.0, "scale": lerpf(1.0, 0.955, dip)}
 	var k: float = clampf((u - 0.06) / 0.58, 0.0, 1.0)
-	var c: Vector2 = c0.lerp(target, _ease_out_cubic(k))
+	var c: Vector2 = c0.lerp(target, Easing.out_cubic(k))
 	c.y -= 14.0 * sin(PI * k) * (1.0 - 0.35 * k)
-	var sc: float = lerpf(1.0, tscale, _ease_out_back(k, 1.25))
+	var sc: float = lerpf(1.0, tscale, Easing.out_back(k, 1.25))
 	if k >= 1.0:
 		var s: float = u - 0.64
 		if s > 0.0:
@@ -909,7 +911,7 @@ func _paint_pick_add(canvas: Control) -> void:
 	if u >= 0.0 and u <= 0.48:
 		var k: float = clampf(u / 0.48, 0.0, 1.0)
 		var ring_end: float = maxf(440.0, Vector2(float(ch["w"]), float(ch["h"])).length() * 0.9)
-		var rad: float = lerpf(72.0, ring_end, _ease_out_cubic(k))
+		var rad: float = lerpf(72.0, ring_end, Easing.out_cubic(k))
 		canvas.draw_arc(pick_start_center, rad, 0.0, TAU, 72, Color(1.0, 0.82, 0.50, 0.42 * (1.0 - k)), 5.0 * (1.0 - k) + 1.0, true)
 	for i in cards.size():
 		if i == pick_i:
@@ -920,7 +922,7 @@ func _paint_pick_add(canvas: Control) -> void:
 			away = 1.0
 		if u > 0.02 and u < PICK_BURST:
 			var kc: float = clampf((u - 0.02) / (PICK_BURST - 0.02), 0.0, 1.0)
-			var rad: float = float(card["crack_max_r"]) * _ease_out_cubic(kc)
+			var rad: float = float(card["crack_max_r"]) * Easing.out_cubic(kc)
 			var ga: float = _smooth(clampf((u - 0.02) / 0.035, 0.0, 1.0))
 			var origin: Vector2 = card["crack_origin"]
 			_draw_soft(canvas, _crack_map(card, origin, u), Vector2(130.0, 130.0), 0.0, Color(1.0, 0.80, 0.45, 0.40 * ga))
@@ -943,7 +945,7 @@ func _paint_pick_add(canvas: Control) -> void:
 				var ang: float = (float(ray) - 1.5) * 0.72
 				var dv := Vector2(away * cos(ang), sin(ang))
 				var r0: float = 18.0 + 30.0 * kk
-				var r1: float = r0 + (60.0 + 34.0 * float(ray % 2)) * _ease_out_cubic(clampf(kk * 1.8, 0.0, 1.0))
+				var r1: float = r0 + (60.0 + 34.0 * float(ray % 2)) * Easing.out_cubic(clampf(kk * 1.8, 0.0, 1.0))
 				canvas.draw_line(origin_g + dv * r0, origin_g + dv * r1, Color(1.0, 0.92, 0.72, 0.75 * (1.0 - kk)), 3.2 * (1.0 - kk) + 0.8, true)
 
 
@@ -970,7 +972,7 @@ func _paint_top(canvas: Control) -> void:
 		var q: float = dt / life
 		var tsec: float = q * life
 		var pos: Vector2 = (d["p0"] as Vector2) + (d["v"] as Vector2) * tsec + Vector2(0.0, 0.5 * float(d["g"]) * tsec * tsec)
-		var size: float = lerpf(float(d["s0"]), float(d["s1"]), _ease_out_cubic(q))
+		var size: float = lerpf(float(d["s0"]), float(d["s1"]), Easing.out_cubic(q))
 		var a: float = float(d["a"]) * minf(1.0, q * 8.0) * pow(1.0 - q, 1.25)
 		var col: Color = d["color"]
 		_draw_soft(canvas, pos, Vector2(size * float(d["aspect"]), size), float(d["rot0"]) + float(d["spin"]) * q, Color(col.r, col.g, col.b, a))
@@ -1013,12 +1015,6 @@ func _smooth(k: float) -> float:
 	return u * u * (3.0 - 2.0 * u)
 
 
-func _ease_out_cubic(k: float) -> float:
-	var u: float = clampf(k, 0.0, 1.0)
-	var f: float = 1.0 - u
-	return 1.0 - f * f * f
-
-
 func _ease_in_out_cubic(k: float) -> float:
 	var u: float = clampf(k, 0.0, 1.0)
 	if u < 0.5:
@@ -1032,7 +1028,3 @@ func _ease_in_out_sine(k: float) -> float:
 	return 0.5 - 0.5 * cos(PI * u)
 
 
-func _ease_out_back(k: float, s: float) -> float:
-	var u: float = clampf(k, 0.0, 1.0)
-	var f: float = u - 1.0
-	return 1.0 + (s + 1.0) * f * f * f + s * f * f

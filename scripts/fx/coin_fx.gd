@@ -11,6 +11,8 @@ class_name CoinFx
 ## flat white line. Each streak that reaches the counter calls `on_land(i)` (counter, clink, pop).
 ## Reduce motion keeps the payout but drops curves, flare, ring and bursts (short straight stroke).
 
+const CliOpts = preload("res://scripts/util/cli_opts.gd")
+
 const STAGGER := 0.055
 const Z_FX := 1.30                       # in front of the stone plane (Z_PIECE + 1.30 = 1.60): in front of the pillars
 const LOOKS := ["a", "b", "c"]
@@ -28,11 +30,9 @@ var _star_mat_hot: ShaderMaterial
 
 func _init() -> void:
 	_rng.randomize()
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--coin-fx="):
-			var v := a.trim_prefix("--coin-fx=").to_lower()
-			if v in LOOKS:
-				look = v
+	var v := CliOpts.value("--coin-fx=").to_lower()
+	if v in LOOKS:
+		look = v
 	set_process(false)
 
 

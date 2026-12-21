@@ -2,6 +2,8 @@ class_name Art
 extends RefCounted
 ## Relic badges (animated atlas or creator-supplied PNG) and the code-drawn placeholder for relics still missing art.
 
+const CliOpts = preload("res://scripts/util/cli_opts.gd")
+
 const GOLD := Color("e6b84a")
 const CREAM := Color("f6ead0")
 
@@ -45,13 +47,7 @@ static func _relic_anim_on() -> bool:
 ## (real time does not advance per frame there, so the loop would look frozen in a recording).
 static func _anim_seconds() -> float:
 	if _movie_fps < 0.0:
-		_movie_fps = 0.0
-		var args := OS.get_cmdline_args()
-		if "--write-movie" in args:
-			_movie_fps = 30.0
-			var i := args.find("--fixed-fps")
-			if i >= 0 and i + 1 < args.size():
-				_movie_fps = maxf(1.0, float(args[i + 1]))
+		_movie_fps = CliOpts.movie_fps()
 	if _movie_fps > 0.0:
 		return float(Engine.get_frames_drawn()) / _movie_fps
 	return float(Time.get_ticks_msec()) / 1000.0
