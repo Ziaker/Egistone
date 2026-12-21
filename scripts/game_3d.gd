@@ -517,7 +517,9 @@ func _build_audio() -> void:
 		var lim := AudioEffectHardLimiter.new()
 		lim.ceiling_db = -0.8
 		AudioServer.add_bus_effect(0, lim)
-	for f in DirAccess.get_files_at("res://assets/audio/duat"):
+	# ResourceLoader.list_directory (not DirAccess.get_files_at): in an exported build the folder only holds
+	# "*.wav.import" entries, so get_files_at found no ".wav" and the run had no sounds at all.
+	for f in ResourceLoader.list_directory("res://assets/audio/duat"):
 		if f.ends_with(".wav"):
 			sfx[f.get_basename()] = load("res://assets/audio/duat/" + f)
 	for n in ["music_calm", "music_tension"]:
