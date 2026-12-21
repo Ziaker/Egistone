@@ -451,13 +451,14 @@ func _build_title() -> Control:
 	daily_hint.size = Vector2(500, 34)
 	r.add_child(daily_hint)
 	# footer (.bottom): night blue, a gold hairline, four pictograms with Barlow labels
+	var retoque := "--retoque" in OS.get_cmdline_user_args()   # visual touch-up review (2026-12-21)
 	var foot := ColorRect.new()
-	foot.color = Color("122536db")
+	foot.color = Color("ecd3ad") if retoque else Color("122536db")
 	foot.position = Vector2(0, 1154)
 	foot.size = Vector2(W, 126)
 	r.add_child(foot)
 	var hair := ColorRect.new()
-	hair.color = Color("dbac66")
+	hair.color = Color("3a1c18") if retoque else Color("dbac66")
 	hair.position = Vector2(0, 1154)
 	hair.size = Vector2(W, 2)
 	r.add_child(hair)
@@ -466,6 +467,13 @@ func _build_title() -> Control:
 	var foot_btns := []
 	for i in row.size():
 		var b := Nilo.foot_button(tr(row[i][0]), row[i][2])
+		if retoque:
+			# --retoque: papyrus footer, so labels and pictograms switch to sepia ink
+			for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+				b.add_theme_color_override(k, Color("3a1c18"))
+			for c in b.get_children():
+				if c is TextureRect:
+					(c as TextureRect).modulate = Color("3a1c18")
 		b.position = Vector2(6 + 177 * i, 1166)
 		var target: String = row[i][1]
 		b.pressed.connect(func():
@@ -677,7 +685,7 @@ func _build_journey() -> Control:
 				any_open = true
 		var gate := StoneUi.panel("sand", Vector2(96, y), Vector2(528, 128))
 		if not any_open:
-			gate.modulate = Color(0.55, 0.5, 0.48)
+			gate.modulate = Color(0.80, 0.66, 0.54) if "--retoque" in OS.get_cmdline_user_args() else Color(0.55, 0.5, 0.48)
 		map.add_child(gate)
 		var gl := TextureRect.new()
 		gl.texture = StoneUi.tex("glyph_" + _region_glyph(rg))
@@ -719,7 +727,7 @@ func _build_journey() -> Control:
 			b.size = Vector2(108, 108)
 			b.disabled = not playable
 			if not playable:
-				b.modulate = Color(0.5, 0.46, 0.44, 0.85)   # locked: clearly dulled
+				b.modulate = Color(0.72, 0.58, 0.48, 0.9) if "--retoque" in OS.get_cmdline_user_args() else Color(0.5, 0.46, 0.44, 0.85)   # locked: clearly dulled
 			b.tooltip_text = Journey.goal_text(st)
 			var sid: String = st.id
 			b.pressed.connect(func():
@@ -1049,7 +1057,7 @@ func _build_altar() -> Control:
 			tile.add_theme_stylebox_override(st, StoneUi.style(kind, 8))
 		tile.add_theme_stylebox_override("pressed", StoneUi.style_pressed(kind, 8))
 		if not has:
-			tile.self_modulate = Color(0.55, 0.52, 0.5)   # dull the stone only, keep its text readable
+			tile.self_modulate = Color(0.66, 0.52, 0.42) if "--retoque" in OS.get_cmdline_user_args() else Color(0.55, 0.52, 0.5)   # dull the stone only, keep its text readable
 		var id: String = rl.id
 		var icon := DrawBox.new(func(ci: Control):
 			ci.draw_circle(Vector2(104, 70), 50.0, Color(0.14, 0.07, 0.03, 0.85))
