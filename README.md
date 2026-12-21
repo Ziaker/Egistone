@@ -15,13 +15,33 @@ Tile-swapping puzzle with an Egyptian theme, made in Godot 4.7, for phones in po
 Godot_v4.7.2-stable_win64.exe --path .
 ```
 
+Godot 4.7.2: <https://github.com/godotengine/godot/releases/tag/4.7.2-stable> (put the `.exe` next to `JOGAR.bat`; it is not versioned).
+
 ## Tests (headless)
+
+All tests at once:
+
+- Windows: `TESTAR.bat` (or `TESTAR.bat mummy` for only the tests whose name contains "mummy").
+- Linux/macOS/CI: `GODOT=/path/to/godot tests/run_tests.sh [filter]`.
+
+Each run prints `ok` / `FALHA` per test and keeps the logs in `captures/test_logs/`. GitHub Actions
+(`.github/workflows/testes.yml`) imports the project and runs the whole suite on every push and pull request.
+
+One test:
 
 ```
 Godot_v4.7.2-stable_win64.exe --headless --path . -s res://tests/test_meta.gd -- --fresh
 ```
 
 Test list and conventions: [docs/decisions.md](docs/decisions.md) §5.
+
+## Import notes
+
+- `tools/` has a `.gdignore`: its `.blend`/`.glb` sources and Python scripts are not imported by Godot (the `.blend`
+  files made a headless import without Blender stop before importing any texture).
+- `locale/strings.csv.import` is versioned on purpose (importer `keep`): `scripts/locale.gd` reads the CSV at
+  runtime, so it must be exported as a plain file. Every other `*.import` stays ignored.
+- `egistone_codigo.txt` (all game code in one text file) is generated on demand: `python tools/dump_code.py`.
 
 ## Project layout
 

@@ -1,6 +1,8 @@
 # Cache e importação do Godot
 .godot/
 *.import
+# Exceção: o CSV de textos é lido em tempo de execução (scripts/locale.gd) e precisa ir no export como arquivo puro
+!locale/strings.csv.import
 export_presets.cfg
 
 # Executável do Godot usado pelo JOGAR.bat (180 MB): não versionar
@@ -13,3 +15,10 @@ import_log.txt
 
 # Configurações locais do Claude Code
 .claude/
+
+# Cache do Python (ferramentas em tools/)
+__pycache__/
+*.pyc
+
+# Dump do código gerado por tools/dump_code.py
+egistone_codigo.txt
