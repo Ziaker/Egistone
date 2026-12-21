@@ -48,6 +48,7 @@ const PHASE_POINTS := [0, 2500, 6500, 12000, 19000, 28000, 40000, 55000]
 ## backdrop only (nile_bg); stones, well and HUD are untouched. Optional no-pillars layout for the showcase.
 const BG_FX_SHADER = preload("res://prototypes/bg_lab/bg_lab.gdshader")
 const HALFTONE_SHADOW_SHADER = preload("res://scripts/fx/halftone_shadow.gdshader")
+const WELL_SHADE_SHADER = preload("res://scripts/fx/well_shade.gdshader")
 const BG_FX_ARTS := {
 	"nilo": "res://assets/ui/nilo/bg_game.webp",
 	"nilo_title": "res://assets/ui/nilo/bg_title.webp",
@@ -398,6 +399,11 @@ var flames: MeshInstance3D       # Duat Flames: low-opacity flame field at the f
 var flames_mat: ShaderMaterial
 var flame_amt := 0.0
 var soot_fx: GPUParticles3D      # Duat Flames: black soot particles rising from the foot of the well
+## Board well visual options (review page poco-3-opcoes-2026-12-21, VISUAL_DESIGN.md §2/§3): `--well=A|B|C`
+## (A "Sombra violeta", B "Pintura esmaecida", C "Parede do poço"). No flag = the well as before (no layer).
+var well_opt := -1
+var well_shade_layer: CanvasLayer
+var well_shade_mat: ShaderMaterial
 var ankh_dim_layer: CanvasLayer  # Ankh of Return: dark halftone overlay over the environment during the 3 s choice
 var ankh_dim_rect: ColorRect
 var ankh_dim_mat: ShaderMaterial
@@ -409,6 +415,36 @@ func _init(p_god_id: String = "ra", is_daily: bool = false, resume: Dictionary =
 	daily = is_daily
 	pending_run = resume
 	stage = Journey.stage(stage_id) if stage_id != "" else {}
+
+
+func _parse_well_opt() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--well="):
+			var v := a.trim_prefix("--well=").to_lower()
+			well_opt = int({"a": 0, "b": 1, "c": 2}.get(v, -1))
+
+
+## The well layer sits between the painted backdrop (layer -10) and the halftone panel (-5), so it only changes
+## what is seen behind the stones; the rect is the 6 x 12 block field (BOARD_POS, Board.CELL).
+func _build_well_shade() -> void:
+	_parse_well_opt()
+	if well_opt < 0:
+		return
+	well_shade_layer = CanvasLayer.new()
+	well_shade_layer.layer = -6
+	add_child(well_shade_layer)
+	var r := ColorRect.new()
+	r.position = BOARD_POS
+	r.size = Vector2(Board.COLS * Board.CELL, Board.ROWS * Board.CELL)
+	r.color = Color.WHITE
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	well_shade_mat = ShaderMaterial.new()
+	well_shade_mat.shader = WELL_SHADE_SHADER
+	well_shade_mat.set_shader_parameter("mode", well_opt)
+	well_shade_mat.set_shader_parameter("rect_size", r.size)
+	well_shade_mat.set_shader_parameter("cell", Board.CELL)
+	r.material = well_shade_mat
+	well_shade_layer.add_child(r)
 
 
 ## Negative seal block visual options (review page bloco-selo-opcoes-2026-12-19; the shipped defaults are the
@@ -864,6 +900,7 @@ func _build_world() -> void:
 	hs.material = halftone_shadow_mat
 	halftone_shadow_layer.add_child(hs)
 	halftone_shadow_layer.visible = false
+	_build_well_shade()
 
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("8378b0")
