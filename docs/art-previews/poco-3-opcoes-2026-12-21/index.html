@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Poço do tabuleiro: 3 opções (2026-12-21)</title>
+<style>
+body{margin:0;background:#2a1f1a;color:#f6ead0;font-family:Georgia,serif}
+main{max-width:1500px;margin:auto;padding:24px}
+h1{color:#f2d27a;margin:0 0 4px}p{line-height:1.5;max-width:900px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+figure{margin:0;background:#3a2a24;border:1px solid #5a4036;padding:10px}
+figure img{width:100%;display:block}figcaption{margin-top:8px}
+b{color:#f2d27a}video{width:100%;max-width:1440px;display:block;margin:12px 0}
+code{background:#3a2a24;padding:1px 5px}
+</style></head><body><main>
+<h1>Poço do tabuleiro: 3 opções</h1>
+<p>Proposta 1 da revisão visual. O <code>VISUAL_DESIGN.md</code> pede o fundo "escurecido atrás do tabuleiro" e o poço com
+"sombra violeta translúcida"; hoje o pôr do sol aparece inteiro e saturado atrás das pedras. As 3 opções mudam só a
+camada entre a pintura e as pedras (<code>scripts/fx/well_shade.gdshader</code>); pedras, pilares e HUD ficam iguais.
+No jogo: <code>--well=A</code>, <code>--well=B</code> ou <code>--well=C</code>; sem a flag fica como hoje.</p>
+<h2>Vídeo comparativo (mesma cena: Luz Divina + match)</h2>
+<video src="video/poco_comparacao.mp4" controls loop playsinline></video>
+<div class="grid">
+<figure><img src="img/atual.jpg"><figcaption><b>Atual</b>: pintura inteira atrás das pedras.</figcaption></figure>
+<figure><img src="img/A.jpg"><figcaption><b>A · Sombra violeta</b>: véu violeta translúcido, mais fundo junto às paredes; a pintura continua visível.</figcaption></figure>
+<figure><img src="img/B.jpg"><figcaption><b>B · Pintura esmaecida</b>: a pintura atrás do poço fica desfocada, dessaturada e escura.</figcaption></figure>
+<figure><img src="img/C.jpg"><figcaption><b>C · Parede do poço</b>: parede de arenito escuro pontilhado a nanquim, com juntas entre as colunas (guia de mira).</figcaption></figure>
+</div>
+<p>Capturas feitas com Godot 4.7.2 (renderer Mobile, Vulkan por software), 720×1280, 30 fps.</p>
+</main></body></html>
