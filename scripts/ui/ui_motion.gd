@@ -21,6 +21,8 @@ extends RefCounted
 ## The pilot covers the title screen and screen transitions; after the creator chooses, the winner becomes the
 ## menu-wide system and the other two leave the code.
 
+const CliOpts = preload("res://scripts/util/cli_opts.gd")
+
 const W := 720.0
 const H := 1280.0
 const SUN_C := Vector2(357.0, 274.0)
@@ -60,7 +62,7 @@ static func parse_mode(args: PackedStringArray) -> String:
 
 static func mode() -> String:
 	if _mode == "__unset__":
-		_mode = parse_mode(OS.get_cmdline_user_args())
+		_mode = parse_mode(CliOpts.user_args())
 	return _mode
 
 

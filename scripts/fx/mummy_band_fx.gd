@@ -14,6 +14,8 @@ extends Node3D
 ## No additive glow, no orange, no lit sprites. The mesh is rebuilt per frame from the board state
 ## (stateless throws), so probes, pause and resets stay deterministic.
 
+const Easing = preload("res://scripts/util/easing.gd")
+
 const CLOTH_SHADER = preload("res://assets/shaders/fx/mummy_cloth.gdshader")
 const CLOTH_TEX = preload("res://assets/art/vfx/mummy_cloth_strip.png")
 
@@ -183,11 +185,6 @@ func _bezier(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float) -> Ve
 	return u * u * u * p0 + 3.0 * u * u * t * p1 + 3.0 * u * t * t * p2 + t * t * t * p3
 
 
-func _ease_out_back(t: float, s: float) -> float:
-	var u := t - 1.0
-	return 1.0 + (s + 1.0) * u * u * u + s * u * u
-
-
 # =====================================================================================================
 # Frame build
 # =====================================================================================================
@@ -293,7 +290,7 @@ func _emit_wrap(b: Buf, spec: Dictionary, th: Dictionary, alpha: float, p: float
 	var pl: float = spec.pl
 	var pw: float = spec.pw
 	var wt := clampf((p - pl) / (pw - pl), 0.0, 1.0)
-	var over := _ease_out_back(wt, 1.05)
+	var over := Easing.out_back(wt, 1.05)
 	var settle := smoothstep(pw, pw + 0.12, p)
 	var cinch := smoothstep(0.56, 0.90, p)
 	var ph: float = float(th.get("phase", 0.0))

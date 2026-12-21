@@ -6,6 +6,9 @@ extends Control
 ## colored soul orbs flying to 4 left-pillar spells (Items 5 & 12), 4s slow-mo gesture aiming + 10s fail cooldown,
 ## and 5,000-point Mythic spell upgrades (Items 14-17).
 
+const CliOpts = preload("res://scripts/util/cli_opts.gd")
+const Easing = preload("res://scripts/util/easing.gd")
+
 signal back_to_menu
 signal play_again(god_id: String, is_daily: bool)
 signal play_stage(stage_id: String, god_id: String)
@@ -415,19 +418,19 @@ func _init(p_god_id: String = "ra", is_daily: bool = false, resume: Dictionary =
 ## creator's picks of 2026-12-20: colour C "Pedra cinza", glyph A "Lacre de argila", spell effect C "Ícone
 ## petrificado"): `--seal-color=A|B|C`, `--seal-glyph=A|B|C`, `--seal-spellfx=A|B|C` (also 0|1|2).
 func _parse_seal_opts() -> void:
-	for a in OS.get_cmdline_user_args():
-		for key in ["color", "glyph", "spellfx"]:
-			if a.begins_with("--seal-%s=" % key):
-				var v := a.trim_prefix("--seal-%s=" % key).to_lower()
-				var idx: int = int({"a": 0, "b": 1, "c": 2}.get(v, -1))
-				if idx < 0:
-					idx = clampi(int(v), 0, 2)
-				if key == "color":
-					seal_opt_color = idx
-				elif key == "glyph":
-					seal_opt_glyph = idx
-				else:
-					seal_opt_spellfx = idx
+	for key in ["color", "glyph", "spellfx"]:
+		var v := CliOpts.value("--seal-%s=" % key, "__none__").to_lower()
+		if v == "__none__":
+			continue
+		var idx: int = int({"a": 0, "b": 1, "c": 2}.get(v, -1))
+		if idx < 0:
+			idx = clampi(int(v), 0, 2)
+		if key == "color":
+			seal_opt_color = idx
+		elif key == "glyph":
+			seal_opt_glyph = idx
+		else:
+			seal_opt_spellfx = idx
 
 
 func _ready() -> void:
@@ -603,11 +606,9 @@ func _god_voice(chain_level: int) -> void:
 ## Coin payout sound set (audition): `--coin-sfx=a|b|c` picks coin_{a,b,c}_{ching,clink_N}.wav; without the
 ## flag the shipped coin_ching / coin_clink_N sounds stay.
 func _coin_sfx_name(part: String) -> String:
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--coin-sfx="):
-			var v := a.trim_prefix("--coin-sfx=").to_lower()
-			if v in ["a", "b", "c", "a1", "a2", "a3"] and sfx.has("coin_%s_%s" % [v, part]):
-				return "coin_%s_%s" % [v, part]
+	var v := CliOpts.value("--coin-sfx=").to_lower()
+	if v in ["a", "b", "c", "a1", "a2", "a3"] and sfx.has("coin_%s_%s" % [v, part]):
+		return "coin_%s_%s" % [v, part]
 	return "coin_" + part
 
 
@@ -1103,9 +1104,9 @@ var pillar_key := ""
 
 
 func _pillar_style() -> String:
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--pillar="):
-			return a.trim_prefix("--pillar=")
+	var forced := CliOpts.value("--pillar=", "__none__")
+	if forced != "__none__":
+		return forced
 	var st := String(Settings.get_value("pillar_style"))
 	return st if st in PILLAR_STYLES else "rock"
 
@@ -1163,9 +1164,9 @@ var sand_front_node: Node
 
 
 func _map_style() -> String:
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--map="):
-			return a.trim_prefix("--map=")
+	var forced := CliOpts.value("--map=", "__none__")
+	if forced != "__none__":
+		return forced
 	var st := String(Settings.get_value("map_style"))
 	return st if st in MAP_STYLES else "deserto"
 
@@ -3986,11 +3987,11 @@ const ANKH_FX_DUR := [0.56, 0.66, 0.54]
 
 
 func _parse_ankh_fx_style() -> int:
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--ankh-fx="):
-			# 0 = old behaviour (shatter + pop); 1 = Virada do Ankh (approved option A, the default now);
-			# 2 = Retorno das Areias; 3 = Cunhagem do Ankh
-			return clampi(int(a.trim_prefix("--ankh-fx=")), 0, 3)
+	# 0 = old behaviour (shatter + pop); 1 = Virada do Ankh (approved option A, the default now);
+	# 2 = Retorno das Areias; 3 = Cunhagem do Ankh
+	var v := CliOpts.value("--ankh-fx=", "__none__")
+	if v != "__none__":
+		return clampi(int(v), 0, 3)
 	return 1
 
 
@@ -4234,13 +4235,13 @@ const ANKH_HUD_TIME := 3.0
 
 
 func _parse_ankh_hud_style() -> int:
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--ankh-hud="):
-			# 0 = previous panel, 1 = Papiro do Escriba, 2 = Estandarte de Faiência (default); the deleted 3
-			# and any unknown value are ignored (fall through to the default 2)
-			var v := int(a.trim_prefix("--ankh-hud="))
-			if v >= 0 and v <= 2:
-				return v
+	# 0 = previous panel, 1 = Papiro do Escriba, 2 = Estandarte de Faiência (default); the deleted 3
+	# and any unknown value are ignored (fall through to the default 2)
+	var s := CliOpts.value("--ankh-hud=", "__none__")
+	if s != "__none__":
+		var v := int(s)
+		if v >= 0 and v <= 2:
+			return v
 	return 2
 
 
@@ -5264,16 +5265,16 @@ const WRAP_FX_BEAD_Y := {1: 378.0, 2: 372.0, 3: 386.0}
 ## wrap_anim > 1) and the walking mummy pose; no particles/overlays on the tile (tile-effects rule). Walking
 ## mummies stay perfectly still until the player's match opens the rise stop (board.rise_pause > 0).
 func _parse_mummy_fx_style() -> int:
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--mummy-fx="):
-			return clampi(int(a.trim_prefix("--mummy-fx=")), 0, 3)
+	var v := CliOpts.value("--mummy-fx=", "__none__")
+	if v != "__none__":
+		return clampi(int(v), 0, 3)
 	return 3
 
 
 func _parse_wrap_fx_style() -> int:
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--wrap-fx="):
-			return clampi(int(a.trim_prefix("--wrap-fx=")), 0, 7)
+	var v := CliOpts.value("--wrap-fx=", "__none__")
+	if v != "__none__":
+		return clampi(int(v), 0, 7)
 	return 7   # creator's approved visual: Option 7 "Talismã em Linhas" (Option C refined)
 
 
@@ -5282,15 +5283,6 @@ func _wrap_state() -> Dictionary:
 	var total := maxf(0.1, spells.wrap_total)
 	var enter := clampf((total - left) / 0.55, 0.0, 1.0)
 	return {"left": left, "total": total, "enter": enter, "fade": clampf(left / 0.22, 0.0, 1.0)}
-
-
-func _ease_out_cubic(k: float) -> float:
-	return 1.0 - pow(1.0 - clampf(k, 0.0, 1.0), 3.0)
-
-
-func _ease_out_back(k: float, s := 1.5) -> float:
-	var u := clampf(k, 0.0, 1.0) - 1.0
-	return 1.0 + (s + 1.0) * u * u * u + s * u * u
 
 
 func _build_wrap_fx() -> void:
@@ -5377,19 +5369,19 @@ func _update_wrap_fx() -> void:
 		var sc: Vector3 = it.scale
 		if role == "tail":
 			var kt := clampf((enter - d) / 0.22, 0.0, 1.0)
-			var eb := _ease_out_back(kt, 1.3)
+			var eb := Easing.out_back(kt, 1.3)
 			node.scale = Vector3(sc.x * lerpf(0.7, 1.0, kt), maxf(0.02, eb) * fade, sc.z)
 			node.rotation = Vector3(rot.x, rot.y, rot.z + sin(time * 2.5 + phase) * 0.085 * kt * (0.35 + 0.65 * fade) + sin(time * 5.1 + phase * 1.9) * 0.022 * kt)
 		elif role == "roll":
 			var kr := clampf(enter / 0.34, 0.0, 1.0)
-			var er := _ease_out_back(kr, 2.1)
+			var er := Easing.out_back(kr, 2.1)
 			var scf := clampf(er, 0.05, 1.0) * fade
 			node.position = Vector3(pos.x, pos.y + (1.0 - clampf(er, 0.0, 1.3)) * 0.95, pos.z)
 			node.scale = Vector3(sc.x * scf, sc.y * scf, sc.z * scf)
 			node.rotation = Vector3(rot.x, rot.y, rot.z + sin(time * 2.0 + phase) * 0.028 * kr)
 		else:
 			var k := clampf((enter - d) / 0.22, 0.0, 1.0)
-			var e := _ease_out_cubic(k)
+			var e := Easing.out_cubic(k)
 			var f := e * fade
 			node.scale = Vector3(sc.x * maxf(0.03, f), sc.y * (1.0 + 0.07 * sin(k * PI)) * lerpf(0.6, 1.0, fade), sc.z)
 			if role == "knot":
@@ -5623,7 +5615,7 @@ func _draw_wrap_seals_1(ci: Control, left: float, total: float, elapsed: float, 
 		if enter <= 0.0:
 			continue
 		var c := _wrap_b_screen(_wrap_b_at_x(path, x0 + spacing_x * float(i)))
-		var sc := _ease_out_back(enter, 2.2) * fade
+		var sc := Easing.out_back(enter, 2.2) * fade
 		if sc <= 0.04:
 			continue
 		var r := minf(15.0, spacing_x * 80.0 * 0.44) * clampf(sc, 0.06, 1.25)
@@ -5657,7 +5649,7 @@ func _draw_wrap_seals_2(ci: Control, left: float, total: float, elapsed: float, 
 	var ke := clampf((elapsed - 0.34) / 0.24, 0.0, 1.0)
 	if ke <= 0.0:
 		return
-	var es := _ease_out_back(ke, 2.4)
+	var es := Easing.out_back(ke, 2.4)
 	var scn := clampf(es, 0.04, 1.22) * fade
 	if scn <= 0.04:
 		return
@@ -5687,7 +5679,7 @@ func _draw_wrap_seals_2(ci: Control, left: float, total: float, elapsed: float, 
 		if kp <= 0.0:
 			continue
 		var a2 := -PI * 0.5 + TAU * float(i) / float(maxs)
-		var ps := clampf(_ease_out_back(kp, 2.0), 0.05, 1.2) * fade
+		var ps := clampf(Easing.out_back(kp, 2.0), 0.05, 1.2) * fade
 		if ps <= 0.04:
 			continue
 		var pp := bc + Vector2(cos(a2), sin(a2)) * ring_r * clampf(scn, 0.45, 1.0)
@@ -5722,7 +5714,7 @@ func _draw_wrap_seals_3(ci: Control, left: float, total: float, elapsed: float, 
 	var top_pad := 10.0
 	var rem_frac := 0.28 + 0.72 * frac
 	var ke := clampf((elapsed - 0.36) / 0.36, 0.0, 1.0)
-	var ek := _ease_out_back(ke, 1.5)
+	var ek := Easing.out_back(ke, 1.5)
 	var body_len := top_pad + float(secs - 1) * slot + slot * rem_frac
 	var vis_len := (body_len + 8.0) * clampf(ek, 0.03, 1.08) * fade
 	if vis_len <= 6.0:
@@ -5815,7 +5807,7 @@ func _draw_wrap_seals_4(ci: Control, left: float, total: float, elapsed: float, 
 		var ke := clampf((elapsed - 0.34 - 0.07 * float(si)) / 0.34, 0.0, 1.0)
 		if ke <= 0.0:
 			continue
-		var ek := _ease_out_back(ke, 1.5)
+		var ek := Easing.out_back(ke, 1.5)
 		var body_len := full_len - 8.0
 		if is_cur:
 			body_len = top_pad + float(in_cur - 1) * slot + slot * rem_frac

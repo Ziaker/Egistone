@@ -2,6 +2,8 @@ extends Node
 ## Player settings (docs/settings-and-app-basics.md §3). Stored apart from the profile in user://settings.cfg,
 ## written atomically. Every change is applied at once and announced with `changed`.
 
+const CliOpts = preload("res://scripts/util/cli_opts.gd")
+
 signal changed(key: String)
 
 const DEFAULTS := {
@@ -63,7 +65,7 @@ var _playing := false
 
 func _ready() -> void:
 	values = DEFAULTS.duplicate(true)
-	if "--fresh" in OS.get_cmdline_user_args():
+	if CliOpts.has("--fresh"):
 		path = "user://test_settings.cfg"
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

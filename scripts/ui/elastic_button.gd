@@ -14,6 +14,8 @@ extends Node
 ## Attach with `preload("res://scripts/ui/elastic_button.gd").wire(button, kind)`.
 ## Disabled buttons, ScrollContainer take-over, focus loss, drag-out and removal are handled as cancellations.
 
+const Easing = preload("res://scripts/util/easing.gd")
+
 enum State { IDLE, PRESSING, HOLDING, RELEASING, CANCELLED }
 
 # --- parameters: single source of truth (also pushed to the shader uniforms) --------------------------------
@@ -398,8 +400,8 @@ func _begin_release() -> void:
 	_pointer = false
 	_hold_ms = _t_ms
 	var hold_eff := maxf(_hold_ms, MINIMUM_EFFECTIVE_TAP_MS)
-	_k_rel_b = _ease_out_cubic(hold_eff / PRESS_DURATION_MS)
-	_k_rel_c = _ease_out_cubic(hold_eff / INK_PRESS_MS)
+	_k_rel_b = Easing.out_cubic(hold_eff / PRESS_DURATION_MS)
+	_k_rel_c = Easing.out_cubic(hold_eff / INK_PRESS_MS)
 	_release_ms = 0.0
 	_state = State.RELEASING
 	_sample_release()
@@ -412,8 +414,8 @@ func _start_cancel() -> void:
 		return
 	_pointer = false
 	var hold_eff := maxf(_t_ms, MINIMUM_EFFECTIVE_TAP_MS)
-	_k_can_b = _ease_out_cubic(hold_eff / PRESS_DURATION_MS)
-	_k_can_c = _ease_out_cubic(hold_eff / INK_PRESS_MS)
+	_k_can_b = Easing.out_cubic(hold_eff / PRESS_DURATION_MS)
+	_k_can_c = Easing.out_cubic(hold_eff / INK_PRESS_MS)
 	_release_ms = 0.0
 	_state = State.CANCELLED
 	_sample_cancel()
@@ -454,17 +456,13 @@ func _stop_now() -> void:
 # Math (verbatim from the approved HTML: option B + option C)
 # ---------------------------------------------------------------------------------------------------------------
 
-static func _ease_out_cubic(x: float) -> float:
-	var c := clampf(x, 0.0, 1.0)
-	return 1.0 - pow(1.0 - c, 3.0)
-
 
 func _sample_press() -> void:
 	var t := _t_ms
-	var k := _ease_out_cubic(t / PRESS_DURATION_MS)
+	var k := Easing.out_cubic(t / PRESS_DURATION_MS)
 	_v = k * (1.0 + PRESS_OVERSHOOT * sin(t * PRESS_FREQUENCY_PER_MS) * exp(-t / PRESS_DAMPING_MS))
 	_amp = sin(t * HOLD_FREQUENCY_PER_MS) * HOLD_AMPLITUDE * k
-	_ink_r = _ease_out_cubic(t / INK_PRESS_MS)
+	_ink_r = Easing.out_cubic(t / INK_PRESS_MS)
 	_ink_edge = 0.0
 
 
@@ -472,14 +470,14 @@ func _sample_release() -> void:
 	var s := _release_ms / 1000.0
 	_v = _k_rel_b * cos(RELEASE_FREQUENCY * s) * exp(-RELEASE_DAMPING * s)
 	_amp = 0.0
-	_ink_r = _k_rel_c + (1.0 - _k_rel_c) * _ease_out_cubic(_release_ms / INK_RELEASE_SIZE_MS)
-	_ink_edge = _ease_out_cubic((_release_ms - INK_RETURN_DELAY_MS) / INK_RETURN_MS)
+	_ink_r = _k_rel_c + (1.0 - _k_rel_c) * Easing.out_cubic(_release_ms / INK_RELEASE_SIZE_MS)
+	_ink_edge = Easing.out_cubic((_release_ms - INK_RETURN_DELAY_MS) / INK_RETURN_MS)
 
 
 func _sample_cancel() -> void:
-	_v = _k_can_b * (1.0 - _ease_out_cubic(_release_ms / CANCEL_DURATION_MS))
+	_v = _k_can_b * (1.0 - Easing.out_cubic(_release_ms / CANCEL_DURATION_MS))
 	_amp = 0.0
-	_ink_r = _k_can_c * (1.0 - _ease_out_cubic(_release_ms / INK_CANCEL_MS))
+	_ink_r = _k_can_c * (1.0 - Easing.out_cubic(_release_ms / INK_CANCEL_MS))
 	_ink_edge = 0.0
 
 
