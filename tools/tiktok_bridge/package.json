@@ -1,0 +1,25 @@
+{
+  "name": "egistone-tiktok-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Ponte local WebSocket entre lives do TikTok e o overlay de livestream do Egistone",
+  "bin": {
+    "egistone-tiktok-bridge": "./tiktok_bridge.mjs"
+  },
+  "scripts": {
+    "mock": "node mock_bridge.mjs --mock",
+    "bridge": "node tiktok_bridge.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "peerDependencies": {
+    "tiktok-live-connector": ">=1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "tiktok-live-connector": {
+      "optional": true
+    }
+  }
+}
