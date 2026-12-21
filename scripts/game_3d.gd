@@ -2849,6 +2849,8 @@ func _on_cleared(count: int, chain_level: int, from_power: bool, center: Vector2
 	if chain_level >= 2 and seq_level > 0 and bool(relic_mods.get("echo_sistrum", false)):
 		seq_timer = _seq_window()
 		seq_pop = 1.0
+	if seq_hit and seq_level >= 4:
+		_portrait_trigger_emotion("advantage", 2.0)
 	# The stone note and the god's voice climb the chain ladder with the sequence too: the 1st match plays note_00,
 	# the 1st sequence match note_02, then note_04, note_05, note_07... like consecutive chain levels (creator 2026-12-16).
 	var sound_level: int = maxi(chain_level, seq_level) if seq_hit else chain_level
@@ -3039,6 +3041,7 @@ func _check_phase() -> void:
 		_try_open_choices()
 		_banner(tr("BANNER_PHASE") % _roman(phase))
 		_sfx("phase", 1.0, -3.0)
+		_portrait_trigger_emotion("victory", 2.0)
 		var tw := create_tween()
 		tw.tween_property(self, "hour", clampf(float(phase - 1) / 6.0, 0.0, 1.0), 2.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
@@ -3587,6 +3590,7 @@ func _finish_line_cut() -> void:
 		strokes.append(w)
 	var cells: Array = hit.keys()
 	spells.commit_aim("line_cut")
+	_portrait_trigger_emotion("spell", 1.5)
 	_end_aim_ui()
 	var lc_mult := 1.35 if spells.get_level("line_cut") >= 3 else 1.0   # cast_line_cut scores synchronously
 	spell_fx.line_cut(strokes, cells, func(plan: Dictionary) -> void:
@@ -3644,6 +3648,7 @@ func _cast_drawing_spell(sid: String) -> void:
 		# Creator's pick 2026-12-20 (kit A "Brasa Azul"): own cast sound; the grade sound plays on top.
 		_sfx("anubis_duat_cast", 1.0, -4.0)
 	_end_aim_ui()
+	_portrait_trigger_emotion("spell", 1.5)
 	if sid == "ankh_return":
 		_begin_ankh_flow()
 	_award_drawing_grade(grade, mid, sid != "ankh_return")
@@ -3728,6 +3733,7 @@ func _grade_callout(grade: String, at: Vector2) -> void:
 func _fire_sun_beam(col: int) -> void:
 	var info := spells.sun_beam_cols(col)
 	spells.commit_aim("sun_beam")
+	_portrait_trigger_emotion("spell", 1.5)
 	spell_fx.sun_fire(info.cols, info.bottom_row, func(plan: Dictionary) -> void:
 		_spell_impact(plan, func() -> void: spells.cast_sun_beam(board, col)))
 	_end_aim_ui()
@@ -3750,6 +3756,7 @@ func _cast_mummy_path() -> void:
 	_end_aim_ui()
 	if not bool(res.get("ok", false)):
 		return
+	_portrait_trigger_emotion("spell", 1.5)
 	var cells := {}
 	for p in res.get("made", []):
 		var c: Vector2i = p
@@ -5912,6 +5919,7 @@ func _on_topped_out() -> void:
 	spells.cancel_ankh()
 	_update_ankh_overlay()
 	board.running = false
+	_portrait_trigger_emotion("defeat", 0.0, true)
 	Save.clear_run()
 	_impact(5, 0.9)
 	_sfx("gameover", 1.0, 0.0)
@@ -6376,6 +6384,22 @@ const HUDB_GODS := {
 	"anubis": {"acc": Color("a96154"), "bg": Color("8a4d65")},
 	"set": {"acc": Color("e0855c"), "bg": Color("5bb5b0")},
 }
+const PORTRAIT_REACTIONS := {
+	"ra": {
+		"danger": "res://assets/ui/hud_b/reactions/ra_perigo.png",
+		"advantage": "res://assets/ui/hud_b/reactions/ra_vantagem.png",
+		"victory": "res://assets/ui/hud_b/reactions/ra_vitoria.png",
+		"defeat": "res://assets/ui/hud_b/reactions/ra_derrota.png",
+		"spell": "res://assets/ui/hud_b/reactions/ra_magia.jpg",
+	},
+	"anubis": {
+		"danger": "res://assets/ui/hud_b/reactions/anubis_perigo.png",
+		"advantage": "res://assets/ui/hud_b/reactions/anubis_vantagem.png",
+		"victory": "res://assets/ui/hud_b/reactions/anubis_vitoria.png",
+		"defeat": "res://assets/ui/hud_b/reactions/anubis_derrota.png",
+		"spell": "res://assets/ui/hud_b/reactions/anubis_magia.png",
+	},
+}
 var hudb_score: Control
 var hudb_phase: Control
 var hudb_portrait: Control
@@ -6388,6 +6412,10 @@ var hudb_left_cards: Array = []      # the 4 spell cards, each its own DrawBox i
 var hudb_score_pop := 0.0
 var hudb_phase_shown := 0.0
 var hudb_serif: Font
+var portrait_emotion := ""
+var portrait_emotion_left := 0.0
+var portrait_emotion_locked := false
+var portrait_reaction_tex: Dictionary = {}
 
 
 ## Loads every HUD B texture while the HUD is built: loading them on first draw stalled the first frame (> 1 s).
@@ -6409,6 +6437,11 @@ func _hudb_preload() -> void:
 		names.append("portrait_%s_halo_%d" % [g, b])
 	for n in names:
 		_hudb(n)
+	portrait_reaction_tex.clear()
+	if PORTRAIT_REACTIONS.has(god_id):
+		var reactions: Dictionary = PORTRAIT_REACTIONS[god_id]
+		for emotion in reactions:
+			portrait_reaction_tex[emotion] = load(String(reactions[emotion]))
 
 
 ## Young Serif with lining figures (the study's font-variant-numeric: lining-nums). The face defaults to old-style
@@ -6487,7 +6520,30 @@ func _hudb_phase_target() -> float:
 	return clampf((float(score) - lo) / maxf(1.0, hi - lo), 0.0, 1.0)
 
 
+func _portrait_trigger_emotion(emotion: String, duration: float = -1.0, lock: bool = false) -> void:
+	if portrait_emotion_locked and not lock:
+		return
+	if not PORTRAIT_REACTIONS.has(god_id):
+		return
+	var reactions: Dictionary = PORTRAIT_REACTIONS[god_id]
+	if not reactions.has(emotion):
+		return
+	if duration < 0.0:
+		duration = 1.5 if emotion == "spell" else 2.0
+	portrait_emotion = emotion
+	portrait_emotion_left = duration
+	portrait_emotion_locked = lock
+
+
+func _portrait_emotion_reset() -> void:
+	portrait_emotion = ""
+	portrait_emotion_left = 0.0
+	portrait_emotion_locked = false
+
+
 func _hudb_portrait_tex(ci: Control, col: Color) -> void:
+	if portrait_emotion != "" and portrait_reaction_tex.get(portrait_emotion) != null:
+		return
 	var t := _hudb("portrait_" + (god_id if HUDB_GODS.has(god_id) else "ra"))
 	var w := 152.0 + 32.0
 	var h := w * float(t.get_height()) / float(t.get_width())
@@ -6495,6 +6551,11 @@ func _hudb_portrait_tex(ci: Control, col: Color) -> void:
 
 
 func _draw_hudb_portrait(ci: Control) -> void:
+	if portrait_emotion != "" and portrait_reaction_tex.has(portrait_emotion):
+		var rt: Texture2D = portrait_reaction_tex[portrait_emotion]
+		if rt != null:
+			ci.draw_texture_rect(rt, Rect2(0, 44, 152, 152), false)
+			return
 	var g := god_id if HUDB_GODS.has(god_id) else "ra"
 	var t := _hudb("portrait_" + g)
 	var w := 152.0 + 32.0
@@ -8368,6 +8429,10 @@ func _process(delta: float) -> void:
 		# Ankh of Return: the world stays paused while the destroyed-block picker / placement is open
 		var ankh_freeze: bool = spells.ankh_phase != ""
 		if not ankh_freeze:
+			if not portrait_emotion_locked and portrait_emotion != "":
+				portrait_emotion_left -= delta
+				if portrait_emotion_left <= 0.0:
+					_portrait_emotion_reset()
 			_update_sequence(real_delta)
 			_update_hint(delta)
 		if _draw_cast_t > 0.0 and spells.aiming_spell == "light_burst" and not aim_drawing and aim_strokes.size() == 1:
@@ -8431,6 +8496,7 @@ func _process(delta: float) -> void:
 					_shake(0.26)
 					_sfx("shatter", 0.62, -2.0)
 					_banner(tr("BANNER_RED_MUMMY_ATTACK"), "mummy")
+					_portrait_trigger_emotion("danger", 2.0)
 				mummy_next_count = Data.mummy_count_for_phase(phase)
 
 		# Negative sand block waves: the burnt-yellow forecast card announces the exact count that drops; the wave
@@ -8466,6 +8532,7 @@ func _process(delta: float) -> void:
 					_shake(0.22)
 					_sfx("seal_wave", 1.0, -3.0)   # option A "Barro Seco" seal wave (creator's pick, 2026-12-20)
 					_banner(tr("BANNER_SEAL_ATTACK"), "sealwave")
+					_portrait_trigger_emotion("danger", 2.0)
 					if spells.aiming_spell != "":
 						spells.aiming_spell = ""
 						spells.aim_time_left = 0.0
@@ -8712,6 +8779,7 @@ func _trigger_spell_awake(sid: String) -> void:
 
 func demo_reset(seed_value := 7, height := 8) -> void:
 	_end_sequence()
+	_portrait_emotion_reset()
 	ankh_fx = {}
 	for uid in pieces:
 		var P = pieces[uid]
@@ -10302,6 +10370,7 @@ func _stage_won() -> void:
 		return
 	game_over = true
 	Engine.time_scale = 1.0
+	_portrait_trigger_emotion("victory", 0.0, true)
 	_end_sequence()
 	_end_aim_ui()
 	board.running = false
@@ -10325,6 +10394,7 @@ func _stage_lost() -> void:
 		return
 	game_over = true
 	Engine.time_scale = 1.0
+	_portrait_trigger_emotion("defeat", 0.0, true)
 	_end_sequence()
 	_end_aim_ui()
 	board.running = false
@@ -10341,6 +10411,7 @@ func _stage_lost() -> void:
 func _stage_continue() -> void:
 	ad_continue_used = true
 	game_over = false
+	_portrait_emotion_reset()
 	finalized = false
 	Settings.set_playing(true)
 	_close_results()

@@ -106,7 +106,7 @@ func _backdrop(name: String) -> void:
 	bg.self_modulate = Color.WHITE
 	match name:
 		"title":
-			bg.texture = Nilo.tex("bg_title.webp")
+			bg.texture = Nilo.title_bg(selected)
 			bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		"journey":
 			bg.texture = Nilo.tex("bg_journey.webp")
