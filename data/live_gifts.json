@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "ranges": [
+    {"name": "cheap", "min": 1, "max": 9, "side": "alternate"},
+    {"name": "mid", "min": 10, "max": 99, "side": "alternate"},
+    {"name": "expensive", "min": 100, "max": null, "side": "alternate"}
+  ],
+  "effects": {
+    "help": ["1", "3", "5"],
+    "chaos": ["2", "4", "6"]
+  },
+  "gift_map": {
+    "rose": "1",
+    "tiktok": "1",
+    "finger_heart": "3",
+    "doughnut": "3",
+    "galaxy": "6"
+  }
+}

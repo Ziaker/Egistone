@@ -477,7 +477,12 @@ func _ready() -> void:
 		_apply_daylight(true)
 	var live_args: PackedStringArray = OS.get_cmdline_args()
 	live_args.append_array(OS.get_cmdline_user_args())
-	if "--live" in live_args or "--autoplay" in live_args:
+	var has_live_ws := false
+	for arg in live_args:
+		if arg.begins_with("--live-ws="):
+			has_live_ws = true
+			break
+	if "--live" in live_args or "--autoplay" in live_args or has_live_ws:
 		var live_mvp: Node = preload("res://scripts/live/live_mvp.gd").new()
 		live_mvp.call("setup", self, board, "--live" in live_args)
 		add_child(live_mvp)
