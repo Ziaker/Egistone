@@ -22,6 +22,10 @@ const HUD_TEXT := Color("ffe8bd")
 const DIR := "res://assets/ui/nilo/"
 ## art index of the kit -> catalogue id (all gods in Data.GOD_IDS have art)
 const ART_IDS := ["ra", "anubis", "set", "isis", "sobek"]
+const TITLE_BG := {
+	"ra": "bg_title.webp",
+	"anubis": "bg_title_anubis.jpg",
+}
 
 static var _tex := {}
 
@@ -34,6 +38,10 @@ static func tex(name: String) -> Texture2D:
 
 static func icon(name: String) -> Texture2D:
 	return tex("icons/%s.svg" % name)
+
+
+static func title_bg(god_id: String) -> Texture2D:
+	return tex(TITLE_BG.get(god_id, "bg_title.webp"))
 
 
 static func has_art(god_id: String) -> bool:
