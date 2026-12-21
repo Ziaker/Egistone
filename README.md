@@ -1,5 +1,7 @@
 # Egistone
 
+> **Rule (creator, 2026-12-20): every ambiguity is a question — ask the creator, one question per decision; never assume.**
+
 Tile-swapping puzzle with an Egyptian theme, made in Godot 4.7, for phones in portrait mode.
 
 - **Game Design Document:** [docs/GDD.md](docs/GDD.md) — the single source of truth for the game as it is today.

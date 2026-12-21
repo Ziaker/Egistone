@@ -14,6 +14,16 @@ const Elastic = preload("res://scripts/ui/elastic_button.gd")
 const SoundMix = preload("res://scripts/sound_mix.gd")
 const W := 720.0
 const H := 1280.0
+## Character-selection themes (creator, 2026-12-20): only the playable gods Ra and Anubis ship a theme now; Isis, Set
+## and Sobek stay planned in docs for when they become playable (their MP3s are not in the project). The files are used
+## unmodified (no pitch/speed changes, no reprocessing) on the Music bus, so Settings > Music volume applies.
+const THEMES := {
+	"ra": "res://assets/audio/themes/theme_ra.mp3",
+	"anubis": "res://assets/audio/themes/theme_anubis.mp3",
+}
+const THEME_CROSSFADE := 0.4       # crossfade between the old and the new god (~0.4 s, pack README)
+const THEME_LEAVE_FADE := 0.35     # short fade-out on leaving the gods screen
+const THEME_CONFIRM_FADE := 0.2    # confirming a god emits play_pressed and the screen wipe lasts 0.24 s
 
 var selected := "ra"
 var accent := Ui.GOLD
@@ -35,6 +45,12 @@ var gods_view := ""              # Nilo gallery: the god shown (browsing never e
 var _snd_rows: Array = []         # advanced sound options: [{slab, hay}] for the search filter
 var _snd_groups: Array = []       # advanced sound options: [{rule, slabs}] group rules hidden when empty
 var _snd_empty: Label             # "No sounds found" line shown while a search matches nothing
+var _themes: Array = []           # 2 AudioStreamPlayers for the selection-theme crossfade
+var _theme_streams := {}          # path -> AudioStreamMP3 (loop off: plays once, then stays silent)
+var _theme_gain := [0.0, 0.0]     # linear gain per player (volume_db = linear_to_db(gain))
+var _theme_tweens: Array = [null, null]
+var _theme_active := -1           # player index holding the highlighted god's theme (-1 = none)
+var _theme_god := ""              # god whose theme state is loaded ("" = none / leaving the screen)
 
 
 func _ready() -> void:
@@ -72,6 +88,7 @@ func _ready() -> void:
 	wipe.visible = false
 	add_child(wipe)
 	Locale.changed.connect(func(_l): _rebuild())
+	_init_theme_audio()
 	_apply_god()
 	_show(_build_title())
 
@@ -137,6 +154,7 @@ func back() -> bool:
 		return false
 	stack.pop_back()
 	var name: String = stack.back() if not stack.is_empty() else "title"
+	_theme_leave(THEME_LEAVE_FADE)   # no-op unless a selection theme is active/leaving the gods screen
 	_cut(func(): _show(_build(name)), "back")
 	return true
 
@@ -155,6 +173,7 @@ func _show(c: Control, animate: bool = true) -> void:
 		for n in c.find_children("*", "", true, false):
 			if n is CanvasItem:
 				(n as CanvasItem).modulate.a = 1.0
+	_sync_theme()
 
 
 ## A screen change is a "cut": an ink parallelogram sweeps across, the screen swaps under it.
@@ -180,6 +199,117 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if not back():
 			_quit_confirm()
+
+
+# ---------------- character-selection themes ----------------
+
+## Two players so switching gods crossfades (~0.4 s) instead of cutting. They live on the menu (not the screen), so
+## browsing the gods gallery or rebuilding it (language change) never restarts the current theme.
+func _init_theme_audio() -> void:
+	var bus := "Music" if AudioServer.get_bus_index("Music") >= 0 else "Master"
+	for i in 2:
+		var p := AudioStreamPlayer.new()
+		p.bus = bus
+		p.volume_db = -80.0
+		add_child(p)
+		_themes.append(p)
+
+
+func _theme_stream(path: String) -> AudioStream:
+	if _theme_streams.has(path):
+		return _theme_streams[path]
+	var st := load(path) as AudioStreamMP3
+	if st == null:
+		return null
+	st.loop = false   # creator (2026-12-20): when the theme ends it stays silent until the highlighted god changes
+	_theme_streams[path] = st
+	return st
+
+
+## Keeps the theme in step with the screen on top of the stack: on the gods screen the highlighted god's theme plays;
+## on any other screen (or leaving the gods screen) it fades out. Gods without a shipped theme stay silent.
+func _sync_theme() -> void:
+	var top: String = stack.back() if not stack.is_empty() else "title"
+	if top == "gods":
+		_theme_set_god(gods_view, THEME_CROSSFADE)
+	else:
+		_theme_leave(THEME_LEAVE_FADE)
+
+
+func _theme_set_god(g: String, fade: float) -> void:
+	if g == _theme_god:
+		return   # same highlighted god (screen rebuild, language change, re-select): keep playing/ended state
+	_theme_god = g
+	var path := String(THEMES.get(g, ""))
+	var new_idx := -1
+	if path != "":
+		var st := _theme_stream(path)
+		if st != null:
+			new_idx = 1 if _theme_active == 0 else 0
+			var p: AudioStreamPlayer = _themes[new_idx]
+			_theme_kill_tween(new_idx)
+			p.stop()
+			p.stream = st
+			_theme_set_gain(new_idx, 0.0)
+			p.play()
+			_theme_fade(new_idx, 1.0, fade)
+	if _theme_active >= 0 and _theme_active != new_idx:
+		_theme_fade(_theme_active, 0.0, fade)
+	_theme_active = new_idx
+
+
+## Fades out every theme player (leaving the gods screen or confirming the god).
+func _theme_leave(fade: float) -> void:
+	if _theme_god == "" and _theme_active < 0:
+		return
+	_theme_god = ""
+	for i in 2:
+		if i == _theme_active or float(_theme_gain[i]) > 0.0001 or (_themes[i] as AudioStreamPlayer).playing:
+			_theme_fade(i, 0.0, fade)
+	_theme_active = -1
+
+
+func _theme_set_gain(i: int, g: float) -> void:
+	var v := clampf(g, 0.0, 1.0)
+	_theme_gain[i] = v
+	(_themes[i] as AudioStreamPlayer).volume_db = linear_to_db(maxf(0.0001, v))
+
+
+func _theme_kill_tween(i: int) -> void:
+	var tw = _theme_tweens[i]
+	if tw != null and (tw as Tween).is_running():
+		(tw as Tween).kill()
+	_theme_tweens[i] = null
+
+
+func _theme_fade(i: int, target: float, dur: float) -> void:
+	_theme_kill_tween(i)
+	var p: AudioStreamPlayer = _themes[i]
+	var from: float = float(_theme_gain[i])
+	if target <= 0.0 and (not p.playing or from <= 0.0001):
+		p.stop()
+		_theme_set_gain(i, 0.0)
+		return
+	if dur <= 0.0:
+		_theme_set_gain(i, target)
+		if target <= 0.0:
+			p.stop()
+		return
+	var tw := create_tween().set_ignore_time_scale(true)
+	tw.tween_method(func(v: float): _theme_set_gain(i, v), from, target, dur)
+	if target <= 0.0:
+		tw.tween_callback(func(): p.stop())
+	tw.finished.connect(func():
+		if _theme_tweens[i] == tw:
+			_theme_tweens[i] = null)
+	_theme_tweens[i] = tw
+
+
+func _exit_tree() -> void:
+	for i in 2:
+		_theme_kill_tween(i)
+		if i < _themes.size() and is_instance_valid(_themes[i]):
+			(_themes[i] as AudioStreamPlayer).stop()
 
 
 # ---------------- shared pieces ----------------
@@ -490,6 +620,7 @@ func _build_gods() -> Control:
 	act.disabled = not unlocked
 	act.pressed.connect(func():
 		if g == selected:
+			_theme_leave(THEME_CONFIRM_FADE)
 			play_pressed.emit(selected, false)
 		else:
 			selected = g

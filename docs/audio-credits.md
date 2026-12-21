@@ -21,6 +21,22 @@
   `docs/art-previews/anubis-voz-combo-v3-2026-12-20/index.html` (round 3; rounds 1 and 2 are linked from there).
 - Tests: `tests/test_anubis_voice.gd` (20 ok) and `tests/test_sound_mix.gd` (45 ok).
 
+## Character-selection themes (Gods screen, creator's pack 2026-12-20)
+- Files: `assets/audio/themes/theme_ra.mp3` (1:17, 104 BPM, barqueiro ensolarado e gingado) and
+  `assets/audio/themes/theme_anubis.mp3` (1:21, 108 BPM, guia severo de lanterna), copied byte-identical from the
+  creator's pack `egistone-themes-selecao-volume-igualado.zip` (MP3 192 kbps, stereo, 48 kHz, instrumental, no
+  vocals; loudness-matched across the five pack tracks at about -11.3 to -11.7 LUFS; not cut, normalized or
+  reprocessed). The pack lists no external artist or license.
+- Playback (creator's answers 2026-12-20): plays while the god is highlighted on the Gods screen, on the existing
+  Music bus (Settings > Music volume applies; no separate channel in Advanced sound options), pitch 1.0, own gain
+  0 dB. Switching the highlighted god crossfades in 0.4 s. Each theme plays once (`loop = false`) and stays silent
+  at the end until the highlighted god changes; leaving the Gods screen (back) or confirming the god fades it out.
+- Planned, not shipped (docs only): Isis (`theme_isis.mp3`, 120 BPM), Set (`theme_set.mp3`, 115 BPM) and Sobek
+  (`theme_sobek.mp3`, 82 BPM) for when they become playable.
+- Tests: `tests/test_theme_music.gd` (61 ok): MD5 identical to the pack, lengths, loop off, Ra/Anubis-only map,
+  live gods screen with crossfade, silence for planned gods, end-of-track silence, no restart on rebuild, fade-out
+  on back/confirm, Music volume through the bus.
+
 ## Playback rule (scripts/game_3d.gd)
 `SoundMix.CHARACTER_VOICES` maps god id -> WAV path, or an array of WAV paths for equal-chance variants (Anubis: 50/50). `_god_voice(chain_level)` is called from `_on_cleared`
 before the stone note; plays when `chain_level >= GOD_VOICE_MIN_CHAIN` (4), on the SFX bus, pitch 1.0, never overlapping

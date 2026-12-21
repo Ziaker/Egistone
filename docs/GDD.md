@@ -12,6 +12,10 @@
 > Portuguese (pt_BR) is a translation in `locale/strings.csv`. The creator validates every visual and every
 > sound.
 
+> **Rule (creator, 2026-12-20): every ambiguity is a question.** When anything is unclear or has more than
+> one possible reading — value, name, colour, shape, motion, scope, target, cost, default, "recommendation" —
+> **ask the creator before deciding or implementing**, one question per decision; never assume.
+
 ## 1. Premise
 
 On a nameless desert planet, the gods of Egypt sleep inside colossal stone heads half buried in the dunes.
@@ -89,8 +93,10 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
 - **Rise:** the stack advances one row every 14.0 s at phase 1, linearly faster to 2.5 s per row at phase 8
   and after (`RISE_SPR_P1 = 14.0`, `RISE_SPR_P8 = 2.5`). The Sand Hourglass relic slows it (×0.9 per copy);
   Red Crown of Set speeds it up (+30 %).
-- **Stop time:** a combo pauses the rise for 0.4 s × (blocks − 3); a chain pauses it for 1.0 s; capped at 4.0 s
-  (× Still Water bonus, +25 % per copy). Restless Sands removes stop time. Manual raise cancels the pause.
+- **Stop time:** a combo pauses the rise for 0.4 s × (blocks - 3); a chain pauses it for 1.0 s; capped at 4.0 s
+  (× Still Water bonus, +25 % per copy). Restless Sands removes stop time. Manual raise cancels the pause. The
+  stop-time clock only starts counting once the match's clears/falls settle, so the full stop is actually available
+  (walking mummies march on the settled board during it).
 - **Danger and top out:** the stack is in danger while any of the top 3 rows is occupied (alarm glow, shake,
   tension music). If the stack reaches the top and stays blocked for the 1.6 s grace period, the run is lost.
   The right pillar (swipe up) raises the stack one row manually (+1 point) when the top row is free; Linen
@@ -116,7 +122,9 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
 - **Light-burst mark:** a stone marked by Ra's Light Burst; breaking it in a match also breaks its 8
   neighbours.
 - **Walking mummy (Anubis spell):** a block wrapped for 1.5 s, then a mummy of its own colour that walks to
-  close a match of that colour; a wildcard becomes a white universal mummy.
+  close a match of that colour; a wildcard becomes a white universal mummy. It walks only during the rise stop of
+  a match and keeps marching (several cells per stop: 3 steps in a 0.4 s 4-match stop, never just one step) until
+  it closes the match/chain or the stop ends (creator's correction, 2026-12-20).
 - **Burned block (Anubis spell):** a bottom block marked by Duat Flames; matching it detonates every block of
   its symbol on the board (specials stay intact).
 
@@ -129,7 +137,7 @@ Every negative block has its own HUD glyph, banner in the block colour, particle
 |---|---|---|---|
 | **Red mummy** | `mummy` | Never matches and cannot be dragged. **5 taps** break it (`MUMMY_HITS = 5`). Any match orthogonally next to it destroys it. Destructive spells/powers destroy it. Every **4.0 s** of board time (`MUMMY_CYCLE`) an idle mummy shakes from 2.0 s, locks an orthogonal partner in the last 0.45 s and swaps with a safe partner (never creating a match; not a player move). Red mummies do not swap with sand or seal blocks. | `#a9433a` red; glyph 11; banner `mummy` (carnelian, **11 non-symmetric bandage strips**, cream text with wine outline, no sheen) — "RED MUMMIES!" / "MÚMIAS VERMELHAS!" |
 | **Apep rock** | `scale` | Never matches and cannot be swapped. **10 taps** break and remove it (`ROCK_HITS = 10`; Mason's Chisel sets 6). A match orthogonally next to it **cracks it into the normal tile it hides** (its symbol). Destructive spells crack it instead of destroying it; non-destructive conversion ignores it. | `#8a8a86` grey stone; glyph 12; banner `apep` — "STONES FALLING!" / "PEDRAS CAINDO!" |
-| **Sand block** | `sand` | Never matches (breaks lines); **swappable** by the player; falls by normal gravity; does not move on its own. Each player swap wears it (`sand_moves` 1→3, visual veil erodes top-down in 3 stages); on the 3rd swap it crumbles after the animation, opens the cell and blocks above fall marked for chain. A falling block landing on it crushes it and continues into the cell. Destructive spells destroy it. Walking Mummy cannot pick it (Lv.3 converts negatives); red mummy does not swap with it. | `#c48e2b` burnt yellow (not gold); glyph 16 (dune + falling grains); banner `sandwave` (no sheen, sand filter overlay) — "SAND FALLING!" / "AREIA CAINDO!" |
+| **Sand block** | `sand` | **Matches with its own symbol like a normal block** (creator's correction, 2026-12-20: enters lines of 3+, wildcards complete pairs with sand and a sand match emits `sand_crumbled("match")`); **swappable** by the player; falls by normal gravity; does not move on its own. Each player swap wears it (`sand_moves` 1→3, visual veil erodes top-down in 3 stages); on the 3rd swap it crumbles after the animation, opens the cell and blocks above fall marked for chain. A falling block landing on it crushes it and continues into the cell. Destructive spells destroy it. Walking Mummy cannot pick it (Lv.3 converts negatives); red mummy does not swap with it. | `#c48e2b` burnt yellow (not gold); glyph 16 (dune + falling grains); banner `sandwave` (no sheen, sand filter overlay) — "SAND FALLING!" / "AREIA CAINDO!" |
 | **Seal block** | `seal` | Never matches (breaks lines); **swappable**; falls normally. **6 taps** break it (`SEAL_HITS = 6`; a tap without dragging = 1 tap). While **any** seal is on the board, **all spells are blocked** (`seal_blocking()`): the four spell cards show the petrified clay seal overlay and tapping a spell is refused; a seal falling during an aim cancels the aim. **Destructive spells/powers destroy the seal** (`destroy_cells` includes it; `seal_broken(cells, "power")`, no symbol tally). Non-destructive effects ignore it; not targetable by Walking Mummy (Lv.3 can convert it as a negative). | `#8a8a86` grey stone (choice C); glyph 17 (clay seal, choice A); banner `sealwave` — "SEALS FALLING!" / "SELOS CAINDO!" |
 
 ## 5. Negative-block waves
@@ -208,8 +216,8 @@ the spell emblems and the cast gesture):**
 
 | # | Spell | Symbol | Lv.1 | Lv.2 | Lv.3 |
 |---|---|---|---|---|---|
-| 1 | **Wandering Mummy** (`mummy_path`) | Scarab | Pick a block: it becomes a mummy in its own colour and walks to the nearest match. A wildcard becomes a white universal mummy; coins and negatives cannot be picked. | Pick 2 blocks. | Pick 3 blocks; up to 3 negative blocks on the board also become white universal mummies. |
-| 2 | **Linen Bindings** (`linen_wrap`) | Lotus | Draw 3 loops together: linen wraps the top for 5 s, locking the rise there so reaching the top never ends the run. Only recharges after the wraps end. | 10 s. | 15 s. |
+| 1 | **Wandering Mummy** (`mummy_path`) | Scarab | Pick a block: it becomes a mummy in its own colour and walks to the nearest match during the rise stop (several steps per stop). A wildcard becomes a white universal mummy; coins and negatives cannot be picked. | Pick 2 blocks. | Pick 3 blocks; up to 3 negative blocks on the board also become white universal mummies. |
+| 2 | **Linen Bindings** (`linen_wrap`) | Lotus | Draw 3 loops together: linen wraps the top for 5 s, locking the rise there so reaching the top never ends the run. Only recharges after the wraps end. Visual (approved, default style 7): 3D linen bands around the well top (Option B "Pilares Enfaixados") + Option C refined "Talismã em Linhas" hanging strips of 5 blue-fire seals. | 10 s. | 15 s. |
 | 3 | **Ankh of Return** (`ankh_return`) | Ankh | Draw an ankh: within 3 s pick one of the last 3 destroyed blocks, then tap a board block to replace it with it. | Last 5 destroyed blocks. | Last 5 destroyed blocks, special blocks included. |
 | 4 | **Duat Flames** (`duat_flames`) | Eye | Draw a scale: dark flames burn 1 bottom block; matching a burned block detonates every block of its symbol on the board. | 2 burned blocks. | 3 burned blocks. |
 
@@ -332,6 +340,14 @@ The main roguelite run, played with the selected god (Ra or Anubis).
 - **Buses:** Master (with a hard limiter at −0.8 dB) / Music / SFX; volumes in Settings; "Mute all".
 - **Music:** two looping beds generated by code (`assets/audio/duat/music_calm.wav`,
   `music_tension.wav`), crossfaded by phase and danger (calm at −9 dB, tension rises with phase/danger).
+- **Character-selection themes (Gods screen, creator 2026-12-20):** Ra and Anubis play their themes
+  (`assets/audio/themes/theme_ra.mp3` 1:17 / `theme_anubis.mp3` 1:21; pack files unmodified, 192 kbps stereo
+  48 kHz, loudness-matched at −11.3 to −11.7 LUFS) while highlighted on the Gods screen. Switching the highlighted
+  god crossfades the old theme into the new one in 0.4 s; a god without a theme (Isis, Set, Sobek — planned for
+  when they become playable, MP3s not shipped) fades to silence. Each theme plays once on the Music bus (pitch 1.0,
+  Music volume slider, no extra dB offset) and stays silent when it ends until the highlighted god changes.
+  Going back or confirming the god fades the theme out. Implementation: `scripts/menu.gd` (`THEMES`,
+  `THEME_CROSSFADE`, `_sync_theme`, two-player crossfade).
 - **SFX:** 96 WAVs in `assets/audio/duat` (music beds, board, coins, spells, negatives, banners, results) + 9
   UI sounds (`assets/audio/ui`) + 9 shop sounds (`assets/audio/shop`); stone match notes climb an 8-entry ladder
   (`LADDER = [0, 2, 4, 5, 7, 9, 10, 11]` → `note_00` … `note_11`); SFX with pitch variation and round-robin

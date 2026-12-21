@@ -301,8 +301,8 @@ func test_combo() -> void:
 	place(b, 11, 0, 3); place(b, 11, 1, 3); place(b, 11, 2, 3)
 	place(b, 10, 0, 3); place(b, 9, 0, 3)
 	b.step(DT)
-	check(absf(b.rise_pause - (0.8 - DT)) < 0.01,
-		"combo pauses the rise 0.8 s: +0.4 s per extra stone (%.2f s)" % b.rise_pause)
+	check(absf(b.rise_pause - 0.8) < 0.01,
+		"combo pauses the rise 0.8 s: +0.4 s per extra stone, stop clock held while matching (%.2f s)" % b.rise_pause)
 	run_for(b, 1.5)
 	check(got.size() == 1 and got[0] == 5, "L-shaped combo counts 5 tiles")
 	b.free()
@@ -451,14 +451,20 @@ func test_specials() -> void:
 	b.grid[11][5] = w2
 	b._resolve_wildcards()
 	check(w2.t == 3 and w2.sp == "", "wild tile works at the end of the trio (A A W)")
-	# Negative sand block: never matches and falls under gravity like any other block.
+	# Negative sand block: matches with its own symbol and falls under gravity like any other block.
 	b._empty_grid()
 	var sand = b.new_block(0)
 	sand.sp = "sand"
 	b.grid[10][0] = sand
 	run_for(b, 0.5)
 	check(b.grid[11][0] == sand, "sand block falls under gravity (no sticky rule any more)")
-	check(b.find_matches().is_empty(), "sand block never matches")
+	check(b.find_matches().is_empty(), "a single sand block does not match alone")
+	b._empty_grid()
+	for c in 3:
+		var sb = b.new_block(2)
+		sb.sp = "sand"
+		b.grid[11][c] = sb
+	check(b.find_matches().size() == 3, "three sand blocks of the same symbol match (creator's correction 2026-12-20)")
 	# Gold reports when it is cleared.
 	var got := []
 	b.gold_cleared.connect(func(c): got.append(c))

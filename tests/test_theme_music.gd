@@ -1,0 +1,289 @@
+extends SceneTree
+## Character-selection themes (scripts/menu.gd, creator 2026-12-20): Ra and Anubis ship their themes now; Isis, Set
+## and Sobek stay planned (no files). Headless:
+## godot --headless --path . -s res://tests/test_theme_music.gd -- --fresh
+## Checks the 2 shipped MP3s (unmodified, durations, loop off), the theme map, and the live gods screen: plays the
+## highlighted god on the Music bus, ~0.4 s crossfade on every switch, silence for gods without a theme, stays silent
+## once a theme ends, no restart on rebuild, fade-out on back and on confirming the god, Music volume applies.
+## Tween waits poll for conditions instead of sampling fixed instants, so a slow windowed frame cannot fake a failure.
+
+const THEMES_DIR := "res://assets/audio/themes/"
+const PATH_RA := "res://assets/audio/themes/theme_ra.mp3"
+const PATH_ANUBIS := "res://assets/audio/themes/theme_anubis.mp3"
+const MD5_RA := "eae6aeab456e3d04179817f7a8aeee43"
+const MD5_ANUBIS := "f3eafdbf71b6b88c173c20a374222bfe"
+const DUR_RA := 76.846
+const DUR_ANUBIS := 80.800
+const TIMEOUT_S := 150.0
+
+var passes := 0
+var fails := 0
+var menu
+var settings
+
+var MenuScript
+
+
+func check(cond: bool, label: String) -> void:
+	if cond:
+		passes += 1
+		print("ok   ", label)
+	else:
+		fails += 1
+		print("FAIL ", label)
+
+
+func _wait(s: float) -> void:
+	await create_timer(s, true, false, true).timeout
+
+
+## Polls `cond` every 20 ms until it holds or `max_s` elapses (frames can hitch in a real window).
+func _until(cond: Callable, max_s: float) -> bool:
+	var t := 0.0
+	while t < max_s:
+		if cond.call():
+			return true
+		await _wait(0.02)
+		t += 0.02
+	return cond.call()
+
+
+func _initialize() -> void:
+	create_timer(TIMEOUT_S, true, false, true).timeout.connect(func() -> void:
+		print("TIMEOUT test_theme_music")
+		quit(2))
+	_run.call_deferred()
+
+
+func _path_of(p: AudioStreamPlayer) -> String:
+	if p == null or p.stream == null:
+		return ""
+	return p.stream.resource_path
+
+
+func _theme_playing() -> bool:
+	if menu == null:
+		return false
+	for p in menu._themes:
+		if (p as AudioStreamPlayer).playing:
+			return true
+	return false
+
+
+func _run() -> void:
+	await process_frame
+	MenuScript = load("res://scripts/menu.gd")
+	settings = root.get_node("Settings")
+	settings.reset_to_defaults()
+	settings.set_value("language", "en")
+	var save = root.get_node("Save")
+	var data = root.get_node("Data")
+	save.selected_god = "ra"
+	await _wait(0.05)
+
+	# 1. the two shipped themes: byte-identical to the creator's pack, unmodified, loop off
+	check(FileAccess.file_exists(PATH_RA) and FileAccess.file_exists(PATH_ANUBIS), "theme_ra.mp3 and theme_anubis.mp3 are in assets/audio/themes")
+	check(FileAccess.get_md5(PATH_RA).to_lower() == MD5_RA, "theme_ra.mp3 is byte-identical to the pack file (MD5)")
+	check(FileAccess.get_md5(PATH_ANUBIS).to_lower() == MD5_ANUBIS, "theme_anubis.mp3 is byte-identical to the pack file (MD5)")
+	for planned in ["isis", "set", "sobek"]:
+		check(not FileAccess.file_exists(THEMES_DIR + "theme_" + planned + ".mp3"),
+			"theme_%s.mp3 is not shipped (planned only, no file in the project)" % planned)
+	check(MenuScript.THEMES.size() == 2 and MenuScript.THEMES.get("ra") == PATH_RA and MenuScript.THEMES.get("anubis") == PATH_ANUBIS,
+		"menu theme map has exactly Ra and Anubis")
+	check(not MenuScript.THEMES.has("isis") and not MenuScript.THEMES.has("set") and not MenuScript.THEMES.has("sobek"),
+		"Isis, Set and Sobek have no theme mapping yet")
+	check(is_equal_approx(MenuScript.THEME_CROSSFADE, 0.4), "crossfade constant is 0.4 s (%.2f)" % MenuScript.THEME_CROSSFADE)
+	var sr: AudioStreamMP3 = load(PATH_RA)
+	var sa: AudioStreamMP3 = load(PATH_ANUBIS)
+	check(sr != null and sr is AudioStreamMP3 and sa != null and sa is AudioStreamMP3, "both files import as AudioStreamMP3")
+	if sr != null and sa != null:
+		check(absf(sr.get_length() - DUR_RA) < 0.15, "Ra theme length %.2f s (expected %.2f)" % [sr.get_length(), DUR_RA])
+		check(absf(sa.get_length() - DUR_ANUBIS) < 0.15, "Anubis theme length %.2f s (expected %.2f)" % [sa.get_length(), DUR_ANUBIS])
+		check(not sr.loop and not sa.loop, "both import with loop off")
+
+	# 2. menu starts on the title with no theme
+	menu = MenuScript.new()
+	root.add_child(menu)
+	await _wait(0.4)
+	check(menu._themes.size() == 2, "menu owns 2 theme players for the crossfade")
+	check(not _theme_playing() and menu._theme_god == "" and menu._theme_active == -1, "title screen plays no theme")
+	var music_bus := AudioServer.get_bus_index("Music")
+	check(music_bus >= 0, "Music bus exists")
+	for p in menu._themes:
+		check((p as AudioStreamPlayer).bus == "Music", "theme player is routed to the Music bus")
+
+	# 3. opening the gods screen starts the highlighted god's theme (Ra), pitch 1.0, 0 dB on the Music bus
+	menu.open("gods")
+	var opened: bool = await _until(func() -> bool:
+		return menu.stack.back() == "gods" and menu._theme_god == "ra" and menu._theme_active >= 0 \
+			and (menu._themes[menu._theme_active] as AudioStreamPlayer).playing \
+			and absf((menu._themes[menu._theme_active] as AudioStreamPlayer).volume_db) < 0.05, 3.0)
+	check(opened, "gods screen is open with Ra's theme faded in to 0 dB")
+	check(menu.stack.back() == "gods", "gods screen is on top of the stack")
+	check(menu._theme_god == "ra" and menu._theme_active >= 0, "gods screen highlights Ra and loads Ra's theme")
+	var ra_idx: int = menu._theme_active
+	var pra: AudioStreamPlayer = menu._themes[ra_idx] if ra_idx >= 0 else null
+	check(pra != null and pra.playing, "Ra theme is playing")
+	check(_path_of(pra) == PATH_RA, "the playing stream is theme_ra.mp3")
+	check(pra != null and absf(pra.volume_db - 0.0) < 0.05, "Ra theme faded in to 0 dB on the Music bus (%.2f dB)" % (pra.volume_db if pra != null else 99.0))
+	check(pra != null and is_equal_approx(pra.pitch_scale, 1.0), "theme plays at pitch 1.0 (no pitch/speed change)")
+	check(pra != null and pra.stream is AudioStreamMP3 and not (pra.stream as AudioStreamMP3).loop, "the loaded theme keeps loop off (plays once then stays silent)")
+	if ra_idx >= 0:
+		var other: AudioStreamPlayer = menu._themes[1 - ra_idx]
+		check(not other.playing, "the other player stays silent while only one theme is shown")
+
+	# 4. Music volume slider in Settings applies through the bus (theme's own gain stays 0 dB)
+	settings.set_value("volume_music", 0.5)
+	await process_frame
+	check(absf(AudioServer.get_bus_volume_db(music_bus) - linear_to_db(0.5)) < 0.02,
+		"Music volume 50%% sets the Music bus to -6.02 dB (%.2f dB)" % AudioServer.get_bus_volume_db(music_bus))
+	check(pra != null and absf(pra.volume_db - 0.0) < 0.05, "theme player gain itself is unchanged (0 dB); the Music bus turns it down")
+	settings.set_value("volume_music", 0.7)
+	await process_frame
+
+	# 5. switching the highlighted god to Anubis crossfades (~0.4 s) instead of a hard cut
+	menu.gods_view = "anubis"
+	menu._show(menu._build_gods(), false)
+	var an_idx: int = menu._theme_active
+	var pan: AudioStreamPlayer = menu._themes[an_idx] if an_idx >= 0 else null
+	check(menu._theme_god == "anubis" and an_idx >= 0 and an_idx != ra_idx, "highlighting Anubis switches the theme layer to the other player")
+	check(pan != null and pan.playing and _path_of(pan) == PATH_ANUBIS, "Anubis theme starts from the beginning")
+	check(pra != null and pra.playing, "Ra theme keeps playing at the start of the crossfade (no hard cut)")
+	check(pan != null and pan.volume_db < -30.0, "Anubis theme starts near silence (%.2f dB)" % (pan.volume_db if pan != null else 0.0))
+	var saw_mid := false
+	if pra != null and pan != null and an_idx >= 0 and ra_idx >= 0:
+		for i in 60:
+			await _wait(0.02)
+			var g_in: float = float(menu._theme_gain[an_idx])
+			var g_out: float = float(menu._theme_gain[ra_idx])
+			if not pra.playing:
+				break
+			if pan.playing and pra.playing and g_in > 0.05 and g_in < 0.95 and g_out > 0.05 and g_out < 0.95:
+				saw_mid = true
+				check(pra.volume_db < -0.5 and pra.volume_db > -40.0,
+					"mid-crossfade Ra is fading down (%.2f dB)" % pra.volume_db)
+				check(pan.volume_db < -0.5 and pan.volume_db > -40.0,
+					"mid-crossfade Anubis is fading up (%.2f dB)" % pan.volume_db)
+				break
+	check(saw_mid, "crossfade passes through a moment with both players sounding (Anubis rising, Ra falling)")
+	var settled: bool = await _until(func() -> bool:
+		return pan != null and pan.playing and absf(pan.volume_db) < 0.05 and pra != null and not pra.playing, 2.5)
+	check(settled, "Anubis reaches full theme gain and Ra's player stops within 2.5 s")
+	check(pra != null and not pra.playing and float(menu._theme_gain[ra_idx]) == 0.0, "after the crossfade Ra's player is stopped at gain 0")
+
+	# 6. switching to a god without a shipped theme (Isis) fades out to silence
+	menu.gods_view = "isis"
+	menu._show(menu._build_gods(), false)
+	check(menu._theme_god == "isis" and not menu._theme_god in MenuScript.THEMES, "highlighting Isis loads no theme")
+	var fading: bool = await _until(func() -> bool:
+		return pan != null and pan.playing and float(menu._theme_gain[an_idx]) < 0.9, 1.5)
+	check(fading and pan != null and pan.volume_db < -0.5,
+		"Anubis theme is fading out on switching to Isis (%.2f dB)" % (pan.volume_db if pan != null else 0.0))
+	var silent: bool = await _until(func() -> bool:
+		return not _theme_playing() and float(menu._theme_gain[0]) == 0.0 and float(menu._theme_gain[1]) == 0.0, 2.5)
+	check(silent, "after the fade Isis leaves complete silence")
+	check(menu._theme_active == -1, "no active theme player while a planned god is highlighted")
+
+	# 7. switching back to Ra restarts Ra from the beginning
+	menu.gods_view = "ra"
+	menu._show(menu._build_gods(), false)
+	var ra_on: bool = await _until(func() -> bool:
+		return menu._theme_active >= 0 \
+			and _path_of(menu._themes[menu._theme_active]) == PATH_RA \
+			and (menu._themes[menu._theme_active] as AudioStreamPlayer).playing \
+			and absf((menu._themes[menu._theme_active] as AudioStreamPlayer).volume_db) < 0.05, 2.5)
+	var ra_idx2: int = menu._theme_active
+	var pra2: AudioStreamPlayer = menu._themes[ra_idx2] if ra_idx2 >= 0 else null
+	check(menu._theme_god == "ra" and pra2 != null and pra2.playing and _path_of(pra2) == PATH_RA,
+		"highlighting Ra again plays Ra's theme")
+	check(ra_on, "Ra fades back in to 0 dB after the crossfade")
+	check(pra2 != null and pra2.get_playback_position() < 1.5 and pra2.get_playback_position() > 0.05,
+		"Ra restarts from the beginning (position %.2f s)" % (pra2.get_playback_position() if pra2 != null else -1.0))
+
+	# 8. rebuilding the screen on the same god (e.g. language change) does not restart the theme
+	var pos0: float = pra2.get_playback_position() if pra2 != null else -1.0
+	menu._rebuild()
+	var kept: bool = await _until(func() -> bool:
+		return pra2 != null and pra2.playing and pra2.get_playback_position() > pos0 + 0.1, 1.5)
+	check(menu.stack.back() == "gods" and menu._theme_god == "ra", "language rebuild stays on the gods screen with Ra")
+	check(kept, "same god after rebuild keeps playing without restart (%.2f s onward)" % pos0)
+
+	# 9. at the end of the track it stays silent (no restart) until the highlighted god changes
+	if pra2 != null:
+		pra2.seek(maxf(0.0, pra2.stream.get_length() - 0.25))
+	var ended: bool = await _until(func() -> bool:
+		return pra2 != null and not pra2.playing, 2.5)
+	check(ended, "theme stops when it reaches the end")
+	await _wait(0.4)
+	check(pra2 != null and not pra2.playing and menu._theme_god == "ra" and not _theme_playing(),
+		"after ending it stays silent on the same god (no loop/restart)")
+	menu.gods_view = "anubis"
+	menu._show(menu._build_gods(), false)
+	var an_after: bool = await _until(func() -> bool:
+		return menu._theme_active >= 0 and _path_of(menu._themes[menu._theme_active]) == PATH_ANUBIS \
+			and (menu._themes[menu._theme_active] as AudioStreamPlayer).playing \
+			and absf((menu._themes[menu._theme_active] as AudioStreamPlayer).volume_db) < 0.05, 2.5)
+	check(an_after, "changing the god after a finished theme starts the new god's theme")
+	menu.gods_view = "ra"
+	menu._show(menu._build_gods(), false)
+	var ra_again: bool = await _until(func() -> bool:
+		return menu._theme_active >= 0 and _path_of(menu._themes[menu._theme_active]) == PATH_RA \
+			and (menu._themes[menu._theme_active] as AudioStreamPlayer).playing \
+			and absf((menu._themes[menu._theme_active] as AudioStreamPlayer).volume_db) < 0.05, 2.5)
+	check(ra_again, "returning to Ra after a finished theme starts it again from the beginning")
+
+	# 10. back to the title fades the theme out and stops it
+	var prb: AudioStreamPlayer = menu._themes[menu._theme_active]
+	var bi: int = menu._theme_active
+	var g0: float = float(menu._theme_gain[bi])
+	menu.back()
+	check(menu._theme_god == "", "back releases the theme state immediately")
+	var fade_started: bool = await _until(func() -> bool:
+		return float(menu._theme_gain[bi]) < g0 and prb.playing, 1.0)
+	check(fade_started, "back from the gods screen starts the fade-out immediately (player still sounding)")
+	var stopped: bool = await _until(func() -> bool:
+		return not prb.playing and float(menu._theme_gain[bi]) == 0.0, 2.5)
+	check(stopped, "theme is stopped after leaving the gods screen")
+	check(menu.stack.is_empty() and not _theme_playing(), "title screen stays silent")
+
+	# 11. confirming the highlighted god (Play as Ra) fades out during the screen wipe
+	menu.open("gods")
+	var reopened: bool = await _until(func() -> bool:
+		return menu.stack.back() == "gods" and menu._theme_god == "ra" and menu._theme_active >= 0 \
+			and (menu._themes[menu._theme_active] as AudioStreamPlayer).playing \
+			and absf((menu._themes[menu._theme_active] as AudioStreamPlayer).volume_db) < 0.05, 3.0)
+	check(reopened, "gods screen reopened with Ra's theme faded in")
+	var act: Button = null
+	for ch in menu.screen.get_children():
+		if ch is Button:
+			act = ch   # arrows first, the action ribbon last
+	check(act != null and act.text == (TranslationServer.translate("GODS_PLAY_WITH") % data.god_name("ra")),
+		"gods screen action button reads Play as Ra (%s)" % (act.text if act != null else "null"))
+	var played := [false]
+	menu.play_pressed.connect(func(gid: String, daily: bool) -> void:
+		if gid == "ra" and not daily:
+			played[0] = true)
+	var prc: AudioStreamPlayer = menu._themes[menu._theme_active]
+	var gi: int = menu._theme_active
+	if act != null:
+		act.pressed.emit()
+	await _wait(0.03)
+	check(played[0], "confirming Ra emits play_pressed(ra, false)")
+	check(menu._theme_god == "", "confirming releases the theme state")
+	var cstop: bool = await _until(func() -> bool:
+		return not prc.playing and float(menu._theme_gain[gi]) == 0.0, 1.5)
+	check(cstop, "theme stopped by the time the wipe ends (short fade-out)")
+
+	# 12. advanced sound options untouched: themes follow the Music slider, no extra in-run channels
+	var SoundMix = load("res://scripts/sound_mix.gd")
+	var theme_channels := 0
+	for id in SoundMix.ids():
+		if String(id).contains("theme"):
+			theme_channels += 1
+	check(theme_channels == 0, "no theme channel added to Advanced sound options (Music slider controls them)")
+
+	settings.reset_to_defaults()
+	menu.queue_free()
+	await process_frame
+	print("RESULT: %d ok, %d failures" % [passes, fails])
+	quit(1 if fails > 0 else 0)

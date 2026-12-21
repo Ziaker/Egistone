@@ -44,6 +44,64 @@ const SYM_COLORS := [Color("e2603c"), Color("f2b04a"), Color("62b071"), Color("4
 ## Colour-blind palette (Okabe-Ito based), used when Settings "colorblind" is on (_sym_color).
 const SYM_COLORS_CB := [Color("d55e00"), Color("f0e442"), Color("009e73"), Color("56b4e9"), Color("0072b2"), Color("f5f0e6")]
 const PHASE_POINTS := [0, 2500, 6500, 12000, 19000, 28000, 40000, 55000]
+## Background effect prototype (2026-12-20): the lab's animated distortion/filter shader applied to the painted
+## backdrop only (nile_bg); stones, well and HUD are untouched. Optional no-pillars layout for the showcase.
+const BG_FX_SHADER = preload("res://prototypes/bg_lab/bg_lab.gdshader")
+const HALFTONE_SHADOW_SHADER = preload("res://scripts/fx/halftone_shadow.gdshader")
+const BG_FX_ARTS := {
+	"nilo": "res://assets/ui/nilo/bg_game.webp",
+	"nilo_title": "res://assets/ui/nilo/bg_title.webp",
+	"nilo_journey": "res://assets/ui/nilo/bg_journey.webp",
+	"foto_1": "res://prototypes/bg_lab/photos/foto_1.png",
+	"foto_2": "res://prototypes/bg_lab/photos/foto_2.png",
+	"foto_3": "res://prototypes/bg_lab/photos/foto_3.jpg",
+	"areia": "res://prototypes/bg_lab/photos/areia.png",
+	"sky": "res://assets/art/maps/sky_clean.webp",
+}
+const SAND_OPTION_ALPHA := 0.45        # sand option 1: 3D front sand dune translucency over the backdrop
+const SAND_OPTION_PATTERN_MIX := 0.50  # sand option 3: sand pattern blended inside the filter over the photo
+const SAND_REF_Z := 6.6                # sand reference A: in front of the sand_front mesh (z max 6.5)
+const SAND_REF_DEFAULT := 2            # creator's pick (2026-12-21): reference B, vulto/silhueta through the dune
+const SAND_REF_ICONS := ["sun", "pyramid", "scarab", "ankh", "eye", "lotus"]
+const BG_FX_NEUTRAL := {
+	"wave_x": 0.0, "wave_y": 0.0, "wave_freq_x": 2.0, "wave_freq_y": 2.0, "wave_speed": 1.0, "wave_diag": 0.0,
+	"swirl": 0.0, "swirl_radius": 0.55, "swirl_speed": 0.0, "ripple": 0.0, "ripple_freq": 14.0, "ripple_speed": 1.0,
+	"pixel": 1.0, "zoom": 1.0, "pan_x": 0.0, "pan_y": 0.0, "shake": 0.0,
+	"saturation": 1.0, "hue": 0.0, "hue_cycle": 0.0, "contrast": 1.0, "brightness": 0.0, "posterize": 0.0,
+	"dither": 0.0, "dither_px": 1.0, "tint_strength": 0.0, "tint_hue": 0.09, "invert": 0.0,
+	"scanlines": 0.0, "scan_density": 220.0, "scan_speed": 0.0, "curvature": 0.0, "chroma": 0.0, "noise": 0.0,
+	"vignette": 0.0, "sand_mix": 0.0,
+}
+const BG_FX_PRESETS := {
+	"limpo": {},
+	"coffee": {
+		"wave_x": 0.035, "wave_y": 0.02, "wave_freq_x": 2.2, "wave_freq_y": 1.5, "wave_speed": 0.9, "wave_diag": 0.8,
+		"ripple": 0.005, "ripple_freq": 9.0, "ripple_speed": 0.5, "swirl": 0.35, "swirl_radius": 0.7, "swirl_speed": 0.25,
+		"zoom": 1.04, "saturation": 1.7, "hue_cycle": 0.12, "contrast": 1.1, "posterize": 8.0, "dither": 0.25,
+		"dither_px": 2.0, "tint_strength": 0.45, "tint_hue": 0.08, "scanlines": 0.15, "scan_density": 180.0,
+		"curvature": 0.3, "chroma": 0.35, "noise": 0.06, "vignette": 0.4},
+	"swirl": {
+		"swirl": 2.4, "swirl_radius": 0.62, "swirl_speed": 0.7, "wave_x": 0.02, "wave_y": 0.025, "wave_freq_x": 3.0,
+		"wave_freq_y": 2.4, "wave_speed": 1.1, "wave_diag": 0.9, "ripple": 0.007, "ripple_freq": 8.0, "ripple_speed": 0.7,
+		"zoom": 1.06, "saturation": 1.5, "hue_cycle": 0.09, "contrast": 1.12, "posterize": 10.0, "dither": 0.3,
+		"dither_px": 2.0, "tint_strength": 0.35, "tint_hue": 0.52, "vignette": 0.42, "chroma": 0.25, "noise": 0.05},
+	"melt": {
+		"wave_x": 0.012, "wave_y": 0.055, "wave_freq_x": 1.3, "wave_freq_y": 2.6, "wave_speed": 0.65, "wave_diag": 1.0,
+		"ripple": 0.012, "ripple_freq": 6.0, "ripple_speed": 0.45, "swirl": 0.2, "swirl_speed": 0.15, "zoom": 1.07,
+		"saturation": 1.35, "hue_cycle": 0.15, "contrast": 1.06, "posterize": 6.0, "dither": 0.4, "dither_px": 3.0,
+		"tint_strength": 0.55, "tint_hue": 0.93, "curvature": 0.35, "scanlines": 0.12, "vignette": 0.45,
+		"chroma": 0.4, "noise": 0.07},
+	"dither": {
+		"pixel": 5.0, "dither": 1.0, "dither_px": 5.0, "posterize": 5.0, "tint_strength": 0.9, "tint_hue": 0.09,
+		"hue_cycle": 0.035, "contrast": 1.18, "brightness": 0.02, "scanlines": 0.2, "scan_density": 240.0,
+		"curvature": 0.22, "chroma": 0.15, "noise": 0.08, "vignette": 0.32, "wave_x": 0.006, "wave_freq_x": 1.6,
+		"wave_speed": 0.5, "zoom": 1.03},
+	"crt": {
+		"pixel": 2.0, "dither": 0.45, "dither_px": 2.0, "posterize": 12.0, "scanlines": 0.6, "scan_density": 300.0,
+		"scan_speed": 0.25, "curvature": 0.6, "chroma": 0.9, "noise": 0.14, "vignette": 0.55, "contrast": 1.12,
+		"saturation": 1.25, "hue_cycle": 0.02, "tint_strength": 0.25, "tint_hue": 0.35, "zoom": 1.05, "shake": 0.12,
+		"wave_x": 0.004, "wave_y": 0.003, "wave_freq_x": 2.0, "wave_freq_y": 2.0, "wave_speed": 1.5},
+}
 const PIECE_SCALE := 0.9
 const SUN_ENERGY := 1.6
 const MAX_SHARDS := 384
@@ -213,6 +271,22 @@ var seal_opt_spellfx := 2    # creator's pick (2026-12-20): C "Ícone petrificad
 var seal_deny_t := 0.0
 var run_save_timer := 0.0       # 16. free-run autosave every 3 s
 var _active_power_score_mult := 1.0   # 12. Line Cut level 3 bonus while its clear is scored
+# Background effect prototype (off by default; enable_bg_fx / set_bg_fx / set_pillars_visible)
+var bg_fx_on := false
+var bg_fx_mat: ShaderMaterial
+var bg_fx_t := 0.0
+var bg_fx_speed := 1.0
+var bg_fx_preset := "coffee"
+var bg_fx_art := "nilo"
+var pillars_hidden := false
+var scenery_hidden := false
+var well_root: Node3D
+var halftone_shadow_layer: CanvasLayer
+var halftone_shadow_mat: ShaderMaterial
+var sand_option := 0
+var sand_ref_mode := 0            # option 1 references: 0 none, 1 row in front of dune, 2 ghost through dune, 3 HUD strip
+var sand_ref_layer: CanvasLayer
+var sand_ref_strip: Control
 
 # Divine Light & Light Burst cached highlights
 var matchable_set := {}
@@ -306,11 +380,12 @@ var _duat_burn_prev := 0                  # Anubis spell 4: burned blocks last f
 var ankh_overlay: DrawBox        # Ankh of Return: destroyed-block picker + board target tap
 var ankh_rects: Array = []       # chip rects of the current Ankh offer (filled while drawing)
 var wrap_overlay: DrawBox        # Linen Bindings: wrap effect indicator / prototypes (full-screen)
-var wrap_fx_style := 0           # 0 = discreet strip; 1/2/3 = visual prototypes (--wrap-fx=N)
+var wrap_fx_style := 7           # 7 = creator's pick "Talismã em Linhas" (Option B 3D pillars + Option C refined blue-fire seals, default); 0 = old discreet strip; 1..6 prototypes (--wrap-fx=N)
 var wrap_fx_root: Node3D         # 3D Linen Bindings prototype root (GLB at the top of the well)
 var wrap_fx_items: Array = []    # per-mesh animation items {node, role, delay, phase, pos, rot, scale}
 var wrap_fx_mat: ShaderMaterial
 var wrap_fx_loaded := false
+var mummy_fx_style := 3          # Wandering Mummy visual: 3 = Marcha do Guardião (chosen option C, default); 0 = base v3; 1/2 alternates (--mummy-fx=N)
 var ankh_fx_style := 1          # Ankh transform: 1 Virada do Ankh (approved A, default) | 2 Areias | 3 Cunhagem; 0 old break+pop
 var ankh_fx: Dictionary = {}    # active Ankh transform on the tapped tile {style, uid, old_uid, old_key, new_key, ...}
 var ankh_hud_style := 2         # Ankh selection HUD: 2 = Estandarte de Faiência (approved, default) | 1 = Papiro do Escriba | 0 = previous panel; 3 deleted/ignored
@@ -359,6 +434,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wrap_fx_style = _parse_wrap_fx_style()
+	mummy_fx_style = _parse_mummy_fx_style()
 	ankh_fx_style = _parse_ankh_fx_style()
 	ankh_hud_style = _parse_ankh_hud_style()
 	_parse_seal_opts()
@@ -399,6 +475,12 @@ func _ready() -> void:
 			board.types = 6 if phase >= 3 else 5   # 11. the lotus joins from phase III in free runs
 		_spell_audio_watch(true)   # restored charges stay silent
 		_apply_daylight(true)
+	var live_args: PackedStringArray = OS.get_cmdline_args()
+	live_args.append_array(OS.get_cmdline_user_args())
+	if "--live" in live_args or "--autoplay" in live_args:
+		var live_mvp: Node = preload("res://scripts/live/live_mvp.gd").new()
+		live_mvp.call("setup", self, board, "--live" in live_args)
+		add_child(live_mvp)
 
 
 func _exit_tree() -> void:
@@ -553,6 +635,161 @@ func _sfx(name: String, pitch := 1.0, db := 0.0, gap := 0.0) -> void:
 # World & Board
 # =====================================================================================================
 
+## Background effect prototype (2026-12-20): animated distortion/filter on the painted backdrop only. The lab
+## shader (prototypes/bg_lab/bg_lab.gdshader) runs on nile_bg; stones, well and HUD stay untouched.
+func enable_bg_fx(preset: String = "coffee", art: String = "nilo") -> void:
+	bg_fx_on = true
+	bg_fx_mat = ShaderMaterial.new()
+	bg_fx_mat.shader = BG_FX_SHADER
+	bg_fx_mat.set_shader_parameter("out_size", Vector2(720, 1280))
+	if nile_bg != null:
+		# STRETCH_SCALE keeps UV exactly 0..1 over the screen: the shader itself does the cover fit, so the
+		# distortion fills the whole screen (KEEP_ASPECT_COVERED would pre-crop UV and leave black corners).
+		nile_bg.stretch_mode = TextureRect.STRETCH_SCALE
+		nile_bg.material = bg_fx_mat
+	set_bg_fx_art(art)
+	set_bg_fx_preset(preset)
+	bg_fx_mat.set_shader_parameter("t", bg_fx_t)
+
+
+func set_bg_fx_art(art: String) -> void:
+	if not BG_FX_ARTS.has(art):
+		return
+	bg_fx_art = art
+	if nile_bg == null or bg_fx_mat == null:
+		return
+	var tex: Texture2D = load(String(BG_FX_ARTS[art]))
+	if tex == null:
+		return
+	nile_bg.texture = tex
+	bg_fx_mat.set_shader_parameter("tex_size", tex.get_size())
+
+
+func set_bg_fx_preset(preset: String) -> void:
+	if not BG_FX_PRESETS.has(preset) or bg_fx_mat == null:
+		return
+	bg_fx_preset = preset
+	var vals: Dictionary = BG_FX_NEUTRAL.duplicate()
+	var pv: Dictionary = BG_FX_PRESETS[preset]
+	for k in pv:
+		vals[k] = float(pv[k])
+	for k in BG_FX_NEUTRAL:
+		if k == "pan_x" or k == "pan_y":
+			continue
+		bg_fx_mat.set_shader_parameter(k, float(vals[k]))
+	bg_fx_mat.set_shader_parameter("pan", Vector2(float(vals.pan_x), float(vals.pan_y)))
+
+
+func set_bg_fx(preset: String, art: String) -> void:
+	set_bg_fx_preset(preset)
+	set_bg_fx_art(art)
+
+
+## Hides the pillars for the showcase layout: the two 3D well pillars (well_rocks in the "rock" style, pillar_root
+## in the other styles) and the HUD left (spell cards) and right (raise) pillars. Blocks, well floor/sand and top
+## HUD cards stay as they are.
+func set_pillars_visible(v: bool) -> void:
+	pillars_hidden = not v
+	var rock_style: bool = _pillar_style() == "rock"
+	for r in well_rocks:
+		(r as MeshInstance3D).visible = v and rock_style
+	if pillar_root != null:
+		pillar_root.visible = v
+	if left_pillar != null:
+		left_pillar.visible = v
+	if right_pillar != null:
+		right_pillar.visible = v
+
+
+## Hides every 3D scenery piece of the well for the bare showcase layout: well meshes (rocks, back, sand, far),
+## front sand dune, spindrifts, pillars and map diorama. Only the blocks and the backdrop effect remain.
+func set_scenery_visible(v: bool) -> void:
+	scenery_hidden = not v
+	if well_root != null:
+		for mi in well_root.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).visible = v
+	if sand_front_node != null:
+		sand_front_node.visible = v
+	for sd in spindrifts:
+		if sd != null:
+			(sd as Node3D).visible = v
+	if pillar_root != null:
+		pillar_root.visible = v and not pillars_hidden
+	if map_root != null:
+		map_root.visible = v
+	if halftone_shadow_layer != null:
+		halftone_shadow_layer.visible = not v
+
+
+## Sand options prototype (2026-12-20) for the bare showcase layout. Call after set_scenery_visible(false) and,
+## when changing option, after set_bg_fx(preset, art):
+##   0 = no sand (scenery hidden as before)
+##   1 = 3D front sand dune back, translucent (SAND_OPTION_ALPHA) over the distorted backdrop
+##   2 = sand as the filter's base art (BG_FX_ARTS["areia"]), full screen, no 3D geometry
+##   3 = sand pattern (crest/trough + ripples + streamers) blended inside the filter shader over the photo
+func set_sand_option(opt: int) -> void:
+	sand_option = opt
+	# Option 1 ships with the creator's chosen reference (2026-12-21): B, the incoming blocks show as a ghost
+	# through the translucent dune. set_sand_reference() can still override it for the A/B/C comparison probe.
+	sand_ref_mode = SAND_REF_DEFAULT if opt == 1 else 0
+	# Halftone panel BEHIND the blocks (layer -5: above the animated backdrop, below the 3D world): marks the
+	# block field and its top edge (where the top is). It is never drawn over the blocks.
+	if halftone_shadow_layer != null:
+		halftone_shadow_layer.visible = scenery_hidden
+	if sand_front_mat != null:
+		sand_front_mat.set_shader_parameter("alpha", SAND_OPTION_ALPHA if opt == 1 else 1.0)
+	if sand_front_node != null:
+		(sand_front_node as Node3D).visible = opt == 1
+	# Option 1: the 3D dune buries the incoming row (as in the normal game); the reference modes bring it back
+	# (1 = row drawn in front of the dune, 2 = ghost through the dune) or show it as the HUD strip (3).
+	_update_sand_ref()
+	for sd in spindrifts:
+		if sd != null:
+			(sd as Node3D).visible = false
+	if bg_fx_mat != null:
+		bg_fx_mat.set_shader_parameter("sand_mix", SAND_OPTION_PATTERN_MIX if opt == 3 else 0.0)
+	if opt == 2:
+		set_bg_fx_art("areia")
+
+
+## Sand reference for option 1 (the 3 reference variants of the blocks coming from below):
+##   0 = none (the dune hides the incoming row)
+##   1 = A: the incoming row is drawn in front of the dune, same screen position/size, full colour
+##   2 = B (DEFAULT, creator's pick 2026-12-21): the incoming row stays behind the translucent dune and shows as
+##           a brighter ghost/silhouette through it ("vulto")
+##   3 = C: the dune hides the row and a HUD strip at the bottom shows the icons of the next blocks
+func set_sand_reference(mode: int) -> void:
+	sand_ref_mode = mode
+	_update_sand_ref()
+
+
+func _update_sand_ref() -> void:
+	var show_next: bool = sand_option != 1 or sand_ref_mode == 1 or sand_ref_mode == 2
+	for mi in next_mis:
+		if mi != null:
+			(mi as Node3D).visible = show_next
+	if sand_option == 1 and sand_ref_mode == 3 and sand_ref_strip == null:
+		_build_sand_ref_strip()
+	if sand_ref_strip != null:
+		sand_ref_strip.visible = sand_option == 1 and sand_ref_mode == 3
+
+
+func _build_sand_ref_strip() -> void:
+	sand_ref_layer = CanvasLayer.new()
+	sand_ref_layer.layer = 6
+	add_child(sand_ref_layer)
+	var strip: Control = load("res://scripts/fx/sand_ref_strip.gd").new()
+	strip.position = Vector2(140, 1176)
+	strip.size = Vector2(440, 92)
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strip.board = board
+	strip.game = self
+	for n in SAND_REF_ICONS:
+		strip.icons.append(load("res://prototypes/areia/ref_icons/%s.png" % n))
+	sand_ref_strip = strip
+	sand_ref_layer.add_child(strip)
+
+
 func _build_world() -> void:
 	world = Node3D.new()
 	add_child(world)
@@ -609,6 +846,22 @@ func _build_world() -> void:
 	nile_dusk.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	nile_dusk.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	back_layer.add_child(nile_dusk)
+	# Halftone panel BEHIND the blocks for the bare showcase layout: a 45-degree halftone dot screen covering the
+	# whole block field (board + padding), drawn on a canvas layer below the 3D world (layer -5: above the
+	# animated backdrop at -10, behind the blocks and the sand) so it marks the block field and its top edge
+	# without ever touching the blocks.
+	halftone_shadow_layer = CanvasLayer.new()
+	halftone_shadow_layer.layer = -5
+	add_child(halftone_shadow_layer)
+	var hs := ColorRect.new()
+	hs.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	hs.color = Color.WHITE
+	hs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	halftone_shadow_mat = ShaderMaterial.new()
+	halftone_shadow_mat.shader = HALFTONE_SHADOW_SHADER
+	hs.material = halftone_shadow_mat
+	halftone_shadow_layer.add_child(hs)
+	halftone_shadow_layer.visible = false
 
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("8378b0")
@@ -742,6 +995,7 @@ func _build_world() -> void:
 func _build_well() -> void:
 	var scene: PackedScene = load("res://assets/art/well/well.glb")
 	var root := scene.instantiate()
+	well_root = root
 	world.add_child(root)
 	var lit := ShaderMaterial.new()
 	lit.shader = ROCK_SHADER
@@ -1223,6 +1477,15 @@ func _ip(mi: GeometryInstance3D, n: StringName, v) -> void:
 	mi.set_instance_shader_parameter(n, v)
 
 
+## Value passed to the bandaging shader uniform `wrap_anim` for bandaging progress 0..1: style 0 (base v3) uses
+## 0..1; the prototypes (--mummy-fx=1|2|3) use (1,2] / (2,3] / (3,4] so the shader picks the spiral / criss-cross /
+## ritual-strip binding without a new instance uniform (the shader limit of 16 is already reached).
+func _wrap_anim_val(wprog: float) -> float:
+	if mummy_fx_style >= 1:
+		return float(mummy_fx_style) + 0.0001 + clampf(wprog, 0.0, 1.0) * 0.9998
+	return clampf(wprog, 0.0, 1.0)
+
+
 func _mat_key(b) -> String:
 	if b.sp == "scale":
 		return "scale"
@@ -1464,10 +1727,29 @@ func _sync_pieces(delta: float) -> void:
 		mi.material_override = mats[nk]
 		mi.mesh = meshes[nk]
 		var p2 := Vector2(c * Board.CELL + 40.0, Board.ROWS * Board.CELL - board.rise_offset + 40.0)
-		mi.position = Vector3(p2.x / PX, -p2.y / PX, Z_PIECE)
-		mi.scale = Vector3.ONE * PIECE_SCALE * 0.96
+		var mi_pos := Vector3(p2.x / PX, -p2.y / PX, Z_PIECE)
+		var mi_scale := PIECE_SCALE * 0.96
+		var mi_dim := lerpf(0.9, 0.45, rise)
+		if sand_option == 1 and sand_ref_mode == 1:
+			# reference A: incoming row in front of the dune, same screen position and apparent size. The camera
+			# is an off-axis frustum (frustum_offset), so the screen-center world Y depends on depth.
+			var vis := get_viewport().get_visible_rect().size
+			var cy0 := -((vis.y * 0.5) - BOARD_POS.y) / PX
+			var d0 := CAM_D + Z_MAP - Z_PIECE
+			var d1 := CAM_D + Z_MAP - SAND_REF_Z
+			var k := d1 / d0
+			var yc0 := EYE_Y + (cy0 - EYE_Y) * (d0 / CAM_D)
+			var yc1 := EYE_Y + (cy0 - EYE_Y) * (d1 / CAM_D)
+			mi_pos = Vector3(3.0 + (mi_pos.x - 3.0) * k, yc1 + (mi_pos.y - yc0) * k, SAND_REF_Z)
+			mi_scale = PIECE_SCALE * 0.96 * k
+			mi_dim = 0.05
+		elif sand_option == 1 and sand_ref_mode == 2:
+			# reference B: ghost/silhouette through the translucent dune (same depth, full brightness)
+			mi_dim = 0.0
+		mi.position = mi_pos
+		mi.scale = Vector3.ONE * mi_scale
 		mi.rotation = Vector3.ZERO
-		_ip(mi, "dim", lerpf(0.9, 0.45, rise))
+		_ip(mi, "dim", mi_dim)
 		if c == board.next_coin_col and coin_fx != null and randf() < delta * 2.6:
 			coin_fx.coin_twinkle(mi.position + Vector3(randf_range(-0.26, 0.26), randf_range(-0.26, 0.26), 0.38), false)
 
@@ -1498,7 +1780,7 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 	_ip(mi, "wild", 1.0 if (b.sp == "wild" and int(b.get("walk", 0)) != 2) else 0.0)
 	var wrap_to := int(b.get("wrap_to", 0))
 	if wrap_to != 0:
-		_ip(mi, "wrap_anim", clampf(1.0 - float(b.get("wrap_t", 0.0)) / Board.WRAP_TIME, 0.0, 1.0))
+		_ip(mi, "wrap_anim", _wrap_anim_val(clampf(1.0 - float(b.get("wrap_t", 0.0)) / Board.WRAP_TIME, 0.0, 1.0)))
 		_ip(mi, "wrap_white", 1.0 if wrap_to == 2 else 0.0)
 	elif b.sp == "seal":
 		# negative seal block: wrap_anim = -1 selects the seal branch of stone_common; wrap_white = hits / SEAL_HITS
@@ -1526,6 +1808,7 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 	var pos := Vector3(p2.x / PX, -p2.y / PX, Z_PIECE)
 	var rot := Vector3.ZERO
 	var sc := Vector3.ONE * PIECE_SCALE
+	var glow := 0.0   # glyph/eye light (declared here so the walk-step prototype pose can flare it)
 	var t: float = time + P.phase
 	if b.sp == "sand" and randf() < delta * (5.0 + 4.0 * sand_wear + (10.0 if b.s == Board.S.SWAP else 0.0)):
 		# negative sand block: grains keep trickling off the face; faster while worn and while being swapped
@@ -1557,7 +1840,7 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 	elif is_divine_lit and randf() < delta * 2.2:   # divine_motes: the lit stones breathe gold upward
 		_spark(P.pos + Vector3(randf_range(-0.35, 0.35), randf_range(-0.2, 0.3), 0.3), Color(1.0, 0.78, 0.32),
 			Vector3(randf_range(-0.15, 0.15), randf_range(0.7, 1.5), 0.2), randf_range(0.5, 0.9), 0.13)
-	elif wrap_to != 0 and randf() < delta * 12.0:   # bandaging: flecks of linen lift off the block being wrapped
+	elif wrap_to != 0 and mummy_fx_style == 0 and randf() < delta * 12.0:   # bandaging (base v3): linen flecks lift off
 		var wcol: Color = Color(0.96, 0.93, 0.86) if wrap_to == 2 else _sym_color(int(b.t)).lightened(0.35)
 		_spark(P.pos + Vector3(randf_range(-0.36, 0.36), randf_range(-0.36, 0.36), 0.3), wcol,
 			Vector3(randf_range(-0.3, 0.3), randf_range(0.5, 1.1), 0.15), 0.42, 0.13)
@@ -1581,8 +1864,11 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 	elif b.sp == "light_burst" and randf() < delta * 6.0:
 		_spark(P.pos + Vector3(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3), 0.3), Color(1.0, 0.92, 0.55),
 			Vector3(randf_range(-0.5, 0.5), randf_range(-0.5, 0.5), 0.4), 0.4, 0.2)
-	rot.x = sin(t * 0.9) * 0.035
-	rot.y = cos(t * 1.15) * 0.045
+	# floating idle wobble of every stone: skipped for the prototype walking mummies (they stay perfectly still
+	# outside the match stop - creator 2026-12-20: "eles só se movem durante o meio tempo de um match")
+	if not (int(b.get("walk", 0)) != 0 and mummy_fx_style >= 1):
+		rot.x = sin(t * 0.9) * 0.035
+		rot.y = cos(t * 1.15) * 0.045
 	P.born = maxf(0.0, P.born - delta)
 	var state: int = b.s
 	if state != P.state:
@@ -1612,11 +1898,56 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 				new_clears.append(Vector2i(c, r))
 		P.state = state
 	if state == Board.S.SWAP:
-		var k: float = 1.0 - clampf(b.timer / Board.SWAP_TIME, 0.0, 1.0)
-		var dir := signf(b.sx0) if b.sx0 != 0.0 else (signf(b.sy0) if b.sy0 != 0.0 else 1.0)
-		pos.z += sin(k * PI) * 0.55
-		rot.y += sin(k * PI) * 0.55 * -dir
-		rot.z += sin(k * PI) * 0.12 * dir
+		if int(b.get("walk", 0)) != 0 and mummy_fx_style >= 1:
+			# Wandering Mummy walk prototypes (--mummy-fx=1|2|3): the mummy's own step instead of the generic spin-hop
+			var wk := 1.0 - clampf(float(b.timer) / maxf(0.001, float(b.get("sw_dur", Board.SWAP_TIME))), 0.0, 1.0)
+			var wdx := -signf(b.sx0) if b.sx0 != 0.0 else 0.0      # world travel direction of the step
+			var wdy := signf(b.sy0) if b.sy0 != 0.0 else 0.0
+			var arc := sin(PI * wk)
+			if mummy_fx_style == 1:
+				# "Casulo do Duat": heavy lurching shamble - leans into the step, low arc, lands with a squash
+				var lean := arc * (0.35 + 0.65 * wk)
+				pos.z += 0.30 * arc
+				rot.z += -wdx * 0.24 * lean
+				rot.x += wdy * 0.20 * lean
+				rot.y += wdx * 0.10 * sin(wk * TAU)
+				sc.x *= 1.0 + 0.042 * arc
+				sc.y *= 1.0 - 0.038 * arc
+				pos.y -= 0.032 * arc
+				var ld := sin(smoothstep(0.72, 1.0, wk) * PI)
+				sc.x *= 1.0 + 0.10 * ld
+				sc.y *= 1.0 - 0.085 * ld
+				pos.y -= 0.020 * ld
+			elif mummy_fx_style == 2:
+				# "Vórtice de Linho": springy high hop - stretches tall, twists a quarter turn, squashes on landing
+				pos.z += 0.54 * arc
+				rot.y += (wdx if wdx != 0.0 else wdy) * 0.70 * arc
+				rot.z += -wdx * 0.16 * arc
+				sc.y *= 1.0 + 0.10 * arc
+				sc.x *= 1.0 - 0.06 * arc
+				var ld2 := sin(smoothstep(0.66, 1.0, wk) * PI)
+				sc.x *= 1.0 + 0.11 * ld2
+				sc.y *= 1.0 - 0.10 * ld2
+				pos.y -= 0.020 * ld2
+				glow = maxf(glow, 0.35 + 0.75 * arc)
+			else:
+				# "Marcha do Guardião": rises straight up, hangs, slams down with a heavy squash and a golden eye flare
+				var up := smoothstep(0.0, 0.42, wk) * (1.0 - smoothstep(0.70, 1.0, wk))
+				pos.z += 0.36 * up
+				sc.y *= 1.0 + 0.07 * up
+				sc.x *= 1.0 - 0.04 * up
+				rot.z += -wdx * 0.05 * up
+				var slam := sin(clampf((wk - 0.76) / 0.24, 0.0, 1.0) * PI)
+				sc.x *= 1.0 + 0.13 * slam
+				sc.y *= 1.0 - 0.11 * slam
+				pos.y -= 0.022 * slam
+				glow = maxf(glow, 0.30 + 1.15 * slam)
+		else:
+			var k: float = 1.0 - clampf(b.timer / Board.SWAP_TIME, 0.0, 1.0)
+			var dir := signf(b.sx0) if b.sx0 != 0.0 else (signf(b.sy0) if b.sy0 != 0.0 else 1.0)
+			pos.z += sin(k * PI) * 0.55
+			rot.y += sin(k * PI) * 0.55 * -dir
+			rot.z += sin(k * PI) * 0.12 * dir
 	elif state == Board.S.FALL:
 		P.fall_time = minf(0.6, float(P.get("fall_time", 0.0)) + delta)
 		var stretch := clampf(float(P.fall_time) * 4.2, 0.0, 1.0)
@@ -1652,7 +1983,9 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 		sc *= 1.1
 		rot.y += lean * 0.5
 		rot.z -= lean * 0.12
-	if b.pop > 0.0:
+	if b.pop > 0.0 and not (int(b.get("walk", 0)) != 0 and mummy_fx_style >= 1 and state == Board.S.IDLE):
+		# (prototype walking mummies: no squash "pop" when the bandaging ends - they are still until a match stop;
+		# the pop of a match clear still plays, state is CLEAR then)
 		var k: float = clampf(b.pop / Board.POP_TIME, 0.0, 1.0)
 		sc.x *= 1.0 + 0.24 * k * k
 		sc.y *= 1.0 - 0.18 * k * k
@@ -1710,7 +2043,6 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 	# Item 10: Single destruction effect! During S.CLEAR, stone stays solid and lights up (no shader dissolve before chunks).
 	var flash := 0.0
 	var heat := 0.0
-	var glow := 0.0
 	if b.sp == "radiant":
 		glow = 0.75 + 0.25 * sin(time * 6.0 + P.phase)
 	elif b.sp == "light_burst":
@@ -1724,18 +2056,66 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 		# ember eyes smoulder (fx.r mask) and flare restless in the warning half of the cycle
 		glow = maxf(glow, (0.20 + 0.10 * sin(time * 3.1 + P.phase)) * (2.1 if board.mummy_shake(b) else 1.0))
 	if wrap_to != 0:
-		# bandaging: the block wobbles while the linen bands spiral up over its face (1.5 s)
+		# bandaging: the block itself is being bound for 1.5 s (base v3 wobbles; --mummy-fx=1|2|3 have own motions)
 		var wpr := clampf(1.0 - float(b.get("wrap_t", 0.0)) / Board.WRAP_TIME, 0.0, 1.0)
 		var wsin := sin(wpr * PI)
-		rot.z += sin(time * 30.0 + P.phase) * 0.055 * wsin
-		pos.x += sin(time * 37.0 + P.phase) * 0.02 * wsin
-		rot.y += (wpr - 0.5) * 0.55 * wsin
-		sc *= 1.0 + 0.06 * wsin
+		if mummy_fx_style == 0:
+			rot.z += sin(time * 30.0 + P.phase) * 0.055 * wsin
+			pos.x += sin(time * 37.0 + P.phase) * 0.02 * wsin
+			rot.y += (wpr - 0.5) * 0.55 * wsin
+			sc *= 1.0 + 0.06 * wsin
+		elif mummy_fx_style == 1:
+			# Casulo do Duat: the stone is wound like a cocoon - turns as the helix climbs and tightens toward the end
+			rot.y += sin(wpr * PI * 2.5) * 0.42 * wsin
+			rot.z += (wpr - 0.5) * 0.30 * wsin + sin(time * 9.0 + P.phase) * 0.03 * wsin
+			pos.y += 0.02 * wsin
+			var tight := wpr * wpr
+			sc.x *= 1.0 - 0.075 * tight * (1.0 - 0.4 * wsin)
+			sc.y *= 1.0 - 0.055 * tight * (1.0 - 0.4 * wsin)
+		elif mummy_fx_style == 2:
+			# Vórtice de Linho: rapid shiver while the crossed bands whip down from the top; pulled tall (shiver ends at 0)
+			rot.y += sin(time * 37.0 + P.phase) * 0.075 * (1.0 - wpr) * (1.0 - 0.5 * wpr)
+			rot.z += sin(time * 29.0 + P.phase) * 0.045 * (1.0 - wpr)
+			pos.x += sin(time * 41.0 + P.phase) * 0.022 * (1.0 - wpr)
+			sc.y *= 1.0 + 0.11 * wpr + 0.02 * wsin
+			sc.x *= 1.0 - 0.06 * wpr
+		else:
+			# Marcha do Guardião: four ritual pulses - each pass squeezes the stone and the rune flares under the linen
+			var pw := sin(wpr * TAU * 4.0 - 0.6)
+			rot.z += sin(time * 16.0 + P.phase) * 0.018 * wsin
+			sc.x *= 1.0 + 0.085 * pw * wsin
+			sc.y *= 1.0 - 0.070 * pw * wsin
+			pos.y -= 0.018 * maxf(0.0, pw) * wsin
+			glow = maxf(glow, 0.55 * wsin * maxf(0.0, pw))
 	if int(b.get("walk", 0)) != 0:
-		# walking mummies: a gentle sway while the bandages walk their block across the grid
-		rot.z += sin(time * 3.4 + P.phase) * 0.05
-		pos.x += sin(time * 4.2 + P.phase) * 0.02
-		sc *= 1.0 + 0.012 * sin(time * 5.0 + P.phase)
+		# Walking mummies ONLY move during the rise stop of the player's match (board.rise_pause > 0): at rest they
+		# are perfectly still (creator 2026-12-20: "eles só se movem durante o meio tempo de um match").
+		if board.rise_pause > 0.0:
+			if mummy_fx_style == 0:
+				# base v3: gentle sway while the rise is stopped
+				rot.z += sin(time * 3.4 + P.phase) * 0.05
+				pos.x += sin(time * 4.2 + P.phase) * 0.02
+				sc *= 1.0 + 0.012 * sin(time * 5.0 + P.phase)
+			elif mummy_fx_style == 1:
+				# Casulo do Duat: tired heavy rocking between steps
+				var sw := sin(time * 2.3 + P.phase)
+				rot.z += sw * 0.085
+				rot.x += sin(time * 1.7 + P.phase * 1.3) * 0.04
+				pos.x += sw * 0.028
+				sc *= 1.0 + 0.014 * sin(time * 2.3 + P.phase + 0.7)
+				glow = maxf(glow, 0.28 + 0.14 * sin(time * 2.8 + P.phase))
+			elif mummy_fx_style == 2:
+				# Vórtice de Linho: light bobbing on its feet between hops
+				var bob := absf(sin(time * 6.2 + P.phase))
+				rot.z += sin(time * 6.2 + P.phase) * 0.042
+				rot.y += sin(time * 3.1 + P.phase) * 0.05
+				pos.z += 0.022 * bob
+				sc.y *= 1.0 + 0.018 * (bob - 0.5)
+				glow = maxf(glow, 0.42 + 0.30 * bob)
+			else:
+				# Marcha do Guardião (default): stately sway between the heavy stomps (only during the match stop)
+				rot.z += sin(time * 1.7 + P.phase) * 0.028
+				sc.y *= 1.0 + 0.010 * sin(time * 1.7 + P.phase)
 	if state == Board.S.CLEAR:
 		P.clear_t += delta
 		var ct: float = P.clear_t
@@ -3380,6 +3760,8 @@ func _cast_mummy_path() -> void:
 
 ## First beat of the 1.5 s bandaging: a tight ring of linen motes closes around the block.
 func _wrap_start_fx(cell: Vector2i, white: bool) -> void:
+	if mummy_fx_style >= 1:
+		return   # prototypes (--mummy-fx=1|2|3): the effect is the tile itself, no particles on the tile
 	var xy := _cell_xy(cell)
 	var wp := Vector3(xy.x, xy.y, Z_PIECE + 0.12)
 	var col: Color = Color("f4ecd9") if white else _sym_color(int(board.grid[cell.y][cell.x].t)).lightened(0.2)
@@ -3389,16 +3771,17 @@ func _wrap_start_fx(cell: Vector2i, white: bool) -> void:
 			randf_range(0.28, 0.4), 0.14)
 
 
-## End of the bandaging (Board.walker_ready): the block is now a mummy — cream pop + a small knock.
+## End of the bandaging (Board.walker_ready): the block is now a mummy - cream pop + a small knock.
 func _on_walker_ready(cell: Vector2i, white: bool) -> void:
-	var xy := _cell_xy(cell)
-	var wp := Vector3(xy.x, xy.y, Z_PIECE + 0.14)
-	var col: Color = Color("f7f0df") if white else Color("fbe9d2")
-	for k in 12:
-		var a := TAU * float(k) / 12.0 + randf() * 0.25
-		_spark(wp, col, Vector3(cos(a) * randf_range(0.7, 1.7), sin(a) * randf_range(0.7, 1.7), randf_range(0.15, 0.4)),
-			randf_range(0.3, 0.48), 0.15)
-	_shake(0.08)
+	if mummy_fx_style == 0:
+		var xy := _cell_xy(cell)
+		var wp := Vector3(xy.x, xy.y, Z_PIECE + 0.14)
+		var col: Color = Color("f7f0df") if white else Color("fbe9d2")
+		for k in 12:
+			var a := TAU * float(k) / 12.0 + randf() * 0.25
+			_spark(wp, col, Vector3(cos(a) * randf_range(0.7, 1.7), sin(a) * randf_range(0.7, 1.7), randf_range(0.15, 0.4)),
+				randf_range(0.3, 0.48), 0.15)
+		_shake(0.08)   # prototypes (>=1): no particles and no knock when the bandaging ends - the mummy just stands still
 	_sfx("anubis_mummy_ready", 0.82 if white else 1.0, -5.0)
 
 
@@ -3653,7 +4036,7 @@ func _ankh_fx_apply_visual(mi: GeometryInstance3D, b) -> void:
 	mi.set_instance_shader_parameter("wild", 1.0 if (sp == "wild" and int(b.get("walk", 0)) != 2) else 0.0)
 	var wrap_to := int(b.get("wrap_to", 0))
 	if wrap_to != 0:
-		mi.set_instance_shader_parameter("wrap_anim", clampf(1.0 - float(b.get("wrap_t", 0.0)) / Board.WRAP_TIME, 0.0, 1.0))
+		mi.set_instance_shader_parameter("wrap_anim", _wrap_anim_val(clampf(1.0 - float(b.get("wrap_t", 0.0)) / Board.WRAP_TIME, 0.0, 1.0)))
 		mi.set_instance_shader_parameter("wrap_white", 1.0 if wrap_to == 2 else 0.0)
 		mi.set_instance_shader_parameter("sand_film", 0.0)
 		mi.set_instance_shader_parameter("sand_wear", 0.0)
@@ -4804,8 +5187,10 @@ func _draw_ankh_overlay(ci: Control) -> void:
 			HORIZONTAL_ALIGNMENT_CENTER, tw, 22, Color("fbe9d2"))
 
 
-## Anubis spell 2: discreet placeholder indicator — a thin linen strip tied around the top lip of the well
-## (no HUD, no blocks covered). The final bandage visual will be picked from 3 prototypes later.
+## Anubis spell 2: the default is the creator's approved visual, Option 7 "Talismã em Linhas" (Option B 3D
+## Pilares Enfaixados + Option C refined hanging linen strips with blue-fire seals). 0 keeps the old discreet 2D
+## strip placeholder (reference only); 1..3 are the standalone 3D wrap prototypes; 4..7 are Option B + time seals
+## (--wrap-fx=N overrides for reference).
 func _draw_wrap_top(ci: Control) -> void:
 	if not spells.is_wrap_active():
 		return
@@ -4850,8 +5235,9 @@ func _draw_wrap_top(ci: Control) -> void:
 
 
 # =====================================================================================================
-# Anubis spell 2 — wrap visuals: 3D mummy-bandage prototypes built in Blender (tools/art/linen_wrap_blender.py)
-#   --wrap-fx=0 (default) keeps the discreet 2D strip; --wrap-fx=1|2|3 load assets/art/well/linen_wrap_N.glb
+# Anubis spell 2 - wrap visuals: 3D mummy-bandage prototypes built in Blender (tools/art/linen_wrap_blender.py)
+#   default = 7 (creator's pick "Talismã em Linhas": Option B GLB linen_wrap_2.glb + Option C refined seals);
+#   --wrap-fx=0 keeps the old discreet 2D strip; --wrap-fx=1|2|3 load assets/art/well/linen_wrap_N.glb
 #   at the top of the well (real cloth strips: lit rolled edge, weave, stains, ink contour, frayed tails).
 #   Animated here: bands wrap in from the left (scale.x), the roll drops in, tails sway and unfurl.
 # =====================================================================================================
@@ -4872,11 +5258,23 @@ const WRAP_FX_ORDER := {
 const WRAP_FX_BEAD_Y := {1: 378.0, 2: 372.0, 3: 386.0}
 
 
+## Wandering Mummy visual (creator, 2026-12-20): --mummy-fx=0|1|2|3; default 3 "Marcha do Guardião" (chosen option
+## C: dark own-colour linen, 4 ritual pulses, stomp walk in the match stop). 0 = base v3 reference, 1 Casulo do Duat,
+## 2 Vórtice de Linho remain behind the flag. The prototypes change the 1.5 s bandaging on the tile itself (shader
+## wrap_anim > 1) and the walking mummy pose; no particles/overlays on the tile (tile-effects rule). Walking
+## mummies stay perfectly still until the player's match opens the rise stop (board.rise_pause > 0).
+func _parse_mummy_fx_style() -> int:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--mummy-fx="):
+			return clampi(int(a.trim_prefix("--mummy-fx=")), 0, 3)
+	return 3
+
+
 func _parse_wrap_fx_style() -> int:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--wrap-fx="):
 			return clampi(int(a.trim_prefix("--wrap-fx=")), 0, 7)
-	return 0
+	return 7   # creator's approved visual: Option 7 "Talismã em Linhas" (Option C refined)
 
 
 func _wrap_state() -> Dictionary:
@@ -7664,6 +8062,9 @@ func _find_hint_pair() -> Array:
 				continue
 			if a.sp == "scale" or a.sp == "mummy" or b.sp == "scale" or b.sp == "mummy":
 				continue
+			# no idle hint on bandaging blocks or walking mummies (they only move inside the rise stop of a match)
+			if int(a.get("walk", 0)) != 0 or int(b.get("walk", 0)) != 0 or int(a.get("wrap_to", 0)) != 0 or int(b.get("wrap_to", 0)) != 0:
+				continue
 			board.grid[r][c] = b
 			board.grid[r][c + 1] = a
 			var ok: bool = not board.find_matches().is_empty()
@@ -7949,6 +8350,9 @@ func _banner(text: String, kind := "sand") -> void:
 func _process(delta: float) -> void:
 	var real_delta := delta / maxf(0.05, Engine.time_scale)
 	time += delta
+	if bg_fx_on and bg_fx_mat != null:
+		bg_fx_t += real_delta * bg_fx_speed
+		bg_fx_mat.set_shader_parameter("t", bg_fx_t)
 	pylon_glow = maxf(0.0, pylon_glow - real_delta * 2.5)
 	for i in spell_pulse.size():
 		spell_pulse[i] = maxf(0.0, spell_pulse[i] - real_delta * 3.0)
