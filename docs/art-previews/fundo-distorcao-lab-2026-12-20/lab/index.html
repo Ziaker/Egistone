@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Egistone — Lab de fundo interativo (sliders)</title>
+<style>
+  :root { --bg:#0d0b09; --panel:#1b1611; --line:#3a2d1e; --ink:#f0e6d2; --dim:#b7a78d; --gold:#ffc24a; --hot:#fff3d0; --btn:#221a13; --btnh:#2e2318; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:Georgia,'Times New Roman',serif; overflow:hidden; display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:8px; padding:8px 14px; border-bottom:1px solid var(--line); background:linear-gradient(180deg,#1a130b,#12100c); flex:0 0 auto; }
+  header h1 { margin:0; font-size:21px; color:var(--gold); font-weight:normal; white-space:nowrap; }
+  header .sub { color:var(--dim); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1; }
+  .btn, .chip { background:var(--btn); border:1px solid var(--line); color:var(--ink); border-radius:8px; padding:4px 9px; font-size:12.5px; font-family:inherit; cursor:pointer; white-space:nowrap; }
+  .btn:hover, .chip:hover { background:var(--btnh); border-color:var(--gold); }
+  .btn.on, .chip.active { background:var(--gold); color:#1b130c; border-color:var(--hot); }
+  main { flex:1 1 auto; display:flex; gap:12px; padding:10px 14px; min-height:0; }
+  .stage-wrap { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; min-height:0; flex:0 0 auto; }
+  .stage { position:relative; aspect-ratio:9 / 16; height:100%; max-height:calc(100vh - 110px); max-width:44vw; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#000; box-shadow:0 0 0 1px #000; }
+  .stage canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  #hud { pointer-events:none; display:none; }
+  .hint { color:var(--dim); font-size:11.5px; text-align:center; }
+  .panel { flex:1 1 auto; min-width:300px; overflow-y:auto; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:9px 12px 14px; }
+  .row { display:flex; align-items:flex-start; gap:6px; margin:3px 0; }
+  .lbl { color:var(--dim); font-size:12.5px; min-width:48px; padding-top:4px; }
+  .chips { display:flex; flex-wrap:wrap; gap:5px; flex:1; }
+  .chip { font-size:12px; padding:3px 8px; }
+  .filebtn { display:inline-block; }
+  .bar { display:flex; align-items:center; gap:8px; margin:8px 0 2px; }
+  .bar .spacer { flex:1; }
+  #status { color:var(--dim); font-size:12px; font-family:Consolas,monospace; }
+  .group { color:var(--gold); font-size:11.5px; letter-spacing:1.2px; margin:12px 0 3px; font-family:Consolas,monospace; }
+  .srow { display:grid; grid-template-columns:196px 1fr 54px; align-items:center; gap:8px; margin:1px 0; font-size:12.5px; }
+  .srow label { color:var(--ink); }
+  .srow input[type=range] { width:100%; accent-color:var(--gold); height:20px; cursor:pointer; }
+  .sval { color:var(--gold); text-align:right; font-family:Consolas,monospace; font-size:12px; }
+  #showBtn { position:fixed; top:10px; right:12px; z-index:30; display:none; }
+  body.hide-ui header, body.hide-ui .panel, body.hide-ui .hint { display:none; }
+  body.hide-ui main { padding:0; justify-content:center; }
+  body.hide-ui .stage { max-height:100vh; height:100vh; max-width:100vw; border:none; border-radius:0; }
+  body.hide-ui #showBtn { display:block; }
+  body.hide-ui #hud { display:block; }
+  @media (max-width:900px) {
+    body { overflow:auto; }
+    main { flex-direction:column; }
+    .stage { height:62vh; max-width:100%; }
+    .panel { overflow:visible; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>LAB DE FUNDO</h1>
+  <div class="sub">troca de arte + distorção animada + filtros (protótipo interativo)</div>
+  <button class="btn" id="pauseBtn">Pausar</button>
+  <button class="btn" id="hudBtn">HUD</button>
+  <button class="btn" id="hideBtn">Ocultar (H)</button>
+</header>
+<button class="btn" id="showBtn">Mostrar controles (H)</button>
+<main>
+  <section class="stage-wrap">
+    <div class="stage" id="stage">
+      <canvas id="gl" width="720" height="1280"></canvas>
+      <canvas id="hud" width="720" height="1280"></canvas>
+    </div>
+    <div class="hint">Arraste os sliders · <b>H</b> oculta/mostra os controles · <b>Espaço</b> pausa/retoma · a distorção é animada por tempo</div>
+  </section>
+  <section class="panel" id="panel">
+    <div class="row"><span class="lbl">Arte:</span><div class="chips" id="artChips"></div></div>
+    <div class="row"><span class="lbl">Preset:</span><div class="chips" id="presetChips"></div></div>
+    <div class="bar"><span id="status">carregando…</span><span class="spacer"></span><button class="btn" id="copyBtn">Copiar valores</button><button class="btn" id="resetBtn">Reset filtro</button></div>
+    <div id="sliders"></div>
+  </section>
+</main>
+<script>
+"use strict";
+
+const SLIDERS = [
+  {key:"anim_speed", label:"Velocidade da animação (global)", min:0, max:3, step:0.05, group:"Distorção animada"},
+  {key:"wave_x", label:"Onda X (amplitude)", min:0, max:0.12, step:0.001, group:"Distorção animada"},
+  {key:"wave_y", label:"Onda Y (amplitude)", min:0, max:0.12, step:0.001, group:"Distorção animada"},
+  {key:"wave_freq_x", label:"Frequência onda X", min:0.2, max:8, step:0.1, group:"Distorção animada"},
+  {key:"wave_freq_y", label:"Frequência onda Y", min:0.2, max:8, step:0.1, group:"Distorção animada"},
+  {key:"wave_speed", label:"Velocidade da onda", min:0, max:4, step:0.05, group:"Distorção animada"},
+  {key:"wave_diag", label:"Onda orgânica (2ª harmônica)", min:0, max:1, step:0.01, group:"Distorção animada"},
+  {key:"swirl", label:"Redemoinho (força)", min:0, max:6.28, step:0.05, group:"Distorção animada"},
+  {key:"swirl_radius", label:"Raio do redemoinho", min:0.15, max:1, step:0.01, group:"Distorção animada"},
+  {key:"swirl_speed", label:"Velocidade do redemoinho", min:0, max:3, step:0.05, group:"Distorção animada"},
+  {key:"ripple", label:"Ripple (força)", min:0, max:0.04, step:0.001, group:"Distorção animada"},
+  {key:"ripple_freq", label:"Frequência do ripple", min:2, max:40, step:0.5, group:"Distorção animada"},
+  {key:"ripple_speed", label:"Velocidade do ripple", min:0, max:4, step:0.05, group:"Distorção animada"},
+  {key:"pixel", label:"Pixel (mosaico, px)", min:1, max:24, step:1, group:"Distorção animada"},
+  {key:"zoom", label:"Zoom", min:0.8, max:2, step:0.01, group:"Distorção animada"},
+  {key:"pan_x", label:"Pan X", min:-0.3, max:0.3, step:0.005, group:"Distorção animada"},
+  {key:"pan_y", label:"Pan Y", min:-0.3, max:0.3, step:0.005, group:"Distorção animada"},
+  {key:"shake", label:"Tremor (shake)", min:0, max:1, step:0.01, group:"Distorção animada"},
+  {key:"saturation", label:"Saturação", min:0, max:2.5, step:0.01, group:"Cor e filtro"},
+  {key:"hue", label:"Matiz (shift)", min:0, max:1, step:0.005, group:"Cor e filtro"},
+  {key:"hue_cycle", label:"Ciclo de matiz (Hz)", min:0, max:0.5, step:0.005, group:"Cor e filtro"},
+  {key:"contrast", label:"Contraste", min:0.5, max:2, step:0.01, group:"Cor e filtro"},
+  {key:"brightness", label:"Brilho", min:-0.3, max:0.3, step:0.005, group:"Cor e filtro"},
+  {key:"posterize", label:"Posterizar (níveis; 0 = off)", min:0, max:16, step:1, group:"Cor e filtro"},
+  {key:"dither", label:"Dither (força)", min:0, max:1, step:0.01, group:"Cor e filtro"},
+  {key:"dither_px", label:"Tamanho do grão/dither", min:1, max:8, step:1, group:"Cor e filtro"},
+  {key:"tint_strength", label:"Duotone (força)", min:0, max:1, step:0.01, group:"Cor e filtro"},
+  {key:"tint_hue", label:"Matiz do duotone", min:0, max:1, step:0.005, group:"Cor e filtro"},
+  {key:"invert", label:"Inverter", min:0, max:1, step:0.01, group:"Cor e filtro"},
+  {key:"scanlines", label:"Scanlines", min:0, max:1, step:0.01, group:"Tela / CRT"},
+  {key:"scan_density", label:"Densidade das scanlines", min:60, max:500, step:5, group:"Tela / CRT"},
+  {key:"scan_speed", label:"Rolagem das scanlines", min:-2, max:2, step:0.05, group:"Tela / CRT"},
+  {key:"curvature", label:"Curvatura CRT", min:0, max:1, step:0.01, group:"Tela / CRT"},
+  {key:"chroma", label:"Aberração cromática", min:0, max:1, step:0.01, group:"Tela / CRT"},
+  {key:"noise", label:"Ruído", min:0, max:1, step:0.01, group:"Tela / CRT"},
+  {key:"vignette", label:"Vinheta", min:0, max:1, step:0.01, group:"Tela / CRT"},
+];
+
+const NEUTRAL = {
+  anim_speed:1, wave_x:0, wave_y:0, wave_freq_x:2, wave_freq_y:2, wave_speed:1, wave_diag:0,
+  swirl:0, swirl_radius:0.55, swirl_speed:0, ripple:0, ripple_freq:14, ripple_speed:1,
+  pixel:1, zoom:1, pan_x:0, pan_y:0, shake:0,
+  saturation:1, hue:0, hue_cycle:0, contrast:1, brightness:0, posterize:0, dither:0, dither_px:1,
+  tint_strength:0, tint_hue:0.09, invert:0,
+  scanlines:0, scan_density:220, scan_speed:0, curvature:0, chroma:0, noise:0, vignette:0,
+};
+
+const PRESETS = [
+  {id:"limpo", name:"Limpo", values:{}},
+  {id:"coffee", name:"Coffee Break (EarthBound-like)", values:{
+    wave_x:0.035, wave_y:0.02, wave_freq_x:2.2, wave_freq_y:1.5, wave_speed:0.9, wave_diag:0.8,
+    ripple:0.005, ripple_freq:9, ripple_speed:0.5, swirl:0.35, swirl_radius:0.7, swirl_speed:0.25,
+    zoom:1.04, saturation:1.7, hue_cycle:0.12, contrast:1.1, posterize:8, dither:0.25, dither_px:2,
+    tint_strength:0.45, tint_hue:0.08, scanlines:0.15, scan_density:180, curvature:0.3, chroma:0.35,
+    noise:0.06, vignette:0.4}},
+  {id:"swirl", name:"Redemoinho (EarthBound-like)", values:{
+    swirl:2.4, swirl_radius:0.62, swirl_speed:0.7, wave_x:0.02, wave_y:0.025, wave_freq_x:3, wave_freq_y:2.4,
+    wave_speed:1.1, wave_diag:0.9, ripple:0.007, ripple_freq:8, ripple_speed:0.7, zoom:1.06,
+    saturation:1.5, hue_cycle:0.09, contrast:1.12, posterize:10, dither:0.3, dither_px:2,
+    tint_strength:0.35, tint_hue:0.52, vignette:0.42, chroma:0.25, noise:0.05}},
+  {id:"melt", name:"Derretendo (EarthBound-like)", values:{
+    wave_x:0.012, wave_y:0.055, wave_freq_x:1.3, wave_freq_y:2.6, wave_speed:0.65, wave_diag:1,
+    ripple:0.012, ripple_freq:6, ripple_speed:0.45, swirl:0.2, swirl_speed:0.15, zoom:1.07,
+    saturation:1.35, hue_cycle:0.15, contrast:1.06, posterize:6, dither:0.4, dither_px:3,
+    tint_strength:0.55, tint_hue:0.93, curvature:0.35, scanlines:0.12, vignette:0.45, chroma:0.4, noise:0.07}},
+  {id:"dither", name:"Dither Pixel (Mother 3-like)", values:{
+    pixel:5, dither:1, dither_px:5, posterize:5, tint_strength:0.9, tint_hue:0.09, hue_cycle:0.035,
+    contrast:1.18, brightness:0.02, scanlines:0.2, scan_density:240, curvature:0.22, chroma:0.15,
+    noise:0.08, vignette:0.32, wave_x:0.006, wave_freq_x:1.6, wave_speed:0.5, zoom:1.03}},
+  {id:"crt", name:"CRT (Mother 3-like)", values:{
+    pixel:2, dither:0.45, dither_px:2, posterize:12, scanlines:0.6, scan_density:300, scan_speed:0.25,
+    curvature:0.6, chroma:0.9, noise:0.14, vignette:0.55, contrast:1.12, saturation:1.25, hue_cycle:0.02,
+    tint_strength:0.25, tint_hue:0.35, zoom:1.05, shake:0.12, wave_x:0.004, wave_y:0.003,
+    wave_freq_x:2, wave_freq_y:2, wave_speed:1.5}},
+];
+
+const BGS = [
+  {id:"foto_1", name:"Foto 1 — ruínas", url:"foto_1.png"},
+  {id:"foto_2", name:"Foto 2 — Abu Simbel", url:"foto_2.png"},
+  {id:"foto_3", name:"Foto 3 — palmeiras", url:"foto_3.jpg"},
+  {id:"nilo_title", name:"Nilo — título", url:"bg_title.webp"},
+  {id:"nilo_journey", name:"Nilo — jornada", url:"bg_journey.webp"},
+  {id:"nilo_game", name:"Nilo — partida", url:"bg_game.webp"},
+  {id:"nilo_sky", name:"Nilo — céu limpo", url:"sky_clean.webp"},
+];
+
+const VERT = `
+attribute vec2 a_pos;
+varying vec2 v_uv;
+void main() {
+  v_uv = vec2(a_pos.x * 0.5 + 0.5, 0.5 - a_pos.y * 0.5);
+  gl_Position = vec4(a_pos, 0.0, 1.0);
+}`;
+
+const FRAG = `
+precision highp float;
+varying vec2 v_uv;
+uniform sampler2D u_tex;
+uniform vec2 u_tex_size;
+uniform vec2 u_out_size;
+uniform float u_t;
+uniform float wave_x, wave_y, wave_freq_x, wave_freq_y, wave_speed, wave_diag;
+uniform float swirl, swirl_radius, swirl_speed, ripple, ripple_freq, ripple_speed;
+uniform float pixel, zoom, shake;
+uniform vec2 pan;
+uniform float hue, hue_cycle, saturation, contrast, brightness, posterize, dither, dither_px;
+uniform float tint_strength, tint_hue, invert;
+uniform float scanlines, scan_density, scan_speed, curvature, chroma, noise, vignette;
+
+vec3 rgb2hsv(vec3 c) {
+  vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+  vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+  vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+  float d = q.x - min(q.w, q.y);
+  float e = 1.0e-10;
+  return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+}
+vec3 hsv2rgb(vec3 c) {
+  vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+  vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+  return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+}
+vec3 hue_rotate(vec3 c, float h) {
+  vec3 hsv = rgb2hsv(c);
+  hsv.x = fract(hsv.x + h);
+  return hsv2rgb(hsv);
+}
+float bayer2(vec2 p) {
+  vec2 q = mod(floor(p), 2.0);
+  if (q.y < 0.5) { return q.x < 0.5 ? 0.0 : 2.0; }
+  return q.x < 0.5 ? 3.0 : 1.0;
+}
+float bayer4(vec2 p) {
+  return (4.0 * bayer2(mod(p, 2.0)) + bayer2(floor(p * 0.5))) / 16.0;
+}
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+vec2 mirror_uv(vec2 p) {
+  p = mod(p, 2.0);
+  return 1.0 - abs(p - 1.0);
+}
+vec2 cover_uv(vec2 uv) {
+  float ia = u_tex_size.x / max(u_tex_size.y, 1.0);
+  float oa = u_out_size.x / max(u_out_size.y, 1.0);
+  vec2 r = uv;
+  if (oa > ia) { r.y = 0.5 + (uv.y - 0.5) * (ia / oa); }
+  else { r.x = 0.5 + (uv.x - 0.5) * (oa / ia); }
+  return r;
+}
+vec2 apply_swirl(vec2 uv, float amt, float radius) {
+  vec2 c = uv - 0.5;
+  float asp = u_out_size.x / max(u_out_size.y, 1.0);
+  c.x *= asp;
+  float d = length(c);
+  float a = amt * (1.0 - smoothstep(0.0, max(radius, 0.001), d));
+  float s = sin(a);
+  float co = cos(a);
+  vec2 rc = vec2(c.x * co - c.y * s, c.x * s + c.y * co);
+  rc.x /= asp;
+  return rc + 0.5;
+}
+void main() {
+  vec2 uv = v_uv;
+  if (curvature > 0.0001) {
+    vec2 cc = uv * 2.0 - 1.0;
+    float r2 = dot(cc, cc);
+    cc *= 1.0 + curvature * 0.22 * r2;
+    uv = cc * 0.5 + 0.5;
+  }
+  float tt = u_t;
+  if (shake > 0.0001) {
+    uv += shake * 0.012 * vec2(sin(tt * 37.0) + 0.5 * sin(tt * 61.0), cos(tt * 43.0) + 0.5 * sin(tt * 71.0));
+  }
+  if (wave_x > 0.00001 || wave_y > 0.00001) {
+    float ws = tt * wave_speed;
+    float wx = sin(uv.y * wave_freq_x * 6.28318 + ws * 1.7)
+      + wave_diag * 0.5 * sin(uv.y * wave_freq_x * 2.3 * 6.28318 - ws * 2.1 + uv.x * 2.0);
+    float wy = sin(uv.x * wave_freq_y * 6.28318 + ws * 1.3)
+      + wave_diag * 0.5 * sin(uv.x * wave_freq_y * 2.7 * 6.28318 + ws * 1.9 + uv.y * 2.0);
+    uv.x += wave_x * wx;
+    uv.y += wave_y * wy;
+  }
+  if (ripple > 0.00001) {
+    vec2 c = uv - 0.5;
+    float asp = u_out_size.x / max(u_out_size.y, 1.0);
+    c.x *= asp;
+    float d = length(c);
+    vec2 dir = d > 0.0001 ? c / d : vec2(0.0);
+    float amp = ripple * sin(d * ripple_freq * 6.28318 - tt * ripple_speed * 6.28318) * (1.0 - smoothstep(0.15, 0.85, d));
+    dir.x /= asp;
+    uv += dir * amp;
+  }
+  if (swirl > 0.00001 || swirl_speed > 0.00001) {
+    uv = apply_swirl(uv, swirl + swirl_speed * tt, swirl_radius);
+  }
+  vec2 quv = uv;
+  if (pixel > 1.01) {
+    vec2 res = u_out_size / pixel;
+    quv = (floor(uv * res) + 0.5) / res;
+  }
+  vec2 iuv = cover_uv(quv);
+  iuv = (iuv - 0.5) / max(zoom, 0.05) + 0.5 + pan;
+  vec3 col;
+  if (chroma > 0.0001) {
+    vec2 off = (iuv - 0.5) * chroma * 0.02 + vec2(chroma * 0.0025, 0.0);
+    col.r = texture2D(u_tex, mirror_uv(iuv + off)).r;
+    col.g = texture2D(u_tex, mirror_uv(iuv)).g;
+    col.b = texture2D(u_tex, mirror_uv(iuv - off)).b;
+  } else {
+    col = texture2D(u_tex, mirror_uv(iuv)).rgb;
+  }
+  float luma = dot(col, vec3(0.299, 0.587, 0.114));
+  col = mix(vec3(luma), col, saturation);
+  float hue_total = hue + tt * hue_cycle;
+  if (abs(hue_total) > 0.0001) { col = hue_rotate(col, hue_total); }
+  if (tint_strength > 0.0001) {
+    vec3 tc = hsv2rgb(vec3(fract(tint_hue + hue_total), 0.6, 1.0));
+    vec3 duo = mix(vec3(0.05, 0.04, 0.035), tc, clamp(luma * 1.2, 0.0, 1.0));
+    col = mix(col, duo, tint_strength);
+  }
+  col = (col - 0.5) * contrast + 0.5 + brightness;
+  col = mix(col, 1.0 - col, invert);
+  vec2 px = floor(v_uv * u_out_size / max(dither_px, 1.0));
+  if (posterize >= 2.0) {
+    float q = posterize - 1.0;
+    float bval = bayer4(px);
+    col = floor(col * q + (bval - 0.5) * dither + 0.5) / q;
+  }
+  col = clamp(col, 0.0, 1.0);
+  if (scanlines > 0.0001) {
+    float sl = 0.5 + 0.5 * sin((uv.y * scan_density + tt * scan_speed) * 6.28318);
+    col *= 1.0 - scanlines * 0.5 * sl;
+  }
+  if (noise > 0.0001) {
+    float n = hash21(px + floor(tt * 24.0) * 1.37);
+    col += (n - 0.5) * noise * 0.45;
+  }
+  if (vignette > 0.0001) {
+    vec2 vc = (v_uv - 0.5) * vec2(1.0, 1.15);
+    float v = 1.0 - smoothstep(0.35, 0.95, length(vc));
+    col *= mix(1.0, v, vignette);
+  }
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}`;
+
+const UNIFORM_NAMES = ["u_tex","u_tex_size","u_out_size","u_t","wave_x","wave_y","wave_freq_x","wave_freq_y","wave_speed",
+  "wave_diag","swirl","swirl_radius","swirl_speed","ripple","ripple_freq","ripple_speed","pixel","zoom","pan","shake",
+  "hue","hue_cycle","saturation","contrast","brightness","posterize","dither","dither_px","tint_strength","tint_hue",
+  "invert","scanlines","scan_density","scan_speed","curvature","chroma","noise","vignette"];
+
+const canvas = document.getElementById("gl");
+const hudCanvas = document.getElementById("hud");
+const gl = canvas.getContext("webgl", {antialias:false, preserveDrawingBuffer:true, alpha:false});
+if (!gl) { document.getElementById("status").textContent = "WebGL não disponível"; throw new Error("no webgl"); }
+
+let prog, loc = {}, quadBuf, textures = {}, currentBg = "foto_2", currentPreset = "coffee", customBg = null;
+const params = Object.assign({}, NEUTRAL);
+let time = 0, paused = false, dirty = true, lastNow = performance.now(), applying = false, hudOn = false;
+const sliderEls = {}, valEls = {};
+const bgChips = {}, presetChips = {};
+let customChip = null, customFileInput = null;
+
+function compile(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+
+function initGL() {
+  prog = gl.createProgram();
+  gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
+  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  gl.useProgram(prog);
+  for (const n of UNIFORM_NAMES) loc[n] = gl.getUniformLocation(prog, n);
+  quadBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+  const aPos = gl.getAttribLocation(prog, "a_pos");
+  gl.enableVertexAttribArray(aPos);
+  gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+  gl.viewport(0, 0, 720, 1280);
+  gl.uniform2f(loc.u_out_size, 720, 1280);
+}
+
+function loadImage(url) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => res(img);
+    img.onerror = () => rej(new Error("imagem não carregou: " + url));
+    img.src = url;
+  });
+}
+
+function uploadTexture(img) {
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+  return {tex, w: img.naturalWidth || img.width, h: img.naturalHeight || img.height};
+}
+
+function setBg(id) {
+  let entry;
+  if (id === "custom" && customBg) entry = customBg;
+  else entry = textures[id];
+  if (!entry) return;
+  currentBg = id;
+  gl.useProgram(prog);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, entry.tex);
+  gl.uniform1i(loc.u_tex, 0);
+  gl.uniform2f(loc.u_tex_size, entry.w, entry.h);
+  for (const k in bgChips) bgChips[k].classList.toggle("active", k === id);
+  if (customChip) customChip.classList.toggle("active", id === "custom");
+  dirty = true;
+}
+
+function fmt(key, v) {
+  const d = SLIDERS.find(s => s.key === key);
+  const st = d ? d.step : 0.01;
+  if (st >= 1) return String(Math.round(v));
+  if (st >= 0.01) return v.toFixed(2);
+  return v.toFixed(3);
+}
+
+function pushUniforms() {
+  if (!prog) return;
+  gl.useProgram(prog);
+  for (const d of SLIDERS) {
+    if (d.key === "pan_x" || d.key === "pan_y" || d.key === "anim_speed") continue;
+    gl.uniform1f(loc[d.key], params[d.key]);
+  }
+  gl.uniform2f(loc.pan, params.pan_x, params.pan_y);
+  gl.uniform1f(loc.u_t, time);
+}
+
+function draw() {
+  pushUniforms();
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+
+function updateStatus() {
+  const el = document.getElementById("status");
+  if (!el) return;
+  el.textContent = (paused ? "pausado" : "animando ×" + Number(params.anim_speed).toFixed(2)) + " · t = " + time.toFixed(1) + " s";
+}
+
+function applyPreset(id) {
+  const p = PRESETS.find(x => x.id === id);
+  if (!p) return;
+  applying = true;
+  currentPreset = id;
+  for (const k in NEUTRAL) {
+    const v = (k in p.values) ? p.values[k] : NEUTRAL[k];
+    params[k] = v;
+    if (sliderEls[k]) {
+      sliderEls[k].value = v;
+      valEls[k].textContent = fmt(k, v);
+    }
+  }
+  for (const k in presetChips) presetChips[k].classList.toggle("active", k === id);
+  applying = false;
+  dirty = true;
+  updateStatus();
+}
+
+function onSlider(key, value) {
+  const v = parseFloat(value);
+  params[key] = v;
+  if (valEls[key]) valEls[key].textContent = fmt(key, v);
+  if (!applying) {
+    currentPreset = "";
+    for (const k in presetChips) presetChips[k].classList.remove("active");
+  }
+  if (key === "anim_speed") updateStatus();
+  dirty = true;
+}
+
+function setPaused(p) {
+  paused = p;
+  const b = document.getElementById("pauseBtn");
+  b.textContent = p ? "Retomar" : "Pausar";
+  b.classList.toggle("on", p);
+  updateStatus();
+  dirty = true;
+}
+
+function setHud(v) {
+  hudOn = v;
+  hudCanvas.style.display = v ? "block" : "none";
+  document.getElementById("hudBtn").classList.toggle("on", v);
+  if (v) drawHud();
+}
+
+function setUiHidden(v) {
+  document.body.classList.toggle("hide-ui", v);
+  if (v && hudOn) drawHud();
+}
+
+function getValuesText() {
+  const parts = ["bg=" + currentBg, "preset=" + (currentPreset || "custom")];
+  for (const d of SLIDERS) parts.push(d.key + "=" + fmt(d.key, params[d.key]));
+  return parts.join("; ");
+}
+
+function copyValues() {
+  const text = getValuesText();
+  const btn = document.getElementById("copyBtn");
+  const done = () => { btn.textContent = "Copiado!"; setTimeout(() => { btn.textContent = "Copiar valores"; }, 1200); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
+  } else fallbackCopy(text, done);
+  console.log(text);
+}
+
+function fallbackCopy(text, done) {
+  const ta = document.createElement("textarea");
+  ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand("copy"); } catch (e) {}
+  document.body.removeChild(ta);
+  done();
+}
+
+function buildUI() {
+  const artBox = document.getElementById("artChips");
+  for (const b of BGS) {
+    const c = document.createElement("button");
+    c.className = "chip"; c.textContent = b.name;
+    c.onclick = () => setBg(b.id);
+    artBox.appendChild(c);
+    bgChips[b.id] = c;
+  }
+  customChip = document.createElement("button");
+  customChip.className = "chip"; customChip.textContent = "Aberta: —"; customChip.style.display = "none";
+  customChip.onclick = () => setBg("custom");
+  artBox.appendChild(customChip);
+  const fileLabel = document.createElement("label");
+  fileLabel.className = "chip filebtn"; fileLabel.textContent = "Abrir imagem…";
+  customFileInput = document.createElement("input");
+  customFileInput.type = "file"; customFileInput.accept = "image/png,image/jpeg,image/webp"; customFileInput.hidden = true;
+  customFileInput.onchange = () => {
+    const f = customFileInput.files && customFileInput.files[0];
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    loadImage(url).then(img => {
+      customBg = uploadTexture(img);
+      customChip.textContent = "Aberta: " + f.name.slice(0, 18);
+      customChip.style.display = "";
+      setBg("custom");
+    }).catch(e => console.error(e));
+  };
+  fileLabel.appendChild(customFileInput);
+  artBox.appendChild(fileLabel);
+
+  const preBox = document.getElementById("presetChips");
+  for (const p of PRESETS) {
+    const c = document.createElement("button");
+    c.className = "chip"; c.textContent = p.name;
+    c.onclick = () => applyPreset(p.id);
+    preBox.appendChild(c);
+    presetChips[p.id] = c;
+  }
+
+  const box = document.getElementById("sliders");
+  let lastGroup = "";
+  for (const d of SLIDERS) {
+    if (d.group !== lastGroup) {
+      lastGroup = d.group;
+      const g = document.createElement("div");
+      g.className = "group"; g.textContent = d.group.toUpperCase();
+      box.appendChild(g);
+    }
+    const row = document.createElement("div");
+    row.className = "srow";
+    const lab = document.createElement("label");
+    lab.textContent = d.label;
+    const inp = document.createElement("input");
+    inp.type = "range"; inp.min = d.min; inp.max = d.max; inp.step = d.step; inp.value = NEUTRAL[d.key];
+    const val = document.createElement("span");
+    val.className = "sval"; val.textContent = fmt(d.key, NEUTRAL[d.key]);
+    inp.addEventListener("input", () => onSlider(d.key, inp.value));
+    row.appendChild(lab); row.appendChild(inp); row.appendChild(val);
+    box.appendChild(row);
+    sliderEls[d.key] = inp; valEls[d.key] = val;
+  }
+
+  document.getElementById("pauseBtn").onclick = () => setPaused(!paused);
+  document.getElementById("hudBtn").onclick = () => setHud(!hudOn);
+  document.getElementById("hideBtn").onclick = () => setUiHidden(true);
+  document.getElementById("showBtn").onclick = () => setUiHidden(false);
+  document.getElementById("copyBtn").onclick = copyValues;
+  document.getElementById("resetBtn").onclick = () => applyPreset("limpo");
+  window.addEventListener("keydown", (e) => {
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+    if (e.key === "h" || e.key === "H") { setUiHidden(!document.body.classList.contains("hide-ui")); e.preventDefault(); }
+    else if (e.code === "Space") { setPaused(!paused); e.preventDefault(); }
+  });
+}
+
+// ---- mock HUD (context only), same silhouettes as the Godot lab ----
+function rbox(ctx, x, y, w, h, col, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+  ctx.fillStyle = col; ctx.fill();
+}
+function drawHud() {
+  const ctx = hudCanvas.getContext("2d");
+  ctx.clearRect(0, 0, 720, 1280);
+  const SYM = ["#e2603c", "#f2b04a", "#62b071", "#45c2b9", "#4f86e3", "#f3ead6"];
+  rbox(ctx, 14, 14, 692, 104, "rgba(18,13,10,0.78)", 16);
+  ctx.beginPath(); ctx.arc(70, 66, 34, 0, Math.PI * 2); ctx.fillStyle = "#6ea9ad"; ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = "#e7b96e"; ctx.stroke();
+  rbox(ctx, 114, 30, 176, 72, "rgba(245,227,194,0.9)", 10);
+  ctx.fillStyle = "#402433"; ctx.font = "bold 20px Georgia"; ctx.fillText("FASE III", 126, 62);
+  rbox(ctx, 128, 74, 148, 10, "#e7b96e", 5);
+  rbox(ctx, 300, 26, 200, 80, "rgba(245,227,194,0.9)", 10);
+  ctx.fillStyle = "#8e3924"; ctx.font = "16px sans-serif"; ctx.fillText("PONTOS", 314, 58);
+  ctx.fillStyle = "#402433"; ctx.font = "bold 34px sans-serif"; ctx.fillText("12.480", 314, 94);
+  rbox(ctx, 510, 34, 112, 64, "rgba(245,227,194,0.9)", 10);
+  ctx.fillStyle = "#8e3924"; ctx.font = "15px sans-serif"; ctx.fillText("OURO", 524, 62);
+  ctx.fillStyle = "#402433"; ctx.font = "bold 26px sans-serif"; ctx.fillText("128", 524, 90);
+  rbox(ctx, 632, 34, 58, 58, "rgba(230,107,64,0.92)", 10);
+  rbox(ctx, 118, 208, 484, 964, "rgba(13,10,9,0.4)", 16);
+  for (let r = 0; r < 12; r++) {
+    for (let c = 0; c < 6; c++) {
+      if ((r * 5 + c * 3 + Math.floor(r / 2)) % 13 === 0) continue;
+      const sym = (c * 2 + r * 3 + (c * r) % 2) % 6;
+      ctx.globalAlpha = 0.58;
+      rbox(ctx, 120 + c * 80 + 5, 210 + r * 80 + 5, 70, 70, SYM[sym], 12);
+      ctx.globalAlpha = 1;
+    }
+  }
+  const sp = [2, 0, 1, 4];
+  for (let i = 0; i < 4; i++) {
+    const y = 250 + i * 112;
+    rbox(ctx, 14, y, 94, 100, "rgba(18,13,10,0.82)", 12);
+    ctx.beginPath(); ctx.arc(61, y + 38, 22, 0, Math.PI * 2); ctx.fillStyle = SYM[sp[i]]; ctx.fill();
+    rbox(ctx, 28, y + 72, 66, 12, "rgba(255,194,74,0.9)", 6);
+  }
+  rbox(ctx, 616, 250, 88, 420, "rgba(18,13,10,0.82)", 16);
+  ctx.fillStyle = "#ffe7b1"; ctx.font = "bold 22px Georgia"; ctx.fillText("SUBIR", 628, 470);
+  ctx.fillStyle = "rgba(255,255,255,0.55)"; ctx.font = "20px Georgia"; ctx.fillText("HUD simulado (só contexto)", 14, 1200);
+}
+
+function frame(now) {
+  const dt = Math.min(0.1, (now - lastNow) / 1000);
+  lastNow = now;
+  if (!paused) {
+    time += dt * params.anim_speed;
+    dirty = true;
+  }
+  if (dirty) {
+    draw();
+    if (hudOn) drawHud();
+    updateStatus();
+    dirty = false;
+  }
+  requestAnimationFrame(frame);
+}
+
+async function main() {
+  initGL();
+  buildUI();
+  const entries = await Promise.all(BGS.map(b => loadImage(b.url).then(img => [b.id, uploadTexture(img)])));
+  for (const [id, e] of entries) textures[id] = e;
+  setBg("foto_2");
+  applyPreset("coffee");
+  updateStatus();
+  requestAnimationFrame(frame);
+}
+
+main().catch(e => {
+  console.error(e);
+  document.getElementById("status").textContent = "erro: " + e.message;
+});
+</script>
+</body>
+</html>

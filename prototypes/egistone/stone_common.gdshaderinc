@@ -159,19 +159,91 @@ void fragment() {
 		base = mix(base, scol, sand_cover * sand_film);
 		sand_bump = vec2(rip - 0.5, sn3 - 0.5) * sand_cover * sand_film;
 	}
-	// Anubis walking-mummy bandaging: linen bands wrap the block from the bottom up as wrap_anim goes 0 -> 1
+	// Anubis Wandering Mummy bandaging: linen binds the block itself as wrap_anim goes 0 -> 1 (base v3, horizontal
+	// bands climbing bottom-up). wrap_anim above 1 selects the 3 visual prototypes (--mummy-fx=1|2|3):
+	//   (1,2] "Casulo do Duat"    diagonal helix strips winding bottom-up
+	//   (2,3] "Vórtice de Linho"  crossed bands whipping down from the top (criss-cross lattice)
+	//   (3,4] "Marcha do Guardião" broad linen strips bound in 4 ritual pulses with gilded seams
+	// The style is encoded in wrap_anim (wp = wrap_anim - style) so no new instance uniform is needed.
 	if (wrap_anim > 0.0) {
-		float wp = clamp(wrap_anim, 0.0, 1.0);
-		float wby = UV.y;                             // 0 top of the face, 1 bottom (bands climb from the bottom)
-		float wob = sin(wby * 16.0 + UV.x * 5.0 + seed * 4.0) * 0.035;
-		float reveal = smoothstep(1.0 - wp - 0.10, 1.0 - wp + 0.02, wby + wob * 0.5);
-		float band = sin((wby + UV.x * 0.5 + wob) * 44.0);
-		float ridge = smoothstep(-0.35, 0.35, band);
-		vec3 ownL = clamp(own_color * 1.35 + 0.10, 0.0, 1.0);
-		vec3 lin = mix(ownL, vec3(0.96, 0.93, 0.86), wrap_white);
-		vec3 band_col = mix(lin * 0.55, lin * 1.15, ridge);
+		int wstyle = 0;
+		float wp = wrap_anim;
+		if (wrap_anim > 1.0) { wstyle = 1; wp = wrap_anim - 1.0; }
+		if (wrap_anim > 2.0) { wstyle = 2; wp = wrap_anim - 2.0; }
+		if (wrap_anim > 3.0) { wstyle = 3; wp = wrap_anim - 3.0; }
+		wp = clamp(wp, 0.0, 1.0);
+		float wby = UV.y;                             // 0 top of the face, ~0.88 bottom
+		// Linen dyed in the block's own colour (dark, never washed-out/light: creator 2026-12-20 "não é pras faixas
+		// serem claras"); only the white universal mummy wraps in pale cream linen.
+		vec3 ownL = clamp(own_color * 0.88, 0.0, 1.0);
+		vec3 lin = mix(ownL, vec3(0.84, 0.80, 0.72), wrap_white);
+		vec3 band_col = lin;
+		float reveal = 0.0;
+		float edge_d = 99.0;
+		if (wstyle == 0) {
+			float wob = sin(wby * 16.0 + UV.x * 5.0 + seed * 4.0) * 0.035;
+			reveal = smoothstep(1.0 - wp - 0.10, 1.0 - wp + 0.02, wby + wob * 0.5);
+			float band = sin((wby + UV.x * 0.5 + wob) * 44.0);
+			float ridge = smoothstep(-0.35, 0.35, band);
+			band_col = mix(lin * 0.50, lin * 1.00, ridge);
+			edge_d = abs(wby - (1.0 - wp));
+		} else if (wstyle == 1) {
+			// "Casulo do Duat": slanted helix strips climbing from the bottom corner; rounded linen strips with
+			// dark seams and a woven thread streak, the front edge running diagonally across the face.
+			float q = wby + (UV.x - 0.5) * 0.44;
+			float wob = sin(q * 20.0 + seed * 5.0) * 0.018;
+			float front = 1.20 - 1.52 * wp;
+			float qq = q + wob;
+			reveal = smoothstep(front - 0.05, front + 0.05, qq);
+			float band = sin((qq + seed * 0.13) * 23.0);
+			float ridge = smoothstep(-0.55, 0.55, band);
+			float seam = smoothstep(0.20, 0.0, abs(band));
+			float weave = 0.5 + 0.5 * sin((wby * 3.0 - UV.x * 7.0 + seed) * 15.0);
+			vec3 strip = mix(lin * 0.50, lin * 1.02, ridge);
+			strip *= 0.88 + 0.12 * weave;
+			strip = mix(strip, lin * 0.22, seam * 0.60);
+			band_col = strip;
+			edge_d = abs(qq - front);
+		} else if (wstyle == 2) {
+			// "Vórtice de Linho": two crossed bandage layers (diagonals both ways over a dark bed) whipping down
+			// from the top edge; whichever strip is higher catches the light.
+			float wob = sin(wby * 14.0 + UV.x * 4.0 + seed * 3.0) * 0.028;
+			float front = -0.06 + 1.08 * wp;
+			reveal = 1.0 - smoothstep(front - 0.05, front + 0.05, wby + wob);
+			float sa = sin((wby + (UV.x - 0.5) * 0.62) * 21.0 + seed * 0.9);
+			float sb = sin((wby - (UV.x - 0.5) * 0.62) * 21.0 + 1.7 + seed * 0.5);
+			float ra = smoothstep(-0.35, 0.30, sa);
+			float rb = smoothstep(-0.35, 0.30, sb);
+			float cov = max(ra, rb);
+			float hi = max(sa * ra, sb * rb);
+			vec3 strip = mix(lin * 0.48, lin * 1.02, smoothstep(0.10, 0.72, hi));
+			strip = mix(lin * 0.22, strip, cov);
+			band_col = strip;
+			edge_d = abs(wby + wob - front);
+		} else {
+			// "Marcha do Guardião": broad flat linen strips bound in 4 discrete ritual pulses (each pulse reveals
+			// in its first ~60% then holds); dark own-colour linen with dark seams and only a subtle gold thread.
+			float cyc = min(wp, 0.9999) * 4.0;
+			float seg = floor(cyc);
+			float f = fract(cyc);
+			float wr = (seg + smoothstep(0.0, 0.62, f)) / 4.0;
+			float front = 1.04 - 1.20 * wr;
+			float bpos = wby * 4.55 + 0.12 + (UV.x - 0.5) * 0.34;
+			float bn = bpos / 4.55;
+			float bid = floor(bpos);
+			float bf = fract(bpos);
+			float bulge = sin(clamp(bf, 0.0, 1.0) * 3.14159);
+			float seam = smoothstep(0.11, 0.0, min(bf, 1.0 - bf));
+			reveal = smoothstep(front - 0.04, front + 0.03, wby);
+			vec3 strip = lin * (0.55 + 0.45 * bulge);
+			strip *= 0.92 + 0.08 * sin(UV.x * 42.0 + bid * 2.3 + seed);
+			strip = mix(strip, lin * 0.22, seam * 0.80);
+			wrap_edge = max(wrap_edge, seam * seam * 0.12 * step(0.004, wp) * (1.0 - step(0.995, wp)));
+			band_col = strip;
+			edge_d = abs(bn - front);
+		}
 		base = mix(base, band_col, reveal * 0.94);
-		wrap_edge = smoothstep(0.07, 0.0, abs(wby - (1.0 - wp))) * step(0.004, wp) * (1.0 - step(0.995, wp));
+		wrap_edge = max(wrap_edge, smoothstep(0.07, 0.0, edge_d) * step(0.004, wp) * (1.0 - step(0.995, wp)));
 	}
 #endif
 	// Anubis walking mummy: the painted bandage cut tinted to the block's own colour (white for the universal one)

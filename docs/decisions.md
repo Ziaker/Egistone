@@ -3,7 +3,15 @@
 > Regra do criador (2026-12-19): **toda entrega de bloco novo precisa ter ícone e anúncio na cor do bloco.**
 > Este arquivo é a referência obrigatória para qualquer bloco novo (negativo ou especial). Ler antes de começar.
 
+> **REGRA OBRIGATÓRIA — PERGUNTE TODA E QUALQUER AMBIGUIDADE (criador, 2026-12-20):** se não souber ou
+> houver dúvida sobre QUALQUER coisa (valor, nome, cor, forma, movimento, escopo, alvo, custo, default,
+> "recomendação", texto, arte, som, regra), **PERGUNTE ao criador antes de decidir, implementar ou entregar**.
+> **Uma pergunta por decisão**; nunca presuma nada e nunca decida pelo criador. Vale para cada linha deste
+> arquivo, do `AGENTS.md`, do GDD, do código, dos docs e de toda resposta.
+
 ## 1. Checklist obrigatório de entrega de bloco
+
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
 
 1. **Ideias visuais no Blender (MCP):** 3 opções de visual do filtro/efeito sobre os blocos reais do jogo
    (`assets/art/stones/stone_*.obj` + texturas), com stills e vídeo; o **criador escolhe** uma. Só depois implementar.
@@ -38,6 +46,8 @@
 
 ## 2. Cores e ícones dos blocos (registro)
 
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
+
 | Bloco | `sp` | Card do HUD (cor) | Glifo (`_hudb_glyph`) | Banner (`kind`) | Texto do banner |
 |---|---|---|---|---|---|
 | Múmia vermelha | `mummy` | `#a9433a` (vermelho) | 11 (múmia enrolada) | `mummy` (carnelian) | `BANNER_RED_MUMMY_ATTACK` — "RED MUMMIES!" / "MÚMIAS VERMELHAS!" |
@@ -51,6 +61,8 @@ cards de ameaça (2026-12-20): eles só aparecem nos 10 s antes da onda cair, co
 direita (68×68, rotações areia −4.5°, Apep −3°, múmia 4°, selo 3.5°).
 
 ## 3. Bloco de areia — decisões do criador (2026-12-19)
+
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
 
 Ideia original do criador:
 > "bloco de areia (substitui o que já existe e se torna um bloco negativo, tira essa bobagem de certas cartas invocar
@@ -66,7 +78,7 @@ Decisões fechadas:
   (`sand_wear` 0 → 0.36 → 0.72 → 1.0); cor e glifo continuam legíveis; areia mais densa nas bordas e no pé.
 - **Partículas:** grãos sólidos de areia (MultiMesh `sand_mm`, até 200) caindo continuamente da face; taxa sobe com
   desgaste e na troca; leque na troca; nuvem (~50 grãos) ao desfazer. Sem estilhaços de pedra no desfazer.
-- **Regras:** não combina (nunca entra em match; quebra linhas); **é arrastável/trocável pelo jogador**; **não se move
+- **Regras:** **combina como bloco normal do seu símbolo** — correção do criador em 2026-12-20 ("OBVIAMENTE AREIA DEVIA COMBINAR EU NEM SEI PQ VC CONSIDEROU QUE AREIA N DEVIA COMBINAR"): entra em linhas de 3+ (`_idle_type`/`find_matches`), o curinga completa par com areia (`_resolve_wildcards`, `_wildcard_ready`, simulação da Múmia Viajante), conta no tally do símbolo e no `destroy_cells`, sai com `sand_crumbled("match")` quando limpa por match e aparece em `find_matchable_cells`; **é arrastável/trocável pelo jogador**; **não se move
   sozinho**; cai pela gravidade normal (regra antiga de "grudar" removida). Cada troca soma 1 em `sand_moves`; na 3ª
   troca, ao terminar a animação, desfaz em areia, abre a célula e blocos acima caem marcados para chain. Bloco em
   queda (`S.FALL`) que cai em cima esmaga o bloco de areia e continua para ocupar a célula. Magias destrutivas
@@ -99,6 +111,8 @@ Decisões fechadas:
   opções do Blender) e `tools/art/sand_block_blender.py`.
 
 ## 4. Fila de blocos negativos do criador (2026-12-19)
+
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
 
 Texto do criador (guardar; cada um terá sua própria entrega seguindo o checklist):
 
@@ -169,6 +183,8 @@ Texto do criador (guardar; cada um terá sua própria entrega seguindo o checkli
 
 ## 5. Como testar/entregar (comandos)
 
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
+
 - Testes headless: `Godot_v4.7.2-stable_win64.exe --headless --path . -s res://tests/test_sand_block.gd -- --fresh`
 - Probe visual: `Godot_v4.7.2-stable_win64.exe --path . --resolution 720x1280 -s res://tests/probe3d.gd -- --out captures/<nome> --scenario <cenario>`
 - Vídeo: `Godot_v4.7.2-stable_win64.exe --path . --write-movie captures/<nome>_video/f.png --fixed-fps 30 -s res://tests/probe3d.gd -- --out captures/<nome> --scenario <cenario>`
@@ -178,6 +194,8 @@ Texto do criador (guardar; cada um terá sua própria entrega seguindo o checkli
   (`tools.browser.tabs.open({path})`), embutindo toda a evidência; aguardar o julgamento do criador.
 
 ## 6. Anúncio de ondas negativas: cards só 10 s antes, com contador (regra do criador, 2026-12-20)
+
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
 
 Criador: "eu n quero esse spam de cards de blocos negativos todos amontoados assim, é pra aparecer 10 segundos antes de
 realmente chegarem como anuncio apenass os que realmente vão cair do céu, não mostrar todos ao mesmo tempo, até pq vai
@@ -203,6 +221,8 @@ ter mt mais blocos negativos posteriormente" + "inclusive coloca um contador que
   aberta no Browser; aguardando julgamento visual do criador.
 
 ## 7. Decisões de áudio (2026-12-20)
+
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
 
 - **Voz de combo do Anúbis (aprovada em 2026-12-20: A + B, 50/50):** `SoundMix.CHARACTER_VOICES` agora tem
   `"ra"` (`Ra-Ancestral-Falcon.wav`) e `"anubis"` = [`Anubis-Uivo-do-Lobo.wav`, `Anubis-Uivo-do-Guardiao.wav`]; no
@@ -230,6 +250,8 @@ ter mt mais blocos negativos posteriormente" + "inclusive coloca um contador que
 
 ## 8. Banner das Múmias Vermelhas: múltiplas faixas não-simétricas (regra do criador, 2026-12-20)
 
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
+
 Criador (sobre o banner "MÚMIAS VERMELHAS!"): "isso devia ter um visual próprio também, não só uma faixa vermelha mas
 sim múltiplas faixas não-simétricas".
 
@@ -255,6 +277,8 @@ sim múltiplas faixas não-simétricas".
   stills, `tools/art/make_mummy_banner_review.py`) também está na pasta. Aguardando julgamento visual do criador.
 
 ## 9. Ankh do Retorno: opção A (Virada) e opção B (HUD) aprovadas, half tone fora dos blocos e HUD B completo (2026-12-20)
+
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
 
 - **Efeito de transformação:** o criador aprovou a **opção A "Virada do Ankh"**; `ankh_fx_style` inicia em `1` e
   `_parse_ankh_fx_style()` devolve `1` sem flag (padrão do jogo). `--ankh-fx=0` mantém o caminho antigo (estilhaço + pop);
@@ -333,6 +357,8 @@ sim múltiplas faixas não-simétricas".
 
 ## 10. Ajuste das ondas negativas (criador, 2026-12-20)
 
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
+
 Criador: "quero que faça com que Selo e mumia sejam mais raros por numero de fase; ja areia seja mais constante e
 normal e surge desde a fase 2, as pedras devem surgir apartir da fase 5 e o selo só começa a surgir apartir da fase 6,
 muito mas muito raramente vir mais do que 1. quanto as areias, elas podem chegar em um numero aleatorio de 1 a 5, com
@@ -369,6 +395,8 @@ muito mas muito raramente vir mais do que 1. quanto as areias, elas podem chegar
 
 ## 11. Purga da versão 2D e decisões de GDD (criador, 2026-12-20)
 
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
+
 O criador ordenou: "oblitera literalmente TUDO relacionado a versão antiga 2D do jogo eu não quero absolutamente
 NADA remanescente daquilo" e respondeu às perguntas de ambiguidade do GDD. Decisões registradas:
 
@@ -403,3 +431,113 @@ NADA remanescente daquilo" e respondeu às perguntas de ambiguidade do GDD. Deci
   O bloco de selo é "sem figura e sem cor" e não combina (não é universal).
 - **Sobek:** título `GOD_SOBEK_TITLE` = "Lord of the Nile" / "Senhor do Nilo".
 - **Título do GDD:** `docs/GDD.md`; decisões de bloco continuam aqui, separadas do GDD.
+
+## 12. Anúbis: visual da Múmia Viajante (1ª magia) — reprovado e depois aprovado após correção (criador, 2026-12-20)
+
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
+
+- O criador esclareceu: "eu não me lembro de ter aprovado absolutamente NADA sobre o visual da mumia da primeira
+  magia". **Não existe aprovação do visual da Múmia Viajante (`mummy_path`)**: o enfaixamento de 1,5 s e a múmia
+  andando na cor do bloco / branca universal são a implementação base da v3 (`docs/art-previews/anubis-2026-12-19/`),
+  que ficou aguardando julgamento e nunca foi aprovada. Apenas o **som kit C "Sopro do Duat"** foi aprovado e integrado.
+  O visual da Múmia Viajante fica registrado como **em aberto / não aprovado** até o criador julgar (rodada de
+  3 protótipos visuais feita em 2026-12-20; ver abaixo).
+- Pelo mesmo critério, o visual das **Chamas do Duat** também não tem aprovação registrada; só o som kit A "Brasa Azul"
+  foi aprovado.
+- **Rodada de 3 protótipos visuais da Múmia Viajante (2026-12-20, aguardando julgamento do criador):** pedida pelo
+  criador ("sim" à rodada de 3 protótipos de enfaixamento + múmia andando). Flags `--mummy-fx=1|2|3`:
+  1 "Casulo do Duat" (faixas diagonais em hélice + cambaleio pesado), 2 "Vórtice de Linho" (faixas cruzadas em X
+  descendo do topo + pulinho saltitante com torção), 3 "Marcha do Guardião" (faixas largas em 4 pulsos + marcha
+  solene com pulo reto e queda pesada). Página `docs/art-previews/anubis-mumia-viajante-visual-2026-12-20/`
+  (4 vídeos: base v3 de referência + 3 opções). O padrão do jogo continua a **base v3** (`--mummy-fx=0`, não
+  aprovada). Os protótipos seguem a regra dos efeitos em blocos: só shader + animação da própria peça, sem
+  partículas de linho no bloco (a base v3 mantém as suas). Código: `scripts/game_3d.gd` (`mummy_fx_style`,
+  `_wrap_anim_val`, ramos em `_pose_piece`), `prototypes/egistone/stone_common.gdshaderinc` (padrões em
+  `wrap_anim > 1`), probe `tests/probe_mummy_visual.gd`, builder `tools/art/make_mummy_visual_review.py`.
+  Testes: test_mummy 111, test_anubis_run 56, test_anubis_spells 109, test_ankh_audio 67, test_anubis_voice 20 —
+  0 falhas. Nada commitado.
+- **Escolha do criador e correção da Opção C (2026-12-20):** o criador escolheu a **opção C "Marcha do Guardião"**,
+  com duas correções: "não é pras faixas serem claras" e "eles só se movem durante o meio tempo de um match".
+  Aplicado: (1) `mummy_fx_style` agora inicia em **3** e `_parse_mummy_fx_style()` devolve 3 sem flag (padrão
+  `--mummy-fx=3`; 0/1/2 continuam como referência/alternativas); (2) shader do enfaixamento em
+  `stone_common.gdshaderinc`: linho = `own_color * 0.88` (era `* 1.35 + 0.10`), costuras/sombras escuras, fio dourado
+  discreto (0,12), glifo pulsante da Marcha reduzido (0,55 → 0,32); só a múmia branca universal mantém linho claro
+  (0,84/0,80/0,72); (3) `game_3d.gd`: balanço entre passos/bob/brilho só com `board.rise_pause > 0`; removidos
+  pop/estica/balanço de entrada nas opções 1–3 (`b.pop` pulado para múmias andarilhas em IDLE; `_on_walker_ready`
+  sem faíscas nem shake); `rot.x/rot.y` genérico das peças pulado nas múmias andarilhas; `_find_hint_pair` ignora
+  blocos em enfaixamento e múmias andarilhas (para o hint nunca empurrá-las fora do stop); (4) probe
+  `tests/probe_mummy_visual.gd` agora faz um arrasto real do jogador (`board.press/drag/release`: fileira 7, col 2 →
+  col 3), que fecha o 5+4 match e abre o rise stop; 256 quadros (8,53 s), 720×1280. Evidência:
+  `docs/art-previews/anubis-mumia-viajante-visual-v2-2026-12-20/index.html` (vídeo corrigido × anterior rejeitada,
+  contatos de enfaixamento, paradas antes do match, arrasto+match, passo a passo, andar no stop; diffs médios da
+  face: anterior 4,4–7,4 × corrigida 0,000). Testes: test_mummy 111, test_anubis_run 56, test_anubis_spells 109,
+  test_board 85 — 0 falhas. Nada commitado; aguardando julgamento do visual corrigido.
+- **Correção do criador sobre o andar das múmias (2026-12-20):** "PQW A MERDA DAS MUMIAS DO ANUBIS FICAM PARADOS
+  99% DO TEMPO É PRA SE MOVEREM PRA AJUDAR A FAZER COMBOS QUANDO TÁ NO TIME STOP DE UM MATCH PQ ELES FICAM
+  APRADOS OU SÓ SE MOVEM 1 VEZ EU NUCNA PEDI PRA ELES SÓ SE MOVEREM A MERDA DE UMA VEZ". Causa: cadência
+  `WALK_FIRST 0.10 / WALK_ANIM 0.30 / WALK_STEP 0.46` e o relógio `walk_t` só corria ocioso — período real de 0,76 s
+  por célula, então uma parada de 4-match (0,4 s) só cabia 1 passo. Corrigido em `scripts/board.gd`:
+  `WALK_FIRST = 0.05`, `WALK_ANIM = 0.12`, `WALK_STEP = 0.15` e `walk_t` desconta também durante a animação do
+  passo (passos contínuos): 3 passos numa parada de 0,4 s (4-match), 6–7 numa de 1,0 s; a múmia continua andando
+  até fechar o match/combo ou a parada acabar (continua só andando com `rise_pause > 0`). **Segundo bloqueio
+  encontrado (2026-12-20, "AINDA N SE MEXEM ... ELES NÃO FUNCIONAM"):** o relógio de `rise_pause` descontava
+  durante o CLEAR/FALL do próprio match (CLEAR_TIME 0,45 s > parada de 0,4 s), então a parada inteira era consumida
+  com o tabuleiro em animação e `walk_next_cell` não achava caminho em células CLEAR/FALL (ou acabava antes de
+  os blocos assentarem). Corrigido em `scripts/board.gd`: novo `_board_settling()` (qualquer peça SWAP/CLEAR/FALL ou
+  `fy < 0`); `_update_rise` só desconta `rise_pause` quando o tabuleiro está assentado e `_update_walk_mummies`
+  espera esse momento — a parada inteira (0,4 s / 1,0 s / até 4,0 s) fica disponível nas células estáveis.
+  Testes: test_anubis_spells **116 ok** (parada de 0,4 s faz a múmia andar 2 células e limpar o match; novo
+  `test_mummy_walk_real_match_stop`: 5-match real mantém a parada congelada durante o CLEAR e depois a múmia anda
+  2+ células e fecha o match verde), test_mummy_audio 55, test_mummy 111, test_board 86, test_relics_new 22,
+  test_wave1 12, test_sequence 63.
+- **Aprovado pelo criador (2026-12-20): "aprovado" ao visual corrigido da Opção C "Marcha do Guardião"** —
+  agora é o visual aprovado da Múmia Viajante (`mummy_fx_style = 3`, padrão do jogo; `--mummy-fx=0|1|2` ficam como
+  referência/alternativas). Aprovado como entregue: faixas escuras na cor do próprio bloco (`own_color * 0.88`,
+  costuras escuras, fio dourado discreto), glifo pulsando contido em 0,32 por baixo do linho, múmias
+  completamente imóveis fora do meio tempo do match (andam só com `board.rise_pause > 0`), linho claro mantido nas
+  múmias brancas universais (0,84/0,80/0,72), regra dos efeitos em blocos (sem partículas no bloco). Evidência:
+  `docs/art-previews/anubis-mumia-viajante-visual-v2-2026-12-20/index.html`. Nada commitado.
+
+## 13. Temas dos deuses na seleção (criador, 2026-12-20)
+
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
+
+- Pedido do criador: "quanto aos outros personagens apenas deixe planejado, implemente as musicas temas do anubis
+  e do ra", com o pacote `egistone-themes-selecao-volume-igualado.zip` (5 MP3 + README). **Dúvidas perguntadas
+  antes de implementar:** fim da faixa = **"Fica em silêncio"** (não reinicia); Isis, Set e Sobek = **"Só registro
+  em docs"** (os MP3 deles não entram no projeto).
+- **Integrados (cópia byte-idêntica do pacote, sem edição/reprocessamento):**
+  `assets/audio/themes/theme_ra.mp3` (1:17, 104 BPM) e `assets/audio/themes/theme_anubis.mp3` (1:21, 108 BPM) —
+  MP3 192 kbps, estéreo, 48 kHz, instrumentais, volumes já igualados no pacote (~−11,3 a −11,7 LUFS).
+- **Regra na tela Deuses (`scripts/menu.gd`):** a theme do deus em destaque (`gods_view`: Ra ou Anúbis) toca no
+  barramento **Music** (o volume de Música das Configurações vale; sem canal novo em Som avançado), pitch 1.0,
+  ganho próprio 0 dB, **uma vez** (`loop = false`): ao terminar fica em silêncio até o deus em destaque mudar.
+  Trocar o deus em destaque faz **crossfade de 0,4 s** (`THEME_CROSSFADE`, 2 players); deus sem theme
+  (Isis/Set/Sobek) faz fade para silêncio; reconstruir a tela (idioma) ou re-selecionar o mesmo deus não reinicia;
+  voltar (`THEME_LEAVE_FADE` 0,35 s) e confirmar o deus (`THEME_CONFIRM_FADE` 0,2 s, antes do wipe de 0,24 s) fazem
+  fade-out e param. Na tela de título não toca.
+- **Planejado (só docs, sem arquivos/código):** Isis (`theme_isis.mp3`, 120 BPM), Set (`theme_set.mp3`, 115 BPM)
+  e Sobek (`theme_sobek.mp3`, 82 BPM) quando forem jogáveis; basta copiar o MP3 e adicionar em `THEMES`.
+- **Testes:** `tests/test_theme_music.gd` 61 ok (headless e janela real com áudio; MD5 idêntico ao pacote, durações
+  76,85/80,80 s, loop off, mapa só Ra/Anúbis, 2 players no Music, fade-in 0 dB, volume de Música 50% → −6,02 dB no
+  bus, crossfade 0,4 s, Isis em silêncio, fim da faixa fica em silêncio, rebuild não reinicia, voltar/confirmar com
+  fade-out, sem canal novo em Som avançado). Regressão completa: 0 falhas (test_ui_motion 80, test_sound_mix 45,
+  test_journey_3d 810, test_meta 45, etc.).
+- **Créditos:** `docs/audio-credits.md`, seção "Character-selection themes" (pacote fornecido pelo criador; sem
+  artista/licença externa listada). GDD §11 atualizado.
+
+## 14. Amarras de Linho: visual aprovado agora é o padrão (criador, 2026-12-20)
+
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
+
+- O criador cobrou: "CADE A MERDAA DO LAÇO APROVADO MEU DEUS OQ VC FEZ ATÉ AGORA CADE AS MERDA QUE EU APROVEI QUE JÁ
+  ERAM PRA TA NA PORRA DO JOGOOOO". O visual aprovado das Amarras de Linho é a **Opção C refinada "Talismã em
+  Linhas"** (Opção B "Pilares Enfaixados" em 3D + tiras de linho com 5 selos em fogo azul cada, 1/2/3 tiras por
+  nível), já desenhada em `game_3d.gd` como estilo 7 — mas `wrap_fx_style` continuava com **padrão 0** (faixa
+  discreta antiga), só acessível com `--wrap-fx=7`.
+- **Corrigido:** `wrap_fx_style = 7` e `_parse_wrap_fx_style()` devolve **7 sem flag** (padrão do jogo é o visual
+  aprovado); `--wrap-fx=0` mantém a faixa discreta antiga de referência e `--wrap-fx=1..6` os protótipos.
+  Conferido em janela real (estilo 7, GLB carregado, faixas 3D + tira central com selos e fogo azul; página de
+  origem `docs/art-previews/anubis-talisma-linhas-2026-12-19/`).
+- **Teste:** `tests/test_anubis_run.gd` passa a exigir `wrap_fx_style == 7`, `mummy_fx_style == 3`,
+  `ankh_hud_style == 2` e `ankh_fx_style == 1` como padrões (59 ok).

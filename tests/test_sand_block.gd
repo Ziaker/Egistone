@@ -1,7 +1,8 @@
 extends SceneTree
-## Negative sand block tests (creator, 2026-12-19): replaces the old sticky sand special; swappable but never
-## matches, wears one step per player swap and crumbles on the third swap, crumbles when a falling block lands on
-## it, falls under gravity, is destroyed by powers, and relic cards no longer summon blocks. Run:
+## Negative sand block tests (creator, 2026-12-19; matching corrected by the creator on 2026-12-20: sand blocks
+## match with their own symbol like normal blocks). Swappable, wears one step per player swap and crumbles on the
+## third swap, crumbles when a falling block lands on it, falls under gravity, is destroyed by powers, and relic
+## cards no longer summon blocks. Run:
 ## godot --headless --path . -s res://tests/test_sand_block.gd -- --fresh
 
 const BoardScript = preload("res://scripts/board.gd")
@@ -62,7 +63,7 @@ func _init() -> void:
 
 
 func _run() -> void:
-	test_never_matches()
+	test_matches()
 	test_swap_wear_and_crumble()
 	test_falling_block_crushes_sand()
 	test_falls_under_gravity()
@@ -77,23 +78,55 @@ func _run() -> void:
 	quit(1 if fails > 0 else 0)
 
 
-func test_never_matches() -> void:
+func test_matches() -> void:
 	var b = make()
-	fill_no_match(b, 8)
+	# Sand blocks match with their own symbol: 3 in a row.
 	place_sand(b, 11, 0, 1)
 	place_sand(b, 11, 1, 1)
 	place_sand(b, 11, 2, 1)
-	place_sand(b, 10, 4, 2)
-	place_sand(b, 9, 4, 2)
-	place_sand(b, 8, 4, 2)
-	check(b.find_matches().is_empty(), "sand: a line of 3 sand blocks never matches")
-	# A sand block in the middle of two equal symbols breaks the line (not a wildcard).
+	var m: Dictionary = b.find_matches()
+	check(m.size() == 3 and m.has(Vector2i(0, 11)) and m.has(Vector2i(1, 11)) and m.has(Vector2i(2, 11)),
+		"sand: a line of 3 sand blocks of the same symbol matches")
+	# Sand in the middle of two equal symbols completes the line (like a normal block of that symbol).
 	b._empty_grid()
 	place(b, 11, 0, 3)
 	place_sand(b, 11, 1, 3)
 	place(b, 11, 2, 3)
-	check(b.find_matches().is_empty(), "sand: blocks a line between two equal symbols")
+	m = b.find_matches()
+	check(m.size() == 3 and m.has(Vector2i(0, 11)) and m.has(Vector2i(1, 11)) and m.has(Vector2i(2, 11)),
+		"sand: Ankh + sand Ankh + Ankh forms a 3-line")
+	# A sand block of another symbol does not complete the line.
+	b._empty_grid()
+	place(b, 11, 0, 3)
+	place_sand(b, 11, 1, 4)
+	place(b, 11, 2, 3)
+	check(b.find_matches().is_empty(), "sand: a sand block of another symbol does not complete the line")
+	# A wildcard between a normal block and a sand block of the same symbol resolves the trio.
+	b._empty_grid()
+	place(b, 11, 0, 2)
+	var w = b.new_block(0)
+	w.sp = "wild"
+	b.grid[11][1] = w
+	place_sand(b, 11, 2, 2)
+	b._resolve_wildcards()
+	check(w.sp == "" and w.t == 2 and b.find_matches().size() == 3,
+		"sand: a wildcard completes normal + sand of the same symbol")
 	b.free()
+	# A sand match really clears and emits sand_crumbled('match') for the sand blocks.
+	var b2 = make()
+	var cleared := [0]
+	var crumbled := []
+	b2.blocks_cleared.connect(func(n, _l, _p, _c, _s): cleared[0] = n)
+	b2.sand_crumbled.connect(func(cells, reason): crumbled.append([cells, reason]))
+	place_sand(b2, 11, 0, 0)
+	place(b2, 11, 1, 0)
+	place(b2, 11, 2, 0)
+	run_for(b2, 1.2)
+	check(cleared[0] == 3, "sand: the matched line (sand + 2 normal) clears as a 3-match (%d)" % cleared[0])
+	check(b2.sand_count() == 0, "sand: the matched sand block is removed")
+	check(crumbled.size() == 1 and String(crumbled[0][1]) == "match" and (crumbled[0][0] as Array).size() == 1,
+		"sand: matched sand emits sand_crumbled('match')")
+	b2.free()
 
 
 func test_swap_wear_and_crumble() -> void:
@@ -222,10 +255,17 @@ func test_mummy_rules() -> void:
 	var m = b.new_block(0)
 	m.sp = "mummy"
 	check(not b._mummy_partner_ok(m), "mummy: still not a partner")
-	# find_matchable_cells (Divine Light hint) ignores sand blocks.
-	var cells: Array = b.find_matchable_cells()
-	check(not (Vector2i(1, 11) in cells), "sand: not offered as a Divine Light matchable cell")
 	b.free()
+	# find_matchable_cells (Divine Light hint) now includes sand blocks when swapping one closes a match.
+	var b2 = make()
+	b2._empty_grid()
+	place_sand(b2, 11, 0, 0)
+	place(b2, 11, 1, 1)
+	place(b2, 11, 2, 0)
+	place(b2, 11, 3, 0)
+	var cells: Array = b2.find_matchable_cells()
+	check(Vector2i(0, 11) in cells, "sand: the sand block is offered as a matchable cell when swapping it closes a match")
+	b2.free()
 
 
 func test_relics_no_longer_spawn_blocks() -> void:

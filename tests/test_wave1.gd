@@ -154,8 +154,8 @@ func _combo_pause(close_to_top: bool) -> float:
 func _test_time_stop() -> void:
 	var safe := _combo_pause(false)
 	var danger := _combo_pause(true)
-	check(absf(safe - (0.8 - DT)) < 0.01,
-		"original time stop: 5-tile combo stops the rise 0.8 s (0.4 s per extra tile, %.2f s)" % safe)
+	check(absf(safe - 0.8) < 0.01,
+		"original time stop: 5-tile combo stops the rise 0.8 s (0.4 s per extra tile), held until settled (%.2f s)" % safe)
 	check(absf(danger - safe) < 0.01,
 		"original time stop: no 1.5x danger multiplier near the top (%.2f vs %.2f)" % [danger, safe])
 	# chain +1 s and the original 4 s cap (over several chains)

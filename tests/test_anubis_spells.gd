@@ -53,6 +53,7 @@ func _run() -> void:
 	test_stencils()
 	test_mummy_walk_colored()
 	test_mummy_walk_white()
+	test_mummy_walk_real_match_stop()
 	test_mummy_targets_and_levels()
 	test_linen_wrap_recharge_and_board_lock()
 	test_ankh_history_and_flow()
@@ -189,14 +190,20 @@ func test_mummy_walk_colored() -> void:
 	check(ready[0] == 1 and ready[1] == 0, "walker_ready fired once for the colored mummy")
 	_run_for(b, 0.8)
 	check(is_same(b.grid[11][0], mummy_block), "the mummy does not move while there is no time stop")
-	b.rise_pause = 2.5
-	_run_for(b, 0.35)
-	check(not is_same(b.grid[11][0], mummy_block) and is_same(b.grid[11][1], mummy_block),
-		"during the stop the mummy takes a slow step (one cell, 0.30 s swap)")
+	var steps := [0]
+	b.walker_stepped.connect(func(_cell, _white): steps[0] += 1)
 	var cleared := [0]
 	b.blocks_cleared.connect(func(n, _l, _p, _c, sym): cleared[0] += n)
-	_run_for(b, 2.4)
-	check(cleared[0] >= 3 and b.walk_count() == 0, "with enough time-stop the mummy walks to the match and clears it (%d cleared)" % cleared[0])
+	# Creator's correction 2026-12-20: the mummy must not stop after a single step. A plain 4-match stop (0.4 s)
+	# now carries it 2 cells (0 -> 1 -> 2) into the match at cols 2-4.
+	b.rise_pause = 0.4
+	_run_for(b, 0.08)
+	check(not is_same(b.grid[11][0], mummy_block) and is_same(b.grid[11][1], mummy_block),
+		"during the stop the mummy starts marching right away (first step at 0.05 s)")
+	_run_for(b, 0.85)
+	check(steps[0] >= 2, "a single 0.4 s stop lets the mummy take several steps, not one (%d steps)" % steps[0])
+	check(cleared[0] >= 3 and b.walk_count() == 0,
+		"inside a single 4-match stop the mummy reaches the match and clears it (%d cleared, %d steps)" % [cleared[0], steps[0]])
 	b.free()
 
 func test_mummy_walk_white() -> void:
@@ -229,6 +236,52 @@ func test_mummy_walk_white() -> void:
 	_run_for(b2, 1.6)
 	check(b2.grid[11][0].sp == "wild" and int(b2.grid[11][0].get("walk", 0)) == 2, "wildcard target becomes a white universal mummy after 1.5 s")
 	b2.free()
+
+## Real gameplay timing (creator's correction, 2026-12-20): a 5-match opened by a real swap clears/falls before the
+## stop clock ticks; the mummy must still walk its 2 cells during that same stop and close the green match.
+func test_mummy_walk_real_match_stop() -> void:
+	var b = _make_board()
+	b._empty_grid()
+	for r in b.ROWS:
+		for c in b.COLS:
+			b.grid[r][c] = null if r < 4 else b.new_block((r + c * 2) % 5)
+	# green mummy at (0,11), green pair at (3,11),(4,11): it must walk (0,11)->(1,11)->(2,11) to match.
+	b.grid[11][0].t = 2
+	b.grid[11][3].t = 2
+	b.grid[11][4].t = 2
+	# vertical 5-match of colour 1 in column 2 rows 5..9 via swap (7,2)<->(7,3)
+	b.grid[5][2].t = 1
+	b.grid[6][2].t = 1
+	b.grid[7][2].t = 3
+	b.grid[8][2].t = 1
+	b.grid[9][2].t = 1
+	b.grid[7][3].t = 1
+	var mummy = b.grid[11][0]
+	mummy.walk = 1
+	mummy.walk_t = b.WALK_FIRST
+	check(b.find_matches().is_empty(), "real stop board starts with no matches")
+	var steps := [0]
+	var cleared := [0]
+	b.walker_stepped.connect(func(_cell, _white): steps[0] += 1)
+	b.blocks_cleared.connect(func(n, _l, _p, _c, _s): cleared[0] += n)
+	check(b.try_swap(7, 2), "real 5-match swap accepted")
+	var p0 := -1.0
+	for i in 30:
+		b.step(DT)
+		if cleared[0] > 0:
+			if p0 < 0.0:
+				p0 = b.rise_pause
+			elif b.any_clearing():
+				check(absf(b.rise_pause - p0) < 0.001,
+					"stop clock is frozen while the match is still clearing (%.2f s)" % b.rise_pause)
+				break
+	check(p0 > 0.5, "the 5-match opened a stop time (%.2f s)" % p0)
+	_run_for(b, 2.0)
+	check(steps[0] >= 2, "mummy walks multiple cells in the stop after the board settles (%d steps)" % steps[0])
+	check(cleared[0] >= 8 and b.walk_count() == 0,
+		"the mummy closes the green match in the same stop (cleared %d, walkers %d)" % [cleared[0], b.walk_count()])
+	b.free()
+
 
 func test_mummy_targets_and_levels() -> void:
 	var b = _make_board()

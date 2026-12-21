@@ -9,6 +9,8 @@
 > **English is the source language** of the project: UI text, data, docs, code comments, identifiers, test
 > messages and captured screens. Other languages are translations of the English strings.
 
+> **Rule (creator, 2026-12-20): every ambiguity is a question — ask the creator, one question per decision; never assume.**
+
 ## 1. Research summary (what platform guidance says)
 
 | Source | Rule we adopt |

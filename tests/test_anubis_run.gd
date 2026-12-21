@@ -105,6 +105,9 @@ func _run() -> void:
 	check(game.spells.god_id == "anubis" and game.spells.order == ["mummy_path", "linen_wrap", "ankh_return", "duat_flames"],
 		"the run builds Anubis's 4-spell controller")
 	check(game.hudb_left_cards.size() == 4, "the left pillar builds 4 Anubis spell cards")
+	check(game.wrap_fx_style == 7, "Linen Bindings uses the approved Option C refined 'Talisma em Linhas' visual (style 7) by default")
+	check(game.mummy_fx_style == 3, "Wandering Mummy uses the approved 'Marcha do Guardiao' visual (style 3) by default")
+	check(game.ankh_hud_style == 2 and game.ankh_fx_style == 1, "Ankh uses the approved HUD B (2) and Virada do Ankh (1) by default")
 	check(game._is_anubis_spell("mummy_path") and not game._is_anubis_spell("sun_beam"), "Anubis spell predicate")
 	check(game._mat_key({"t": 0, "sp": "", "burn": true, "walk": 0}) == "burn_sun", "burned blocks use the burn material")
 	check(game._mat_key({"t": 1, "sp": "", "burn": false, "walk": 1}) == "mummy_walk_pyramid", "colored walking mummies use their colour material")

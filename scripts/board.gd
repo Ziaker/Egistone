@@ -69,12 +69,13 @@ const SEAL_HITS := 6
 ## Orthogonal neighbours only: a red mummy never moves diagonally.
 const MUMMY_DIRS := [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]
 ## Anubis spell 1 (walking mummies). A chosen block is bandaged for WRAP_TIME (1.5 s) before becoming a mummy;
-## after that the mummies only walk while the rise is stopped by the player's match (rise_pause > 0), one slow
-## step at a time (WALK_STEP seconds apart, each step taking WALK_ANIM seconds).
+## after that the mummies only walk while the rise is stopped by the player's match (rise_pause > 0), marching
+## several steps per stop (WALK_STEP seconds per cell, each step taking WALK_ANIM) to the nearest match/combo.
+## Creator correction 2026-12-20: they must not stop after a single step; cadence fits 3 steps in a 0.4 s 4-match stop.
 const WRAP_TIME := 1.5
-const WALK_STEP := 0.46
-const WALK_ANIM := 0.30
-const WALK_FIRST := 0.10
+const WALK_STEP := 0.15
+const WALK_ANIM := 0.12
+const WALK_FIRST := 0.05
 ## Anubis spell 3 (Ankh): how many destroyed blocks the history keeps.
 const HISTORY_MAX := 24
 
@@ -143,7 +144,11 @@ func _init() -> void:
 		next_seeds.append(c * 7919)
 
 
+var _clear_causes := {}          # cell -> clear reason for sand blocks on removal ("match" / "power")
+
+
 func _empty_grid() -> void:
+	_clear_causes.clear()
 	grid.clear()
 	for r in ROWS:
 		var row := []
@@ -375,11 +380,13 @@ func _update_clears(delta: float) -> void:
 	var coin_cells := []
 	var cracked := 0
 	var mummies_out := {}
-	var sand_out := []
+	var sand_out := {}
 	var seal_out := []
 	for p in removed:
 		var b = grid[p.y][p.x]
 		_remember_destroyed(b)
+		var clear_cause := String(_clear_causes.get(p, "power"))
+		_clear_causes.erase(p)
 		if b.sp == "mummy":
 			var cause := String(b.get("mummy_cause", ""))
 			if cause == "":
@@ -388,7 +395,9 @@ func _update_clears(delta: float) -> void:
 				mummies_out[cause] = []
 			mummies_out[cause].append(p)
 		elif b.sp == "sand":
-			sand_out.append(p)
+			if not sand_out.has(clear_cause):
+				sand_out[clear_cause] = []
+			sand_out[clear_cause].append(p)
 		elif b.sp == "seal":
 			seal_out.append(p)
 		elif b.sp == "gold":
@@ -410,8 +419,8 @@ func _update_clears(delta: float) -> void:
 		scales_cracked.emit(cracked, chain)
 	for cause in mummies_out:
 		mummies_removed.emit(mummies_out[cause], cause)
-	if not sand_out.is_empty():
-		sand_crumbled.emit(sand_out, "power")
+	for cause in sand_out:
+		sand_crumbled.emit(sand_out[cause], cause)
 	if not seal_out.is_empty():
 		seal_broken.emit(seal_out, "power")
 	# Blocks above a removed block can make a chain when they fall.
@@ -484,12 +493,13 @@ func _update_gravity(delta: float) -> void:
 
 func _idle_type(r: int, c: int) -> int:
 	var b = grid[r][c]
-	if b == null or b.s != S.IDLE or b.sp == "scale" or b.sp == "mummy" or b.sp == "sand" or b.sp == "seal":
+	if b == null or b.s != S.IDLE or b.sp == "scale" or b.sp == "mummy" or b.sp == "seal":
 		return -1
 	return b.t
 
 
-## Cells (Vector2i) that form lines of 3+ equal idle blocks. Apep's scales, red mummies, sand and seal never match.
+## Cells (Vector2i) that form lines of 3+ equal idle blocks. Apep's scales, red mummies and seal never match;
+## sand blocks match with their own symbol like normal blocks (creator, 2026-12-20).
 func find_matches() -> Dictionary:
 	var mark := {}
 	for r in ROWS:
@@ -544,7 +554,8 @@ func _resolve_wildcards() -> void:
 					var b1 = at.call(pair[0])
 					var b2 = at.call(pair[1])
 					var ok: bool = b1 != null and b2 != null and b1.s == S.IDLE and b2.s == S.IDLE
-					if ok and b1.sp == "" and b2.sp == "" and b1.t == b2.t:
+					# Plain blocks and sand blocks (sand matches since the creator's correction, 2026-12-20).
+					if ok and (b1.sp == "" or b1.sp == "sand") and (b2.sp == "" or b2.sp == "sand") and b1.t == b2.t:
 						b.t = b1.t
 						b.sp = ""
 						break
@@ -601,7 +612,7 @@ func _start_matches() -> void:
 	# score count or the player-move credit (the match keeps counting as its normal symbols only).
 	var mummy_cells: Array = _adjacent_mummies(match_cells)
 	var tally := _tally_clear(match_cells)
-	var center := _mark_clear(match_cells, symbol, n)
+	var center := _mark_clear(match_cells, symbol, n, "match")
 	if not mummy_cells.is_empty():
 		_mark_mummy_clear(mummy_cells, "match")
 	var lvl := chain if is_chain else 1
@@ -662,7 +673,7 @@ func _tally_clear(cells: Array) -> Dictionary:
 		var b = grid[p.y][p.x]
 		if b == null:
 			continue
-		if b.sp == "mummy" or b.sp == "sand" or b.sp == "seal":
+		if b.sp == "mummy" or b.sp == "seal":
 			continue
 		var sym := int(b.t)
 		symbol_counts[sym] = int(symbol_counts.get(sym, 0)) + 1
@@ -681,13 +692,14 @@ func _tally_clear(cells: Array) -> Dictionary:
 	return {"symbol_counts": symbol_counts, "radiant_counts": radiant_counts, "diag_bursts": diag_bursts, "bursts": bursts}
 
 
-func _mark_clear(cells: Array, symbol: int = -1, count: int = 0) -> Vector2:
+func _mark_clear(cells: Array, symbol: int = -1, count: int = 0, cause: String = "power") -> Vector2:
 	if cells.is_empty():
 		return Vector2.ZERO
 	cells.sort_custom(func(a, b): return a.y < b.y or (a.y == b.y and a.x < b.x))
 	var center := Vector2.ZERO
 	var cracked := 0
 	for p in cells:
+		_clear_causes[p] = cause
 		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			var q: Vector2i = p + d
 			if q.x >= 0 and q.x < COLS and q.y >= 0 and q.y < ROWS and not cells.has(q):
@@ -749,6 +761,17 @@ func any_clearing() -> bool:
 	return false
 
 
+## True while any block is still animating a swap, clear or fall (or dropping in from above with negative fy).
+## Used to hold the stop-time clock and the walking mummies until the match resolution has finished.
+func _board_settling() -> bool:
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null and (b.s != S.IDLE or b.fy < 0.0):
+				return true
+	return false
+
+
 func row_occupied(r: int) -> bool:
 	for c in COLS:
 		if grid[r][c] != null:
@@ -767,7 +790,10 @@ func _update_rise(delta: float) -> void:
 	if push_active:
 		return
 	if rise_pause > 0.0:
-		rise_pause = maxf(0.0, rise_pause - delta)
+		# The stop-time clock only runs once the board has settled: the clear/fall/swap animation of the match
+		# must not eat the stop time (otherwise a 0.4 s 4-match stop is gone before walking mummies can move).
+		if not _board_settling():
+			rise_pause = maxf(0.0, rise_pause - delta)
 		return
 	if any_clearing():
 		return
@@ -906,7 +932,7 @@ func idle_counts() -> Array:
 	for r in ROWS:
 		for c in COLS:
 			var b = grid[r][c]
-			if b != null and b.s == S.IDLE and b.sp != "scale" and b.sp != "mummy" and b.sp != "sand" and b.sp != "seal":
+			if b != null and b.s == S.IDLE and b.sp != "scale" and b.sp != "mummy" and b.sp != "seal":
 				counts[b.t] += 1
 	return counts
 
@@ -916,7 +942,7 @@ func _cells_of_type(t: int) -> Array:
 	for r in ROWS:
 		for c in COLS:
 			var b = grid[r][c]
-			if b != null and b.s == S.IDLE and b.t == t and b.sp != "scale" and b.sp != "mummy" and b.sp != "sand" and b.sp != "seal":
+			if b != null and b.s == S.IDLE and b.t == t and b.sp != "scale" and b.sp != "mummy" and b.sp != "seal":
 				cells.append(Vector2i(c, r))
 	return cells
 
@@ -959,7 +985,7 @@ func destroy_cells(cells: Array, arg2 = false, arg3 = "") -> int:
 	var tally := _tally_clear(valid)
 	var sym := -1
 	for p in valid:
-		if grid[p.y][p.x].sp != "mummy" and grid[p.y][p.x].sp != "sand" and grid[p.y][p.x].sp != "seal":
+		if grid[p.y][p.x].sp != "mummy" and grid[p.y][p.x].sp != "seal":
 			sym = int(grid[p.y][p.x].t)
 			break
 	if sym < 0:
@@ -1115,10 +1141,12 @@ func _crack(b) -> int:
 
 ## Apep's rock (the old scale) is a grey boulder that the finger breaks: every tap chips it, the tenth removes it
 ## and the stones above fall into the gap. Matches next to it still crack it open (_crack).
-func tap_rock(cell: Vector2i) -> void:
+func tap_rock(cell: Vector2i) -> bool:
+	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS:
+		return false
 	var b = grid[cell.y][cell.x]
 	if b == null or b.sp != "scale" or b.s != S.IDLE:
-		return
+		return false
 	b.hits = int(b.get("hits", 0)) + 1
 	b.pop = POP_TIME * 0.7
 	if b.hits >= rock_hits:
@@ -1126,6 +1154,7 @@ func tap_rock(cell: Vector2i) -> void:
 		rock_hit.emit(cell, b.hits, true)
 	else:
 		rock_hit.emit(cell, b.hits, false)
+	return true
 
 
 func scale_count() -> int:
@@ -1206,8 +1235,9 @@ func drop_mummies(count: int) -> int:
 
 
 ## Negative sand blocks fall from the sky on top of random non-full columns, entering above the well with a negative
-## `fy` like the mummies. They are swappable but never match; each player swap wears them (3 swaps crumble them)
-## and a falling block landing on one crushes it. Returns how many were created.
+## `fy` like the mummies. They are swappable and match with their own symbol like normal blocks (creator's correction,
+## 2026-12-20); each player swap wears them (3 swaps crumble them) and a falling block landing on one crushes it.
+## Returns how many were created.
 func drop_sand(count: int) -> int:
 	var cols := []
 	for c in COLS:
@@ -1276,12 +1306,12 @@ func seal_count() -> int:
 
 ## Taps a seal block (only while idle and settled). Each tap emits seal_hit(cell, hits, false); the sixth tap removes
 ## it from the grid, emits seal_hit(cell, 6, true) and seal_broken([cell], "tap"), and the blocks above fall.
-func tap_seal(cell: Vector2i) -> void:
+func tap_seal(cell: Vector2i) -> bool:
 	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS:
-		return
+		return false
 	var b = grid[cell.y][cell.x]
 	if b == null or b.sp != "seal" or b.s != S.IDLE or b.fy < 0.0:
-		return
+		return false
 	b.hits = int(b.get("hits", 0)) + 1
 	b.pop = POP_TIME * 0.7
 	if b.hits >= SEAL_HITS:
@@ -1292,16 +1322,17 @@ func tap_seal(cell: Vector2i) -> void:
 		seal_broken.emit([cell], "tap")
 	else:
 		seal_hit.emit(cell, b.hits, false)
+	return true
 
 
 ## Taps a red mummy: only while idle. The fifth tap removes it from the grid (`grid[r][c] = null`), the blocks
 ## above fall, and both mummy_hit and mummies_removed ("tap") are emitted.
-func tap_mummy(cell: Vector2i) -> void:
+func tap_mummy(cell: Vector2i) -> bool:
 	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS:
-		return
+		return false
 	var b = grid[cell.y][cell.x]
 	if b == null or b.sp != "mummy" or b.s != S.IDLE:
-		return
+		return false
 	b.hits = int(b.get("hits", 0)) + 1
 	b.pop = POP_TIME * 0.7
 	if b.hits >= MUMMY_HITS:
@@ -1311,6 +1342,7 @@ func tap_mummy(cell: Vector2i) -> void:
 		mummies_removed.emit([cell], "tap")
 	else:
 		mummy_hit.emit(cell, b.hits, false)
+	return true
 
 
 ## Advances the self-move cycle of every red mummy. Called from step(delta), the same time path tests use
@@ -1454,7 +1486,8 @@ func _wildcard_ready() -> bool:
 						continue
 					var b1 = grid[p1.y][p1.x]
 					var b2 = grid[p2.y][p2.x]
-					if b1 != null and b2 != null and b1.s == S.IDLE and b2.s == S.IDLE and b1.sp == "" and b2.sp == "" and b1.t == b2.t:
+					if b1 != null and b2 != null and b1.s == S.IDLE and b2.s == S.IDLE and b1.sp != "wild" and b2.sp != "wild" \
+						and (b1.sp == "" or b1.sp == "sand") and (b2.sp == "" or b2.sp == "sand") and b1.t == b2.t:
 						return true
 	return false
 
@@ -1688,22 +1721,27 @@ func _update_walk_mummies(delta: float) -> void:
 				if b2 != null and int(b2.get("walk", 0)) != 0:
 					b2.walk_t = WALK_FIRST
 		return
+	# The match that opened the stop is still clearing/falling: wait for the settled grid (the stop clock is
+	# frozen meanwhile in _update_rise), so the mummy plans a real path instead of failing on CLEAR/FALL cells.
+	if _board_settling():
+		return
 	for r in ROWS:
 		for c in COLS:
 			var b3 = grid[r][c]
 			if b3 == null or int(b3.get("walk", 0)) == 0:
 				continue
+			# The step clock keeps running while the previous swap animates, so steps chain every WALK_STEP
+			# (several cells inside one time stop; creator's correction 2026-12-20: never just one step).
+			b3.walk_t = float(b3.get("walk_t", WALK_FIRST)) - delta
 			if b3.s != S.IDLE or b3.fy < 0.0:
 				continue
-			b3.walk_t = float(b3.get("walk_t", WALK_FIRST)) - delta
 			if b3.walk_t > 0.0:
 				continue
 			var cell := Vector2i(c, r)
 			var nxt := walk_next_cell(cell, b3)
-			if nxt.x < 0:
-				b3.walk_t = WALK_STEP
-				continue
 			b3.walk_t = WALK_STEP
+			if nxt.x < 0:
+				continue
 			walker_stepped.emit(cell, int(b3.get("walk", 0)) == 2)
 			_swap_blocks_animated(cell, nxt, WALK_ANIM)
 
@@ -1778,7 +1816,9 @@ func _walk_path_matches(path: Array, mummy, types: Dictionary, sps: Dictionary, 
 						continue
 					if not (bool(sim_idle.get(p1, false)) and bool(sim_idle.get(p2, false))):
 						continue
-					if String(sim_sps.get(p1, "")) == "" and String(sim_sps.get(p2, "")) == "" and int(sim_types[p1]) == int(sim_types[p2]):
+					var p1_sp := String(sim_sps.get(p1, ""))
+					var p2_sp := String(sim_sps.get(p2, ""))
+					if (p1_sp == "" or p1_sp == "sand") and (p2_sp == "" or p2_sp == "sand") and int(sim_types[p1]) == int(sim_types[p2]):
 						sim_types[p] = int(sim_types[p1])
 						sim_sps[p] = ""
 						changed = true
@@ -1881,6 +1921,22 @@ func pos_to_cell(pos: Vector2) -> Vector2i:
 	if c < 0 or c >= COLS or r < 0 or r >= ROWS:
 		return Vector2i(-1, -1)
 	return Vector2i(c, r)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			press(event.position)
+		else:
+			release()
+		accept_event()
+	elif event is InputEventMouseMotion:
+		if drag_active:
+			drag(event.position)
+			accept_event()
+		elif _buf_active:
+			_buf_pos = event.position
+			accept_event()
 
 
 func _update_input_buffer(delta: float) -> void:

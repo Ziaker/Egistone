@@ -2,6 +2,8 @@
 
 > Set by the creator (2026-11-29). This rule is mandatory and permanent.
 
+> **Rule (creator, 2026-12-20): every ambiguity is a question — ask the creator, one question per decision; never assume.**
+
 - **Effects MUST be animations of the tile itself.** The tile transforms: it changes geometry, color,
   shape, rotates, pulses, melts, burns, turns into a drop/shard/petal.
 - **It is FORBIDDEN to draw things on top of the tile** (overlays, stamps, icons, particles at the tile's

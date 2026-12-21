@@ -25,6 +25,7 @@ uniform float ripple_amp = 0.03;
 uniform float ripple_len = 0.3;
 uniform float ripple_speed = 0.35;             // crests per second
 uniform float glint = 1.0;
+uniform float alpha = 1.0;                     // < 1 = translucent dune (sand option 1: backdrop shows through)
 
 varying highp vec3 wpos;   // highp: world coords reach |y| ≈ 13, half precision stair-stepped every line drawn from them
 varying float v_crest;
@@ -131,4 +132,5 @@ void fragment() {
 	float tw = 0.5 + 0.5 * sin(TIME * 1.7 + h * 40.0 + dot(VIEW, vec3(23.0, 17.0, 11.0)));
 	float g = step(0.997, h) * smoothstep(0.6, 1.0, tw) * smoothstep(0.3, 0.9, rp.z) * m.g;
 	EMISSION = vec3(1.0, 0.86, 0.62) * (g * 0.9 * glint + clamp(smoke, 0.0, 1.0) * 0.07) * (1.0 - d * 0.6);
+	ALPHA = alpha;
 }

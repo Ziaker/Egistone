@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Egistone - Múmia Viajante (Anúbis): Opção C corrigida (faixas na cor do bloco + só anda no meio tempo do match) - aprovado pelo criador (2026-12-20)</title>
+<style>
+  :root { --bg:#0d0b09; --panel:#1b1611; --line:#3a2d1e; --ink:#f0e6d2; --dim:#b7a78d; --gold:#ffc24a; --hot:#fff3d0; --teal:#5fd6c9; --bad:#e0776a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:Georgia,'Times New Roman',serif; line-height:1.45; }
+  header { padding:26px 32px 16px; border-bottom:1px solid var(--line); background:linear-gradient(180deg,#1a130b,#0d0b09); }
+  h1 { margin:0 0 6px; font-size:28px; color:var(--gold); font-weight:normal; }
+  h1 em { color:var(--teal); }
+  h2 { margin:30px 0 10px; font-size:22px; color:var(--gold); font-weight:normal; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  h3 { margin:0 0 4px; font-size:20px; color:var(--hot); font-weight:normal; }
+  .wrap { padding:0 32px 60px; max-width:1500px; }
+  .sub { color:var(--dim); font-size:14px; }
+  .cap { color:var(--dim); font-size:12px; margin-top:3px; }
+  .note { background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--gold); padding:10px 14px; margin:12px 0; font-size:14px; }
+  .note.wait { border-left-color:#8d63d6; }
+  .note.rule { border-left-color:var(--teal); }
+  .note.ok { border-left-color:#6fd08c; }
+  .note.bad { border-left-color:var(--bad); }
+  .cols2 { display:grid; grid-template-columns:repeat(2,1fr); gap:18px; align-items:start; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; }
+  .card video { width:100%; display:block; background:#000; border:1px solid var(--line); border-radius:6px; }
+  .wide { max-width:1330px; width:100%; display:block; border:1px solid var(--line); border-radius:4px; margin:8px 0 4px; }
+  code { background:#120e0a; border:1px solid var(--line); border-radius:3px; padding:1px 5px; font-family:Consolas,monospace; font-size:13px; color:#ffe0a0; }
+  .tag { display:inline-block; padding:0 8px; border-radius:10px; font-family:Consolas,monospace; font-size:12px; color:#062220; font-weight:bold; background:var(--teal); margin-left:6px; }
+  .tag.dimt { background:#b9a98e; }
+  .read { background:#101f22; border:1px solid #1f4a48; border-radius:6px; padding:8px 10px; margin:8px 0 4px; font-size:13.5px; }
+  .read b { color:var(--teal); }
+  table { border-collapse:collapse; width:100%; font-size:13.5px; margin:8px 0 12px; }
+  th, td { text-align:left; border-bottom:1px solid var(--line); padding:5px 7px; vertical-align:top; }
+  th { color:var(--gold); font-weight:normal; }
+  .grid4 { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .grid4 img { width:100%; display:block; border:1px solid var(--line); border-radius:4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>M&uacute;mia Viajante (An&uacute;bis, 1&ordm; magia): <em>Op&ccedil;&atilde;o C &mdash; Marcha do Guardi&atilde;o corrigida</em></h1>
+  <div class="sub">Egistone &middot; 2026-12-20 (v2) &middot; corre&ccedil;&otilde;es pedidas pelo criador: <b>faixas n&atilde;o s&atilde;o para ser claras</b> (agora linho escuro na cor do pr&oacute;prio bloco) e <b>as m&uacute;mias s&oacute; se movem durante o meio tempo de um match</b> (paradas fora do <i>rise stop</i>; o v&iacute;deo mostra o jogador fazendo o match com um arrasto real). V&iacute;deos reais do jogo (8,5 s, Movie Maker 30 fps, 720&times;1280). O julgamento &eacute; do criador.</div>
+</header>
+<div class="wrap">
+
+<div class="note wait"><b>Status:</b> a <b>Op&ccedil;&atilde;o C (--mummy-fx=3)</b> escolhida pelo criador agora &eacute; o padr&atilde;o do jogo para o visual da M&uacute;mia Viajante (sem flag). As op&ccedil;&otilde;es 1 e 2 e a base v3 continuam atr&aacute;s de <code>--mummy-fx=0|1|2</code>. O som kit C &ldquo;Sopro do Duat&rdquo; e a regra da magia (1,5 s de enfaixamento; a m&uacute;mia s&oacute; anda no <i>rise stop</i> dado por um match do jogador) n&atilde;o mudaram. Aprovado pelo criador em 2026-12-20 (&#8220;aprovado&#8221;) como entregue: faixas escuras na cor do bloco, glifo pulsando contido em 0,32, linho claro nas m&uacute;mias brancas universais e im&oacute;veis fora do meio tempo do match.</div>
+
+<div class="note rule"><b>O que mudou nesta corre&ccedil;&atilde;o:</b><br>
+1. <b>Faixas escuras na cor do bloco</b> &mdash; o linho do enfaixamento deixou de ser clareado/branqueado: agora &eacute; a cor do pr&oacute;prio bloco &times; 0,88, com sombras profundas entre as faixas, costuras escuras, s&oacute; um fio dourado discreto e o brilho do glifo reduzido &agrave; metade (0,32). O bloco verde fica verde-escuro enfaixado, o azul fica azul-escuro; s&oacute; a m&uacute;mia branca universal mant&eacute;m linho claro (um pouco mais fosco).<br>
+2. <b>Paradas fora do match</b> &mdash; removidos o pop/estica/balan&ccedil;o de entrada ao virar m&uacute;mia, o balan&ccedil;o e o brilho em repouso e o &ldquo;float wobble&rdquo; gen&eacute;rico das pe&ccedil;as nas m&uacute;mias andarilhas. Elas s&atilde;o <b>completamente im&oacute;veis</b> at&eacute; o jogador fazer um match; o balan&ccedil;o entre passos s&oacute; roda enquanto <code>board.rise_pause &gt; 0</code> (o meio tempo do match).<br>
+3. <b>O match &eacute; do jogador</b> &mdash; antes o probe chamava a troca direto no board (sem gesto). Agora ele faz um <b>arrasto real</b> (press &rarr; drag &rarr; release) no bloco da fileira 7, coluna 2, puxando para a coluna 3: o bloco levanta com o aro dourado, troca, fecha um 5-match e um 4-match, e s&oacute; ent&atilde;o as m&uacute;mias andam no <i>rise stop</i> que vem desse match.<br>
+4. <b>Regra dos efeitos em blocos</b> continua: s&oacute; shader + anima&ccedil;&atilde;o da pr&oacute;pria pe&ccedil;a, sem part&iacute;culas de linho no bloco.</div>
+
+<h2>V&iacute;deo &mdash; Op&ccedil;&atilde;o C corrigida (padr&atilde;o, <code>--mummy-fx=3</code>)</h2>
+<div class="cols2">
+  <div class="card">
+    <h3>Op&ccedil;&atilde;o C corrigida &mdash; Marcha do Guardi&atilde;o <span class="tag">padr&atilde;o</span></h3>
+    <video src="videos/opcao_c_corrigida.mp4" poster="poster_corrigida.jpg" controls autoplay muted loop playsinline preload="auto"></video>
+    <div class="cap">Frames: f79&ndash;f122 enfaixamento (1,5 s) &middot; f123 vira m&uacute;mia e fica im&oacute;vel &middot; f144&ndash;f154 arrasto do jogador &middot; f157 match + in&iacute;cio do rise stop &middot; f160+ m&uacute;mias andam s&oacute; no stop &middot; f229 fim do stop, congelam.</div>
+  </div>
+  <div class="card">
+    <h3>Op&ccedil;&atilde;o C anterior (rejeitada) <span class="tag dimt">hist&oacute;rico</span></h3>
+    <video src="videos/opcao_c_anterior_rejeitada.mp4" poster="poster_antiga.jpg" controls muted loop playsinline preload="auto"></video>
+    <div class="cap">A primeira vers&atilde;o: faixas claras/esverdeadas e m&uacute;mies esticando, balan&ccedil;ando e brilhando antes e depois do match (o match era for&ccedil;ado direto no board, sem arrasto).</div>
+  </div>
+</div>
+
+<h2>Correção 1 &mdash; enfaixamento: faixas na cor do bloco, escuras (antes &times; corrigida)</h2>
+<img class="wide" src="contato_bandagem_verde.jpg" alt="bandagem verde antes x corrigida">
+<div class="cap">Bloco verde (0,11), f80 a f128: linha de cima = anterior (faixas claras puxando para o branco); linha de baixo = corrigida (linho verde-escuro na cor do bloco, costuras escuras, glifo pulsando mais contido).</div>
+<img class="wide" src="contato_bandagem_branca.jpg" alt="bandagem branca antes x corrigida">
+<div class="cap">Bloco branco universal (0,6): mant&eacute;m o linho claro por ser a m&uacute;mia branca, s&oacute; que mais fosco (0,84/0,80/0,72 em vez de 0,96/0,93/0,86).</div>
+
+<h2>Correção 2 &mdash; im&oacute;veis fora do meio tempo do match</h2>
+<img class="wide" src="contato_paradas_antes_do_match.jpg" alt="paradas antes do match">
+<div class="cap">f124 a f143, antes de qualquer match: a vers&atilde;o anterior estica, balan&ccedil;a e acende os olhos ao virar m&uacute;mia e entre os passos; a corrigida aparece j&aacute; na forma final e n&atilde;o se mexe.</div>
+<table>
+<tr><th>Diferen&ccedil;a m&eacute;dia de pixels na face da m&uacute;mia entre f128 e f142 (0&ndash;255)</th><th>Antes (rejeitada)</th><th>Corrigida</th></tr>
+<tr><td>azul (2,10)</td><td>6.264</td><td>0,000 (imóvel)</td></tr><tr><td>azul 2 (5,9)</td><td>4.365</td><td>0,000 (imóvel)</td></tr><tr><td>branca (0,6)</td><td>7.265</td><td>0,000 (imóvel)</td></tr><tr><td>branca 2 (5,6)</td><td>7.446</td><td>0,000 (imóvel)</td></tr>
+</table>
+<div class="cap">Medido no interior da face de cada m&uacute;mia (sem a borda, longe da areia): na corrigida &eacute; exatamente 0,000 = nenhum pixel mudou; na anterior 4&ndash;7 de m&eacute;dia (movimento cont&iacute;nuo). Depois do fim do rise stop (f232 &times; f242, m&uacute;mia em (1,10)): 0,000 &mdash; congelada de novo.</div>
+
+<h2>Correção 3 &mdash; o jogador faz o match (arrasto real) e s&oacute; ent&atilde;o elas andam</h2>
+<img class="wide" src="contato_arrasto_match.jpg" alt="arrasto do jogador e match">
+<div class="cap">f142 a f162: f146 o bloco da fileira 7, coluna 2 levanta com o aro dourado e segue o dedo; f154 troca com o vizinho e completa um 5-match (coluna 2) + um 4-match (coluna 3); f157/f158 flash de impacto e in&iacute;cio do rise stop; f160 as primeiras passadas come&ccedil;am.</div>
+<img class="wide" src="contato_passo_azul.jpg" alt="passo quadro a quadro">
+<div class="cap">Um passo da Marcha do Guardi&atilde;o quadro a quadro dentro do stop (m&uacute;mia azul, f160&ndash;f169): sobe reta, segura no alto e cai pesada com amassada e flare nos olhos; sem giro.</div>
+<img class="wide" src="contato_caminhada.jpg" alt="caminhada e parada">
+<div class="cap">f160 a f252: durante o rise stop (f157&ndash;f229) as m&uacute;mias d&atilde;o seus passos e fecham a linha verde; depois do stop (f230+) ficam paradas enquanto o tabuleiro ainda cai/limpa.</div>
+
+<h2>Quadro inteiro do jogo (720&times;1280)</h2>
+<img class="wide" src="contato_quadro_inteiro.jpg" alt="quadro inteiro">
+<div class="cap">Os quatro momentos da corrigida no jogo real: enfaixando (f104) &middot; parada (f140) &middot; arrasto do jogador (f150) &middot; andando no stop (f162).</div>
+
+<h2>Como testar</h2>
+<table>
+<tr><th>Flag</th><th>O que &eacute;</th><th>Enfaixamento (1,5 s)</th><th>Parada</th><th>Andar (passo de 0,30 s)</th></tr>
+<tr><td><code>--mummy-fx=3</code> (padr&atilde;o)</td><td>Op&ccedil;&atilde;o C &mdash; Marcha do Guardi&atilde;o (corrigida)</td><td>faixas largas de linho escuro na cor do bloco em 4 pulsos; aperta/expande; glifo pulsa contido</td><td>totalmente im&oacute;vel</td><td>sobe reto 0,36, segura, cai pesada (+13% / &minus;11%) com flare nos olhos; s&oacute; no rise stop</td></tr>
+<tr><td><code>--mummy-fx=2</code></td><td>V&oacute;rtice de Linho (alternativa)</td><td>faixas cruzadas em X descendo do topo (tamb&eacute;m escurecidas)</td><td>totalmente im&oacute;vel</td><td>pulinho com tor&ccedil;&atilde;o; s&oacute; no rise stop</td></tr>
+<tr><td><code>--mummy-fx=1</code></td><td>Casulo do Duat (alternativa)</td><td>faixas diagonais em h&eacute;lice (tamb&eacute;m escurecidas)</td><td>totalmente im&oacute;vel</td><td>cambaleio pesado; s&oacute; no rise stop</td></tr>
+<tr><td><code>--mummy-fx=0</code></td><td>Base v3 (refer&ecirc;ncia)</td><td>faixas horizontais finas com part&iacute;culas de linho (escurecidas)</td><td>balan&ccedil;o s&oacute; no rise stop (base mant&eacute;m o pop de entrada)</td><td>pulo/giro gen&eacute;rico do swap; s&oacute; no rise stop</td></tr>
+</table>
+<div class="cap">Exemplo: <code>godot --path . --write-movie captures/anubis/mummy_fx_3.avi --fixed-fps 30 -s res://tests/probe_mummy_visual.gd -- --fresh</code> (para sair 720&times;1280, alternar temporariamente as overrides de janela do <code>project.godot</code> e restaurar).</div>
+
+<h2>No c&oacute;digo</h2>
+<ul>
+<li><code>scripts/game_3d.gd</code>: padr&atilde;o <code>mummy_fx_style := 3</code> (<code>_parse_mummy_fx_style</code> devolve 3 sem flag); balan&ccedil;o/bob das m&uacute;mias andarilhas agora condicionado a <code>board.rise_pause &gt; 0</code>; sem pop/estica/balan&ccedil;o de entrada nas op&ccedil;&otilde;es 1&ndash;3 (o ramo <code>b.pop</code> &eacute; pulado para m&uacute;mias andarilhas em IDLE); o <code>rot.x/rot.y</code> gen&eacute;rico de pe&ccedil;a &eacute; pulado nelas; brilho do glifo no pulso da Marcha do Guardi&atilde;o 0,55 &rarr; 0,32; <code>_on_walker_ready</code> sem fa&iacute;scas nem shake nas op&ccedil;&otilde;es 1&ndash;3.</li>
+<li><code>prototypes/egistone/stone_common.gdshaderinc</code>: linho do enfaixamento = <code>own_color * 0.88</code> (em vez de <code>own_color * 1.35 + 0.10</code>), branco universal <code>(0.84, 0.80, 0.72)</code>; sombras/costuras mais escuras nos 4 estilos; costura dourada da Marcha do Guardi&atilde;o reduzida a um fio (0,12).</li>
+<li><code>tests/probe_mummy_visual.gd</code>: o match agora vem de um arrasto real (<code>_drag_swap_h</code> usa <code>board.press/drag/release</code>); espera 3,25 s depois do arrasto para mostrar o fim do rise stop e as m&uacute;mias congeladas.</li>
+<li>Sem mudan&ccedil;as em <code>scripts/board.gd</code> ou <code>spells/</code>: as regras e tempos da magia s&atilde;o os mesmos.</li>
+</ul>
+
+<h2>Verifica&ccedil;&atilde;o</h2>
+<div class="note ok">
+<b>Testes (headless, --fresh):</b> <code>test_mummy</code> 111 ok &middot; <code>test_anubis_run</code> 56 ok &middot; <code>test_anubis_spells</code> 109 ok &mdash; 0 falhas.<br>
+<b>V&iacute;deos:</b> corrigida 256 quadros (8,53 s) e anterior 221 quadros (7,37 s), 720&times;1280, 30 fps.<br>
+<b>Auditoria visual:</b> quadros dos dois v&iacute;deos inspecionados (enfaixamento nos 5 blocos, parada antes do match, arrasto, troca, match, passo a passo, andar no stop, parada depois) &mdash; julgamento final &eacute; do criador.
+</div>
+
+<div class="note"><b>Julgamento do criador:</b> Op&ccedil;&atilde;o C corrigida aprovada pelo criador em 2026-12-20. Nada foi commitado.</div>
+
+</div>
+</body>
+</html>

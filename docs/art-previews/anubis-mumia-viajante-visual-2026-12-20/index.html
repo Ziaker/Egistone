@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Egistone - Múmia Viajante (1ª magia do Anúbis): 3 protótipos visuais (enfaixamento + múmia andando) - aguardando julgamento do criador</title>
+<style>
+  :root { --bg:#0d0b09; --panel:#1b1611; --line:#3a2d1e; --ink:#f0e6d2; --dim:#b7a78d; --gold:#ffc24a; --hot:#fff3d0; --teal:#5fd6c9; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:Georgia,'Times New Roman',serif; line-height:1.45; }
+  header { padding:26px 32px 16px; border-bottom:1px solid var(--line); background:linear-gradient(180deg,#1a130b,#0d0b09); }
+  h1 { margin:0 0 6px; font-size:28px; color:var(--gold); font-weight:normal; }
+  h1 em { color:var(--teal); }
+  h2 { margin:30px 0 10px; font-size:22px; color:var(--gold); font-weight:normal; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  h3 { margin:0 0 4px; font-size:20px; color:var(--hot); font-weight:normal; }
+  .wrap { padding:0 32px 60px; max-width:1440px; }
+  .sub { color:var(--dim); font-size:14px; }
+  .cap { color:var(--dim); font-size:12px; margin-top:3px; }
+  .note { background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--gold); padding:10px 14px; margin:12px 0; font-size:14px; }
+  .note.wait { border-left-color:#8d63d6; }
+  .note.rule { border-left-color:var(--teal); }
+  .note.ok { border-left-color:#6fd08c; }
+  .cols3 { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; align-items:start; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; }
+  .card video { width:100%; display:block; background:#000; border:1px solid var(--line); border-radius:6px; }
+  .gallery { display:grid; grid-template-columns:repeat(6,1fr); gap:4px; margin-top:8px; }
+  .gallery img { width:100%; display:block; border:1px solid var(--line); border-radius:4px; }
+  .wide { max-width:1320px; width:100%; display:block; border:1px solid var(--line); border-radius:4px; margin:8px 0 4px; }
+  .mid { max-width:980px; width:100%; display:block; border:1px solid var(--line); border-radius:4px; margin:8px 0 4px; }
+  ul { margin:4px 0 6px 18px; padding:0; }
+  li { margin:3px 0; }
+  code { background:#120e0a; border:1px solid var(--line); border-radius:3px; padding:1px 5px; font-family:Consolas,monospace; font-size:13px; color:#ffe0a0; }
+  .tag { display:inline-block; padding:0 8px; border-radius:10px; font-family:Consolas,monospace; font-size:12px; color:#062220; font-weight:bold; background:var(--teal); margin-left:6px; }
+  .read { background:#101f22; border:1px solid #1f4a48; border-radius:6px; padding:8px 10px; margin:8px 0 4px; font-size:13.5px; }
+  .read b { color:var(--teal); }
+  table { border-collapse:collapse; width:100%; font-size:13.5px; margin:8px 0 12px; }
+  th, td { text-align:left; border-bottom:1px solid var(--line); padding:5px 7px; vertical-align:top; }
+  th { color:var(--gold); font-weight:normal; }
+  @media (max-width: 1180px) { .cols3 { grid-template-columns:repeat(2,1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>M&uacute;mia Viajante (1&ordf; magia do An&uacute;bis): <em>enfaixamento + m&uacute;mia andando</em> &mdash; 3 protr&oacute;tipos</h1>
+  <div class="sub">Egistone &middot; 2026-12-20 &middot; rodada pedida pelo criador: o enfaixamento de 1,5 s no pr&oacute;prio bloco e a m&uacute;mia andando at&eacute; o match. Quatro v&iacute;deos reais do jogo (7,4 s, Movie Maker 30 fps, 720&times;1280): a <b>base atual v3 como refer&ecirc;ncia</b> + as <b>3 op&ccedil;&otilde;es</b>. O julgamento &eacute; do criador.</div>
+</header>
+<div class="wrap">
+
+<div class="note wait"><b>Status:</b> prot&oacute;tipos atr&aacute;s de <code>--mummy-fx=1|2|3</code>. O padr&atilde;o do jogo continua a <b>base v3</b> (<code>--mummy-fx=0</code>) porque <b>nada do visual desta magia foi aprovado</b>. O som kit C &ldquo;Sopro do Duat&rdquo; (j&aacute; aprovado) e a regra da magia n&atilde;o mudaram: 1,5 s de enfaixamento em cada bloco escolhido, depois a m&uacute;mia s&oacute; anda durante o <i>rise stop</i> que o pr&oacute;prio jogador ganha com um match (um passo por ~0,76 s); Lv.3 converte at&eacute; 3 negativos (m&uacute;mia vermelha, rocha de Apep, areia, selo) em m&uacute;mias brancas universais.</div>
+
+<div class="note rule"><b>Regra dos efeitos em blocos (seguida nas tr&ecirc;s op&ccedil;&otilde;es):</b> o efeito &eacute; a <b>pr&oacute;pria pedra se transformando</b> &mdash; o enfaixamento &eacute; a face do bloco sendo enrolada (shader <code>wrap_anim</code>) junto com o movimento da pe&ccedil;a, e a m&uacute;mia &eacute; o pr&oacute;prio bloco que passa a andar. <b>Nada desenhado por cima</b>: as part&iacute;culas de linho no bloco da base v3 (motes no in&iacute;cio, fa&iacute;scas na hora de virar m&uacute;mia e fragmentos durante o enfaixamento) <b>n&atilde;o rodam</b> em <code>--mummy-fx=1|2|3</code>; os prot&oacute;tipos t&ecirc;m s&oacute; shader + anima&ccedil;&atilde;o 3D da pe&ccedil;a.</div>
+
+<h2>Os 4 v&iacute;deos (mesmo fluxo determin&iacute;stico do jogo)</h2>
+<div class="cols3">
+
+  <div class="card">
+    <h3>Refer&ecirc;ncia &mdash; base atual v3 (n&atilde;o aprovada) <span class="tag">--mummy-fx=0</span></h3>
+    <video src="videos/base_atual_v3_nao_aprovada.mp4" poster="poster_base.jpg" controls autoplay muted loop playsinline preload="auto"></video>
+    <div class="gallery"><img src="img/base_gal_1.jpg" alt="bandagem início"><img src="img/base_gal_2.jpg" alt="bandagem meio"><img src="img/base_gal_3.jpg" alt="enfaixada"><img src="img/base_gal_4.jpg" alt="múmia pronta"><img src="img/base_gal_5.jpg" alt="repouso"><img src="img/base_gal_6.jpg" alt="passo"></div>
+    <div class="cap">in&iacute;cio &middot; enfaixando &middot; enfaixada &middot; m&uacute;mia pronta &middot; repouso &middot; passo (bloco verde 0,11).</div>
+    <div class="read"><b>Como &eacute; hoje (refer&ecirc;ncia, 7,4 s):</b> o enfaixamento de 1,5 s pinta <b>faixas horizontais onduladas</b> subindo de baixo para cima na face do pr&oacute;prio bloco (borda de luz na frente) enquanto a pedra balan&ccedil;a e inclina; pequenos <b>fragmentos de linho</b> saem do bloco (part&iacute;culas). Aos 1,5 s o bloco vira a <b>m&uacute;mia</b> (corte de bandagens na cor do bloco; branca para o universal) com um pop e fa&iacute;scas. Ao andar durante o rise stop, a m&uacute;mia desliza para a c&eacute;lula vizinha e d&aacute; um <b>pulo/giro gen&eacute;rico de troca</b> (s&oacute; nos &uacute;ltimos 0,08 s do passo), com balan&ccedil;o suave.</div>
+    <div class="cap">Esta &eacute; a implementa&ccedil;&atilde;o base da v3 (n&atilde;o aprovada) &mdash; fica como refer&ecirc;ncia de compara&ccedil;&atilde;o.</div>
+  </div>
+  <div class="card">
+    <h3>Op&ccedil;&atilde;o 1 &mdash; Casulo do Duat <span class="tag">--mummy-fx=1</span></h3>
+    <video src="videos/opcao_1_casulo_do_duat.mp4" poster="poster_1.jpg" controls autoplay muted loop playsinline preload="auto"></video>
+    <div class="gallery"><img src="img/1_gal_1.jpg" alt="bandagem início"><img src="img/1_gal_2.jpg" alt="bandagem meio"><img src="img/1_gal_3.jpg" alt="enfaixada"><img src="img/1_gal_4.jpg" alt="múmia pronta"><img src="img/1_gal_5.jpg" alt="repouso"><img src="img/1_gal_6.jpg" alt="passo"></div>
+    <div class="cap">in&iacute;cio &middot; enfaixando &middot; enfaixada &middot; m&uacute;mia pronta &middot; repouso &middot; passo (bloco verde 0,11).</div>
+    <div class="read"><b>Enfaixamento (1,5 s):</b> <b>faixas diagonais em h&eacute;lice</b> enrolam o bloco de baixo para cima, como um casulo; a pedra <b>gira e cambaleia</b> enquanto &eacute; enrolada (giro de at&eacute; ~23&deg; no eixo vertical, inclina&ccedil;&atilde;o lateral de ~3&deg;) e <b>aperta</b> at&eacute; ~92&ndash;94% do tamanho. <b>Pronta:</b> estica na vertical (+20%) e assenta com mola; os olhos ficam em brasa baixa.<br><b>Andando:</b> <b>cambaleio pesado</b> &mdash; a m&uacute;mia se inclina at&eacute; ~10&deg; na dire&ccedil;&atilde;o do passo, sobe num arco baixo (0,30) e cai amassando (+10% largura / &minus;8,5% altura), com leve tor&ccedil;&atilde;o; entre os passos balan&ccedil;a devagar como se estivesse exausta.</div>
+    <div class="cap">Sem part&iacute;culas no bloco: s&oacute; o shader (faixas diagonais) e o movimento da pe&ccedil;a.</div>
+  </div>
+  <div class="card">
+    <h3>Op&ccedil;&atilde;o 2 &mdash; V&oacute;rtice de Linho <span class="tag">--mummy-fx=2</span></h3>
+    <video src="videos/opcao_2_vortice_de_linho.mp4" poster="poster_2.jpg" controls autoplay muted loop playsinline preload="auto"></video>
+    <div class="gallery"><img src="img/2_gal_1.jpg" alt="bandagem início"><img src="img/2_gal_2.jpg" alt="bandagem meio"><img src="img/2_gal_3.jpg" alt="enfaixada"><img src="img/2_gal_4.jpg" alt="múmia pronta"><img src="img/2_gal_5.jpg" alt="repouso"><img src="img/2_gal_6.jpg" alt="passo"></div>
+    <div class="cap">in&iacute;cio &middot; enfaixando &middot; enfaixada &middot; m&uacute;mia pronta &middot; repouso &middot; passo (bloco verde 0,11).</div>
+    <div class="read"><b>Enfaixamento (1,5 s):</b> <b>faixas cruzadas em X</b> (duas camadas diagonais sobre um fundo escuro) descem <b>de cima para baixo</b> numa rajada; a pedra <b>treme</b> r&aacute;pido e &eacute; <b>puxada para cima</b> (+11% de altura, 6% mais estreita), como se fosse arrancada da base. <b>Pronta:</b> sai esticada (+28% na vertical) e oscila at&eacute; assentar; os olhos brilham mais forte.<br><b>Andando:</b> <b>pulinho saltitante</b> &mdash; salto alto (0,54), estica no alto, d&aacute; ~40&deg; de tor&ccedil;&atilde;o no eixo vertical e amassa ao pousar (+11% / &minus;10%), com os olhos piscando a cada pulo; entre os passos quica de leve (<i>bob</i> r&aacute;pido).</div>
+    <div class="cap">Sem part&iacute;culas no bloco: s&oacute; o shader (malha cruzada) e o movimento da pe&ccedil;a.</div>
+  </div>
+  <div class="card">
+    <h3>Op&ccedil;&atilde;o 3 &mdash; Marcha do Guardi&atilde;o <span class="tag">--mummy-fx=3</span></h3>
+    <video src="videos/opcao_3_marcha_do_guardiao.mp4" poster="poster_3.jpg" controls autoplay muted loop playsinline preload="auto"></video>
+    <div class="gallery"><img src="img/3_gal_1.jpg" alt="bandagem início"><img src="img/3_gal_2.jpg" alt="bandagem meio"><img src="img/3_gal_3.jpg" alt="enfaixada"><img src="img/3_gal_4.jpg" alt="múmia pronta"><img src="img/3_gal_5.jpg" alt="repouso"><img src="img/3_gal_6.jpg" alt="passo"></div>
+    <div class="cap">in&iacute;cio &middot; enfaixando &middot; enfaixada &middot; m&uacute;mia pronta &middot; repouso &middot; passo (bloco verde 0,11).</div>
+    <div class="read"><b>Enfaixamento (1,5 s):</b> <b>4 pulsos rituais</b> &mdash; faixas largas de linho com <b>costuras douradas</b> avan&ccedil;am em 4 ondas (cada pulso revela r&aacute;pido e segura); a cada pulso o bloco <b>aperta e expande</b> (+8,5% / &minus;7%) e o <b>glifo aceso</b> aparece por baixo do linho, como brasa sob a venda. <b>Pronta:</b> sobe esticando (+18%) com um <b>pulso de luz dourado</b>.<br><b>Andando:</b> <b>marcha solene</b> &mdash; sobe reto (0,36), segura no alto e <b>cai pesada</b> com amassada (+13% / &minus;11%) e um <b>flare dourado nos olhos</b> a cada passo; sem giro; entre os passos, balan&ccedil;o m&iacute;nimo.</div>
+    <div class="cap">Sem part&iacute;culas no bloco: s&oacute; o shader (faixas largas + costura) e o movimento da pe&ccedil;a.</div>
+  </div>
+</div>
+<div class="cap">Fluxo dos 4 v&iacute;deos (Lv.3, seed 11, fase 8): olhar do feiti&ccedil;o &rarr; 3 toques (blocos verde, azul e azul) &rarr; 1,5 s de enfaixamento nos 3 + nos 2 negativos (m&uacute;mia vermelha e rocha de Apep viram m&uacute;mias brancas universais) &rarr; swap A (fecha um 5-match e um 4-match de uma vez; o rise stop acumula 2,37 s) &rarr; as m&uacute;mias andam: a verde vai (0,11)&rarr;(1,11)&rarr;(2,11) e fecha a linha verde &rarr; limpeza/queda. Os v&iacute;deos s&atilde;o mudos (sem &aacute;udio).</div>
+
+<h2>Enfaixamento (1,5 s, f79&ndash;f123) &mdash; os 4 estilos lado a lado</h2>
+<img class="wide" src="contato_enfaixamento_5blocos.jpg" alt="enfaixamento nos 5 blocos">
+<div class="cap">Os 5 blocos escolhidos no mesmo instante (f82, f96, f108, f119 e f122 = 2,73 s a 4,07 s): 3 na cor do bloco (verde e azuis) e 2 brancos universais. Linhas: base v3 (refer&ecirc;ncia), Op&ccedil;&atilde;o 1, Op&ccedil;&atilde;o 2, Op&ccedil;&atilde;o 3.</div>
+<img class="wide" src="contato_enfaixamento_zoom_verde.jpg" alt="zoom enfaixamento bloco verde">
+<div class="cap">Zoom no bloco verde (0,11), f80 a f123: base = faixas horizontais onduladas subindo; Op&ccedil;&atilde;o 1 = diagonais em h&eacute;lice + giro; Op&ccedil;&atilde;o 2 = malha cruzada em X descendo do topo + tremor; Op&ccedil;&atilde;o 3 = faixas largas em 4 pulsos (aperta/expande) com o glifo acendendo por baixo.</div>
+<img class="wide" src="contato_enfaixamento_zoom_branca.jpg" alt="zoom enfaixamento bloco branco">
+<div class="cap">O mesmo no bloco branco universal (0,6, antiga m&uacute;mia vermelha): as faixas ficam em linho claro e o padr&atilde;o de cada op&ccedil;&atilde;o se mant&eacute;m leg&iacute;vel.</div>
+
+<h2>M&uacute;mia pronta (f123) e a transi&ccedil;&atilde;o</h2>
+<img class="wide" src="contato_mumia_pronta.jpg" alt="transicao bloco para mumia">
+<div class="cap">f120 a f140: o bloco enfaixado (f120&ndash;f122) vira a m&uacute;mia (f123) e faz a pose de entrada pr&oacute;pria de cada op&ccedil;&atilde;o (mola/estica, assenta; olhos acesos).</div>
+
+<h2>M&uacute;mia andando (rise stop) &mdash; os 4 estilos lado a lado</h2>
+<img class="wide" src="contato_caminhada_1.jpg" alt="caminhada 1">
+<div class="cap">f146 a f162 (1&ordm; passo): a verde vai para a direita, as azuis para a esquerda, as brancas sobem. Na base o pulo/giro gen&eacute;rico s&oacute; acontece nos &uacute;ltimos 0,08 s do deslize; nas op&ccedil;&otilde;es o passo inteiro (0,30 s) tem a anima&ccedil;&atilde;o da m&uacute;mia.</div>
+<img class="wide" src="contato_caminhada_2.jpg" alt="caminhada 2">
+<div class="cap">f164 a f179 (2&ordm; passo): a m&uacute;mia verde chega em (2,11) por volta de f172 e fecha a linha de 3; os matches do swap A come&ccedil;am a abrir em cacos no alto.</div>
+<img class="wide" src="contato_passo_azul.jpg" alt="passo quadro a quadro">
+<div class="cap">Um passo quadro a quadro (m&uacute;mia azul de (2,10) para (1,10), f149&ndash;f158): base = desliza e s&oacute; vira no fim; Op&ccedil;&atilde;o 1 = inclina e cambaleia; Op&ccedil;&atilde;o 2 = pula alto e torce; Op&ccedil;&atilde;o 3 = sobe reta, segura e cai pesada.</div>
+<img class="wide" src="contato_quadro_geral.jpg" alt="quadro inteiro no passo">
+<div class="cap">Quadro inteiro do jogo (f154, 5,13 s) nas 4 vers&otilde;es.</div>
+
+<h2>Como testar no jogo</h2>
+<table>
+<tr><th>Flag</th><th>Enfaixamento (1,5 s)</th><th>M&uacute;mia pronta (f123)</th><th>Andar (passo de 0,30 s)</th></tr>
+<tr><td><code>--mummy-fx=0</code> (padr&atilde;o atual)</td><td>faixas horizontais onduladas subindo + balan&ccedil;o; part&iacute;culas de linho</td><td>pop + fa&iacute;scas</td><td>deslize + pulo/giro gen&eacute;rico nos &uacute;ltimos 0,08 s + balan&ccedil;o suave</td></tr>
+<tr><td><code>--mummy-fx=1</code> Casulo do Duat</td><td>diagonais em h&eacute;lice subindo; gira at&eacute; ~23&deg;, cambaleia e aperta (~93%)</td><td>estica +20% e assenta; olhos em brasa baixa</td><td>inclina at&eacute; ~10&deg; na dire&ccedil;&atilde;o do passo, arco 0,30, amassa ao pousar; balan&ccedil;o pesado entre passos</td></tr>
+<tr><td><code>--mummy-fx=2</code> V&oacute;rtice de Linho</td><td>faixas cruzadas em X descendo do topo; treme e estica +11%</td><td>sai esticada +28% e oscila; olhos mais brilhantes</td><td>salto 0,54, torce ~40&deg; no eixo Y, estica no alto e amassa ao pousar (+11% / &minus;10%); olhos piscam</td></tr>
+<tr><td><code>--mummy-fx=3</code> Marcha do Guardi&atilde;o</td><td>4 pulsos de faixas largas com costuras douradas; aperta/expande e glifo acende por baixo</td><td>sobe esticando +18% com pulso dourado</td><td>sobe reto 0,36, segura e cai com amassada (+13% / &minus;11%) e flare nos olhos; sem giro</td></tr>
+</table>
+<div class="cap">Exemplo de grava&ccedil;&atilde;o: <code>godot --path . --resolution 720x1280 --write-movie captures/anubis/mummy_fx_1.avi --fixed-fps 30 -s res://tests/probe_mummy_visual.gd -- --fresh --mummy-fx=1</code></div>
+
+<h2>No c&oacute;digo</h2>
+<ul>
+  <li><code>scripts/game_3d.gd</code>: <code>mummy_fx_style</code> (<code>--mummy-fx=N</code>, <code>_parse_mummy_fx_style</code>), <code>_wrap_anim_val</code> (codifica o estilo em <code>wrap_anim</code> acima de 1, sem criar uniforme de inst&acirc;ncia novo &mdash; o limite de 16 j&aacute; est&aacute; ocupado), ramos de enfaixamento e de andar em <code>_pose_piece</code> (inclui <code>P.mummy_age</code> para a pose de entrada), e supress&atilde;o das part&iacute;culas de linho em <code>_wrap_start_fx</code>, <code>_on_walker_ready</code> e no ramo de fragmentos do enfaixamento.</li>
+  <li><code>prototypes/egistone/stone_common.gdshaderinc</code>: ramo <code>wrap_anim &gt; 0</code> com os 3 padr&otilde;es novos (h&eacute;lice, malha cruzada, faixas largas pulsadas) al&eacute;m do padr&atilde;o 0 (base intacta). <code>wrap_anim &lt; -0.5</code> (bloco de selo) e <code>wrap_white</code> continuam iguais.</li>
+  <li><code>tests/probe_mummy_visual.gd</code>: grava o fluxo real (mesmo tabuleiro/seed nos 4 estilos) e imprime o monitor de <i>pause</i>/walkers por quadro. <code>tools/art/make_mummy_visual_review.py</code>: gera esta p&aacute;gina, v&iacute;deos, posters e contatos.</li>
+  <li>Sem mudan&ccedil;as em <code>scripts/board.gd</code> ou <code>spells/</code>: a regra e os tempos s&atilde;o os mesmos.</li>
+</ul>
+
+<h2>Verifica&ccedil;&atilde;o</h2>
+<div class="note ok">
+<b>Testes (headless, --fresh):</b> <code>test_mummy</code> 111 ok &middot; <code>test_anubis_run</code> 56 ok &middot; <code>test_anubis_spells</code> 109 ok &middot; <code>test_ankh_audio</code> 67 ok &middot; <code>test_anubis_voice</code> 20 ok &mdash; 0 falhas.<br>
+<b>V&iacute;deos:</b> 4 grava&ccedil;&otilde;es Movie Maker 30 fps, 221 quadros (7,37 s) em 720&times;1280, mesmo tabuleiro e mesmos tempos (enfaixamento f79&ndash;f122, prontas em f123, 1&ordm; passo em f149, 2&ordm; passo da verde em f172, limpeza da verde em f195/f196, fim do rise stop em f218).<br>
+<b>Auditoria visual:</b> quadros de todos os v&iacute;deos inspecionados (enfaixamento dos 5 blocos, transi&ccedil;&atilde;o para m&uacute;mia, passo quadro a quadro, limpeza) &mdash; julgamento final &eacute; do criador.
+</div>
+
+<div class="note"><b>Julgamento do criador:</b> escolher 1, 2 ou 3 (ou pedir ajustes de for&ccedil;a/tempo/padr&atilde;o). Nada foi aprovado nem commitado por esta rodada; a base v3 segue como padr&atilde;o at&eacute; a decis&atilde;o.</div>
+
+</div>
+</body>
+</html>
