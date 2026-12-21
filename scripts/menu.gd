@@ -451,14 +451,13 @@ func _build_title() -> Control:
 	daily_hint.size = Vector2(500, 34)
 	r.add_child(daily_hint)
 	# footer (.bottom): night blue, a gold hairline, four pictograms with Barlow labels
-	var retoque := "--retoque" in OS.get_cmdline_user_args()   # visual touch-up review (2026-12-21)
 	var foot := ColorRect.new()
-	foot.color = Color("ecd3ad") if retoque else Color("122536db")
+	foot.color = Color("122536db")
 	foot.position = Vector2(0, 1154)
 	foot.size = Vector2(W, 126)
 	r.add_child(foot)
 	var hair := ColorRect.new()
-	hair.color = Color("3a1c18") if retoque else Color("dbac66")
+	hair.color = Color("dbac66")
 	hair.position = Vector2(0, 1154)
 	hair.size = Vector2(W, 2)
 	r.add_child(hair)
@@ -467,13 +466,6 @@ func _build_title() -> Control:
 	var foot_btns := []
 	for i in row.size():
 		var b := Nilo.foot_button(tr(row[i][0]), row[i][2])
-		if retoque:
-			# --retoque: papyrus footer, so labels and pictograms switch to sepia ink
-			for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-				b.add_theme_color_override(k, Color("3a1c18"))
-			for c in b.get_children():
-				if c is TextureRect:
-					(c as TextureRect).modulate = Color("3a1c18")
 		b.position = Vector2(6 + 177 * i, 1166)
 		var target: String = row[i][1]
 		b.pressed.connect(func():
