@@ -7378,6 +7378,8 @@ func _on_left_pillar_input(ev: InputEvent) -> void:
 ## the handle follows the finger up the rail and the rail fills gold under it; every 55 px up raises one row, sends
 ## a ghost row of stones up the rail and snaps the handle back. Holding still does nothing (creator, 2026-12-19:
 ## swipe only, no hold-to-raise button).
+## Visual touch-up review (2026-12-21): `--retoque` restyles the raise rail and its caption in the paper/stone kit.
+var retoque := "--retoque" in OS.get_cmdline_user_args()
 var rp_y := -1.0          # finger y while dragging (pillar local), -1 when not
 var rp_pulse := 0.0       # 1 → 0 after a raise
 var rp_handle := 0.0      # drawn handle offset above its rest (px), eased toward the finger
@@ -7417,10 +7419,18 @@ func _draw_right_pillar(ci: Control) -> void:
 	var hc := Vector2(RP_X, RP_BOT - rp_handle)
 	# the rail
 	var rail := Rect2(RP_X - 15.0, RP_TOP - 15.0, 30.0, RP_BOT - RP_TOP + 30.0)
-	ci.draw_rect(rail.grow(4.0), Color("542e27"))
-	ci.draw_rect(rail.grow(2.0), Color("ffca75"))
-	ci.draw_rect(rail, Color("270f22"))
-	ci.draw_rect(Rect2(rail.position, Vector2(rail.size.x, 6.0)), Color(0, 0, 0, 0.35))
+	if retoque:
+		# --retoque: a groove carved into the sandstone pillar (sepia ink lip, shadowed inside, lit lower edge)
+		ci.draw_rect(rail.grow(3.0), Color(HUDB_SEPIA, 0.9))
+		ci.draw_rect(rail, Color("6b3324"))
+		ci.draw_rect(Rect2(rail.position, Vector2(rail.size.x, 10.0)), Color(0.13, 0.05, 0.03, 0.45))
+		ci.draw_rect(Rect2(rail.position, Vector2(6.0, rail.size.y)), Color(0.13, 0.05, 0.03, 0.35))
+		ci.draw_rect(Rect2(rail.end.x - 3.0, rail.position.y, 3.0, rail.size.y), Color(1.0, 0.78, 0.6, 0.35))
+	else:
+		ci.draw_rect(rail.grow(4.0), Color("542e27"))
+		ci.draw_rect(rail.grow(2.0), Color("ffca75"))
+		ci.draw_rect(rail, Color("270f22"))
+		ci.draw_rect(Rect2(rail.position, Vector2(rail.size.x, 6.0)), Color(0, 0, 0, 0.35))
 	# gold fill under the handle while pushing
 	if rp_handle > 1.0:
 		var fill_a := 0.95 if holding else 0.5
@@ -7459,9 +7469,30 @@ func _draw_right_pillar(ci: Control) -> void:
 	var cap := tr("HUD_RAISE")
 	var cw := fnt.get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 	var tag := Rect2(RP_X - cw * 0.5 - 10.0, RP_BOT + RP_R + 16.0, cw + 20.0, 32.0)
-	ci.draw_rect(tag, Color("30222bee"))
-	ci.draw_rect(tag, Color(Nilo.GOLD, 0.7), false, 1.5)
-	ci.draw_string(fnt, tag.position + Vector2(10.0, 24.0), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("fff0ca"))
+	if retoque:
+		# --retoque: the caption is a torn papyrus slip like the score and phase cards
+		var slip := PackedVector2Array()
+		var tg := tag.grow(3.0)
+		var corners := [tg.position, Vector2(tg.end.x, tg.position.y), tg.end, Vector2(tg.position.x, tg.end.y)]
+		for k in 4:
+			var a: Vector2 = corners[k]
+			var b: Vector2 = corners[(k + 1) % 4]
+			for j in 6:
+				var u := float(j) / 6.0
+				var nrm := (b - a).orthogonal().normalized()
+				slip.append(a.lerp(b, u) + nrm * 1.6 * sin(float(k * 6 + j) * 2.7))
+		ci.draw_colored_polygon(slip, Color(0, 0, 0, 0.25), PackedVector2Array(), null)
+		var sh := PackedVector2Array()
+		for q in slip:
+			sh.append(q + Vector2(-3, -4))
+		ci.draw_colored_polygon(sh, HUDB_PAPER)
+		sh.append(sh[0])
+		ci.draw_polyline(sh, HUDB_SEPIA, 2.0, true)
+		ci.draw_string(fnt, tag.position + Vector2(7.0, 20.0), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, HUDB_SEPIA)
+	else:
+		ci.draw_rect(tag, Color("30222bee"))
+		ci.draw_rect(tag, Color(Nilo.GOLD, 0.7), false, 1.5)
+		ci.draw_string(fnt, tag.position + Vector2(10.0, 24.0), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("fff0ca"))
 	# sand motes
 	var i := 0
 	while i < rp_motes.size():
