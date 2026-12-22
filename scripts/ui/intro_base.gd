@@ -164,6 +164,9 @@ func set_band_reveal(x: float, slant := 0.0, feather := 24.0, wave := 14.0, dot 
 	m.set_shader_parameter("reveal_feather", feather)
 	m.set_shader_parameter("reveal_wave", wave)
 	m.set_shader_parameter("reveal_dot", dot)
+	if game.hudb_strip != null:   # the strip behind the camera cutout follows the same diagonal front
+		game.hudb_strip.material.set_shader_parameter("edge", x)
+		game.hudb_strip.material.set_shader_parameter("k", -slant / 230.0)
 
 
 ## Current shader reveal front (9999 = disabled).

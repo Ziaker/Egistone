@@ -61,9 +61,27 @@ func _run() -> void:
 	_test_echo_sistrum()
 	_test_restless_sands()
 	_test_altar_and_offer()
-	check(root.get_node("Achievements").defs.size() == 551, "achievements stay at exactly 551 after the 2D purge")
+	_test_djed_pillar_stacks()
+	check(root.get_node("Achievements").defs.size() == 488, "achievements are exactly 488 after the Journey rework (Ra + Anubis + Duat)")
 	print("RESULT: %d ok, %d failures" % [passes, fails])
 	quit(1 if fails > 0 else 0)
+
+
+## Djed Pillar (creator, 2026-12-21): +15% spell charge per copy, at most 3 copies; texts say "your spells".
+func _test_djed_pillar_stacks() -> void:
+	var old_relics: Array = game.relics.duplicate()
+	game.relics = []
+	game._recompute_relic_mods()
+	check(game._relic_usable("djed_pillar"), "Djed Pillar is offered with 0 copies")
+	for n in [1, 2, 3]:
+		game.relics.append("djed_pillar")
+		game._recompute_relic_mods()
+		check(absf(game.spells.charge_mult - (1.0 + 0.15 * n)) < 0.001, "%d Djed copies charge x%.2f" % [n, 1.0 + 0.15 * n])
+	check(not game._relic_usable("djed_pillar"), "Djed Pillar leaves the offer pool at 3 copies")
+	game.relics = old_relics
+	game._recompute_relic_mods()
+	for id in ["djed_pillar", "ankh_amulet", "double_crown"]:
+		check(not TranslationServer.translate("RELIC_%s_DESC" % id.to_upper()).contains("Rá") and not TranslationServer.translate("RELIC_%s_DESC" % id.to_upper()).contains("Ra's"), "%s text does not name Ra" % id)
 
 
 func _make_board():

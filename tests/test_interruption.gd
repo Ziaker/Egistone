@@ -1,0 +1,295 @@
+extends SceneTree
+## Interruptions and saves (creator, 2026-12-21): focus loss pauses and saves, Journey stages resume from the title,
+## "Quit to menu" only suspends the run, a run is paid once, and a save survives a crash at any step of the write.
+## Only test files are touched. Run:
+## godot --headless --path . -s res://tests/test_interruption.gd -- --fresh
+
+const TIMEOUT_S := 120.0
+
+var passes := 0
+var fails := 0
+var save
+var settings
+var G
+
+
+func check(cond: bool, label: String) -> void:
+	if cond:
+		passes += 1
+		print("ok   ", label)
+	else:
+		fails += 1
+		print("FAIL ", label)
+
+
+func _wait(s: float) -> void:
+	await create_timer(s, true, false, true).timeout
+
+
+func _initialize() -> void:
+	create_timer(TIMEOUT_S, true, false, true).timeout.connect(func():
+		print("TIMEOUT: test_interruption")
+		quit(2))
+	_run.call_deferred()
+
+
+func _write(p: String, text: String) -> void:
+	var f := FileAccess.open(p, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+
+
+func _game(data: Dictionary = {}, stage := "", skip := true):
+	var g = G.new(String(data.get("god", "ra")), bool(data.get("daily", false)), data, stage)
+	root.add_child(g)
+	if skip:
+		g.skip_intro()
+	return g
+
+
+func _press(g, key: String) -> bool:
+	if not g.paused:
+		g._toggle_pause()
+	for b in g.pause_layer.find_children("*", "Button", true, false):
+		if tr(key) in (b as Button).text:
+			b.pressed.emit()
+			return true
+	return false
+
+
+func _run() -> void:
+	await process_frame
+	save = root.get_node("Save")
+	settings = root.get_node("Settings")
+	if save.path != "user://test_save.json" or save.run_path != "user://test_run.json":
+		print("FAIL run with -- --fresh")
+		quit(1)
+		return
+	G = load("res://scripts/game_3d.gd")
+	_test_files()
+	await _test_focus()
+	await _test_quit()
+	await _test_stage()
+	await _test_choice()
+	_test_close_suspended()
+	save.clear_all_runs()
+	print("RESULT: %d ok, %d failures" % [passes, fails])
+	quit(1 if fails > 0 else 0)
+
+
+func _test_files() -> void:
+	var p := "user://test_atomic.json"
+	save.remove_file(p)
+	check(save.read_json(p).is_empty(), "no file reads as empty")
+	save.write_atomic(p, '{"n":1}')
+	save.write_atomic(p, '{"n":2}')
+	check(int(save.read_json(p).n) == 2 and FileAccess.file_exists(p + ".bak"), "second write keeps the previous copy")
+	_write(p + ".tmp", '{"n":3')
+	check(int(save.read_json(p).n) == 2, "crash while writing the new file: the current one is read")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(p + ".tmp"))
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(p), ProjectSettings.globalize_path(p + ".tmp"))
+	check(int(save.read_json(p).n) == 2, "crash between the two renames: the new file is read")
+	save.write_atomic(p, '{"n":4}')
+	check(int(save.read_json(p).n) == 4, "writing works after that crash")
+	_write(p, "")
+	check(int(save.read_json(p).get("n", 0)) == 2 or int(save.read_json(p).get("n", 0)) == 1, "emptied file: a previous copy is read")
+	save.remove_file(p)
+	check(not FileAccess.file_exists(p) and not FileAccess.file_exists(p + ".bak") and not FileAccess.file_exists(p + ".tmp"),
+		"removing takes every copy")
+	# the real profile path, end to end
+	save.coins = 777
+	save.save_data()
+	save.save_data()
+	_write(save.path, "{broken")
+	save._reset_fields()
+	save.load_data()
+	check(save.coins == 777, "corrupted profile: progress comes back from the safety copy")
+	settings.set_value("volume_music", 0.33)
+	settings.save()
+	_write(settings.path, "")
+	settings.values = settings.DEFAULTS.duplicate(true)
+	settings._load()
+	check(is_equal_approx(float(settings.get_value("volume_music")), 0.33), "emptied settings come back from the safety copy")
+	save._reset_fields()
+	save.save_data()
+
+
+func _test_focus() -> void:
+	save.clear_all_runs()
+	var g = _game()
+	await _wait(0.1)
+	check(g.sfx.size() >= 90 and g.sfx.has("music_calm"), "run sounds loaded (%d)" % g.sfx.size())
+	g.score = 900
+	g.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(g.paused and g.pause_layer != null and not g.board.running, "focus loss opens the pause menu")
+	check(int(save.load_run().get("score", 0)) == 900, "focus loss saves the run")
+	g.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	check(g.paused, "a second interruption does not resume")
+	g.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	await _wait(0.1)
+	check(g.paused, "coming back stays on the pause menu")
+	g._toggle_pause()
+	check(g.board.running, "the player resumes")
+	g.live_mode = true
+	g.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(not g.paused, "live mode never pauses by itself")
+	g.free()
+	g = _game({}, "", false)
+	g.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(not g.paused, "during the entrance nothing opens yet")
+	g.skip_intro()
+	await _wait(0.1)
+	check(g.paused, "the pause menu opens when the entrance ends")
+	g.free()
+
+
+func _test_quit() -> void:
+	save.clear_all_runs()
+	save._reset_fields()
+	var coins0: int = save.coins
+	var data := {}
+	for i in 3:
+		var g = _game(data)
+		if i == 0:
+			g.score = 15000
+			g.phase = 4
+		check(_press(g, "PAUSE_QUIT"), "quit #%d pressed" % (i + 1))
+		check(save.coins == coins0 and save.runs == 0 and save.best == 0, "quit #%d pays and records nothing" % (i + 1))
+		data = save.load_run()
+		check(int(data.get("score", 0)) == 15000, "quit #%d keeps the run" % (i + 1))
+		g.free()
+	var g2 = _game(data)
+	g2._on_topped_out()
+	check(save.coins > coins0 and save.runs == 1 and save.best == 15000, "the real end pays once")
+	check(not save.has_run(), "a finished run cannot be resumed")
+	g2.free()
+	var g3 = _game()
+	var restarted := [false]
+	g3.play_again.connect(func(_a, _b): restarted[0] = true)
+	g3.score = 3000
+	g3._save_run()
+	_press(g3, "PAUSE_RESTART")
+	check(restarted[0] and save.runs == 2 and not save.has_run(), "restart ends the free run and drops its save")
+	g3.free()
+
+
+func _test_stage() -> void:
+	save.clear_all_runs()
+	save._reset_fields()
+	var free = _game()
+	free.score = 5000
+	free._save_run()
+	free.free()
+	await _wait(0.02)
+	var g = _game({}, "ra_2")
+	g.stage_symbols = 7
+	g.time = 33.0
+	g.sand_timer = 12.5
+	g.seal_timer = 21.0
+	g.score = 640
+	_press(g, "PAUSE_QUIT")
+	check(save.coins == Data_coins() and save.best == 0 and save.runs == 0, "quitting a stage pays and records nothing")
+	g.free()
+	var d: Dictionary = save.load_run()
+	check(String(d.get("stage", "")) == "ra_2", "the title resumes the most recent: the stage")
+	var main = load("res://scripts/main.gd").new()
+	root.add_child(main)
+	await _wait(0.1)
+	main.continue_game(d)
+	await _wait(1.2)
+	var r = main.current
+	check(r.get("stage") is Dictionary and String(r.stage.get("id", "")) == "ra_2", "resumed as the same stage")
+	check(r.stage_symbols == 7 and r.score == 640 and absf(r.time - 33.0) < 2.0, "goal progress and time restored")
+	check(absf(r.sand_timer - 12.5) < 2.0 and absf(r.seal_timer - 21.0) < 2.0, "wave timers restored")
+	r.skip_intro()
+	var again := []
+	for c in r.play_stage.get_connections():
+		r.play_stage.disconnect(c.callable)
+	for c in r.play_again.get_connections():
+		r.play_again.disconnect(c.callable)
+	r.play_stage.connect(func(id, god): again.append([id, god]))
+	r.play_again.connect(func(_a, _b): again.append("endless"))
+	r._save_run()
+	_press(r, "PAUSE_RESTART")
+	check(again == [["ra_2", "ra"]], "restart in a stage restarts that stage")
+	check(int(save.load_run().get("score", 0)) == 5000, "the free run is still there, now the one resumed")
+	main.free()
+	g = _game({}, "ra_1")
+	g._save_run()
+	g._stage_lost()
+	check(String(save.load_run().get("stage", "")) == "", "a lost stage cannot be resumed")
+	g._stage_continue()
+	g._save_run()
+	check(String(save.load_run().get("stage", "")) == "ra_1", "after the ad continue it is kept again")
+	g._stage_won()
+	check(String(save.load_run().get("stage", "")) == "", "a won stage cannot be resumed")
+	g.free()
+	save.save_run({"stage": "removed_stage", "saved_at": 9.0e12, "score": 1})
+	check(int(save.load_run().get("score", 0)) == 5000, "a stage that no longer exists is ignored")
+	save.clear_run()
+	check(not save.has_run(), "nothing else to resume")
+
+
+func Data_coins() -> int:
+	return int(root.get_node("Data").STARTING_COINS)
+
+
+func _test_choice() -> void:
+	save.clear_all_runs()
+	var g = _game()
+	g.score = 2600
+	g._check_phase()
+	check(g.choosing_upgrade, "a relic choice is open")
+	g.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	var d: Dictionary = save.load_run()
+	check(int(d.get("counters", {}).get("relic_offers_pending", 0)) == 1, "the save still holds the pending choice")
+	g.free()
+	g = _game(d)
+	await _wait(0.1)
+	check(g.choosing_upgrade, "the resumed run offers the relic again")
+	g.free()
+
+
+## Closing a suspended run from its file must pay and record exactly what ending it in the game does.
+func _test_close_suspended() -> void:
+	var results := []
+	for by_file in [false, true]:
+		save.clear_all_runs()
+		save._reset_fields()
+		var g = _game()
+		g.score = 12345
+		g.phase = 5
+		g.chain_peak = 6
+		g.chain_gold = 11
+		g.tile_gold = 7
+		g.run_coins = 4
+		g.relics = ["copper_bracelet", "oil_lamp", "golden_scarab"]
+		g._recompute_relic_mods()
+		g._save_run()
+		if by_file:
+			g.finalized = true
+			save.close_suspended(false)
+		else:
+			g._finalize_run()
+		results.append([save.coins, save.shop_coins, save.best, save.runs, save.best_level, save.best_chain, save.total_score, save.stats.duplicate()])
+		g.free()
+	check(results[0] == results[1] and results[0][3] == 1, "a suspended run closed by a new one pays the same (%s)" % [results[1].slice(0, 7)])
+	check(not save.has_run(), "and it is gone")
+	save.close_suspended(false)
+	check(save.runs == 1, "closing twice pays once")
+	save.save_run({"stage": "ra_1", "saved_at": 1.0, "score": 900, "counters": {"run_coins": 3}})
+	var c: int = save.coins
+	save.close_suspended(true)
+	check(save.coins == c and save.stat("runs") == 2 and not save.has_run(), "a suspended stage ends without a prize")
+	# a daily started yesterday and closed today counts for yesterday
+	save._reset_fields()
+	var today := int(root.get_node("Data").daily_run().seed)
+	var yday: int = save._previous_day(today)
+	save.daily_last_day = save._previous_day(yday)
+	save.daily_streak = 3
+	save.record_run(100, 1, "ra", 1, yday, true)
+	check(save.daily_last_day == yday and save.daily_streak == 4, "yesterday's daily keeps the streak of its own day")
+	save.record_run(100, 1, "ra", 1, today, true)
+	check(save.daily_last_day == today and save.daily_streak == 5, "today's daily still counts after it")
+	save.record_run(100, 1, "ra", 1, yday, true)
+	check(save.daily_last_day == today and save.daily_streak == 5, "an older daily closed later changes nothing")

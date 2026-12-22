@@ -80,9 +80,7 @@ func _best_swap() -> Dictionary:
 		for c in range(Board.COLS - 1):
 			var a = grid[r][c]
 			var b = grid[r][c + 1]
-			if not board._swappable(a) or not board._swappable(b):
-				continue
-			if a == null and b == null:
+			if not board.can_swap(r, c):
 				continue
 			if a != null and (int(a.get("walk", 0)) != 0 or int(a.get("wrap_to", 0)) != 0):
 				continue

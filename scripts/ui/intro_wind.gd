@@ -93,6 +93,7 @@ void fragment() {
 }"""
 
 var puffs: Array = []
+var H := 1280.0        # real screen height: the gust crosses all of it on tall phones
 var layer: CanvasLayer
 var overlay: Control
 var cover_mat: ShaderMaterial
@@ -102,41 +103,42 @@ var puff_overlay: Control
 
 func _start() -> void:
 	total = 1.42
+	H = maxf(1280.0, game.get_viewport().get_visible_rect().size.y)
 	layer = CanvasLayer.new()
 	layer.layer = 4        # over the 3D scene / board, under the HUD B (layer 5)
 	game.add_child(layer)
 	var rect := ColorRect.new()
 	rect.position = Vector2.ZERO
-	rect.size = Vector2(720, 1280)
+	rect.size = Vector2(720, H)
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cover_mat = ShaderMaterial.new()
 	var sh := Shader.new()
 	sh.code = COVER_SHADER
 	cover_mat.shader = sh
-	cover_mat.set_shader_parameter("res", Vector2(720, 1280))
+	cover_mat.set_shader_parameter("res", Vector2(720, H))
 	cover_mat.set_shader_parameter("t", 0.0)
 	cover_mat.set_shader_parameter("front_f", -190.0)
 	rect.material = cover_mat
 	layer.add_child(rect)
-	overlay = DrawBoxScript.new(_draw_overlay, Vector2(720, 1280))
+	overlay = DrawBoxScript.new(_draw_overlay, Vector2(720, H))
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(overlay)
 	puff_layer = CanvasLayer.new()
 	puff_layer.layer = 6        # landing puffs above the HUD B (layer 5): dust kicked at each card's foot
 	game.add_child(puff_layer)
-	puff_overlay = DrawBoxScript.new(_draw_puffs, Vector2(720, 1280))
+	puff_overlay = DrawBoxScript.new(_draw_puffs, Vector2(720, H))
 	puff_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	puff_layer.add_child(puff_overlay)
 	puffs = []
 	# left cards: bottom (i=3) first, then up; puffs just outside the footprints
 	for j in 4:
 		var i := 3 - j
-		puffs.append([132.0, 422.0 + 168.0 * i, 0.632 + j * 0.055])
-	puffs.append([60.0, 132.0, 0.824])
-	puffs.append([318.0, 212.0, 0.926])
-	puffs.append([520.0, 128.0, 1.002])
-	puffs.append([700.0, 92.0, 1.008])
-	puffs.append([582.0, 834.0, 0.944])
+		puffs.append([132.0, 422.0 + 168.0 * i + game.layout_y, 0.632 + j * 0.055])
+	puffs.append([60.0, 132.0 + game.safe_top, 0.824])
+	puffs.append([318.0, 212.0 + game.safe_top, 0.926])
+	puffs.append([520.0, 128.0 + game.safe_top, 1.002])
+	puffs.append([700.0, 92.0 + game.safe_top, 1.008])
+	puffs.append([582.0, 834.0 + game.layout_y, 0.944])
 
 
 func _stop() -> void:
@@ -155,7 +157,7 @@ func _stop() -> void:
 func _front() -> float:
 	# fast launch, gentle settle: the gust is already entering at the bottom-left corner on frame 0
 	var u := clampf(t / T_SWEEP, 0.0, 1.0)
-	return F0 + FSPAN * (1.0 - pow(1.0 - u, 1.8))
+	return F0 + (FSPAN + K_SLOPE * (H - 1280.0)) * (1.0 - pow(1.0 - u, 1.8))
 
 
 func _apply(tt: float) -> void:
@@ -163,7 +165,7 @@ func _apply(tt: float) -> void:
 	# diagonal halftone band reveal: the same front line x = fs_front - K_SLOPE*(1280 - y) maps into the band
 	# (screen y 0..230) as edge(u) = (fs_front - K_SLOPE*1165) + K_SLOPE*230*(u - 0.5)
 	var fs_front := f + float(SHEETS[0].off)
-	set_band_reveal(fs_front - K_SLOPE * 1165.0, -K_SLOPE * 230.0, 18.0, 16.0, 1.0)
+	set_band_reveal(fs_front - K_SLOPE * (H - 115.0 - game.safe_top), -K_SLOPE * 230.0, 18.0, 16.0, 1.0)
 	if cover_mat != null:
 		cover_mat.set_shader_parameter("t", t)
 		cover_mat.set_shader_parameter("front_f", f)
@@ -227,7 +229,7 @@ func _bx(sh: Dictionary, y: float, f: float) -> float:
 	var fw: float = sh.f
 	var ph: float = sh.ph
 	var fs: float = f + float(sh.off)
-	return fs - K_SLOPE * (1280.0 - y) + amp * (sin(y * fw + ph + t * 1.7) + 0.34 * sin(y * fw * 2.7 + ph * 1.9 - t * 2.1) + 0.15 * sin(y * fw * 5.0 + ph * 0.7 + t * 2.8))
+	return fs - K_SLOPE * (H - y) + amp * (sin(y * fw + ph + t * 1.7) + 0.34 * sin(y * fw * 2.7 + ph * 1.9 - t * 2.1) + 0.15 * sin(y * fw * 5.0 + ph * 0.7 + t * 2.8))
 
 
 func _draw_overlay(ci: Control) -> void:
@@ -236,7 +238,7 @@ func _draw_overlay(ci: Control) -> void:
 	var hi := Color(1.0, 0.93, 0.79)
 	for sh in SHEETS:
 		for q in 3:
-			var cy := 240.0 + q * 370.0 + 54.0 * sin(float(sh.ph) + q * 2.1) + 60.0 * float(sh.off) / 50.0
+			var cy := 240.0 + q * 370.0 * H / 1280.0 + 54.0 * sin(float(sh.ph) + q * 2.1) + 60.0 * float(sh.off) / 50.0
 			var cx := _bx(sh, cy, f) + 42.0 + 12.0 * sin(t * 7.0 + q)
 			if cx > -50.0 and cx < 765.0:
 				var a0 := 0.7 + t * 4.0 + q * 1.9
@@ -253,8 +255,8 @@ func _draw_overlay(ci: Control) -> void:
 			var spd := 1050.0 + _h(i * 2.9) * 780.0
 			var trav := fposmod(_h(i * 4.3) * 2400.0 + t * spd, 2400.0) - 500.0
 			var px := -160.0 + lat * 0.584 + trav * UX
-			var py := 1420.0 + lat * 0.812 + trav * UY
-			if px < -160.0 or px > 860.0 or py < -120.0 or py > 1420.0:
+			var py := H + 140.0 + lat * 0.812 + trav * UY
+			if px < -160.0 or px > 860.0 or py < -120.0 or py > H + 140.0:
 				continue
 			var sl := 64.0 + _h(i * 6.1) * 100.0
 			ci.draw_line(Vector2(px - sl * UX, py - sl * UY), Vector2(px, py), Color(CREAM, 0.46 * fade), 2.4, true)
@@ -263,8 +265,8 @@ func _draw_overlay(ci: Control) -> void:
 			var lat2 := -520.0 + _h(i * 8.3) * 1200.0
 			var trav2 := fposmod(_h(i * 9.1) * 2300.0 + t * (640.0 + _h(i * 2.2) * 420.0), 2300.0) - 460.0
 			var gx4 := -140.0 + lat2 * 0.584 + trav2 * UX
-			var gy4 := 1400.0 + lat2 * 0.812 + trav2 * UY
-			if gx4 < -30.0 or gx4 > 750.0 or gy4 < -30.0 or gy4 > 1310.0:
+			var gy4 := H + 120.0 + lat2 * 0.812 + trav2 * UY
+			if gx4 < -30.0 or gx4 > 750.0 or gy4 < -30.0 or gy4 > H + 30.0:
 				continue
 			ci.draw_circle(Vector2(gx4, gy4), 1.6 + 2.6 * _h(i * 5.5), Color(GOLD, 0.68 * fade))
 

@@ -17,7 +17,7 @@ const RADIANT_HEART_MAX_STACKS := 3
 const RADIANT_HEART_STACK_BONUS := 1.0
 ## Drawing spells (divine_light triangle, light_burst X): the stencil is also the grading guide. A wrong or
 ## incomplete drawing still casts the spell; the drawing earns a grade and adds bonus points (creator, 2026-12-16).
-const STENCIL_TOL := 28.0          # px (720x1280 layout) a stroke may stray from the stencil and still count
+const STENCIL_TOL := 30.0          # px (720x1280 layout) a stroke may stray from the stencil and still count
 const STENCIL_TRIANGLE := [Vector2(0, -110), Vector2(110, 90), Vector2(-110, 90)]   # relative to the board center
 const STENCIL_X := [[Vector2(-95, -95), Vector2(95, 95)], [Vector2(95, -95), Vector2(-95, 95)]]
 const GRADE_NICE := "nice"
@@ -86,58 +86,55 @@ static func _ellipse_segments(center: Vector2, rx: float, ry: float, n: int = 16
 
 
 ## Segments of the drawing stencil shown while aiming (relative to the board center). Empty for spells without one.
-## Ra: divine_light triangle, light_burst X. Anubis: linen_wrap 3 loops, ankh_return ankh, duat_flames scales.
+## Ra: divine_light triangle, light_burst X. Anubis: linen_wrap infinity loop, ankh_return compact ankh, duat_flames angular scales.
 static func stencil_segments(spell_id: String) -> Array:
 	if spell_id == "divine_light":
 		return [[STENCIL_TRIANGLE[0], STENCIL_TRIANGLE[1]], [STENCIL_TRIANGLE[1], STENCIL_TRIANGLE[2]], [STENCIL_TRIANGLE[2], STENCIL_TRIANGLE[0]]]
 	if spell_id == "light_burst":
 		return [[STENCIL_X[0][0], STENCIL_X[0][1]], [STENCIL_X[1][0], STENCIL_X[1][1]]]
 	if spell_id == "linen_wrap":
-		# "3 laços juntos" as ONE big continuous spring gesture (a prolate cycloid): the hand circles three
-		# times while drifting right, like a finger-drawn coil. Drawable in a single stroke, spans ~400 x 190 px.
+		# infinity loop (lemniscate, creator pick 2026-12-21): one continuous finger stroke, ~240 x 92 px
 		var segs := []
-		var a := 11.5
-		var b := 94.0
-		var turns := 3.0
-		var n := int(turns * 20.0)
-		var x_shift := a * turns * TAU * 0.5
-		var prev := Vector2(-x_shift, -b)
-		for i in range(1, n + 1):
-			var u := turns * TAU * float(i) / float(n)
-			var p := Vector2(a * u - b * sin(u) - x_shift, -b * cos(u))
-			segs.append([prev, p])
+		var n := 48
+		var prev := Vector2.ZERO
+		for i in range(n + 1):
+			var t := PI * 0.5 + TAU * float(i) / float(n)
+			var denom := 1.0 + sin(t) * sin(t)
+			var p := Vector2(cos(t) * 120.0 / denom, sin(t) * cos(t) * 130.0 / denom)
+			if i > 0:
+				segs.append([prev, p])
 			prev = p
 		return segs
 	if spell_id == "ankh_return":
-		# big ankh (~300 x 486 px, finger-drawable): top loop, crossbar and stem
-		var segs := _ellipse_segments(Vector2(0, -150), 66, 96, 20)
-		segs.append([Vector2(-150, -20), Vector2(150, -20)])
-		segs.append([Vector2(0, -54), Vector2(0, 240)])
+		# compact ankh (creator pick 2026-12-21): ~176 x 252 px, 2 strokes (stem + loop continuous, then crossbar)
+		var segs := [[Vector2(0, 120), Vector2(0, -20)]]
+		var n := 22
+		var prev := Vector2(0, -20)
+		for k in range(1, n + 1):
+			var a := PI * 0.5 + TAU * float(k) / float(n)
+			var p := Vector2(cos(a) * 48.0, -76.0 + sin(a) * 56.0)
+			segs.append([prev, p])
+			prev = p
+		segs.append([Vector2(-88, -12), Vector2(88, -12)])
 		return segs
 	if spell_id == "duat_flames":
-		# big scales (~448 x 420 px, finger-drawable): pole + base, beam, two chains and two pans
-		var segs := [[Vector2(0, -220), Vector2(0, 200)], [Vector2(-92, 200), Vector2(92, 200)],
-			[Vector2(-160, -158), Vector2(160, -158)], [Vector2(-150, -158), Vector2(-150, -60)],
-			[Vector2(150, -158), Vector2(150, -60)]]
-		for side in [-1.0, 1.0]:
-			var cx: float = side * 150.0
-			var prev := Vector2(cx - 74.0, -60.0)
-			for k in range(1, 9):
-				var a := PI * float(k) / 8.0
-				var p := Vector2(cx - cos(a) * 74.0, -60.0 + sin(a) * 70.0)
-				segs.append([prev, p])
-				prev = p
-		return segs
+		# simplified angular scales (creator pick 2026-12-21): ~252 x 196 px, 2 strokes (post, then beam + V-pans)
+		return [
+			[Vector2(0, -96), Vector2(0, 100)],
+			[Vector2(-126, -62), Vector2(-94, -14)],
+			[Vector2(-94, -14), Vector2(-62, -62)],
+			[Vector2(-62, -62), Vector2(62, -62)],
+			[Vector2(62, -62), Vector2(94, -14)],
+			[Vector2(94, -14), Vector2(126, -62)],
+		]
 	return []
 
 
 ## How many strokes the drawing takes: the triangle is one continuous outline, the X is two diagonals.
-## Anubis: the 3 loops are one continuous coil stroke, ahnk = 2 (loop + body), scales = 3 (frame + two pans).
+## Anubis: infinity = 1 continuous stroke, compact ankh = 2 (stem+loop, crossbar), angular scales = 2 (post, beam+pans).
 static func stencil_strokes(spell_id: String) -> int:
-	if spell_id == "light_burst" or spell_id == "ankh_return":
+	if spell_id == "light_burst" or spell_id == "ankh_return" or spell_id == "duat_flames":
 		return 2
-	if spell_id == "duat_flames":
-		return 3
 	return 1
 
 

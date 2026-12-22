@@ -1,11 +1,20 @@
 class_name Journey
 extends RefCounted
-## Journey mode (GDD §6): 8 regions (one per god) + the Duat. Each region has 3 stages and 1 Trial
-## (Apep attacks); the Duat is the finale, the Belly of Apep. 33 stages in all, 1–3 stars each.
-## Completing a region's Trial frees the next god.
+## Journey mode (GDD §8.3, creator 2026-12-20/21): Ra, Anubis and the Duat only. Ra and Anubis each have 3 stages
+## and 1 Trial (Apep attacks); the Duat is the finale, the Belly of Apep. 9 stages in all, 1–3 stars each.
+## Completing Ra's Trial frees Anubis; Anubis's Trial opens the Duat (the previous stage with 1 star opens the next).
+## The Duat has no fixed god: `god` is "" and the player picks Ra or Anubis on entering (screen pending a visual
+## prototype; until then it plays with the selected god).
 
-const REGIONS := ["ra", "isis", "anubis", "horus", "thoth", "sekhmet", "set", "bastet"]
+const REGIONS := ["ra", "anubis"]
 const STAGES_PER_REGION := 4
+## Trials as boss fights (GDD §8.4): the boss is another god. Off until the creator approves the fight; `--boss` turns it on.
+const BOSSES := {"ra": "anubis", "anubis": "ra"}
+## Curses of each boss. A god without curses cannot be fought yet (Ra's are still to be defined by the creator).
+const CURSES := {"anubis": ["scorch", "bind", "doom", "blue"]}
+const BOSS_POINTS := 4000        # points that beat the first boss of the Journey
+const BOSS_POINTS_STEP := 2000   # more points per boss, in the order of the Journey
+static var boss_trials := false
 
 
 ## Every stage, in order. A stage: id, region, god, index (1..4, 4 = Trial), level (difficulty), goal.
@@ -21,6 +30,10 @@ static func stages() -> Array:
 			"goal": {"type": "symbol", "symbol": i % 6, "count": 15 + 3 * i}, "par": 100.0})
 		out.append({"id": "%s_3" % g, "region": g, "god": g, "index": 3, "level": 2 + i,
 			"goal": {"type": "chains", "count": 3 + i / 2}, "par": 120.0})
+		if boss_trials and CURSES.has(BOSSES[g]):
+			out.append({"id": "%s_trial" % g, "region": g, "god": g, "index": 4, "level": 2 + i,
+				"goal": {"type": "boss", "boss": BOSSES[g], "target": BOSS_POINTS + BOSS_POINTS_STEP * i}, "par": 0.0})
+			continue
 		out.append({"id": "%s_trial" % g, "region": g, "god": g, "index": 4, "level": 2 + i,
 			"goal": {"type": "survive", "seconds": 60 + 10 * i, "scales": 4 + i}, "par": 0.0, "apep": 12.0})
 	out.append({"id": "duat_belly", "region": "duat", "god": "", "index": 1, "level": 10,
@@ -72,6 +85,8 @@ static func goal_text(st: Dictionary) -> String:
 			return TranslationServer.translate("GOAL_SYMBOL").replace("%d", StoneUi.group(int(goal.count))).replace("%s", sym)
 		"chains":
 			return TranslationServer.translate("GOAL_CHAINS").replace("%d", StoneUi.group(int(goal.count)))
+		"boss":
+			return TranslationServer.translate("GOAL_BOSS").replace("%d", StoneUi.group(int(goal.target))).replace("%s", TranslationServer.translate("GOD_%s_NAME" % String(goal.boss).to_upper()))
 		"survive":
 			return TranslationServer.translate("GOAL_SURVIVE").replace("%d", StoneUi.group(int(goal.seconds)))
 	return ""

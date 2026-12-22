@@ -3,8 +3,8 @@
 > Creator requirements (2026-12-06, relayed from a side chat):
 > 1. *"deixe absolutamente tudo em inglês e implemente também outras coisas básicas de configuração que um
 >    aplicativo jogo de celular tem como idioma automático e outras coisas, pesquisa por elas"*
-> 2. *"adicione também 888 achievements"* — official target 888 by 1.0; 551 implemented today after the 2D
->    purge of 2026-12-20 (see §5)
+> 2. *"adicione também 888 achievements"* — official target 888 by 1.0; 488 implemented today (551 before the Journey rework of 2026-12-21; 870 before the 2D
+>    purge of 2026-12-20; see §5)
 >
 > **English is the source language** of the project: UI text, data, docs, code comments, identifiers, test
 > messages and captured screens. Other languages are translations of the English strings.
@@ -71,17 +71,23 @@
 ## 4. App lifecycle and device
 
 - **Portrait lock** (`display/window/handheld/orientation = portrait`).
-- **Safe areas / notches:** HUD root gets margins from `DisplayServer.get_display_safe_area()` (fallback 0);
-  the board never sits under a cutout.
+- **Safe areas / notches:** `scripts/ui/screen_fit.gd` turns `DisplayServer.get_display_safe_area()` into top/bottom
+  margins (phones only, 0 elsewhere, never more than the height beyond 1280). HUD cards, portrait and menu headers
+  start below the cutout; menu footers stay above the bottom bar.
+- **Tall screens (creator, 2026-12-21):** the board sits in the middle of the extra height (option B) at the same
+  block size; walls, sand and window veils reach the edges, menu lists use the full height and the run's windows
+  are centred. The layout follows a change of screen size. Test: `tests/test_tall_screen.gd`.
 - **Back button (Android) / `ui_cancel`:** `NOTIFICATION_WM_GO_BACK_REQUEST` → in a run: pause menu; in a
   sub-screen: go back one screen; on the title screen: "Quit Egistone?" confirm. Project setting
   `application/config/quit_on_go_back = false`.
 - **Interruptions:** `NOTIFICATION_APPLICATION_FOCUS_OUT` / `PAUSED` → pause the run, duck/mute audio;
-  on return the pause menu is shown (never auto-resume a run).
-- **Save safety:** profile saved atomically (write temp file then rename); run state saved every 2 s while
-  playing and on focus loss.
+  on return the pause menu is shown (never auto-resume a run). During the entrance the pause menu opens when it
+  ends; live mode never pauses by itself; the mute on focus loss applies to phones only.
+- **Save safety:** profile, settings and runs are saved atomically (write a temp file, keep the previous one as
+  `.bak`, rename); a missing or corrupted file is read back from the temp or `.bak` copy. Run state saved every 3 s
+  while playing, on pause, on quitting and on focus loss. Test: `tests/test_interruption.gd`.
 
-## 5. Achievements — 551 implemented today; official target 888 by 1.0 (creator, 2026-12-20)
+## 5. Achievements — 488 implemented today; official target 888 by 1.0 (creator, 2026-12-20)
 
 - Data-driven generator (`scripts/achievements.gd`) builds the list from families × tiers; **count is pinned
   by the test** (551 after the 2D purge of 2026-12-20 removed the 4 gods without art, the item/power families
@@ -98,8 +104,8 @@
 | Longest chain | per god (5) | 8 (x3 → x10) | 40 |
 | Biggest combo | per god (5) | 6 (6 → 18 tiles) | 30 |
 | Tiles cleared per symbol | 6 symbols | 12 (100 → 11,000) | 72 |
-| Journey stars | per region (9) | 6 (2 → 12 stars) | 54 |
-| Journey stages cleared | global | 33 stages (one per stage) | 33 |
+| Journey stars | per region: Ra 6 (2 → 12 stars), Anubis 6 (2 → 12), Duat 3 (1 → 3) | 6 / 6 / 3 | 15 |
+| Journey stages cleared | global | 9 stages (one per stage) | 9 |
 | Apep scales cracked | global | 16 (10 → 15,000) | 16 |
 | Relics collected (distinct) / picked (total) | global | 10 (3 → 28) + 16 (10 → 2,600) | 26 |
 | Phases reached in Endless | per god (5) | 10 (4 → 32) | 50 |
@@ -108,15 +114,15 @@
 | Gold earned (lifetime) | global | 20 (250 → 360,000) | 20 |
 | Altar of Thoth spins | global | 10 (5 → 350) | 10 |
 | Ascension levels cleared | 3 levels × phases | 4 (phases 5 / 8 / 11 / 14) | 12 |
-| **Total** | | | **551** |
+| **Total** | | | **488** |
 
 - **Rebalance (2026-12-19, creator):** "any little thing" was unlocking an achievement — first tiers used to be 1 item / 1 power / 1 scale / 1 relic / first run / phase 2 / 1-star etc. The tier arrays in `scripts/achievements.gd` now start a few sessions in (see the table) and scale up; counts, ids pattern, texts and rewards are unchanged.
 
 - Progress lives in the profile save (`achievements: {id: unlocked_unix_time}` + the lifetime stats they read).
 - **Achievements screen:** filters (All / Unlocked / Locked / per god / per mode), overall progress bar
-  (`n / 551`), each row shows progress toward the target.
+  (`n / 488`), each row shows progress toward the target.
 - **Unlock toast:** non-blocking banner at the top (stacked, max 3 visible), sound cue, gold credited at once. During play an unlock appears only as this toast; when a free run ends and the summary opens, any toast still in flight is cleared and the run's achievements are listed in the summary as gold **ribbons** below the record line (tier seal with Roman level, title, reward): a compact ribbon deck with a second ribbon peeking plus a bouncing down-arrow that opens a scrollable stone panel with every ribbon of the run (wheel / drag / touch). Single achievement → centred ribbon, no arrow. `scripts/ui/results_achievements.gd`, hooked in `game_3d._show_results()`; tests `tests/test_ach_ribbons.gd` (33 ok).
-- **Tests:** count == 551; ids unique; every name/description key exists in English; every condition targets a
+- **Tests:** count == 488; ids unique; every name/description key exists in English; every condition targets a
   stat that the game actually increments and a reachable value (target ≤ theoretical max per stat).
 
 ## 6. Out of scope until the Android/iOS export

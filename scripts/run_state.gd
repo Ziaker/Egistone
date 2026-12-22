@@ -3,13 +3,14 @@ extends RefCounted
 ## states, score, phase, spells, relics and the run counters. Static helpers only.
 
 const INT_BLOCK := ["t", "s", "seed", "hits", "walk", "wrap_to", "sand_moves"]
-const FLOAT_BLOCK := ["timer", "sx", "sx0", "fy", "fall", "sy", "sy0", "pop", "fx_t", "fx_total", "crack_t", "mummy_t", "walk_t", "wrap_t"]
+const FLOAT_BLOCK := ["timer", "sx", "sx0", "fy", "fall", "sy", "sy0", "pop", "fx_t", "fx_total", "crack_t", "mummy_t", "walk_t", "wrap_t", "scorch", "bound"]
 const STR_BLOCK := ["sp", "mode", "mummy_cause"]
-const BOOL_BLOCK := ["chain", "throw_armed", "burn"]
-const COUNTER_I := ["chain_peak", "max_combo", "chains_made", "scales_run", "free_retries", "chain_gold", "tile_gold", "relic_offers_pending", "run_coins"]
+const BOOL_BLOCK := ["chain", "throw_armed", "burn", "metal_spent", "fire"]
+const COUNTER_I := ["chain_peak", "max_combo", "chains_made", "scales_run", "free_retries", "chain_gold", "tile_gold", "relic_offers_pending", "run_coins",
+	"stage_symbols", "sand_next_count", "seal_next_count", "metal_next_count", "boss_beaten"]
 const COUNTER_F := ["seq_timer", "run_time", "time", "hour", "apep_timer", "apep_interval", "mummy_timer",
-	"mummy_interval"]
-const COUNTER_B := ["ad_continue_used"]
+	"mummy_interval", "ink_timer", "ink_interval", "sand_timer", "sand_interval", "seal_timer", "seal_interval", "metal_timer", "metal_interval", "boss_curse_t"]
+const COUNTER_B := ["ad_continue_used", "apep_armed", "sand_armed"]
 
 
 static func _block_to_dict(b: Dictionary) -> Dictionary:
@@ -63,9 +64,16 @@ static func serialize(game) -> Dictionary:
 		"apep_timer": game.apep_timer, "apep_interval": game.apep_interval, "apep_next_count": game.apep_next_count,
 		"mummy_timer": game.mummy_timer, "mummy_interval": game.mummy_interval,
 		"mummy_next_count": game.mummy_next_count,
+		"ink_next_count": game.ink_next_count, "ink_clock": game.board.ink_clock,
+		"boss_last_curse": game.boss_last_curse, "doom_armed": game.board.doom_armed, "doom_left": game.board.doom_left,
 	}
+	for list in [COUNTER_I, COUNTER_F, COUNTER_B]:
+		for k in list:
+			if not ct.has(k):
+				ct[k] = game.get(k)
 	return {
-		"version": 1, "god": game.god_id, "board_seed": game.board_seed, "daily": game.daily,
+		"version": 1, "stage": String(game.stage.get("id", "")), "saved_at": Time.get_unix_time_from_system(),
+		"god": game.god_id, "board_seed": game.board_seed, "daily": game.daily,
 		"score": game.score, "phase": game.phase, "relics": game.relics.duplicate(),
 		"spells": game.spells.to_dict(), "grid": grid,
 		"next_row": game.board.next_row.duplicate(), "next_seeds": game.board.next_seeds.duplicate(),
@@ -148,6 +156,11 @@ static func restore(game, d: Dictionary) -> void:
 		game.run_gold = int(ct.get("run_gold", game.run_gold))
 		game.apep_next_count = int(ct.get("apep_next_count", game.apep_next_count))
 		game.mummy_next_count = int(ct.get("mummy_next_count", game.mummy_next_count))
+		game.ink_next_count = int(ct.get("ink_next_count", game.ink_next_count))
+		game.board.ink_clock = float(ct.get("ink_clock", 0.0))
+		game.boss_last_curse = String(ct.get("boss_last_curse", ""))
+		game.board.doom_armed = bool(ct.get("doom_armed", false))
+		game.board.doom_left = int(ct.get("doom_left", 0))
 
 
 static func _restore_rng(rng: RandomNumberGenerator, pair) -> void:

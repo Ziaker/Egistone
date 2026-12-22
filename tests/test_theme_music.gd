@@ -101,18 +101,24 @@ func _run() -> void:
 		check(absf(sa.get_length() - DUR_ANUBIS) < 0.15, "Anubis theme length %.2f s (expected %.2f)" % [sa.get_length(), DUR_ANUBIS])
 		check(not sr.loop and not sa.loop, "both import with loop off")
 
-	# 2. menu starts on the title with no theme
+	# 2. menu starts on the title playing the selected god's theme (Ra) with fade-in
 	menu = MenuScript.new()
 	root.add_child(menu)
-	await _wait(0.4)
 	check(menu._themes.size() == 2, "menu owns 2 theme players for the crossfade")
-	check(not _theme_playing() and menu._theme_god == "" and menu._theme_active == -1, "title screen plays no theme")
 	var music_bus := AudioServer.get_bus_index("Music")
 	check(music_bus >= 0, "Music bus exists")
 	for p in menu._themes:
 		check((p as AudioStreamPlayer).bus == "Music", "theme player is routed to the Music bus")
+	var title_on: bool = await _until(func() -> bool:
+		return menu.stack.is_empty() and menu._theme_god == "ra" and menu._theme_active >= 0 \
+			and (menu._themes[menu._theme_active] as AudioStreamPlayer).playing \
+			and absf((menu._themes[menu._theme_active] as AudioStreamPlayer).volume_db) < 0.05, 3.0)
+	check(title_on, "title screen plays the selected god's theme (Ra) faded in to 0 dB")
+	var title_idx: int = menu._theme_active
+	var ptitle: AudioStreamPlayer = menu._themes[title_idx] if title_idx >= 0 else null
+	var title_pos0: float = ptitle.get_playback_position() if ptitle != null else -1.0
 
-	# 3. opening the gods screen starts the highlighted god's theme (Ra), pitch 1.0, 0 dB on the Music bus
+	# 3. opening the gods screen keeps the selected god's theme (Ra) playing seamlessly without restart
 	menu.open("gods")
 	var opened: bool = await _until(func() -> bool:
 		return menu.stack.back() == "gods" and menu._theme_god == "ra" and menu._theme_active >= 0 \
@@ -120,10 +126,12 @@ func _run() -> void:
 			and absf((menu._themes[menu._theme_active] as AudioStreamPlayer).volume_db) < 0.05, 3.0)
 	check(opened, "gods screen is open with Ra's theme faded in to 0 dB")
 	check(menu.stack.back() == "gods", "gods screen is on top of the stack")
-	check(menu._theme_god == "ra" and menu._theme_active >= 0, "gods screen highlights Ra and loads Ra's theme")
+	check(menu._theme_god == "ra" and menu._theme_active == title_idx, "opening gods keeps the same theme player when god matches")
 	var ra_idx: int = menu._theme_active
 	var pra: AudioStreamPlayer = menu._themes[ra_idx] if ra_idx >= 0 else null
-	check(pra != null and pra.playing, "Ra theme is playing")
+	var kept_from_title: bool = await _until(func() -> bool:
+		return pra != null and pra.playing and pra.get_playback_position() > title_pos0 + 0.05, 1.5)
+	check(kept_from_title, "Ra theme continues playing from title to gods without restart")
 	check(_path_of(pra) == PATH_RA, "the playing stream is theme_ra.mp3")
 	check(pra != null and absf(pra.volume_db - 0.0) < 0.05, "Ra theme faded in to 0 dB on the Music bus (%.2f dB)" % (pra.volume_db if pra != null else 99.0))
 	check(pra != null and is_equal_approx(pra.pitch_scale, 1.0), "theme plays at pitch 1.0 (no pitch/speed change)")
@@ -232,19 +240,30 @@ func _run() -> void:
 			and absf((menu._themes[menu._theme_active] as AudioStreamPlayer).volume_db) < 0.05, 2.5)
 	check(ra_again, "returning to Ra after a finished theme starts it again from the beginning")
 
-	# 10. back to the title fades the theme out and stops it
+	# 10. back to the title keeps the selected god's theme playing; opening another menu screen fades it out
 	var prb: AudioStreamPlayer = menu._themes[menu._theme_active]
 	var bi: int = menu._theme_active
-	var g0: float = float(menu._theme_gain[bi])
+	var pos_back: float = prb.get_playback_position()
 	menu.back()
-	check(menu._theme_god == "", "back releases the theme state immediately")
+	var kept_on_title: bool = await _until(func() -> bool:
+		return menu.stack.is_empty() and menu._theme_god == "ra" and menu._theme_active == bi \
+			and prb.playing and prb.get_playback_position() > pos_back + 0.05, 2.5)
+	check(kept_on_title, "back from gods to title keeps Ra's theme playing without restart")
+	var g0: float = float(menu._theme_gain[bi])
+	menu.open("settings")
+	check(menu._theme_god == "", "opening settings releases the theme state immediately")
 	var fade_started: bool = await _until(func() -> bool:
 		return float(menu._theme_gain[bi]) < g0 and prb.playing, 1.0)
-	check(fade_started, "back from the gods screen starts the fade-out immediately (player still sounding)")
+	check(fade_started, "opening settings starts the fade-out immediately (player still sounding)")
 	var stopped: bool = await _until(func() -> bool:
 		return not prb.playing and float(menu._theme_gain[bi]) == 0.0, 2.5)
-	check(stopped, "theme is stopped after leaving the gods screen")
-	check(menu.stack.is_empty() and not _theme_playing(), "title screen stays silent")
+	check(stopped, "theme is stopped after opening settings")
+	menu.back()
+	var back_title_on: bool = await _until(func() -> bool:
+		return menu.stack.is_empty() and menu._theme_god == "ra" and menu._theme_active >= 0 \
+			and (menu._themes[menu._theme_active] as AudioStreamPlayer).playing \
+			and absf((menu._themes[menu._theme_active] as AudioStreamPlayer).volume_db) < 0.05, 3.0)
+	check(back_title_on, "returning from settings to title fades Ra's theme back in")
 
 	# 11. confirming the highlighted god (Play as Ra) fades out during the screen wipe
 	menu.open("gods")

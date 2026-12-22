@@ -1,5 +1,5 @@
 extends SceneTree
-## Meta tests: achievements (exactly 551), localization, settings, save migration, Apep's scales.
+## Meta tests: achievements (exactly 488), localization, settings, save migration, Apep's scales.
 ## Run:
 ## godot --headless --path . -s res://tests/test_meta.gd -- --fresh
 
@@ -42,7 +42,7 @@ func _run() -> void:
 # ---------------- achievements ----------------
 
 func test_achievements(ach, loc, data) -> void:
-	check(ach.defs.size() == 551, "exactly 551 achievements (%d)" % ach.defs.size())
+	check(ach.defs.size() == 488, "exactly 488 achievements (%d)" % ach.defs.size())
 	var ids := {}
 	var dup := 0
 	for d in ach.defs:
@@ -91,9 +91,9 @@ func test_achievements(ach, loc, data) -> void:
 		var st: String = d.stat
 		if st.begins_with("combo_best_") and int(d.target) > cells:
 			bad.append(d.id)
-		if st.begins_with("journey_stars_") and int(d.target) > 12:
+		if st.begins_with("journey_stars_") and int(d.target) > (3 if st == "journey_stars_duat" else 12):
 			bad.append(d.id)
-		if st == "journey_stages" and int(d.target) > 33:
+		if st == "journey_stages" and int(d.target) > 9:
 			bad.append(d.id)
 		if st == "relics_distinct" and int(d.target) > data.RELICS.size() + data.CURSED_RELICS.size():
 			bad.append(d.id)

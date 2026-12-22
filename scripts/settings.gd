@@ -65,8 +65,7 @@ func _ready() -> void:
 	values = DEFAULTS.duplicate(true)
 	if "--fresh" in OS.get_cmdline_user_args():
 		path = "user://test_settings.cfg"
-		if FileAccess.file_exists(path):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		Save.remove_file(path)
 	else:
 		_load()
 	_ensure_buses()
@@ -171,6 +170,16 @@ func _apply_audio() -> void:
 
 
 ## Called by the game when a run starts or stops: the screen stays awake only while playing.
+## Phones: no sound while another app has the focus (call, notification shade); it returns with the game.
+func _notification(what: int) -> void:
+	if not OS.has_feature("mobile"):
+		return
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		AudioServer.set_bus_mute(0, true)
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_APPLICATION_RESUMED:
+		_apply("mute")
+
+
 func set_playing(on: bool) -> void:
 	_playing = on
 	_apply_keep_awake()
@@ -236,7 +245,13 @@ func haptic(ms: int, strength: float = 0.6) -> void:
 
 func _load() -> void:
 	var cf := ConfigFile.new()
-	if cf.load(path) != OK:
+	var loaded := false
+	for c in Save.candidates(path):
+		cf.clear()
+		if cf.load(c) == OK and cf.has_section("settings"):
+			loaded = true
+			break
+	if not loaded:
 		return
 	for k in DEFAULTS:
 		if cf.has_section_key("settings", k):

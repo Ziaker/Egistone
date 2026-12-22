@@ -9,7 +9,7 @@ signal gift_applied(label: String, applied_count: int, is_positive: bool)
 const COOLDOWN := 1.5
 const NEGATIVE_CAP := 6
 const MAX_QUEUE := 12
-const NEGATIVE_SPECIALS := ["scale", "mummy", "sand", "seal"]
+const NEGATIVE_SPECIALS := ["scale", "mummy", "sand", "seal", "metal"]
 const SCALE_COLOR := Color("8a8a86")
 const SEAL_COLOR := Color("8a8a86")
 const TIER_KEYS := ["1", "2", "3", "4", "5", "6"]

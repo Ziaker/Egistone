@@ -159,7 +159,7 @@ var RELICS := [
 	{"id": "feather_of_maat", "rarity": "common", "stack": true, "mods": {"score_mult": 0.2}},
 	{"id": "hourglass", "rarity": "common", "stack": true, "mods": {"rise_mult": 0.9}},
 	{"id": "papyrus_sandals", "rarity": "common", "stack": true, "mods": {"combo_mult": 0.3}},
-	{"id": "djed_pillar", "rarity": "common", "stack": true, "mods": {"power_mult": 0.25}},
+	{"id": "djed_pillar", "rarity": "common", "stack": true, "max_copies": 3, "mods": {"power_mult": 0.15}},
 	{"id": "papyrus_scroll", "rarity": "common", "stack": true, "mods": {"chain_mult": 0.25}},
 	{"id": "oil_lamp", "rarity": "common", "stack": true, "mods": {"coin_chain": 1}},
 	{"id": "copper_bracelet", "rarity": "common", "stack": true, "mods": {"coin_mult": 0.2}},
@@ -385,6 +385,75 @@ func seal_count_for_phase(phase: int) -> int:
 func seal_wave_active(phase: int, _time: float) -> bool:
 	return phase >= SEAL_ACTIVE_LEVEL
 
+## Special ink block waves (creator, 2026-12-21): own wave, from phase INK_ACTIVE_LEVEL = 8 (no time bypass). First wave
+## 40 s in; the gap between waves is 50 s + 4 s per phase above 8 (50 s at phase 8, 70 s at phase 13); a wave brings 1
+## block, or 2 with chance 2% at phase 8 (+1% per phase, capped at 10%); never 3.
+const INK_FIRST_TIMER := 40.0
+const INK_FIRST_INTERVAL := 50.0
+const INK_FIRST_COUNT := 1
+const INK_ACTIVE_LEVEL := 8
+const INK_TWO_BASE := 0.02
+const INK_TWO_PER_PHASE := 0.01
+const INK_TWO_CAP := 0.10
+
+
+## Seconds between ink block waves after a wave at `phase` (50 s at phase 8, +4 s per phase above that).
+func ink_interval_for_phase(phase: int) -> float:
+	return 50.0 + 4.0 * float(maxi(0, phase - INK_ACTIVE_LEVEL))
+
+
+## Chance that an ink wave brings 2 blocks at `phase`: 2% at phase 8, +1% per phase, capped at 10%.
+func ink_two_chance(phase: int) -> float:
+	return clampf(INK_TWO_BASE + INK_TWO_PER_PHASE * float(maxi(0, phase - INK_ACTIVE_LEVEL)), 0.0, INK_TWO_CAP)
+
+
+## Rolls the ink blocks of a wave at `phase` with `rng`: 1, or 2 with chance ink_two_chance(phase).
+func ink_roll_count(phase: int, rng: RandomNumberGenerator) -> int:
+	return 2 if rng.randf() < ink_two_chance(phase) else 1
+
+
+## Ink blocks announced for the next wave at `phase` (1, rarely 2; never more than 2).
+func ink_count_for_phase(phase: int) -> int:
+	return ink_roll_count(phase, _wave_rng)
+
+
+## Whether the ink block wave clock is ticking at `phase` (phase 8 onward).
+func ink_wave_active(phase: int, _time: float) -> bool:
+	return phase >= INK_ACTIVE_LEVEL
+
+
+## Negative metal block waves (creator, 2026-12-21): own wave, from phase METAL_ACTIVE_LEVEL = 9 (no time bypass). First
+## wave 60 s in; the gap is 60 s - 3 s per phase above 9, never under 40 s; a wave brings 1 block at phases 9-12 and a
+## uniform random 1-3 from phase 13 on.
+const METAL_FIRST_TIMER := 60.0
+const METAL_FIRST_INTERVAL := 60.0
+const METAL_MIN_INTERVAL := 40.0
+const METAL_INTERVAL_STEP := 3.0
+const METAL_ACTIVE_LEVEL := 9
+const METAL_MANY_LEVEL := 13
+const METAL_MAX_COUNT := 3
+
+
+## Seconds between metal block waves after a wave at `phase` (60 s at phase 9, 3 s less per phase, floor 40 s).
+func metal_interval_for_phase(phase: int) -> float:
+	return maxf(METAL_MIN_INTERVAL, METAL_FIRST_INTERVAL - METAL_INTERVAL_STEP * float(maxi(0, phase - METAL_ACTIVE_LEVEL)))
+
+
+## Rolls the metal blocks of a wave at `phase` with `rng`: 1 up to phase 12, uniform 1..3 from phase 13.
+func metal_roll_count(phase: int, rng: RandomNumberGenerator) -> int:
+	return rng.randi_range(1, METAL_MAX_COUNT) if phase >= METAL_MANY_LEVEL else 1
+
+
+## Metal blocks announced for the next wave at `phase` (see metal_roll_count).
+func metal_count_for_phase(phase: int) -> int:
+	return metal_roll_count(phase, _wave_rng)
+
+
+## Whether the metal block wave clock is ticking at `phase` (phase 9 onward).
+func metal_wave_active(phase: int, _time: float) -> bool:
+	return phase >= METAL_ACTIVE_LEVEL
+
+
 static func spell_list(god_id: String) -> Array:
 	return ANUBIS_SPELLS if god_id == "anubis" else RA_SPELLS
 
@@ -418,9 +487,50 @@ func daily_run() -> Dictionary:
 	return {"seed": seed_value, "god": gid}
 
 
-## Rarity weights per phase: strong rarities gain room with depth.
+## Free-run phases (creator, 2026-12-21): phases 1-8 follow PHASE_POINTS_BASE (points needed to ENTER phase n =
+## PHASE_POINTS_BASE[n - 1]); there is no maximum phase, every phase above 8 needs PHASE_STEP_ABOVE_8 more points
+## than the previous one (phase 9 = 70,000, 10 = 85,000, 20 = 235,000, 32 = 415,000).
+const PHASE_POINTS_BASE := [0, 2500, 6500, 12000, 19000, 28000, 40000, 55000]
+const PHASE_STEP_ABOVE_8 := 15000
+## Rarity weights stop changing at this phase (creator, 2026-12-21).
+const RARITY_FREEZE_PHASE := 8
+
+
+## Score needed to enter phase `n` (n >= 1).
+func phase_start_points(n: int) -> int:
+	if n <= 1:
+		return 0
+	if n <= PHASE_POINTS_BASE.size():
+		return int(PHASE_POINTS_BASE[n - 1])
+	return int(PHASE_POINTS_BASE[PHASE_POINTS_BASE.size() - 1]) + PHASE_STEP_ABOVE_8 * (n - PHASE_POINTS_BASE.size())
+
+
+## Roman numeral of a phase (full Roman numerals, no cap: XI, XII, XX, XXXII...). Empty for n < 1.
+func roman(n: int) -> String:
+	if n < 1:
+		return ""
+	var vals := [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1]
+	var syms := ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"]
+	var out := ""
+	var left := n
+	for i in vals.size():
+		while left >= int(vals[i]):
+			out += String(syms[i])
+			left -= int(vals[i])
+	return out
+
+
+## Sky hour (0 dawn -> 1 night) of a free-run phase: the first day runs over phases 1-7; from phase 8 the cycle
+## repeats every 6 phases (phase 8 = dawn, phase 13 = night, phase 14 = dawn again).
+func sky_hour_for_phase(phase: int) -> float:
+	if phase <= 7:
+		return clampf(float(phase - 1) / 6.0, 0.0, 1.0)
+	return float((phase - 8) % 6) / 5.0
+
+
+## Rarity weights per phase: strong rarities gain room with depth (frozen at RARITY_FREEZE_PHASE).
 func weights_for_level(level: int) -> Dictionary:
-	var t := maxi(0, level - 1)
+	var t := maxi(0, mini(level, RARITY_FREEZE_PHASE) - 1)
 	return {"common": maxi(30, 60 - 5 * t), "rare": 30 + 2 * t, "legendary": 10 + 3 * t}
 
 

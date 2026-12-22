@@ -86,3 +86,22 @@ the warm fourth batch in `tools/audio/divine_light_sfx.py` (`docs/art-previews/d
 `divine_light.wav` (0.80 s, warm G-major chord G4–B4–D5–G5 with soft vibrato and an airy swell, power centroid
 ~530 Hz, nothing above 2.5 kHz). Played at the cast by `game_3d._cast_drawing_spell()` / `demo_divine_light()`;
 matches under Divine Light keep their own `sun_ding`.
+
+## Title-screen ambience (2026-12-21)
+Files in `assets/audio/title/`, played by `scripts/ui/title_ambience.gd` on the SFX bus. Licences read on each source page on 2026-12-21. The Freesound files are the site's HQ MP3 previews of the
+CC0 recordings (the originals need a login). All were cut, filtered, levelled and cross-faded into loops by
+`tools/audio/title_ambience_build.py`; the calls also got distance (air filter + faint open-air tail).
+
+| File | Sound | Source, author | Licence |
+|---|---|---|---|
+| `ra_agua.ogg` | water on a wooden hull | "Venise_Gondola_Lapping_water", nicotep — https://freesound.org/s/843242/ | CC0 1.0 |
+| `ra_brisa.ogg` | hot breeze | "Chergui wind in Agadir", clement.bernardeau — https://freesound.org/s/718973/ | CC0 1.0 |
+| `areia.ogg` | blowing sand (gusts, both gods) | "G56-22-Sandstorm.wav", craigsmith — https://freesound.org/s/438877/ + "SAND POUR.wav", nicoproson — https://freesound.org/s/627070/ | CC0 1.0 (both) |
+| `ra_ave_0`, `_1`, `_3.ogg` | distant river birds | "Spur-winged Lapwing (Vanellus spinosus)", recorded by A.R. Gregory, Lake Turkana, 1970, © The British Library Board — https://commons.wikimedia.org/wiki/File:Spur-winged_Lapwing_(Vanellus_spinosus)_(022A-WA03044X0007-0011M0).ogg | CC BY 4.0, changes made |
+| `ra_ave_2.ogg` | distant river bird | "Great Egret (Ardea alba alba) call", Stanislas Wroza — https://commons.wikimedia.org/wiki/File:Great_Egret_(Ardea_alba_alba)_call.ogg | CC BY 4.0, changes made |
+| `an_agua.ogg` | still night water | "Small Waves Lapping on Lake Ontario Close Perspective", robotjay — https://freesound.org/s/518467/ | CC0 1.0 |
+| `an_brisa.ogg` | cold low breeze | "Wind__Artic__Cold.wav", cobratronik — https://freesound.org/s/117136/ | CC0 1.0 |
+| `an_grilo_0`, `_1`, `_2.ogg` | sparse crickets | "Single Cricket (insect)", unfa — https://freesound.org/s/162324/ | CC0 1.0 |
+| `an_grilo_3.ogg` | sparse cricket | "Night Cricket (single)", Nakhas — https://freesound.org/s/523540/ | CC0 1.0 |
+| `an_chama.ogg` | hum of the blue flame | original, synthesized by the script above (no recording) | original |
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ — both credits are in Settings > Credits (`CREDITS_SOUNDS`).

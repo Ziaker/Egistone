@@ -26,7 +26,7 @@ RELIC_HOURGLASS_DESC,The stack rises 10% slower.,A pilha sobe 10% mais devagar.
 RELIC_PAPYRUS_SANDALS_NAME,Papyrus Sandals,Sandálias de Papiro
 RELIC_PAPYRUS_SANDALS_DESC,+30% combo bonus (4+ tiles).,+30% no bônus de combo (4+ blocos).
 RELIC_DJED_PILLAR_NAME,Djed Pillar,Pilar Djed
-RELIC_DJED_PILLAR_DESC,Ra's spells charge 25% faster.,As magias de Rá carregam 25% mais rápido.
+RELIC_DJED_PILLAR_DESC,Your spells charge 15% faster per copy (max 3).,Suas magias carregam 15% mais rápido por cópia (máx. 3).
 RELIC_PAPYRUS_SCROLL_NAME,Papyrus Scroll,Rolo de Papiro
 RELIC_PAPYRUS_SCROLL_DESC,+25% chain bonus.,+25% no bônus de chain.
 RELIC_OIL_LAMP_NAME,Oil Lamp,Lamparina de Óleo
@@ -50,7 +50,7 @@ RELIC_LAPIS_COLLAR_DESC,Adds 50% charge to every spell at once.,Adiciona 50% de 
 RELIC_KHEPRESH_CROWN_NAME,Blue Crown,Coroa Azul
 RELIC_KHEPRESH_CROWN_DESC,+35% score.,+35% de pontos.
 RELIC_ANKH_AMULET_NAME,Ankh Amulet,Amuleto Ankh
-RELIC_ANKH_AMULET_DESC,Ra's spells charge 40% faster.,As magias de Rá carregam 40% mais rápido.
+RELIC_ANKH_AMULET_DESC,Your spells charge 40% faster.,Suas magias carregam 40% mais rápido.
 RELIC_INK_POT_NAME,Ink Pot,Tinteiro
 RELIC_INK_POT_DESC,Line Cut's ink bar is 25% longer.,A barra de tinta do Corte de Linha fica 25% maior.
 RELIC_SUN_LENS_NAME,Sun Lens,Lente Solar
@@ -58,7 +58,7 @@ RELIC_SUN_LENS_DESC,Sun Beam burns 1 extra column.,O Sun Beam queima 1 coluna a 
 RELIC_HEAVY_HEART_NAME,Heavy Heart,Coração Pesado
 RELIC_HEAVY_HEART_DESC,"Once per run, saves you when the stack tops out.","Uma vez por partida, salva você quando a pilha estoura."
 RELIC_DOUBLE_CROWN_NAME,Double Crown,Coroa Dupla
-RELIC_DOUBLE_CROWN_DESC,Ra's spells charge twice as fast.,As magias de Rá carregam duas vezes mais rápido.
+RELIC_DOUBLE_CROWN_DESC,Your spells charge twice as fast.,Suas magias carregam duas vezes mais rápido.
 RELIC_BOOK_OF_THE_DEAD_NAME,Book of the Dead,Livro dos Mortos
 RELIC_BOOK_OF_THE_DEAD_DESC,+100% gold and +20% score.,+100% de ouro e +20% de pontos.
 RELIC_RED_CROWN_OF_SET_NAME,Red Crown of Set,Coroa Vermelha de Seth
@@ -188,6 +188,7 @@ Recompensa em %d..."
 GOAL_SCORE,Score %d points,Faça %d pontos
 GOAL_SYMBOL,Clear %d tiles of the %s,Destrua %d blocos de %s
 GOAL_CHAINS,Make %d chains (x2 or more),Faça %d chains (x2 ou mais)
+GOAL_BOSS,Defeat %s: score %d points,Derrote %s: faça %d pontos
 GOAL_SURVIVE,Survive %d s while Apep attacks,Sobreviva %d s aos ataques de Apep
 STAGE_CLEARED,STAGE CLEARED,FASE CONCLUÍDA
 STAGE_LOST,THE SANDS WON,AS AREIAS VENCERAM
@@ -291,6 +292,7 @@ SET_VERSION,Version %s,Versão %s
 CREDITS_GAME,EGISTONE — an original game.,EGISTONE — um jogo original.
 CREDITS_FONTS,"Fonts: Cormorant Garamond, Barlow Condensed, Lato, Italiana, Young Serif, Jura and Big Shoulders, under the SIL Open Font License 1.1.","Fontes: Cormorant Garamond, Barlow Condensed, Lato, Italiana, Young Serif, Jura e Big Shoulders, sob a SIL Open Font License 1.1."
 CREDITS_MUSEUMS,"Monument silhouettes and colors come from public-domain photos and paintings: The Metropolitan Museum of Art (Open Access), the Walters Art Museum, Museo Egizio (Turin) and the British Museum sphinx of Taharqo via Wikimedia Commons (CC0).","Silhuetas e cores dos monumentos vêm de fotos e pinturas em domínio público: The Metropolitan Museum of Art (Open Access), Walters Art Museum, Museo Egizio (Turim) e a esfinge de Taharqo do British Museum via Wikimedia Commons (CC0)."
+CREDITS_SOUNDS,"Title birds: Spur-winged Lapwing, recorded by A.R. Gregory, © The British Library Board, and Great Egret, by Stanislas Wroza, both via Wikimedia Commons, CC BY 4.0, edited. Other title sounds: nicotep, clement.bernardeau, craigsmith and nicoproson via Freesound (CC0).","Pássaros do título: abibe-esporado, gravado por A.R. Gregory, © The British Library Board, e garça-branca-grande, por Stanislas Wroza, ambos via Wikimedia Commons, CC BY 4.0, editados. Outros sons do título: nicotep, clement.bernardeau, craigsmith e nicoproson via Freesound (CC0)."
 CREDITS_SKILLS,Built with open-source development skills (MIT and Apache-2.0); full list in .claude/skills/SOURCES.md.,Feito com skills de desenvolvimento de código aberto (MIT e Apache-2.0); lista completa em .claude/skills/SOURCES.md.
 CREDITS_ENGINE,Made with the Godot Engine (MIT license).,Feito com a Godot Engine (licença MIT).
 QUIT_ASK,Quit Egistone?,Sair do Egistone?
@@ -300,6 +302,9 @@ BANNER_APEP_ATTACK,STONES FALLING!,PEDRAS CAINDO!
 BANNER_RED_MUMMY_ATTACK,RED MUMMIES!,MÚMIAS VERMELHAS!
 BANNER_SAND_ATTACK,SAND FALLING!,AREIA CAINDO!
 BANNER_SEAL_ATTACK,SEALS FALLING!,SELOS CAINDO!
+BANNER_INK_ATTACK,INK FALLING!,TINTA CAINDO!
+BANNER_METAL_ATTACK,METAL FALLING!,METAL CAINDO!
+BANNER_BLUE_MUMMY_ATTACK,BLUE MUMMIES!,MÚMIAS AZUIS!
 BANNER_PHASE,PHASE %s,FASE %s
 HUD_INCOMING_APEP,APEP ×%d,APEP ×%d
 HUD_INCOMING_RED_MUMMY,MUMMY ×%d,MÚMIA ×%d
@@ -499,3 +504,10 @@ SPELL_MUMMY_PICK,Pick %d block(s),Escolha %d bloco(s)
 GOD_SOBEK_NAME,Sobek,Sobek
 GOD_SOBEK_TITLE,Lord of the Nile,Senhor do Nilo
 GODS_SOON,Coming in a future update.,Em breve.
+RUNBOX_ASK,You have a run in progress,Você tem uma partida em andamento
+RUNBOX_ASK_STAGE,You have a stage in progress,Você tem uma fase em andamento
+RUNBOX_POINTS,%s points,%s pontos
+RUNBOX_CONTINUE,Continue it,Continuar a guardada
+RUNBOX_NEW,Start another,Começar outra
+"RUNBOX_NOTE","Starting another ends this one: its gold and record are counted now.","Começar outra encerra esta: o ouro e o recorde dela entram agora."
+"RUNBOX_NOTE_STAGE","Starting another ends this one with no prize.","Começar outra encerra esta, sem prêmio."

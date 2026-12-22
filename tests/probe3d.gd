@@ -17,6 +17,7 @@ func _initialize() -> void:
 			scenario = a[i + 1]
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	game = load("res://scripts/game_3d.gd").new("ra")
+	game.probe_lock = true   # from the first frame: the warm-up must never overwrite the player's suspended run
 	root.add_child(game)
 	_run.call_deferred()
 

@@ -164,6 +164,8 @@ static func sfx_channel(n: String) -> String:
 	if n.begins_with("grade_"):
 		var g := n.trim_prefix("grade_")
 		return "grade_" + g if g in ["perfect", "good", "nice", "miss"] else ""
+	if n.begins_with("metal_") or n.begins_with("ink_"):
+		return "shatter"   # metal block (wave / crush) and ink block (wave / charge / paint / clear), same slider as sand and seal
 	return String(SFX_CHANNELS.get(n, ""))
 
 

@@ -160,15 +160,15 @@ func _run() -> void:
 	game._on_achievement(defs[0])
 	await _frames(3)
 	check(game.run_achievements.size() == 1, "mid-run unlock is recorded in run_achievements")
-	check(game._ach_boxes.size() == 1, "mid-run unlock shows the in-game toast")
-	check(is_instance_valid(game._ach_boxes[0]) and (game._ach_boxes[0] as Control).is_inside_tree(), "the toast card is mounted in the running HUD")
+	check(game.wall_carving.plate != null, "mid-run unlock is carved into the pillar")
+	check((game.wall_carving.plate as Control).is_inside_tree(), "the carving is mounted in the running HUD")
 	game._summary_pending = true
 	game.finalized = true
 	game._on_achievement(defs[1])
 	game._on_achievement(defs[2])
 	await _frames(3)
 	check(game.run_achievements.size() == 3, "unlocks at the closed run join the results list")
-	check(game._ach_boxes.size() == 1 and game._ach_queue.is_empty(), "no extra toast is queued once the summary is pending")
+	check(game.wall_carving.plate != null and game.wall_carving.queue.is_empty(), "nothing else is queued once the summary is pending")
 	game.score = 2600
 	game.chain_peak = 3
 	game.phase = 4
@@ -178,7 +178,7 @@ func _run() -> void:
 	game.board.running = false
 	game._show_results()
 	await _frames(4)
-	check(game._ach_boxes.is_empty(), "opening the summary clears any toast still on screen")
+	check(game.wall_carving.plate == null, "opening the summary clears the carving still on the pillar")
 	var shelf2 = null
 	if game.results != null:
 		for n in game.results.find_children("*", "", true, false):

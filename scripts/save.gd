@@ -4,7 +4,7 @@ extends Node
 
 signal stats_changed
 
-const VERSION := 2
+const VERSION := 3
 const INK_FILTER_ID := "ink_papyrus"
 const INK_FILTER_CHAIN_REQ := 15
 
@@ -42,9 +42,8 @@ func _ready() -> void:
 	if "--fresh" in OS.get_cmdline_user_args():
 		path = "user://test_save.json"
 		run_path = "user://test_run.json"
-		for p in [path, run_path]:
-			if FileAccess.file_exists(p):
-				DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+		for p in [path, run_path, stage_run_path()]:
+			remove_file(p)
 	else:
 		load_data()
 	if "--unlock-filter" in OS.get_cmdline_user_args():
@@ -77,10 +76,8 @@ func _reset_fields() -> void:
 
 
 func load_data() -> void:
-	if not FileAccess.file_exists(path):
-		return
-	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not d is Dictionary:
+	var d := read_json(path)
+	if d.is_empty():
 		return
 	coins = int(d.get("coins", coins))
 	shop_coins = int(d.get("shop_coins", shop_coins))
@@ -133,6 +130,25 @@ func load_data() -> void:
 	if int(d.get("version", 1)) < 2:
 		stat_max("runs", runs)
 		stat_max("score_total", total_score)
+	# v2 profiles come from the 33-stage Journey: the new Ra + Anubis + Duat Journey starts from zero (creator, 2026-12-21)
+	if int(d.get("version", 1)) < 3:
+		migrate_journey_v3()
+
+
+## Journey rework (Ra + Anubis + Duat, 9 stages; creator, 2026-12-21): the stars saved from the old map are zeroed,
+## god unlocks are re-earned only by the new rules (Ra's Trial, or reaching phase 3 in Endless) and the Journey
+## achievements (stars per region, stages cleared) are recalculated. Gold already paid for them is kept.
+func migrate_journey_v3() -> void:
+	journey = {}
+	for k in stats.keys():
+		if String(k).begins_with("journey_stars_") or String(k) == "journey_stages":
+			stats.erase(k)
+	for id in achievements.keys():
+		if String(id).begins_with("stars_") or String(id).begins_with("stages_"):
+			achievements.erase(id)
+	if not is_god_unlocked(selected_god):
+		selected_god = Data.ACTIVE_GOD_IDS[0]
+	save_data()
 
 
 func to_dict() -> Dictionary:
@@ -174,7 +190,8 @@ func save_data() -> void:
 	write_atomic(path, JSON.stringify(to_dict()))
 
 
-## Writes `text` next to `p` and then replaces `p`, so a crash keeps either the old or the new file.
+## Writes `text` next to `p` and then replaces `p`. At every instant at least one complete copy exists: `p`, the new
+## file (`.tmp`) or the previous one (`.bak`); candidates() is the order in which they are read back.
 func write_atomic(p: String, text: String) -> void:
 	var tmp := p + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
@@ -182,16 +199,46 @@ func write_atomic(p: String, text: String) -> void:
 		push_error("cannot write " + tmp)
 		return
 	f.store_string(text)
+	f.flush()
+	var err := f.get_error()
 	f.close()
+	if err != OK:   # full disk: the previous file stays in use
+		push_error("cannot write %s (error %d)" % [tmp, err])
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
+		return
 	replace_file(tmp, p)
 
 
 func replace_file(tmp: String, p: String) -> void:
 	var a := ProjectSettings.globalize_path(tmp)
 	var b := ProjectSettings.globalize_path(p)
+	var old := ProjectSettings.globalize_path(p + ".bak")
 	if FileAccess.file_exists(p):
-		DirAccess.remove_absolute(b)
-	DirAccess.rename_absolute(a, b)
+		if FileAccess.file_exists(p + ".bak"):
+			DirAccess.remove_absolute(old)
+		DirAccess.rename_absolute(b, old)
+	var err := DirAccess.rename_absolute(a, b)
+	if err != OK:
+		push_error("cannot replace %s (error %d)" % [p, err])
+
+
+## A file and its safety copies, in reading order.
+func candidates(p: String) -> Array:
+	return [p, p + ".tmp", p + ".bak"].filter(func(c: String): return FileAccess.file_exists(c))
+
+
+## First complete copy of a JSON save; {} when there is none.
+func read_json(p: String) -> Dictionary:
+	for c in candidates(p):
+		var j := JSON.new()
+		if j.parse(FileAccess.get_file_as_string(c)) == OK and j.data is Dictionary and not (j.data as Dictionary).is_empty():
+			return j.data
+	return {}
+
+
+func remove_file(p: String) -> void:
+	for c in candidates(p):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(c))
 
 
 # ---------------- lifetime stats ----------------
@@ -234,10 +281,13 @@ func record_run(score: int, level: int, god_id: String, chain: int, seed: int, i
 	if is_daily:
 		best_daily = maxi(best_daily, score)
 		stat_add("daily_played")
+		# the day the daily was started (its seed), not the day it ended: a suspended one may end on another day
 		var today := int(Data.daily_run().seed)
+		if seed > 20000000 and seed < today:
+			today = seed
 		var yday := _previous_day(today)
-		if daily_last_day == today:
-			pass
+		if daily_last_day >= today:
+			today = daily_last_day
 		elif daily_last_day == yday:
 			daily_streak += 1
 		else:
@@ -286,27 +336,77 @@ func _previous_day(yyyymmdd: int) -> int:
 	return int(p.year) * 10000 + int(p.month) * 100 + int(p.day)
 
 
-# ---------------- run state (only to resume after a crash or an interruption) ----------------
+# ---------------- run state (to resume after quitting, a crash or an interruption) ----------------
+
+## The Journey stage in progress has its own file, so it never replaces a suspended free run (creator, 2026-12-21).
+func stage_run_path() -> String:
+	return run_path.get_basename() + "_stage.json"
+
 
 func has_run() -> bool:
-	return FileAccess.file_exists(run_path)
+	return not load_run().is_empty()
 
 
 func save_run(data: Dictionary) -> void:
-	write_atomic(run_path, JSON.stringify(data))
+	write_atomic(stage_run_path() if String(data.get("stage", "")) != "" else run_path, JSON.stringify(data))
 
 
+## The most recent run in progress, free or Journey stage; {} when there is none.
 func load_run() -> Dictionary:
-	if not has_run():
-		return {}
-	var d = JSON.parse_string(FileAccess.get_file_as_string(run_path))
-	return d if d is Dictionary else {}
+	var free_run := read_json(run_path)
+	var stage_run := read_json(stage_run_path())
+	if not stage_run.is_empty() and Journey.stage(String(stage_run.get("stage", ""))).is_empty():
+		stage_run = {}   # a stage that no longer exists
+	if stage_run.is_empty():
+		return free_run
+	if free_run.is_empty() or float(stage_run.get("saved_at", 0.0)) >= float(free_run.get("saved_at", 0.0)):
+		return stage_run
+	return free_run
 
 
-## Called on death or when the player ends the run on purpose: the run cannot come back afterwards.
-func clear_run() -> void:
-	if has_run():
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(run_path))
+## Called when a run really ends: it cannot come back afterwards.
+func clear_run(is_stage: bool = false) -> void:
+	remove_file(stage_run_path() if is_stage else run_path)
+
+
+## Another run of the same kind starts while one is suspended: the suspended one ends there and is paid once, with
+## the same sums as game_3d.gd _finalize_run(). A suspended stage ends as a stage that was not cleared.
+func close_suspended(is_stage: bool) -> void:
+	var d := read_json(stage_run_path() if is_stage else run_path)
+	if d.is_empty():
+		return
+	clear_run(is_stage)
+	if is_stage:
+		stat_add("runs")
+		save_data()
+		Achievements.check()
+		return
+	var ct: Dictionary = d.get("counters", {})
+	var score := int(d.get("score", 0))
+	var phase := int(d.get("phase", 1))
+	var is_daily := bool(d.get("daily", false))
+	shop_coins += int(ct.get("run_coins", 0))
+	add_gold(int(floor((score / 150.0 + phase * 2) * (1.0 + _coin_mult(d.get("relics", []))))) \
+		+ int(ct.get("chain_gold", 0)) + int(ct.get("tile_gold", 0)))
+	if not is_daily:
+		best = maxi(best, score)
+	record_run(score, phase, String(d.get("god", "ra")), int(ct.get("chain_peak", 1)), int(d.get("board_seed", 0)), is_daily)
+	Achievements.check()
+
+
+func _coin_mult(relics: Array) -> float:
+	var m := 0.0
+	for id in relics:
+		m += float(Data.relic(String(id)).get("mods", {}).get("coin_mult", 0.0))
+	for syn in Data.SYNERGIES:
+		if syn.ids.all(func(id): return id in relics):
+			m += float(syn.mods.get("coin_mult", 0.0))
+	return m
+
+
+func clear_all_runs() -> void:
+	clear_run()
+	clear_run(true)
 
 
 ## Spins the Altar of Thoth: charges gold, rolls a rarity and unlocks a relic that is still locked.
@@ -349,27 +449,24 @@ func export_backup() -> String:
 
 
 func import_backup() -> bool:
-	if not FileAccess.file_exists(BACKUP_PATH):
+	var d := read_json(BACKUP_PATH)
+	if d.is_empty():
 		return false
-	var text := FileAccess.get_file_as_string(BACKUP_PATH)
-	if not JSON.parse_string(text) is Dictionary:
-		return false
-	write_atomic(path, text)
+	write_atomic(path, JSON.stringify(d))
 	_reset_fields()
 	load_data()
 	return true
 
 
 func reset_progress() -> void:
-	clear_run()
+	clear_all_runs()
 	_reset_fields()
 	save_data()
 
 
 func delete_all_local_data() -> void:
-	clear_run()
+	clear_all_runs()
 	for p in [path, BACKUP_PATH, Settings.path]:
-		if FileAccess.file_exists(p):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+		remove_file(p)
 	_reset_fields()
 	Settings.reset_to_defaults()

@@ -104,15 +104,14 @@ func _run() -> void:
 	check(g._sym_color(99) == GameScript.SYM_COLORS_CB[5], "13: out-of-range symbol clamps")
 	st.set_value("colorblind", false)
 
-	# 14. toasts: two rows, the third waits, then takes the freed row
+	# 14. achievements in play: one carving at a time, the others wait their turn
 	var ach: Node = root.get_node("Achievements")
 	g._on_achievement(ach.defs[0])
 	g._on_achievement(ach.defs[1])
 	g._on_achievement(ach.defs[2])
-	check(g._ach_slots == [true, true] and g._ach_queue.size() == 1, "14: two toasts on screen, third queued")
-	await create_timer(3.2, true, false, true).timeout
-	check(g._ach_queue.is_empty(), "14: queued toast shown once a row frees")
-	check(g._ach_slots.count(true) <= 2, "14: never more than two rows taken")
+	check(g.wall_carving.plate != null and g.wall_carving.queue.size() == 2, "14: one carving on the pillar, two queued")
+	await create_timer(4.6, true, false, true).timeout
+	check(g.wall_carving.queue.size() == 1, "14: the next one is carved once the stone closes")
 	g.queue_free()
 	await _frames(2)
 

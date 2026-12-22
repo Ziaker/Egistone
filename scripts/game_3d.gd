@@ -15,6 +15,9 @@ const SpellCtrl = preload("res://scripts/spells/spell_controller.gd")
 const DrawBox = preload("res://scripts/draw_box.gd")
 const SpellFx = preload("res://scripts/fx/spell_fx.gd")
 const MummyBandFx = preload("res://scripts/fx/mummy_band_fx.gd")
+const InkBanner = preload("res://scripts/fx/ink_banner.gd")
+const WallCarving = preload("res://scripts/ui/wall_carving.gd")
+const MetalFx = preload("res://scripts/fx/metal_fx.gd")
 const CardChoiceFx = preload("res://scripts/ui/card_choice_fx.gd")
 const RunState = preload("res://scripts/run_state.gd")
 const SoundMix = preload("res://scripts/sound_mix.gd")
@@ -35,6 +38,14 @@ const IMPACT_SHADER = preload("res://prototypes/egistone/impact.gdshader")
 const INK_FILTER_SHADER = preload("res://assets/shaders/ink_papyrus_filter.gdshader")
 
 const BOARD_POS := Vector2(120, 210)
+## Tall phones: the 720x1280 composition is kept; `layout_y` moves the board, pillars and spell cards down as one
+## block and `safe_top` moves the score / portrait / phase cards clear of the camera cutout.
+const DESIGN_H := 1280.0
+const ScreenFit = preload("res://scripts/ui/screen_fit.gd")
+var layout_y := 0.0
+var safe_top := 0.0
+var hud_top: Control
+var hudb_strip: ColorRect        # night band behind the camera cutout
 const PX := 80.0
 const Z_PIECE := 0.3
 const Z_MAP := 0.4
@@ -121,6 +132,8 @@ const SEQ_WINDOW := 2.0          # seconds to make the next matching move and ke
 const RISE_SPR_P1 := 14.0        # seconds per row to rise at phase 1
 const RISE_SPR_P8 := 2.5         # seconds per row to rise at phase 8 and after
 const RISE_FAST_PHASE := 8
+const RISE_ABOVE_8_FACTOR := 0.94   # seconds per row x0.94 per phase above 8 (creator, 2026-12-21)
+const RISE_FLOOR := 1.3             # fastest rise: 1.3 s per row (reached at phase 19)
 ## Coin block: about one coin every N incoming rows; each Nub Purse card moves one step (creator, 2026-12-19).
 const COIN_EVERY := [15, 12, 8, 5]
 const COIN_MIN := 2                # coins paid by one coin block, random in [COIN_MIN, COIN_MAX]
@@ -220,6 +233,8 @@ var intro_piece_hook := Callable()   # optional per-piece pose hook (unused by t
 var hour := 0.0
 var game_over := false
 var paused := false
+var pause_after_intro := false   # the app lost the focus during the entrance: the pause menu opens when it ends
+var live_mode := false           # livestream / autoplay: the window is often unfocused, it never pauses the run
 var choosing_upgrade := false
 # Run relics (roguelite layer): one relic choice at every phase-up; every 5,000 points offers a spell upgrade.
 var relics: Array = []
@@ -230,6 +245,7 @@ var tile_gold := 0              # gold from cleared gold tiles (10 each)
 var run_coins := 0              # coins paid by coin blocks this run (free run: shop coins; journey: gold coins)
 var coin_shown := 0             # what the counter shows: climbs one coin per landed ribbon
 var coin_fx: CoinFx
+var metal_fx: MetalFx
 var coin_card: Control
 var coin_lbl: Label
 var coin_pop := 0.0
@@ -268,6 +284,30 @@ var seal_next_count := 1
 var seal_opt_color := 2      # creator's pick (2026-12-20): C "Pedra cinza"
 var seal_opt_glyph := 0      # creator's pick (2026-12-20): A "Lacre de argila"
 var seal_opt_spellfx := 2    # creator's pick (2026-12-20): C "Ícone petrificado"
+# Special ink block (creator, 2026-12-21; values in scripts/data.gd and Board.INK_*). Card colour / glyph options are
+# provisional until the creator picks: --ink-color=0|1|2, --ink-glyph=0|1|2
+var ink_timer := 40.0
+var ink_interval := 50.0
+var ink_next_count := 1
+var ink_opt_color := 2       # creator's pick (2026-12-21): C "Índigo-carvão"
+var ink_opt_glyph := 2       # creator's pick (2026-12-21): C "Mancha com respingos", redrawn without looking like an eye
+var ink_recoil := 0.0
+# Negative metal block (creator, 2026-12-21; values in scripts/data.gd and Board.METAL_*). The count of a wave is rolled
+# when its card appears (last 10 s), so it always follows the phase the wave really falls in; 0 = not rolled yet.
+var metal_timer := 60.0
+var metal_interval := 60.0
+var metal_next_count := 0
+var metal_recoil := 0.0
+var metal_widget: Control
+var metal_crush_style := 2       # creator's pick (2026-12-21): C "Moído a Pó"; --metal-crush=A|B|C
+var ink_widget: Control
+# Boss fight (GDD §8.4, scripts/boss_fight.gd): null outside a fight
+var boss: BossFight
+var boss_curse_t := BossFight.CURSE_EVERY
+var boss_last_curse := ""
+var boss_beaten := 0             # Endless: the last boss phase already won
+var ink_charge_left := 0.0       # s left of the charge before the pulse (INK_CHARGE -> 0)
+var ink_shots: Array = []        # ink drops flying from an ink block to a neighbour {from, to, delay, dur, t, c}
 var seal_deny_t := 0.0
 var run_save_timer := 0.0       # 16. free-run autosave every 3 s
 var _active_power_score_mult := 1.0   # 12. Line Cut level 3 bonus while its clear is scored
@@ -343,18 +383,16 @@ var sand_recoil := 0.0
 var seal_recoil := 0.0
 # Threat announcement state (creator, 2026-12-20): cards only appear in the last 10 s before their wave drops, one
 # per wave that is really about to fall, with a countdown in seconds; never all parked on the HUD at once.
-var _threat_on := {"sand": false, "apep": false, "mummy": false, "seal": false}
-var _threat_secs := {"sand": 0, "apep": 0, "mummy": 0, "seal": 0}
-var _threat_count := {"sand": 0, "apep": 0, "mummy": 0, "seal": 0}   # count shown while announced (kept during the linger)
-var _threat_pop := {"sand": 1.0, "apep": 1.0, "mummy": 1.0, "seal": 1.0}
-var _threat_linger := {"sand": 0.0, "apep": 0.0, "mummy": 0.0, "seal": 0.0}
+var _threat_on := {"sand": false, "apep": false, "mummy": false, "seal": false, "ink": false, "metal": false}
+var _threat_secs := {"sand": 0, "apep": 0, "mummy": 0, "seal": 0, "ink": 0, "metal": 0}
+var _threat_count := {"sand": 0, "apep": 0, "mummy": 0, "seal": 0, "ink": 0, "metal": 0}   # count shown while announced (kept during the linger)
+var _threat_pop := {"sand": 1.0, "apep": 1.0, "mummy": 1.0, "seal": 1.0, "ink": 1.0, "metal": 1.0}
+var _threat_linger := {"sand": 0.0, "apep": 0.0, "mummy": 0.0, "seal": 0.0, "ink": 0.0, "metal": 0.0}
 var last_move := 0.0
 var hint_cells: Array = []
 var hint_check := 0.0
 var _score_text_cached := ""    # 17. the score label is re-fitted only when its text changes
-var _ach_queue: Array = []      # 14. live achievement toasts (at most 2 on screen)
-var _ach_slots := [false, false]   # which of the two toast rows is taken
-var _ach_boxes: Array = []      # live toast cards (cleared when the summary opens)
+var wall_carving: WallCarving   # 14. achievements unlocked in play, carved into the right pillar
 var run_achievements: Array = []   # achievements unlocked in this run: in-game toasts + results ribbons
 var _summary_pending := false   # free run ended: achievements go to the results ribbons, not to toasts
 var _ipc := {}
@@ -416,6 +454,18 @@ func _init(p_god_id: String = "ra", is_daily: bool = false, resume: Dictionary =
 ## petrificado"): `--seal-color=A|B|C`, `--seal-glyph=A|B|C`, `--seal-spellfx=A|B|C` (also 0|1|2).
 func _parse_seal_opts() -> void:
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--metal-crush="):
+			metal_crush_style = clampi(["a", "b", "c"].find(a.trim_prefix("--metal-crush=").to_lower()), 0, 2)
+		for ikey in ["color", "glyph"]:
+			if a.begins_with("--ink-%s=" % ikey):
+				var iv := a.trim_prefix("--ink-%s=" % ikey).to_lower()
+				var iidx: int = int({"a": 0, "b": 1, "c": 2, "d": 3}.get(iv, -1))
+				if iidx < 0:
+					iidx = clampi(int(iv), 0, 3)
+				if ikey == "color":
+					ink_opt_color = iidx
+				else:
+					ink_opt_glyph = iidx
 		for key in ["color", "glyph", "spellfx"]:
 			if a.begins_with("--seal-%s=" % key):
 				var v := a.trim_prefix("--seal-%s=" % key).to_lower()
@@ -448,12 +498,18 @@ func _ready() -> void:
 	noise.seed = 7
 	noise.frequency = 0.9
 	_build_audio()
+	_compute_layout()
 	_build_world()
 	_build_wrap_fx()
 	_build_board()
 	_build_fx()
 	_build_hud()
 	_build_ankh_dim()
+	if not stage.is_empty() and stage.goal.type == "boss":
+		_start_boss(String(stage.goal.boss), 0, int(stage.goal.target))
+	_apply_layout()
+	get_viewport().size_changed.connect(_on_screen_resized)
+	hud.child_entered_tree.connect(_fit_modal)
 	if not stage.is_empty():
 		# Journey stages: only Apep trials/duat have Apep attacks; interval and count come from the stage data.
 		if stage.has("apep"):
@@ -483,6 +539,7 @@ func _ready() -> void:
 			has_live_ws = true
 			break
 	if "--live" in live_args or "--autoplay" in live_args or has_live_ws:
+		live_mode = true
 		var live_mvp: Node = preload("res://scripts/live/live_mvp.gd").new()
 		live_mvp.call("setup", self, board, "--live" in live_args)
 		add_child(live_mvp)
@@ -500,11 +557,25 @@ func _notification(what: int) -> void:
 		if not game_over and not choosing_upgrade and not probe_lock:
 			_toggle_pause()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
-		_save_run()
+		_on_interrupted()
 
 
+## The app lost the focus (call, notification shade, another app, another window): the run is saved and waits on the
+## pause menu; it never resumes by itself (docs/settings-and-app-basics.md §4). Probes, movies and the live mode keep going.
+func _on_interrupted() -> void:
+	_save_run()
+	if probe_lock or live_mode or paused or game_over or choosing_upgrade or Engine.get_write_movie_path() != "":
+		return
+	if intro_active:
+		pause_after_intro = true
+		return
+	_toggle_pause()
+
+
+## Free runs and Journey stages are both kept (separate files). Nothing is written while a relic / upgrade choice is
+## open: the last save still holds the pending choice, so an app killed there offers it again.
 func _save_run() -> void:
-	if probe_lock or game_over or finalized or not stage.is_empty() or spells.ankh_phase != "":
+	if probe_lock or game_over or finalized or choosing_upgrade or spells.ankh_phase != "":
 		return
 	Save.save_run(RunState.serialize(self))
 
@@ -522,7 +593,9 @@ func _build_audio() -> void:
 		var lim := AudioEffectHardLimiter.new()
 		lim.ceiling_db = -0.8
 		AudioServer.add_bus_effect(0, lim)
-	for f in DirAccess.get_files_at("res://assets/audio/duat"):
+	# ResourceLoader lists the imported resources by their original name in the editor and in an exported build;
+	# DirAccess only sees the ".wav.import" files once exported, which left the whole run mute.
+	for f in ResourceLoader.list_directory("res://assets/audio/duat"):
 		if f.ends_with(".wav"):
 			sfx[f.get_basename()] = load("res://assets/audio/duat/" + f)
 	for n in ["music_calm", "music_tension"]:
@@ -946,6 +1019,12 @@ func _build_world() -> void:
 	wwmat.set_shader_parameter("wrap", 1.0)
 	wwmat.next_pass = outline
 	mats["mummy_walk_white"] = wwmat
+	# boss curse (Anubis): the blue mummy on fire, the same bandage cut in blue linen with the `blaze` branch of stone_common
+	meshes["mummy_fire"] = mummy_cut
+	var fmat := wwmat.duplicate() as ShaderMaterial
+	fmat.set_shader_parameter("own_color", BossFight.BLUE)
+	fmat.set_shader_parameter("blaze", 1.0)
+	mats["mummy_fire"] = fmat
 	# negative seal block (creator's pick C "Bulla de Argila", 2026-12-19): custom Blender mesh (3 grey stone pieces
 	# + clay bulla + crossed ropes + stamped seal; part ids in vertex colors) drawn by the seal branch of stone_common
 	meshes["seal"] = _glb_mesh("res://assets/art/stones/seal.glb")
@@ -964,6 +1043,47 @@ func _build_world() -> void:
 		seal_g.set_shader_parameter(pns, seal_mat.get_shader_parameter(pns))
 	ghost_mats["seal"] = seal_g
 	raw_ghosts["seal"] = raw_ghosts["sun"]
+	# special ink block (creator's pick B "Pigmentos em Mancha", 2026-12-21): the plain tile mesh drawn by the ink branch of
+	# stone_common (wrap_anim = -2): 12 drifting pigments on neutral limestone, no figure
+	meshes["ink"] = meshes["sun"]
+	var ink_mat := ShaderMaterial.new()
+	ink_mat.shader = PIECE_SHADER
+	ink_mat.set_shader_parameter("albedo_tex", load("res://assets/art/stones/stone_sun_albedo.png"))
+	ink_mat.set_shader_parameter("normal_tex", load("res://assets/art/stones/stone_sun_normal.png"))
+	ink_mat.set_shader_parameter("fx_tex", load("res://assets/art/stones/stone_sun_fx.png"))
+	ink_mat.set_shader_parameter("own_color", Color("a23a6b"))
+	ink_mat.set_shader_parameter("noise_tex", STONE_NOISE)
+	ink_mat.next_pass = outline
+	mats["ink"] = ink_mat
+	var ink_g := ShaderMaterial.new()
+	ink_g.shader = GHOST_SHADER
+	for pni in ["albedo_tex", "normal_tex", "fx_tex", "own_color", "noise_tex"]:
+		ink_g.set_shader_parameter(pni, ink_mat.get_shader_parameter(pni))
+	ghost_mats["ink"] = ink_g
+	raw_ghosts["ink"] = raw_ghosts["sun"]
+	# negative metal block (creator's pick "Mix D", 2026-12-21): each symbol's own stone and maps, hammered by the `steel`
+	# branch of stone_common, inside a thick chamfered steel frame (mesh in scripts/fx/metal_fx.gd)
+	var steel_raw := ShaderMaterial.new()
+	steel_raw.shader = GHOST_RAW_SHADER
+	steel_raw.set_shader_parameter("stone", Color("59626e"))
+	steel_raw.set_shader_parameter("own_color", Color("9fb2cc"))
+	for i in NAMES.size():
+		var sn: String = NAMES[i]
+		var skey := "metal_" + sn
+		meshes[skey] = MetalFx.block_mesh(meshes[sn])
+		var smat := ShaderMaterial.new()
+		smat.shader = PIECE_SHADER
+		var sg := ShaderMaterial.new()
+		sg.shader = GHOST_SHADER
+		for pnm in ["albedo_tex", "normal_tex", "fx_tex", "own_color", "noise_tex"]:
+			smat.set_shader_parameter(pnm, mats[sn].get_shader_parameter(pnm))
+			sg.set_shader_parameter(pnm, mats[sn].get_shader_parameter(pnm))
+		smat.set_shader_parameter("steel", 1.0)
+		sg.set_shader_parameter("steel", 1.0)
+		smat.next_pass = outline
+		mats[skey] = smat
+		ghost_mats[skey] = sg
+		raw_ghosts[skey] = steel_raw
 	# coin block: one struck-gold cut, one cloisonné map set per symbol (tools/art/coin_stone_blender.py); it keeps
 	# its symbol's own_color so the match light, dissolve edge and ghosts read as that colour
 	var coin_mesh: Mesh = load("res://assets/art/stones/coin.obj")
@@ -995,6 +1115,10 @@ func _build_world() -> void:
 	world.add_child(mummy_fx)
 	coin_fx = CoinFx.new()
 	world.add_child(coin_fx)
+	metal_fx = MetalFx.new()
+	world.add_child(metal_fx)
+	metal_fx.setup(self)
+	metal_fx.crush_style = metal_crush_style
 
 
 func _build_well() -> void:
@@ -1124,6 +1248,7 @@ func _build_pillars() -> void:
 	if key == pillar_key:
 		return
 	pillar_key = key
+	_clear_ach_toasts()   # the stone it was carved in is gone
 	if pillar_root != null:
 		pillar_root.queue_free()
 		pillar_root = null
@@ -1409,7 +1534,7 @@ func _build_soot_fx() -> void:
 
 func _build_board() -> void:
 	board = StoneBoard.new()
-	board.position = BOARD_POS
+	board.position = BOARD_POS + Vector2(0.0, layout_y)
 	board.radiant_enabled = true
 	if not stage.is_empty():
 		board.types = 6 if int(stage.level) >= 3 else 5
@@ -1434,6 +1559,13 @@ func _build_board() -> void:
 	board.sand_crumbled.connect(_on_sand_crumbled)
 	board.seal_hit.connect(_on_seal_hit)
 	board.seal_broken.connect(_on_seal_broken)
+	board.ink_charging.connect(_on_ink_charging)
+	board.ink_fired.connect(_on_ink_fired)
+	board.ink_painted.connect(_on_ink_painted)
+	board.ink_cleared.connect(_on_ink_cleared)
+	board.metal_crushed.connect(_on_metal_crushed)
+	board.metal_landed.connect(_on_metal_landed)
+	board.metal_cleared.connect(_on_metal_cleared)
 	board.walker_ready.connect(_on_walker_ready)
 	board.walker_stepped.connect(_on_walker_stepped)
 	board.topped_out.connect(_on_topped_out)
@@ -1495,9 +1627,13 @@ func _mat_key(b) -> String:
 	if b.sp == "scale":
 		return "scale"
 	if b.sp == "mummy":
-		return "mummy"
+		return "mummy_fire" if bool(b.get("fire", false)) else "mummy"
 	if b.sp == "seal":
 		return "seal"
+	if b.sp == "ink":
+		return "ink"
+	if b.sp == "metal":
+		return "metal_" + NAMES[clampi(int(b.t), 0, NAMES.size() - 1)]
 	var wk := int(b.get("walk", 0))
 	if wk == 2:
 		return "mummy_walk_white"
@@ -1516,7 +1652,7 @@ func _mat_key(b) -> String:
 func _chunk_kind(kind: String) -> String:
 	if kind.begins_with("burn_"):
 		return kind.substr(5)
-	if kind.begins_with("mummy_walk_"):
+	if kind.begins_with("mummy_"):
 		return "mummy"
 	return kind
 
@@ -1546,7 +1682,7 @@ func _scan_mummy_throws() -> void:
 			if tb == null or tb.s != Board.S.IDLE or tb.fy < 0.0:
 				continue
 			var mt := float(b.get("mummy_t", 0.0))
-			var p := clampf((mt - (Board.MUMMY_CYCLE - Board.MUMMY_THROW)) / Board.MUMMY_THROW, 0.0, 1.0)
+			var p := clampf((mt - (board.mummy_cycle(b) - Board.MUMMY_THROW)) / Board.MUMMY_THROW, 0.0, 1.0)
 			var cell := Vector2i(c, r)
 			_throw_p[cell] = p
 			_throw_dir[cell] = Vector2(float(tgt.x - c), -float(tgt.y - r)).normalized()
@@ -1574,7 +1710,7 @@ func _collect_throws() -> void:
 		var fc := _cell_xy(cell)
 		var tc := _cell_xy(tgt)
 		_frame_throws.append({
-			"key": cell, "p": _throw_p[cell], "phase": float(Pm.phase),
+			"key": cell, "p": _throw_p[cell], "phase": float(Pm.phase), "blue": bool(b.get("fire", false)),
 			"from_c": fc, "to_c": tc,
 			"from_off": Vector2(Pm.pos.x - fc.x, Pm.pos.y - fc.y), "from_rot": Pm.rot.z,
 			"from_sc": Vector2(Pm.sc.x, Pm.sc.y),
@@ -1588,7 +1724,8 @@ func _collect_throws() -> void:
 ## The automatic swap fires: the wraps snap and their scraps fly off.
 func _on_mummy_moved(from: Vector2i, to: Vector2i) -> void:
 	if mummy_fx != null:
-		mummy_fx.release_at(_cell_xy(from), _cell_xy(to))
+		var mb = board.grid[to.y][to.x]
+		mummy_fx.release_at(_cell_xy(from), _cell_xy(to), mb != null and bool(mb.get("fire", false)))
 
 
 ## Negative sand block: a player swap wore the filter — a puff of sand falls off the block and the wear step
@@ -1638,7 +1775,7 @@ const SEAL_PART_COLS := [
 	[Color(0.76, 0.46, 0.24), Color(0.48, 0.28, 0.15), Color(0.58, 0.56, 0.52)],
 	[Color(0.50, 0.34, 0.21), Color(0.33, 0.22, 0.13), Color(0.50, 0.48, 0.45)],
 	[Color(0.62, 0.60, 0.56), Color(0.42, 0.41, 0.38), Color(0.76, 0.74, 0.69)]]
-const MAX_SEAL_CHIPS := 140
+const MAX_SEAL_CHIPS := 260
 
 
 func _seal_chip(at: Vector3, v: Vector3, life: float, s: float, c: Color) -> void:
@@ -1682,6 +1819,126 @@ func _on_seal_broken(cells: Array, _reason: String) -> void:
 		var p2 := Vector2(cell.x * Board.CELL + 40.0, cell.y * Board.CELL + 40.0 - board.rise_offset)
 		var at := Vector3(p2.x / PX, -p2.y / PX, Z_PIECE + 0.2)
 		_seal_burst(at, 26, 1.25)
+
+
+# ---------------- Special ink block: pigments, charge, shots, painting ----------------
+
+## The 12 pigments of the ink block (same palette as the shader and the approved Blender prototype).
+const INK_PIG_COLS := [Color("a8160f"), Color("2a40a8"), Color("169c4a"), Color("d49a1c"), Color("2aa6b0"), Color("e66a14"),
+	Color("7a2a90"), Color("f0ecdf"), Color("d03a6e"), Color("e8b814"), Color("8a4a24"), Color("2a2a30")]
+## Card / banner tint options (provisional until the creator picks): A magenta pigment, B Egyptian blue, C indigo charcoal.
+const INK_CARD_COLS := [Color("a23a6b"), Color("2f8a94"), Color("3b3f66")]
+
+
+func _ink_charge_amount() -> float:
+	if ink_charge_left <= 0.0:
+		return 0.0
+	return clampf(1.0 - ink_charge_left / Board.INK_CHARGE, 0.0, 1.0)
+
+
+func _ink_cell_pos(cell: Vector2i, dz := 0.3) -> Vector3:
+	var p2 := Vector2(cell.x * Board.CELL + 40.0, cell.y * Board.CELL + 40.0 - board.rise_offset)
+	return Vector3(p2.x / PX, -p2.y / PX, Z_PIECE + dz)
+
+
+func _ink_burst(at: Vector3, n: int, power := 1.0) -> void:
+	for i in n:
+		var a := randf() * TAU
+		var d := Vector3(cos(a), sin(a) * 0.7 + 0.35, randf_range(0.3, 1.0))
+		_seal_chip(at + Vector3(randf_range(-0.26, 0.26), randf_range(-0.26, 0.26), 0.24),
+			d * randf_range(0.7, 2.0) * power, randf_range(0.45, 0.9), randf_range(0.07, 0.14), INK_PIG_COLS[randi() % INK_PIG_COLS.size()])
+
+
+## The ink blocks start charging 0.4 s before the pulse: the faces glow and drops fly out toward every neighbour that
+## will be painted (lateral ones arrive at the pulse, diagonal ones a beat later), as in the approved video.
+func _on_ink_charging(origins: Array) -> void:
+	ink_charge_left = Board.INK_CHARGE
+	_sfx("ink_charge", 1.0, -5.0)
+	for o in origins:
+		for dx in [-1, 0, 1]:
+			for dy in [-1, 0, 1]:
+				if dx == 0 and dy == 0:
+					continue
+				var q: Vector2i = o + Vector2i(dx, dy)
+				if not board._ink_paintable(q):
+					continue
+				var diag: bool = dx != 0 and dy != 0
+				ink_shots.append({"from": _ink_cell_pos(o, 0.36), "to": _ink_cell_pos(q, 0.36), "delay": 0.20,
+					"dur": 0.20 + (Board.INK_DIAG_DELAY if diag else 0.0), "t": 0.0,
+					"c": INK_PIG_COLS[randi() % INK_PIG_COLS.size()]})
+
+
+func _on_ink_fired(_origins: Array, _lateral: Array, _diagonal: Array) -> void:
+	ink_recoil = 1.0
+	ink_charge_left = 0.0
+	_sfx("ink_paint", randf_range(0.97, 1.03), -2.0)
+	_shake(0.07)
+	Settings.haptic(12, 0.25)
+
+
+## A neighbour was painted: a pigment splash bursts off it (the block itself changed symbol in the board).
+func _on_ink_painted(cell: Vector2i, _from_t: int, _from_sp: String, _to_t: int) -> void:
+	_ink_burst(_ink_cell_pos(cell, 0.28), 9, 0.8)
+
+
+## An ink block left the board (match or power): a cloud of the 12 pigments falls from its cell.
+func _on_ink_cleared(cells: Array, _reason: String) -> void:
+	_sfx("ink_clear", randf_range(0.97, 1.03), -2.0)
+	for cell in cells:
+		_ink_burst(_ink_cell_pos(cell, 0.2), 30, 1.2)
+
+
+# ---------------- Negative metal block: crush, landing, destruction ----------------
+
+const METAL_COL := Color("6b7684")   # card, banner and Ankh badge colour
+
+
+## Sound of the metal block: kit B "Prensa de Ferro" (creator's pick, 2026-12-21), parts "wave" and "crush".
+func _metal_sfx(part: String, pitch := 1.0, db := 0.0) -> void:
+	_sfx("metal_" + part, pitch, db)
+
+
+## The block under a falling metal block is crushed: its piece goes to metal_fx, which presses it under the metal.
+func _on_metal_crushed(cell: Vector2i, victim: Dictionary) -> void:
+	var metal = board.grid[cell.y][cell.x]
+	metal_fx.expect(cell, victim, metal if metal != null and metal.sp == "metal" else null)
+	if cell in hint_cells:
+		hint_cells.clear()   # the hinted block is gone: look for another pair
+	_shake(0.26)
+	Settings.haptic(26, 0.55)
+	_metal_sfx("crush", randf_range(0.97, 1.03))
+
+
+func _on_metal_landed(cell: Vector2i, crushed: bool) -> void:
+	var p2 := Vector2(cell.x * Board.CELL + 40.0, cell.y * Board.CELL + 40.0 - board.rise_offset)
+	metal_fx.impact_lines(Vector3(p2.x / PX, -p2.y / PX, Z_PIECE))
+	if not crushed:
+		_shake(0.16)
+		Settings.haptic(16, 0.35)
+
+
+## A metal block left the board (match or power): steel splinters and cold sparks over its breaking stone.
+func _on_metal_cleared(cells: Array, _reason: String) -> void:
+	for cell in cells:
+		var p2 := Vector2(cell.x * Board.CELL + 40.0, cell.y * Board.CELL + 40.0 - board.rise_offset)
+		metal_fx.shatter(Vector3(p2.x / PX, -p2.y / PX, Z_PIECE))
+
+
+func _update_ink_shots(delta: float) -> void:
+	if ink_charge_left > 0.0:
+		ink_charge_left = maxf(0.0, ink_charge_left - delta)
+	var i := 0
+	while i < ink_shots.size():
+		var sh = ink_shots[i]
+		sh.t = float(sh.t) + delta
+		var k: float = (float(sh.t) - float(sh.delay)) / maxf(0.01, float(sh.dur))
+		if k >= 1.0:
+			ink_shots.remove_at(i)
+			continue
+		if k > 0.0:
+			var at: Vector3 = (sh.from as Vector3).lerp(sh.to, k * k * (3.0 - 2.0 * k)) + Vector3(0.0, 0.12 * sin(k * PI), 0.0)
+			_seal_chip(at, Vector3.ZERO, 0.12, 0.17, sh.c)
+		i += 1
 
 
 ## True while at least one negative seal block is on the board: every spell is sealed (blocked) and the spell cards
@@ -1739,7 +1996,7 @@ func _sync_pieces(delta: float) -> void:
 			# reference A: incoming row in front of the dune, same screen position and apparent size. The camera
 			# is an off-axis frustum (frustum_offset), so the screen-center world Y depends on depth.
 			var vis := get_viewport().get_visible_rect().size
-			var cy0 := -((vis.y * 0.5) - BOARD_POS.y) / PX
+			var cy0 := -((vis.y * 0.5) - BOARD_POS.y - layout_y) / PX
 			var d0 := CAM_D + Z_MAP - Z_PIECE
 			var d1 := CAM_D + Z_MAP - SAND_REF_Z
 			var k := d1 / d0
@@ -1791,6 +2048,14 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 		# negative seal block: wrap_anim = -1 selects the seal branch of stone_common; wrap_white = hits / SEAL_HITS
 		_ip(mi, "wrap_anim", -1.0)
 		_ip(mi, "wrap_white", clampf(float(int(b.get("hits", 0))) / float(Board.SEAL_HITS), 0.0, 1.0))
+	elif b.sp == "ink":
+		# special ink block: wrap_anim = -2 selects the ink branch; wrap_white = charge 0..1 before the 8 s pulse
+		_ip(mi, "wrap_anim", -2.0)
+		_ip(mi, "wrap_white", _ink_charge_amount())
+	elif float(b.scorch) > 0.0:
+		# boss curse: wrap_anim = -3 selects the burning branch; wrap_white = 0..1 of the 2 s before it becomes metal
+		_ip(mi, "wrap_anim", -3.0)
+		_ip(mi, "wrap_white", 1.0 - float(b.scorch) / Board.SCORCH_TIME)
 	else:
 		_ip(mi, "wrap_anim", 0.0)
 		_ip(mi, "wrap_white", 0.0)
@@ -1807,6 +2072,10 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 		# gold special (creator 2026-12-20): a warm glint sweeps the gold leaf every ~2.4 s, staggered per piece
 		var gk := fmod(time + float(P.get("phase", 0.0)) * 0.47, 2.4) / 0.52
 		_ip(mi, "shine", gk + 0.001 if gk < 1.0 else 0.0)
+	elif b.sp == "metal":
+		# negative metal block: a cold white glint sweeps the steel every ~3 s, staggered per piece
+		var mk := fmod(time + float(P.get("phase", 0.0)) * 0.53, 3.0) / 0.50
+		_ip(mi, "shine", mk + 0.001 if mk < 1.0 else 0.0)
 	elif b.sp != "coin":
 		_ip(mi, "shine", 0.0)
 	var p2: Vector2 = board.visual_pos(r, c, b) + Vector2(40, 40)
@@ -1827,6 +2096,11 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 		var scc: Color = scols[1] if randf() < 0.62 else (scols[0] if randf() < 0.55 else scols[2])
 		_seal_chip(scp, Vector3(randf_range(-0.22, 0.22), randf_range(-0.85, -0.35), randf_range(0.04, 0.22)),
 			randf_range(0.45, 0.8), randf_range(0.055, 0.10), scc)
+	elif b.sp == "ink" and randf() < delta * (1.6 + 5.0 * _ink_charge_amount()):
+		# special ink block: wet pigment drops run off the lower face (12 pigments, random colour)
+		var icp := pos + Vector3(randf_range(-0.30, 0.30), randf_range(-0.34, -0.10), 0.30 + randf_range(0.0, 0.08))
+		_seal_chip(icp, Vector3(randf_range(-0.10, 0.10), randf_range(-0.55, -0.20), randf_range(0.02, 0.12)),
+			randf_range(0.5, 0.9), randf_range(0.05, 0.10), INK_PIG_COLS[randi() % INK_PIG_COLS.size()])
 	elif b.sp == "radiant" and randf() < delta * 5.0:
 		var col_r: Color = _sym_color(int(b.t))
 		_spark(P.pos + Vector3(randf_range(-0.35, 0.35), randf_range(-0.35, 0.35), 0.25), col_r.lightened(0.35),
@@ -1842,6 +2116,20 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 			_spark(pos + Vector3(randf_range(-0.34, 0.34), randf_range(-0.30, 0.30), 0.38 + randf_range(0.0, 0.14)),
 				Color(1.0, 0.86, 0.46) * 1.3, Vector3(randf_range(-0.16, 0.16), randf_range(0.22, 0.55), randf_range(0.05, 0.22)),
 				randf_range(0.5, 0.9), randf_range(0.09, 0.15), 0.45)
+	elif b.sp == "metal":
+		# negative metal block (creator 2026-12-21: "brilho"): cold star glints on the frame + a few silver specks
+		P.twinkle = float(P.get("twinkle", 0.4)) - delta
+		if P.twinkle <= 0.0 and b.s != Board.S.FALL:   # a glint stays where it is lit: none while the block falls
+			P.twinkle = 0.85 + randf_range(-0.2, 0.45)
+			var on_side := randf() < 0.5
+			var edge := 0.43 * (1.0 if randf() < 0.5 else -1.0)
+			var along := randf_range(-0.40, 0.40)
+			metal_fx.glint(pos + Vector3(edge if on_side else along, along if on_side else edge, 0.42))
+		if b.s != Board.S.FALL and randf() < delta * 2.0:
+			_spark(pos + Vector3(randf_range(-0.40, 0.40), randf_range(-0.40, 0.40), 0.38), Color(0.74, 0.86, 1.0) * 1.2,
+				Vector3(randf_range(-0.12, 0.12), randf_range(0.10, 0.32), randf_range(0.05, 0.2)), randf_range(0.35, 0.6), randf_range(0.07, 0.12), 0.3)
+		if b.s == Board.S.FALL and b.fy < 0.0:
+			metal_fx.falling(int(b.uid), pos, delta, bool(b.get("metal_spent", false)))
 	elif is_divine_lit and randf() < delta * 2.2:   # divine_motes: the lit stones breathe gold upward
 		_spark(P.pos + Vector3(randf_range(-0.35, 0.35), randf_range(-0.2, 0.3), 0.3), Color(1.0, 0.78, 0.32),
 			Vector3(randf_range(-0.15, 0.15), randf_range(0.7, 1.5), 0.2), randf_range(0.5, 0.9), 0.13)
@@ -1887,7 +2175,7 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 		if P.state == Board.S.FALL and state == Board.S.IDLE:
 			# landing weight grows with the time spent falling; the stone below takes a small compression
 			var ft: float = float(P.get("fall_time", 0.0))
-			P.land_amp = clampf(0.8 + ft * 2.5, 0.8, 1.85)
+			P.land_amp = clampf(0.8 + ft * 2.5, 0.8, 1.85) if b.sp != "metal" else 1.85
 			P.land = 0.28
 			P.fall_time = 0.0
 			_dust(P.pos, P.land_amp)
@@ -1955,7 +2243,7 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 			rot.z += sin(k * PI) * 0.12 * dir
 	elif state == Board.S.FALL:
 		P.fall_time = minf(0.6, float(P.get("fall_time", 0.0)) + delta)
-		var stretch := clampf(float(P.fall_time) * 4.2, 0.0, 1.0)
+		var stretch := clampf(float(P.fall_time) * 4.2, 0.0, 1.0) if b.sp != "metal" else 0.0   # steel does not stretch
 		sc.y *= 1.0 + 0.14 * stretch
 		sc.x *= 1.0 - 0.09 * stretch
 	else:
@@ -1970,7 +2258,7 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 		P.land = maxf(0.0, P.land - delta)
 		var u: float = 1.0 - P.land / 0.28
 		var amp: float = float(P.get("land_amp", 1.0)) * (0.5 if Settings.reduce_motion() else 1.0)
-		var wave: float = exp(-u * 5.8) * sin(u * PI * 2.4) * amp
+		var wave: float = exp(-u * 5.8) * sin(u * PI * 2.4) * amp * (0.22 if b.sp == "metal" else 1.0)
 		sc.x *= 1.0 + 0.19 * wave
 		sc.y *= 1.0 - 0.16 * wave
 		pos.y -= 0.045 * maxf(0.0, wave)
@@ -1991,7 +2279,7 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 	if b.pop > 0.0 and not (int(b.get("walk", 0)) != 0 and mummy_fx_style >= 1 and state == Board.S.IDLE):
 		# (prototype walking mummies: no squash "pop" when the bandaging ends - they are still until a match stop;
 		# the pop of a match clear still plays, state is CLEAR then)
-		var k: float = clampf(b.pop / Board.POP_TIME, 0.0, 1.0)
+		var k: float = clampf(b.pop / Board.POP_TIME, 0.0, 1.0) * (0.45 if b.sp == "metal" and state != Board.S.CLEAR else 1.0)
 		sc.x *= 1.0 + 0.24 * k * k
 		sc.y *= 1.0 - 0.18 * k * k
 	_ip(mi, "alarm", danger if r <= 2 else 0.0)
@@ -2045,6 +2333,11 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 			sc.x *= 1.0 + 0.012 * sin(time * 40.0) * bound
 			rot.z += 0.020 * sin(time * 49.0) * bound
 			pos.x += 0.006 * sin(time * 45.0) * bound
+	if boss != null:
+		var bp: Array = boss.fx.pose(P, b, delta)   # [offset, tilt, scale] of a cursed block
+		pos += bp[0]
+		rot.z += bp[1]
+		sc *= bp[2]
 	# Item 10: Single destruction effect! During S.CLEAR, stone stays solid and lights up (no shader dissolve before chunks).
 	var flash := 0.0
 	var heat := 0.0
@@ -2095,7 +2388,7 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 	if int(b.get("walk", 0)) != 0:
 		# Walking mummies ONLY move during the rise stop of the player's match (board.rise_pause > 0): at rest they
 		# are perfectly still (creator 2026-12-20: "eles só se movem durante o meio tempo de um match").
-		if board.rise_pause > 0.0:
+		if board.walk_active():
 			if mummy_fx_style == 0:
 				# base v3: gentle sway while the rise is stopped
 				rot.z += sin(time * 3.4 + P.phase) * 0.05
@@ -2203,9 +2496,13 @@ func _on_rock_hit(cell: Vector2i, hits: int, broken: bool) -> void:
 func _on_mummy_hit(cell: Vector2i, hits: int, broken: bool) -> void:
 	var p2 := Vector2(cell.x * Board.CELL + 40.0, cell.y * Board.CELL + 40.0 - board.rise_offset)
 	var at := Vector3(p2.x / PX, -p2.y / PX, Z_PIECE)
+	var fire := false
+	for uid in pieces:   # the fifth tap already took the block off the grid, its piece is still here
+		if pieces[uid].get("cell") == cell and pieces[uid].key == "mummy_fire":
+			fire = true
 	for i in 2 + hits / 2:
 		var a := randf() * TAU
-		_spark(at + Vector3(cos(a), sin(a), 0.0) * 0.3 + Vector3(0, 0, 0.25), Color(0.82, 0.2, 0.12),
+		_spark(at + Vector3(cos(a), sin(a), 0.0) * 0.3 + Vector3(0, 0, 0.25), Color(0.3, 0.6, 1.0) if fire else Color(0.82, 0.2, 0.12),
 			Vector3(cos(a), sin(a) + 0.6, 0.4) * randf_range(1.5, 3.0), 0.35, 0.07)
 	Settings.haptic(8 + hits * 2, 0.2 + 0.05 * hits)
 	if broken:
@@ -2223,6 +2520,8 @@ func _piece_gone(P: Dictionary, uid: int = -1) -> void:
 		mi.visible = false
 		free_mis.append(mi)
 		return
+	if metal_fx != null and metal_fx.take(uid, P):
+		return   # crushed by a metal block: metal_fx presses this same piece under it and returns the mesh to the pool
 	var plan: Dictionary = break_plan.get(cell, {})
 	break_plan.erase(cell)
 	mi.visible = false
@@ -2240,6 +2539,11 @@ func _piece_gone(P: Dictionary, uid: int = -1) -> void:
 	if String(P.key) == "seal":
 		# negative seal block: the 3 grey stone pieces burst into grey stone chunks (clay crumbs come from _on_seal_broken)
 		_break_stone(mi.transform, "scale", -1, plan)
+		return
+	if String(P.key) == "ink":
+		# special ink block: vanishes like a normal block (grey chunks); the pigment cloud comes from _on_ink_cleared
+		_break_stone(mi.transform, "scale", -1, plan)
+		_sfx("shatter", randf_range(0.9, 1.15), -9.0, 0.05)
 		return
 	_break_stone(mi.transform, _chunk_kind(String(P.key)), int(plan.get("style", -1)), plan)
 	_sfx("shatter", randf_range(0.9, 1.15), -9.0, 0.05)
@@ -2478,6 +2782,10 @@ func _load_chunks() -> void:
 	# The mummy placeholder reuses the scale stone mesh, so it also breaks with the scale fragments.
 	if not chunk_src.has("mummy") and chunk_src.has("scale"):
 		chunk_src["mummy"] = chunk_src["scale"]
+	# A broken metal block: its symbol's fragments plus the four loose bars of the frame.
+	var bars := MetalFx.bar_chunks()
+	for sn in NAMES:
+		chunk_src["metal_" + sn] = chunk_src.get(sn, []) + bars
 
 
 var _light_mat: ShaderMaterial
@@ -2738,7 +3046,7 @@ func _shake(amount: float) -> void:
 func _impact(frames: int, strength: float, at_canvas: Vector2 = Vector2(360, 640), sound := true) -> void:
 	if Settings.flash_mode() == "normal":
 		impact_frames = frames
-		impact_mat.set_shader_parameter("center", at_canvas / get_viewport().get_visible_rect().size)
+		impact_mat.set_shader_parameter("center", (at_canvas + Vector2(0.0, layout_y)) / get_viewport().get_visible_rect().size)
 		impact_mat.set_shader_parameter("accent", accent)
 	_shake(strength)
 	if sound:
@@ -2779,6 +3087,7 @@ func _play_intro(dur := 1.8) -> void:
 	intro_blocker.mouse_filter = Control.MOUSE_FILTER_STOP
 	intro_blocker.gui_input.connect(_on_intro_blocker_input)
 	hud.add_child(intro_blocker)
+	intro_blocker.position.y = -layout_y
 	intro_ctrl = load("res://scripts/ui/intro_wind.gd").new()
 	add_child(intro_ctrl)
 	intro_ctrl.begin(self)
@@ -2814,11 +3123,151 @@ func _end_intro_option() -> void:
 	intro_ctrl = null
 	board.rise_pause = 0.35          # a short beat, then the stack starts its usual slow rise
 	board.running = not paused and not choosing_upgrade and not game_over
+	if relic_offers_pending > 0:
+		_try_open_choices()          # resumed run closed while a relic choice was open
+	if pause_after_intro:
+		pause_after_intro = false
+		if not paused and not choosing_upgrade and not game_over:
+			_toggle_pause()
+
+
+## Tall phones (creator, 2026-12-21, option B): half of the free height goes above the board and half becomes sand.
+func _compute_layout() -> void:
+	var vis := get_viewport().get_visible_rect().size
+	var extra := maxf(0.0, vis.y - DESIGN_H)
+	safe_top = ScreenFit.insets(vis).x
+	layout_y = safe_top + (extra - safe_top) * 0.5
+
+
+## Safe to run again: the run keeps its layout right when the screen changes size.
+func _apply_layout() -> void:
+	var vis := get_viewport().get_visible_rect().size
+	hud.offset.y = layout_y
+	board.position = BOARD_POS + Vector2(0.0, layout_y)
+	hud_top.position.y = safe_top - layout_y
+	hudb_strip.visible = safe_top > 0.0
+	hudb_strip.position = Vector2(0, -safe_top)
+	hudb_strip.size = Vector2(720, safe_top + 0.5)
+	(hudb_strip.material as ShaderMaterial).set_shader_parameter("h", safe_top)
+	vignette.position.y = -layout_y
+	for n in [aim_overlay, ankh_overlay]:
+		n.size.y = maxf(DESIGN_H, vis.y - layout_y)   # taps on the extra sand also count while aiming
+	nile_bg.size = Vector2(720, minf(vis.y, DESIGN_H + layout_y))
+	if bg_fx_mat != null:
+		bg_fx_mat.set_shader_parameter("out_size", nile_bg.size)
+	if ankh_dim_mat != null:   # its clear window stays on the block field
+		ankh_dim_mat.set_shader_parameter("screen", vis)
+		ankh_dim_mat.set_shader_parameter("block_rect", Vector4(116.0, 207.0 + layout_y, 488.0, 966.0))
+	if intro_blocker != null:
+		intro_blocker.position.y = -layout_y
+	_extend_sand(vis.y)
+	_extend_rocks()
+	for c in hud.get_children():
+		if c.has_meta("modal"):
+			_place_modal(c)
+
+
+func _on_screen_resized() -> void:
+	if not is_inside_tree() or hud == null:
+		return
+	_compute_layout()
+	_apply_layout()
+
+
+## Pause, results and choice screens are laid out on 1280: on a taller screen they sit centred and their veil covers it all.
+func _fit_modal(n: Node) -> void:
+	var c := n as Control
+	if c == null:
+		return
+	(func():
+		if not is_instance_valid(c) or c.get_parent() != hud or c.anchor_bottom < 1.0 or c.anchor_right < 1.0 or c.has_meta("modal") or c == intro_blocker:
+			return
+		c.set_meta("modal", 0.0)
+		c.child_entered_tree.connect(func(_ch): _place_modal.call_deferred(c))
+		_place_modal(c)).call_deferred()
+
+
+func _place_modal(c: Control) -> void:
+	if not is_instance_valid(c) or not c.is_inside_tree():
+		return
+	var extra := maxf(0.0, get_viewport().get_visible_rect().size.y - DESIGN_H)
+	var y := extra * 0.5 - layout_y
+	c.position.y += y - float(c.get_meta("modal"))
+	c.set_meta("modal", y)
+	var veils := c.get_children()
+	for ch in c.get_children():   # Powers and Settings open as a second page inside the pause sheet, with their own veil
+		if ch is Control and not ch is ColorRect and ch.anchor_bottom >= 1.0:
+			veils.append_array(ch.get_children())
+	for v in veils:
+		if v is ColorRect and v.anchor_bottom >= 1.0:
+			v.offset_top = -extra
+			v.offset_bottom = extra
+
+
+## The dune's near edge is pushed towards the camera until it leaves the bottom of the screen. Ripples are drawn in
+## world space, so they keep their size.
+func _extend_sand(vis_y: float) -> void:
+	var need := vis_y + 60.0 - layout_y - BOARD_POS.y + EYE_Y * PX   # px below the eye line
+	var z_need := (Z_MAP + CAM_D) - (-11.6 - EYE_Y) * -1.0 * PX * CAM_D / need
+	for mi in sand_front_node.find_children("*", "MeshInstance3D", true, false):
+		if not mi.has_meta("src"):
+			mi.set_meta("src", mi.mesh)
+		var src: Mesh = mi.get_meta("src")
+		mi.mesh = src
+		if z_need <= 6.5:
+			continue
+		var arr := src.surface_get_arrays(0)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		for i in vs.size():
+			if vs[i].z > 1.5:
+				vs[i].z = 1.5 + (vs[i].z - 1.5) * (z_need - 1.5) / 5.0
+		arr[Mesh.ARRAY_VERTEX] = vs
+		var am := ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		mi.mesh = am
+
+
+func _extend_rocks() -> void:
+	if layout_y <= 0.0 or well_rocks.is_empty() or well_rocks[0].has_meta("extended"):
+		return
+	well_rocks[0].set_meta("extended", true)
+	for r in well_rocks.duplicate():
+		var proxy := String(r.name).begins_with("shadow")
+		# the wall's own section 8 units below, cut on a stratum line and stacked on top
+		var src: Mesh = r.mesh
+		var arr := src.surface_get_arrays(0)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		var keep := PackedInt32Array()
+		var own := PackedInt32Array()
+		for t in range(0, idx.size(), 3):
+			var top_y := maxf(vs[idx[t]].y, maxf(vs[idx[t + 1]].y, vs[idx[t + 2]].y))
+			if top_y + 8.0 > -0.3:
+				keep.append_array([idx[t], idx[t + 1], idx[t + 2]])
+			if top_y < 0.35:   # the crown ledges of the wall were only ever seen behind the HUD cards
+				own.append_array([idx[t], idx[t + 1], idx[t + 2]])
+		var arr2 := arr.duplicate()
+		arr2[Mesh.ARRAY_INDEX] = own
+		var om := ArrayMesh.new()
+		om.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr2)
+		r.mesh = om
+		if proxy:
+			continue
+		arr[Mesh.ARRAY_INDEX] = keep
+		var am := ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		var c := MeshInstance3D.new()
+		c.mesh = am
+		c.material_override = r.material_override
+		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		c.transform = r.transform
+		c.position.y += 8.0
+		r.get_parent().add_child(c)
 
 
 func _place_camera() -> void:
 	var vis := get_viewport().get_visible_rect().size
-	var centre_y := -((vis.y * 0.5) - BOARD_POS.y) / PX
+	var centre_y := -((vis.y * 0.5) - BOARD_POS.y - layout_y) / PX
 	var s := trauma * trauma
 	var shake := Vector3(noise.get_noise_2d(time * 20.0, 0.0), noise.get_noise_2d(0.0, time * 20.0), 0.0) * 0.28 * s
 	var k := intro * intro * (3.0 - 2.0 * intro)
@@ -2892,6 +3341,8 @@ func _on_cleared(count: int, chain_level: int, from_power: bool, center: Vector2
 		_banner(tr("TOAST_FILTER_UNLOCKED"))
 	var at := BOARD_POS + center
 	_popup(final_pts, at)
+	if boss != null:
+		boss.on_player_hit(final_pts, at)
 	if from_power:
 		_shake(0.1)
 	elif chain_level >= 2:
@@ -2968,7 +3419,7 @@ func _on_coins_cleared(cells: Array) -> void:
 		run_coins += n
 		Save.stat_add("coin_blocks", 1)
 		var at_px := BOARD_POS + Vector2(cell.x * Board.CELL + 40.0, cell.y * Board.CELL + 40.0 - board.rise_offset)
-		var from := _coin_fx_world(at_px)
+		var from := _coin_fx_world(at_px + Vector2(0.0, layout_y))
 		_sfx(_coin_sfx_name("ching"), randf_range(0.98, 1.03), -3.0)
 		if coin_fx == null:
 			coin_shown += n
@@ -2991,7 +3442,7 @@ func _coin_target() -> Vector2:
 ## 80 px/world unit on the Z_MAP plane, so the scale grows as the FX plane gets closer to the camera.
 func _coin_fx_world(px: Vector2) -> Vector3:
 	var vis := get_viewport().get_visible_rect().size
-	var centre_y := -((vis.y * 0.5) - BOARD_POS.y) / PX
+	var centre_y := -((vis.y * 0.5) - BOARD_POS.y - layout_y) / PX
 	var z := Z_PIECE + CoinFx.Z_FX
 	var px_per_unit := PX * CAM_D / (CAM_D + Z_MAP - z)
 	return Vector3(3.0 + (px.x - vis.x * 0.5) / px_per_unit, centre_y + (vis.y * 0.5 - px.y) / px_per_unit, z)
@@ -3028,8 +3479,10 @@ func _check_phase() -> void:
 	if not stage.is_empty():
 		_check_stage()
 		return
+	if boss != null:
+		return   # the boss phase ends with the defeat scene (BossFight.update)
 	var next := phase
-	while next < PHASE_POINTS.size() and score >= PHASE_POINTS[next]:
+	while score >= Data.phase_start_points(next + 1):
 		next += 1
 	if next != phase:
 		phase = next
@@ -3043,7 +3496,7 @@ func _check_phase() -> void:
 		_sfx("phase", 1.0, -3.0)
 		_portrait_trigger_emotion("victory", 2.0)
 		var tw := create_tween()
-		tw.tween_property(self, "hour", clampf(float(phase - 1) / 6.0, 0.0, 1.0), 2.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(self, "hour", Data.sky_hour_for_phase(phase), 2.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func _check_upgrade_milestone() -> void:
@@ -3220,15 +3673,27 @@ func _recompute_relic_mods() -> void:
 		board.coin_every = COIN_EVERY[clampi(int(relic_mods.coin_rate), 0, COIN_EVERY.size() - 1)]
 
 
+## Seconds per row at `p`: linear from RISE_SPR_P1 (phase 1) to RISE_SPR_P8 (phase 8); above phase 8 it keeps
+## accelerating by x RISE_ABOVE_8_FACTOR per phase down to a floor of RISE_FLOOR (creator, 2026-12-21).
+func rise_spr_for_phase(p: int) -> float:
+	if p <= RISE_FAST_PHASE:
+		var k := clampf(float(p - 1) / float(RISE_FAST_PHASE - 1), 0.0, 1.0)
+		return lerpf(RISE_SPR_P1, RISE_SPR_P8, k)
+	return maxf(RISE_FLOOR, RISE_SPR_P8 * pow(RISE_ABOVE_8_FACTOR, float(p - RISE_FAST_PHASE)))
+
+
 func _apply_rise() -> void:
-	var k := clampf(float(phase - 1) / float(RISE_FAST_PHASE - 1), 0.0, 1.0)
-	var spr := lerpf(RISE_SPR_P1, RISE_SPR_P8, k)
+	var spr := rise_spr_for_phase(phase)
 	board.rise_speed = (Board.CELL / spr) * float(relic_mods.rise_mult) * (1.0 + float(relic_mods.rise_curse))
 
 
 ## Relics that do something in the 3D game.
 func _relic_usable(id: String) -> bool:
 	var m: Dictionary = Data.relic(id).get("mods", {})
+	# per-relic copy cap (Djed Pillar: +15% spell charge per copy, at most 3 copies; creator, 2026-12-21)
+	var cap := int(Data.relic(id).get("max_copies", 0))
+	if cap > 0 and relics.count(id) >= cap:
+		return false
 	# Nub Purse: three copies reach the fastest coin rate (1 in 5 rows); a fourth would do nothing
 	if m.has("coin_rate") and int(relic_mods.get("coin_rate", 0)) >= COIN_EVERY.size() - 1:
 		return false
@@ -3415,7 +3880,7 @@ func _pick_relic(layer: Control, fx: CardChoiceFx, chosen_i: int, id: String) ->
 
 
 func _roman(n: int) -> String:
-	return ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"][clampi(n, 0, 10)]
+	return Data.roman(n)
 
 
 # ---------------- Left Pillar Spell Aiming (4s Slow-Mo + 10s Fail Cooldown) ----------------
@@ -3554,8 +4019,8 @@ func _on_aim_input(ev: InputEvent) -> void:
 				if _strokes_length(aim_strokes) >= SpellCtrl.DRAW_CAST_MIN:
 					if aim_strokes.size() >= SpellCtrl.stencil_strokes(sid):
 						_cast_drawing_spell(sid)
-					elif sid == "light_burst" and aim_strokes.size() == 1:
-						# one diagonal done: give the player a moment to lift and draw the other one
+					elif SpellCtrl.stencil_strokes(sid) > 1 and aim_strokes.size() < SpellCtrl.stencil_strokes(sid):
+						# multi-stroke spell: give the player a moment to lift and draw the next stroke
 						_draw_cast_t = SpellCtrl.DRAW_PAUSE_CAST
 		elif ev is InputEventMouseMotion and aim_drawing:
 			aim_points.append(ev.position)
@@ -3639,7 +4104,7 @@ func _cast_drawing_spell(sid: String) -> void:
 		_wrap_was_active = true
 		if wrap_overlay != null:
 			wrap_overlay.visible = true
-		_impact(2, 0.26, Vector2(360, 118))
+		_impact(2, 0.26, Vector2(360, 118.0 + safe_top - layout_y))
 		# Creator's pick 2026-12-19 (kit B "Tranca do Sarcofago"): own cast sound; the grade sound plays on top.
 		_sfx("anubis_linen_cast", 1.0, -3.0)
 	elif sid == "duat_flames":
@@ -4057,6 +4522,11 @@ func _ankh_fx_apply_visual(mi: GeometryInstance3D, b) -> void:
 		mi.set_instance_shader_parameter("wrap_white", clampf(float(int(b.get("hits", 0))) / float(Board.SEAL_HITS), 0.0, 1.0))
 		mi.set_instance_shader_parameter("sand_film", 0.0)
 		mi.set_instance_shader_parameter("sand_wear", 0.0)
+	elif sp == "ink":
+		mi.set_instance_shader_parameter("wrap_anim", -2.0)
+		mi.set_instance_shader_parameter("wrap_white", 0.0)
+		mi.set_instance_shader_parameter("sand_film", 0.0)
+		mi.set_instance_shader_parameter("sand_wear", 0.0)
 	elif sp == "sand":
 		mi.set_instance_shader_parameter("wrap_anim", 0.0)
 		mi.set_instance_shader_parameter("wrap_white", 0.0)
@@ -4067,7 +4537,7 @@ func _ankh_fx_apply_visual(mi: GeometryInstance3D, b) -> void:
 		mi.set_instance_shader_parameter("wrap_white", 0.0)
 		mi.set_instance_shader_parameter("sand_film", 0.0)
 		mi.set_instance_shader_parameter("sand_wear", 0.0)
-	if sp != "coin":
+	if sp != "coin" and sp != "metal":
 		mi.set_instance_shader_parameter("shine", 0.0)
 
 
@@ -4721,6 +5191,7 @@ func _ankh_hud2_sp_col(sp: String) -> Color:
 		"mummy": return Color("b5473a")
 		"sand": return Color("c48e2b")
 		"seal": return Color("9a948c")
+		"metal": return METAL_COL
 		"scale": return Color("8a8a86")
 	return Color("ffe08a")
 
@@ -4776,6 +5247,11 @@ func _ankh_hud2_sp_badge(ci: Control, c: Vector2, size: float, sp: String, t: in
 		"seal":
 			ci.draw_rect(Rect2(cc - Vector2(s * 0.7, s * 0.7), Vector2(s * 1.4, s * 1.4)), gold_dk, false, 1.6)
 			ci.draw_line(cc + Vector2(-s * 0.28, -s * 0.28), cc + Vector2(s * 0.16, s * 0.12), gold_dk, 1.4, true)
+		"metal":
+			# the anvil of the HUD card
+			ci.draw_colored_polygon(PackedVector2Array([cc + Vector2(-s, -s * 0.62), cc + Vector2(s * 0.95, -s * 0.62), cc + Vector2(s * 0.62, -s * 0.08),
+				cc + Vector2(s * 0.30, s * 0.05), cc + Vector2(s * 0.30, s * 0.38), cc + Vector2(s * 0.78, s * 0.78), cc + Vector2(-s * 0.78, s * 0.78),
+				cc + Vector2(-s * 0.30, s * 0.38), cc + Vector2(-s * 0.30, s * 0.05), cc + Vector2(-s * 0.55, -s * 0.12)]), ic)
 		"scale":
 			ci.draw_polyline(PackedVector2Array([cc + Vector2(-s * 0.4, -s * 0.9), cc + Vector2(s * 0.25, -s * 0.3),
 				cc + Vector2(-s * 0.2, s * 0.15), cc + Vector2(s * 0.4, s * 0.9)]), gold_dk, 1.7, true)
@@ -5481,9 +5957,9 @@ func _wrap_b_screen(bp: Vector3) -> Vector2:
 	var wz := WRAP_B_Z - bp.y
 	var d := 30.4 - wz
 	var px := 80.0 * 30.0 / d
-	var cym := -((vis.y * 0.5) - BOARD_POS.y) / 80.0
+	var cym := -((vis.y * 0.5) - BOARD_POS.y - layout_y) / 80.0
 	var cy := -1.6 + (cym + 1.6) * d / 30.0
-	return Vector2(vis.x * 0.5 + (bp.x - 3.0) * px, vis.y * 0.5 - (bp.z - cy) * px)
+	return Vector2(vis.x * 0.5 + (bp.x - 3.0) * px, vis.y * 0.5 - (bp.z - cy) * px - layout_y)
 
 
 func _seal_disc_pts(c: Vector2, r: float, seed_v: float, n := 22) -> PackedVector2Array:
@@ -5939,6 +6415,8 @@ func _finalize_run() -> void:
 	if finalized:
 		return
 	finalized = true
+	if not probe_lock:
+		Save.clear_run(String(stage.get("id", "")) != "")   # a run is paid once: from here it cannot be resumed
 	var gold := int(floor((score / 150.0 + phase * 2) * (1.0 + float(relic_mods.coin_mult)))) + chain_gold + tile_gold
 	# coin blocks: journey coins join the run's gold; free-run coins go to the endless-mode shop purse
 	if stage.is_empty():
@@ -6072,6 +6550,23 @@ void fragment() {
 }"""
 	vignette.material = vm
 	hud.add_child(vignette)
+	hud_top = Control.new()
+	hud_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(hud_top)
+	hudb_strip = ColorRect.new()
+	hudb_strip.color = Color(Nilo.NIGHT, 0.97)
+	hudb_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var strip_mat := ShaderMaterial.new()
+	strip_mat.shader = Shader.new()
+	strip_mat.shader.code = """shader_type canvas_item;
+uniform float edge = 9999.0;
+uniform float k = 0.0;
+uniform float h = 60.0;
+void fragment() {
+	COLOR.a *= 1.0 - smoothstep(-2.0, 2.0, UV.x * 720.0 - edge - k * (UV.y * h - h - 115.0));
+}"""
+	hudb_strip.material = strip_mat
+	hud_top.add_child(hudb_strip)
 
 	# HUD B "Retrato vivo" (creator 2026-12-18: "traz essa hud também"): no bar. Crayon paper cards over the scene:
 	# score card on the left, the god's own inset portrait in the middle (it carries the sun), the phase card with a
@@ -6085,7 +6580,7 @@ void fragment() {
 	hudb_band_clip.size = Vector2(720, HUDB_BAND_H)
 	hudb_band_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hudb_band_clip.clip_contents = true
-	hud.add_child(hudb_band_clip)
+	hud_top.add_child(hudb_band_clip)
 	hudb_band = ColorRect.new()
 	hudb_band.position = Vector2.ZERO
 	hudb_band.size = Vector2(720, HUDB_BAND_H)
@@ -6136,7 +6631,7 @@ void fragment() {
 	hudb_score_slot.size = Vector2(214, 100)
 	hudb_score_slot.pivot_offset = Vector2(107, 50)
 	hudb_score_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_child(hudb_score_slot)
+	hud_top.add_child(hudb_score_slot)
 	var score_paint := func(ci: Control):
 		_hudb_paper(ci, "score_back", Rect2(10, 10, 204, 90), gc.acc, false, false)
 		_hudb_paper(ci, "score_front", Rect2(0, 0, 204, 90), HUDB_PAPER, true, true)
@@ -6165,7 +6660,7 @@ void fragment() {
 	gain_lbl.position = Vector2(150, 104)
 	gain_lbl.size = Vector2(220, 44)
 	gain_lbl.pivot_offset = Vector2(0, 22)
-	hud.add_child(gain_lbl)
+	hud_top.add_child(gain_lbl)
 	# coin counter under the score (coin blocks pay into it): a small paper slip with the struck-gold coin
 	var coin_paint := func(ci: Control):
 		_hudb_paper(ci, "score_back", Rect2(6, 6, 122, 48), gc.acc, false, false)
@@ -6176,7 +6671,7 @@ void fragment() {
 	coin_card.pivot_offset = Vector2(26, 26)
 	coin_card.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	coin_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_child(coin_card)
+	hud_top.add_child(coin_card)
 	var coin_ico := TextureRect.new()
 	coin_ico.texture = load("res://assets/art/ui/coin_icon.png")
 	coin_ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -6224,7 +6719,7 @@ void fragment() {
 	hudb_portrait_slot.size = Vector2(152, 196)
 	hudb_portrait_slot.pivot_offset = Vector2(76, 110)
 	hudb_portrait_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_child(hudb_portrait_slot)
+	hud_top.add_child(hudb_portrait_slot)
 	hudb_portrait = Control.new()
 	hudb_portrait.position = Vector2.ZERO
 	hudb_portrait.size = Vector2(152, 196)
@@ -6258,7 +6753,7 @@ void fragment() {
 	seq_widget = DrawBox.new(_draw_hudb_sequence, Vector2(720, 240))
 	seq_widget.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	seq_widget.visible = false
-	hud.add_child(seq_widget)
+	hud_top.add_child(seq_widget)
 
 	# threats: small crayon cards (sand / grey stones / red mummies / seal blocks + count + countdown). They are NOT
 	# parked on the HUD: each one appears only during the 10 s before its wave drops, announcing just what is really
@@ -6267,7 +6762,9 @@ void fragment() {
 	apep_widget = _hudb_node(Vector2(640, 122), Vector2(68, 68), -3.0, _draw_apep_forecast)
 	mummy_widget = _hudb_node(Vector2(640, 126), Vector2(68, 68), 4.0, _draw_mummy_forecast)
 	seal_widget = _hudb_node(Vector2(640, 124), Vector2(68, 68), 3.5, _draw_seal_forecast)
-	for w in [sand_widget, apep_widget, mummy_widget, seal_widget]:
+	ink_widget = _hudb_node(Vector2(640, 124), Vector2(68, 68), -3.5, _draw_ink_forecast)
+	metal_widget = _hudb_node(Vector2(640, 124), Vector2(68, 68), -3.0, _draw_metal_forecast)
+	for w in [sand_widget, apep_widget, mummy_widget, seal_widget, ink_widget, metal_widget]:
 		w.visible = false
 
 	# pause: a 46 px paper square in the god's colour, with a 72 px touch area around it
@@ -6293,7 +6790,7 @@ void fragment() {
 	pause.add_child(pd)
 	pause.button_down.connect(pd.queue_redraw)
 	pause.button_up.connect(pd.queue_redraw)
-	hud.add_child(pause)
+	hud_top.add_child(pause)
 
 	# Item 5: Left pillar holds the 4 spell medallions (clickable when ready)
 	left_pillar = DrawBox.new(Callable(), Vector2(116, 950))   # the 4 cards below draw themselves
@@ -6315,6 +6812,9 @@ void fragment() {
 	right_pillar.mouse_filter = Control.MOUSE_FILTER_STOP
 	right_pillar.set_meta("y0", -1.0)
 	right_pillar.gui_input.connect(_on_right_pillar_input)
+	wall_carving = WallCarving.new()
+	hud.add_child(wall_carving)          # under the raise meter and its arrow
+	wall_carving.setup(self)
 	hud.add_child(right_pillar)
 
 	drag_marks = DrawBox.new(_draw_drag_marks, Vector2(720, 1280))
@@ -6390,7 +6890,7 @@ const PORTRAIT_REACTIONS := {
 		"advantage": "res://assets/ui/hud_b/reactions/ra_vantagem.png",
 		"victory": "res://assets/ui/hud_b/reactions/ra_vitoria.png",
 		"defeat": "res://assets/ui/hud_b/reactions/ra_derrota.png",
-		"spell": "res://assets/ui/hud_b/reactions/ra_magia.jpg",
+		"spell": "res://assets/ui/hud_b/reactions/ra_magia.png",
 	},
 	"anubis": {
 		"danger": "res://assets/ui/hud_b/reactions/anubis_perigo.png",
@@ -6416,6 +6916,8 @@ var portrait_emotion := ""
 var portrait_emotion_left := 0.0
 var portrait_emotion_locked := false
 var portrait_reaction_tex: Dictionary = {}
+var portrait_reaction_shadow: Dictionary = {}
+var portrait_reaction_halo: Dictionary = {}
 
 
 ## Loads every HUD B texture while the HUD is built: loading them on first draw stalled the first frame (> 1 s).
@@ -6438,10 +6940,26 @@ func _hudb_preload() -> void:
 	for n in names:
 		_hudb(n)
 	portrait_reaction_tex.clear()
+	portrait_reaction_shadow.clear()
+	portrait_reaction_halo.clear()
 	if PORTRAIT_REACTIONS.has(god_id):
 		var reactions: Dictionary = PORTRAIT_REACTIONS[god_id]
 		for emotion in reactions:
-			portrait_reaction_tex[emotion] = load(String(reactions[emotion]))
+			var path := String(reactions[emotion])
+			portrait_reaction_tex[emotion] = load(path)
+			var base := path.get_basename()
+			if ResourceLoader.exists(base + "_shadow.png"):
+				portrait_reaction_shadow[emotion] = load(base + "_shadow.png")
+			var halos: Array = []
+			var all_halos := true
+			for b in 3:
+				var hp := "%s_halo_%d.png" % [base, b]
+				if not ResourceLoader.exists(hp):
+					all_halos = false
+					break
+				halos.append(load(hp))
+			if all_halos:
+				portrait_reaction_halo[emotion] = halos
 
 
 ## Young Serif with lining figures (the study's font-variant-numeric: lining-nums). The face defaults to old-style
@@ -6481,7 +6999,7 @@ func _hudb_node(pos: Vector2, sz: Vector2, deg: float, fn: Callable) -> Control:
 	n.pivot_offset = sz * 0.5
 	n.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_child(n)
+	hud_top.add_child(n)
 	return n
 
 
@@ -6513,10 +7031,8 @@ func _draw_hudb_phase(ci: Control) -> void:
 func _hudb_phase_target() -> float:
 	if not stage.is_empty():
 		return float(mini(_goal_value(), _goal_target())) / float(maxi(1, _goal_target()))
-	if phase >= PHASE_POINTS.size():
-		return 1.0
-	var lo := float(PHASE_POINTS[phase - 1]) if phase >= 1 else 0.0
-	var hi := float(PHASE_POINTS[phase])
+	var lo := float(Data.phase_start_points(phase))
+	var hi := float(Data.phase_start_points(phase + 1))
 	return clampf((float(score) - lo) / maxf(1.0, hi - lo), 0.0, 1.0)
 
 
@@ -6554,6 +7070,17 @@ func _draw_hudb_portrait(ci: Control) -> void:
 	if portrait_emotion != "" and portrait_reaction_tex.has(portrait_emotion):
 		var rt: Texture2D = portrait_reaction_tex[portrait_emotion]
 		if rt != null:
+			if portrait_reaction_shadow.has(portrait_emotion) and portrait_reaction_shadow[portrait_emotion] != null:
+				var w := 152.0 + 32.0
+				var h := w * float(rt.get_height()) / float(rt.get_width())
+				var dst := Rect2(-16, -16, w, h)
+				ci.draw_texture_rect(portrait_reaction_shadow[portrait_emotion], Rect2(dst.position + Vector2(7, 9), dst.size), false)
+				ci.draw_texture_rect(rt, dst, false)
+				if portrait_reaction_halo.has(portrait_emotion):
+					var halos: Array = portrait_reaction_halo[portrait_emotion]
+					if halos.size() > 0:
+						ci.draw_texture_rect(halos[_hudb_boil() % halos.size()], dst, false)
+				return
 			ci.draw_texture_rect(rt, Rect2(0, 44, 152, 152), false)
 			return
 	var g := god_id if HUDB_GODS.has(god_id) else "ra"
@@ -6638,9 +7165,7 @@ func _hud_phase_value() -> String:
 		return "×%d" % (1 << mini(seq_level - 1, 29))
 	if not stage.is_empty():
 		return _goal_progress_text()
-	if phase < PHASE_POINTS.size():
-		return "%s / %s" % [StoneUi.group(score), StoneUi.group(PHASE_POINTS[phase])]
-	return StoneUi.group(score)
+	return "%s / %s" % [StoneUi.group(score), StoneUi.group(Data.phase_start_points(phase + 1))]
 
 
 func _draw_phase_bar(_ci: Control) -> void:
@@ -6659,6 +7184,8 @@ const THREAT_LEAD_TIME := 10.0
 ## journey stage: only stages with `apep`), red mummies (phase 2 or after 20 s), sand (phase 2 onward) and seal
 ## (phase 6 onward).
 func _threat_wave_live(key: String) -> bool:
+	if boss != null:
+		return key == "mummy" and board.doom_armed   # no waves in a boss fight, only the curses
 	match key:
 		"apep":
 			return stage.has("apep") if not stage.is_empty() else phase >= Data.APEP_FIRST_LEVEL
@@ -6668,6 +7195,10 @@ func _threat_wave_live(key: String) -> bool:
 			return Data.sand_wave_active(phase, time)
 		"seal":
 			return Data.seal_wave_active(phase, time)
+		"ink":
+			return Data.ink_wave_active(phase, time)
+		"metal":
+			return Data.metal_wave_active(phase, time)
 	return false
 
 
@@ -6679,6 +7210,10 @@ func _threat_recoil(key: String) -> float:
 			return apep_recoil
 		"mummy":
 			return mummy_recoil
+		"ink":
+			return ink_recoil
+		"metal":
+			return metal_recoil
 	return seal_recoil
 
 
@@ -6690,6 +7225,10 @@ func _threat_set_recoil(key: String, v: float) -> void:
 			apep_recoil = v
 		"mummy":
 			mummy_recoil = v
+		"ink":
+			ink_recoil = v
+		"metal":
+			metal_recoil = v
 		_:
 			seal_recoil = v
 
@@ -6704,6 +7243,8 @@ func _threat_recoil_step(rd: float) -> void:
 		[apep_widget, "apep", -3.0, 122.0, apep_timer, apep_next_count],
 		[mummy_widget, "mummy", 4.0, 126.0, mummy_timer, mummy_next_count],
 		[seal_widget, "seal", 3.5, 124.0, seal_timer, seal_next_count],
+		[ink_widget, "ink", -3.5, 124.0, ink_timer, ink_next_count],
+		[metal_widget, "metal", -3.0, 124.0, metal_timer, metal_next_count],
 	]
 	if intro_active:
 		for it in items:
@@ -6715,9 +7256,11 @@ func _threat_recoil_step(rd: float) -> void:
 		var key: String = it[1]
 		var tm: float = float(it[4])
 		var on: bool = _threat_wave_live(key) and tm <= THREAT_LEAD_TIME and tm > 0.0
+		if boss != null:
+			on = _threat_wave_live(key)   # the call of the boss has no timer: the card waits for the next match
 		if on:
-			_threat_secs[key] = clampi(int(ceil(tm)), 1, int(THREAT_LEAD_TIME))
-			_threat_count[key] = int(it[5])
+			_threat_secs[key] = clampi(int(ceil(tm)), 1, int(THREAT_LEAD_TIME)) if boss == null else 0
+			_threat_count[key] = int(it[5]) if boss == null else -1   # as many as the next match destroys: "?"
 			if not bool(_threat_on.get(key, false)):
 				_threat_on[key] = true
 				_threat_pop[key] = 0.0
@@ -6776,7 +7319,7 @@ func _threat_tag(ci: Control, name: String, count: int, bg: Color, glyph: int, u
 	_hudb_paper(ci, name, Rect2(sh, Vector2(68, 68)), bg, false, true)
 	if hudb_serif == null:
 		hudb_serif = hudb_font()
-	var txt := str(count)
+	var txt := str(count) if count >= 0 else "?"
 	var tw := hudb_serif.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
 	var gs := 34.0 if glyph == 10 else 32.0
 	var total := gs + tw
@@ -6800,7 +7343,7 @@ func _threat_tag(ci: Control, name: String, count: int, bg: Color, glyph: int, u
 ## single red bar but several overlapping, uneven bandage strips (carnelian, crimson, wine, brick red) of different
 ## lengths, widths and tilts, each with torn V-notched ends, ribbed weave, creases and frayed threads. Drawn in a
 ## 900 x 200 box placed at (-90, -10) in the banner root; the words sit at (450, 75), above all strips.
-func _draw_mummy_banner(ci: Control) -> void:
+func _draw_mummy_banner(ci: Control, blue := false) -> void:
 	# [p0, p1, width, colour, seed]
 	# The first three are backing strips drawn behind everything: they close the open gaps between the upper tails and
 	# the two wide central wraps (creator, 2026-12-20: "preenche essa parte aberta") so no sky shows through the wrap.
@@ -6818,7 +7361,10 @@ func _draw_mummy_banner(ci: Control) -> void:
 		[Vector2(756, 14), Vector2(884, 30), 16.0, Color("8e2a22"), 8.2],
 	]
 	for s in strips:
-		_mummy_strip(ci, s[0], s[1], float(s[2]), s[3], float(s[4]))
+		var col: Color = s[3]
+		if blue:
+			col = Color.from_hsv(0.605 + (col.h if col.h < 0.5 else col.h - 1.0) * 0.6, col.s * 0.86, col.v * 0.98)
+		_mummy_strip(ci, s[0], s[1], float(s[2]), col, float(s[4]))
 
 
 ## A point inside a mummy bandage strip: t along p0 -> d, s across the width (0 bottom edge, 1 top edge).
@@ -6934,7 +7480,7 @@ func _draw_apep_forecast(ci: Control) -> void:
 func _draw_mummy_forecast(ci: Control) -> void:
 	var secs := int(_threat_secs["mummy"])
 	var n := int(_threat_count["mummy"])
-	_threat_tag(ci, "mummy", n if n > 0 else mummy_next_count, Color("a9433a"), 11, secs > 0 and secs <= 3, mummy_recoil, secs)
+	_threat_tag(ci, "mummy", n if n != 0 else mummy_next_count, Color("a9433a"), 11, secs > 0 and secs <= 3, mummy_recoil, secs)
 
 
 ## Incoming negative sand blocks: burnt-yellow crayon card ("amarelo queimado", creator 2026-12-19) with the
@@ -7005,6 +7551,61 @@ func _draw_seal_forecast(ci: Control) -> void:
 	var secs := int(_threat_secs["seal"])
 	var n := int(_threat_count["seal"])
 	_threat_tag(ci, "seal", n if n > 0 else seal_next_count, SEAL_CARD_COLS[seal_opt_color], 17 + seal_opt_glyph, secs > 0 and secs <= 3, seal_recoil, secs)
+
+
+## Incoming special ink blocks: crayon card in the provisional ink colour with the provisional glyph (20 + option),
+## the count and the countdown in seconds.
+func _draw_ink_forecast(ci: Control) -> void:
+	var secs := int(_threat_secs["ink"])
+	var n := int(_threat_count["ink"])
+	_threat_tag(ci, "ink", n if n > 0 else ink_next_count, INK_CARD_COLS[ink_opt_color], 20 + ink_opt_glyph, secs > 0 and secs <= 3, ink_recoil, secs)
+
+
+## Incoming negative metal blocks: cold steel card with the anvil (creator's pick A, 2026-12-21), the count and the
+## countdown in seconds.
+func _draw_metal_forecast(ci: Control) -> void:
+	var secs := int(_threat_secs["metal"])
+	var n := int(_threat_count["metal"])
+	_threat_tag(ci, "metal", n if n > 0 else metal_next_count, METAL_COL, 23, secs > 0 and secs <= 3, metal_recoil, secs)
+
+
+## Metal wave ribbon (creator's pick A "Chapa Martelada", 2026-12-21): the steel slab is beaten into round facets, two cold
+## glints lie across it, a dark steel outline with a bright top edge. Drawn over the 780 x 110 slab at (0, 0).
+func _draw_metal_banner(ci: Control) -> void:
+	var w := 780.0
+	var h := 110.0
+	var steel := METAL_COL
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2112
+	for i in 420:
+		var r := rng.randf_range(11.0, 22.0)
+		var c := Vector2(rng.randf_range(4.0, w - 4.0), rng.randf_range(4.0, h - 4.0))
+		var tone := rng.randf_range(-0.11, 0.11)
+		var col := Color(steel.r + tone, steel.g + tone, steel.b + tone, 0.47)
+		var pts := PackedVector2Array()
+		for k in 13:
+			var a := TAU * float(k) / 13.0
+			pts.append((c + Vector2(cos(a), sin(a) * 0.86) * r).clamp(Vector2(3, 3), Vector2(w - 3.0, h - 3.0)))
+		ci.draw_colored_polygon(pts, col)
+	for g in [[205.0, 268.0, 122.0, 185.0, 0.27], [284.0, 304.0, 201.0, 221.0, 0.18]]:
+		ci.draw_colored_polygon(PackedVector2Array([Vector2(g[0], 4), Vector2(g[1], 4), Vector2(g[3], h - 4.0), Vector2(g[2], h - 4.0)]),
+			Color(0.90, 0.95, 1.0, g[4]))
+	ci.draw_rect(Rect2(2, 2, w - 4.0, h - 4.0), Color8(54, 62, 72), false, 5.0)
+	ci.draw_line(Vector2(6, 6.5), Vector2(w - 6.0, 6.5), Color8(226, 234, 244), 2.5, true)
+
+
+# ---------------- Special ink block: announcement banner ----------------
+
+## Redone from scratch; creator's pick A "Enxurrada" (2026-12-21), scripts/fx/ink_banner.gd.
+func _ink_banner(text: String) -> void:
+	var b := InkBanner.new()
+	callouts.add_child(b)
+	b.position = Vector2(0, 236)
+	b.setup(text)
+	var life: float = InkBanner.LIFE
+	var tw := b.create_tween().set_ignore_time_scale(true)
+	tw.tween_method(b.step, 0.0, life, life)
+	tw.tween_callback(b.queue_free)
 
 
 ## Seal filter drawn over the seal-wave ribbon (780 x 110 face + 80 px below it): clay speckles, faint stamped bulla
@@ -7167,6 +7768,29 @@ func _hudb_glyph(sym: int) -> Dictionary:
 			return _bbox_of({"strokes": [_ring(Vector2(20, 20), 14, 14, 36), _ring(Vector2(20, 19), 7.0, 7.0, 22),
 				PackedVector2Array([Vector2(19, 5), Vector2(16, 11), Vector2(22, 15), Vector2(17, 20), Vector2(23, 24), Vector2(18, 29), Vector2(21, 34)])],
 				"dots": []})
+		20:  # ink block option A "Gota de tinta": a teardrop with a highlight arc and a splash ring under it
+			var drop := _qcurve(Vector2(20, 5), Vector2(8, 22), Vector2(12, 30), 8)
+			drop.append_array(_qcurve(Vector2(12, 30), Vector2(20, 37), Vector2(28, 30), 8).slice(1))
+			drop.append_array(_qcurve(Vector2(28, 30), Vector2(32, 22), Vector2(20, 5), 8).slice(1))
+			return _bbox_of({"strokes": [drop, _qcurve(Vector2(15, 24), Vector2(15, 29), Vector2(19, 31), 6)], "dots": []})
+		21:  # ink block option B "Pincel": a brush with a dab of paint on its tip
+			return _bbox_of({"strokes": [PackedVector2Array([Vector2(33, 5), Vector2(15, 24)]), PackedVector2Array([Vector2(36, 8), Vector2(18, 27)]),
+				PackedVector2Array([Vector2(33, 5), Vector2(36, 8)]),
+				_qcurve(Vector2(15, 24), Vector2(7, 24), Vector2(6, 33), 8), _qcurve(Vector2(6, 33), Vector2(14, 33), Vector2(18, 27), 8)],
+				"dots": [Vector3(9, 31, 1.8)]})
+		22:  # ink block option C "Mancha com respingos" (creator's pick, redrawn so it never reads as an eye): one lumpy splat
+			# with a spiky splash arm and drops flying off it; no inner ring, no centre dot
+			var splat := PackedVector2Array()
+			for k in 41:
+				var ang := TAU * float(k) / 40.0
+				var rr := 8.5 + 2.6 * sin(3.0 * ang + 0.7) + 1.6 * sin(5.0 * ang + 2.1) + 3.8 * pow(maxf(0.0, cos(ang - 0.6)), 6.0)
+				splat.append(Vector2(19.0 + cos(ang) * rr, 22.0 + sin(ang) * rr * 0.92))
+			return _bbox_of({"strokes": [splat, PackedVector2Array([Vector2(27, 14), Vector2(35, 8)]), PackedVector2Array([Vector2(12, 31), Vector2(7, 37)])],
+				"dots": [Vector3(35, 8, 2.1), Vector3(7, 37, 2.0), Vector3(33, 31, 2.6), Vector3(6, 11, 2.2)]})
+		23:  # metal block (creator's pick A "Bigorna"): an anvil with its horn, waist and foot, and the light on the face
+			return _bbox_of({"strokes": [PackedVector2Array([Vector2(4, 14), Vector2(12, 14), Vector2(13, 11), Vector2(34, 11), Vector2(30, 19),
+				Vector2(24, 21), Vector2(25, 28), Vector2(33, 33), Vector2(7, 33), Vector2(15, 28), Vector2(16, 21), Vector2(10, 19), Vector2(4, 14)]),
+				PackedVector2Array([Vector2(15, 14), Vector2(29, 14)])], "dots": []})
 	return {}
 
 
@@ -7602,7 +8226,7 @@ func _draw_aim_overlay(ci: Control) -> void:
 	var sid := spells.aiming_spell
 	if sid == "":
 		return
-	ci.draw_rect(Rect2(Vector2.ZERO, ci.size), Color(0.04, 0.02, 0.06, 0.3))
+	ci.draw_rect(Rect2(0.0, -layout_y, 720.0, ci.size.y + layout_y), Color(0.04, 0.02, 0.06, 0.3))
 	var frac := clampf(spells.aim_time_left / Data.SPELL_SLOWMO_TIME, 0.0, 1.0)
 	_draw_aim_seal(ci, frac, int(Data.spell_def(sid).symbol))
 	if sid == "sun_beam":
@@ -7761,14 +8385,20 @@ func _build_pause() -> Control:
 	sheet.add_child(t)
 	var items := [[tr("PAUSE_RESUME"), "lapis", func(): _toggle_pause()],
 		[tr("PAUSE_RESTART"), "sand", func():
-			_finalize_run()
 			Engine.time_scale = 1.0
+			if not stage.is_empty():
+				finalized = true
+				Save.clear_run(true)
+				play_stage.emit(String(stage.id), god_id)
+				return
+			_finalize_run()
 			play_again.emit(god_id, daily)],
 		[tr("PAUSE_POWERS"), "sand", func(): _open_powers(layer)],
 		[tr("PAUSE_SETTINGS"), "sand", func(): _open_quick_settings(layer)],
 		[tr("PAUSE_QUIT"), "carnelian", func():
+			# creator, 2026-12-21: quitting only suspends the run; gold, record and counts wait for its real end
 			_save_run()
-			_finalize_run()
+			finalized = true
 			back_to_menu.emit()]]
 	for i in items.size():
 		var b := StoneUi.button(items[i][0], items[i][1], 38)
@@ -8056,66 +8686,20 @@ func _toggle_pause() -> void:
 					closing.queue_free())
 
 
-## 14. Achievements unlocked during the run: recorded for the results ribbons; while playing, a gold card
-## slides in from the right edge, holds 2.2 s and leaves (at most two at once, the rest wait in a queue).
-## Unlocked when the run closes with a summary (free run): no toast over the results — the ribbons show them.
+## 14. Achievements unlocked during the run: recorded for the results ribbons; while playing, the name is carved into the
+## right pillar (scripts/ui/wall_carving.gd), one at a time.
+## Unlocked when the run closes with a summary (free run): nothing over the results — the ribbons show them.
 func _on_achievement(d: Dictionary) -> void:
 	run_achievements.append(d)
-	if _summary_pending or results != null:
+	if _summary_pending or results != null or wall_carving == null:
 		return
-	_ach_queue.append(d)
-	_next_ach_toast()
+	wall_carving.announce(d)
 
 
-## Removes every in-game toast still queued or on screen (called when the summary opens).
+## Removes the carving on the pillar and every one still waiting (called when the summary opens).
 func _clear_ach_toasts() -> void:
-	_ach_queue.clear()
-	for b in _ach_boxes:
-		if is_instance_valid(b):
-			(b as Control).queue_free()
-	_ach_boxes.clear()
-	_ach_slots = [false, false]
-
-
-func _next_ach_toast() -> void:
-	var slot := _ach_slots.find(false)   # a free row (counting live toasts let a new one land on a row still leaving)
-	if _ach_queue.is_empty() or slot < 0 or hud == null:
-		return
-	var d: Dictionary = _ach_queue.pop_front()
-	_ach_slots[slot] = true
-	var box := StoneUi.panel("gold", Vector2(736, 206 + 86 * slot), Vector2(360, 74))
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sub := StoneUi.engraved(tr("TOAST_ACHIEVEMENT") % int(d.reward), 17, "num")
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	sub.position = Vector2(16, 6)
-	sub.size = Vector2(328, 24)
-	box.add_child(sub)
-	var ttl := StoneUi.engraved(Achievements.title(d), 22, "head")
-	ttl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	ttl.position = Vector2(16, 30)
-	ttl.size = Vector2(328, 34)
-	StoneUi.fit(ttl, 324)
-	box.add_child(ttl)
-	hud.add_child(box)
-	_ach_boxes.append(box)
-	StoneUi.sheen(box, 0.18, 2.6)
-	var tw := box.create_tween().set_ignore_time_scale(true)
-	if Settings.reduce_motion():
-		box.position.x = 346.0
-		box.modulate.a = 0.0
-		tw.tween_property(box, "modulate:a", 1.0, 0.16)
-		tw.tween_interval(2.2)
-		tw.tween_property(box, "modulate:a", 0.0, 0.22)
-	else:
-		tw.tween_property(box, "position:x", 346.0, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_interval(2.2)
-		tw.tween_property(box, "position:x", 736.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_callback(func():
-		if is_instance_valid(box):
-			_ach_boxes.erase(box)
-			box.queue_free()
-		_ach_slots[slot] = false
-		_next_ach_toast())
+	if wall_carving != null:
+		wall_carving.clear()
 
 
 ## Idle hint: the first horizontal swap of two idle plain stones that makes a match (bottom rows first).
@@ -8131,6 +8715,8 @@ func _find_hint_pair() -> Array:
 			# no idle hint on bandaging blocks or walking mummies (they only move inside the rise stop of a match)
 			if int(a.get("walk", 0)) != 0 or int(b.get("walk", 0)) != 0 or int(a.get("wrap_to", 0)) != 0 or int(b.get("wrap_to", 0)) != 0:
 				continue
+			if a.sp == "metal" or b.sp == "metal":
+				continue   # a metal block never swaps with a block
 			board.grid[r][c] = b
 			board.grid[r][c + 1] = a
 			var ok: bool = not board.find_matches().is_empty()
@@ -8183,6 +8769,9 @@ func _draw_drag_marks(ci: Control) -> void:
 		var nb = board.grid[r][cc]
 		if nb != null and (nb.s != Board.S.IDLE or nb.sp == "scale" or nb.sp == "mummy"):
 			continue
+		var held = board.grid[r][c]
+		if (nb != null and nb.sp == "metal") or (held != null and held.sp == "metal" and not board.metal_can_move(r, c)):
+			continue   # the metal block only slides into an empty cell, with both sides empty
 		var focus := clampf(lean * float(dc), 0.0, 1.0)
 		var base_col := Color(1.0, 0.85, 0.45).lerp(Color(1.0, 0.96, 0.78), focus)
 		var col := Color(base_col.r, base_col.g, base_col.b, (0.55 + 0.45 * focus) * drag_mark_alpha)
@@ -8316,6 +8905,9 @@ func _gain(pts: int) -> void:
 ## Coloured by announcement kind: "mummy" = red mummy wraps (crimson slab), "apep" = Apep's rock (granite slab),
 ## default = sandstone. Positioned above the stack, just under the top HUD, so it no longer covers the middle.
 func _banner(text: String, kind := "sand") -> void:
+	if kind == "inkwave":
+		_ink_banner(text)
+		return
 	var root := Control.new()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.size = Vector2(720, 130)
@@ -8328,6 +8920,8 @@ func _banner(text: String, kind := "sand") -> void:
 	var text_col := StoneUi.CREAM
 	if kind == "mummy":
 		slab_kind = "carnelian"
+	elif kind == "mummyblue":
+		slab_kind = "lapis"
 	elif kind == "apep":
 		slab_kind = "sand"   # the falling rocks are plain grey stones: the paper ribbon tinted the stones' grey
 		text_col = StoneUi.ENGRAVE
@@ -8337,12 +8931,15 @@ func _banner(text: String, kind := "sand") -> void:
 	elif kind == "sealwave":
 		slab_kind = "sand"   # negative seal blocks: matte clay ribbon in the chosen seal colour, no sheen
 		text_col = StoneUi.ENGRAVE
+	elif kind == "metalwave":
+		slab_kind = "sand"   # negative metal blocks: hammered cold steel ribbon, no sheen
+		text_col = Color8(248, 246, 240)
 	text = text.to_upper()
 	var slab: Panel = null
-	if kind == "mummy":
+	if kind in ["mummy", "mummyblue"]:
 		# mummy banner (creator, 2026-12-20): its own visual — no single red slab, but several non-symmetric bandage
 		# strips wrapped across the top, drawn over a 900 x 200 box centred on the words
-		var wraps := DrawBox.new(_draw_mummy_banner, Vector2(900, 200))
+		var wraps := DrawBox.new(_draw_mummy_banner.bind(kind == "mummyblue"), Vector2(900, 200))
 		wraps.position = Vector2(-90, -10)
 		wraps.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(wraps)
@@ -8354,6 +8951,8 @@ func _banner(text: String, kind := "sand") -> void:
 			slab.self_modulate = Color(0.72, 0.50, 0.15)
 		elif kind == "sealwave":
 			slab.self_modulate = SEAL_BANNER_COLS[seal_opt_color]
+		elif kind == "metalwave":
+			slab.self_modulate = METAL_COL
 		root.add_child(slab)
 	if kind == "sandwave":
 		# sand filter over the ribbon: wind ripples, grain speckles, a drift along the foot and grains falling out of
@@ -8373,10 +8972,21 @@ func _banner(text: String, kind := "sand") -> void:
 		root.add_child(ovs)
 		var redraw_tws := root.create_tween().set_ignore_time_scale(true)
 		redraw_tws.tween_method(func(_v: float): ovs.queue_redraw(), 0.0, 1.0, 1.85)
+	elif kind == "metalwave":
+		var ovm := DrawBox.new(_draw_metal_banner, Vector2(780, 110))
+		ovm.position = Vector2(-30, 10)
+		ovm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(ovm)
 	var l := _font_label(text, 46, text_col, "num")
-	if kind == "mummy":
+	if kind == "metalwave":
+		l.add_theme_color_override("font_outline_color", Color8(32, 38, 46))
+		l.add_theme_constant_override("outline_size", 10)
+		l.add_theme_color_override("font_shadow_color", Color8(20, 24, 30, 210))
+		l.add_theme_constant_override("shadow_offset_x", 3)
+		l.add_theme_constant_override("shadow_offset_y", 3)
+	if kind in ["mummy", "mummyblue"]:
 		# cream ink over the red bandage strips: dark wine outline + offset drop so the words read across every seam
-		l.add_theme_color_override("font_outline_color", Color("45130f"))
+		l.add_theme_color_override("font_outline_color", Color("45130f") if kind == "mummy" else Color("0f1d45"))
 		l.add_theme_constant_override("outline_size", 8)
 		l.add_theme_color_override("font_shadow_color", Color(0.13, 0.03, 0.025, 0.8))
 		l.add_theme_constant_override("shadow_offset_x", 0)
@@ -8398,7 +9008,8 @@ func _banner(text: String, kind := "sand") -> void:
 		if kind != "sandwave":
 			# the sand, seal and mummy ribbons stay matte: no sheen (creator, 2026-12-19 / 2026-12-20)
 			if kind != "sealwave" and kind != "mummy":
-				StoneUi.sheen(slab, 0.08, 3.0)
+				if not kind in ["metalwave", "mummyblue"]:   # hammered steel: its glints are painted on the plate
+					StoneUi.sheen(slab, 0.08, 3.0)
 	root.modulate.a = 0.0
 	var tw := root.create_tween().set_ignore_time_scale(true)
 	tw.set_parallel(true)
@@ -8435,10 +9046,10 @@ func _process(delta: float) -> void:
 					_portrait_emotion_reset()
 			_update_sequence(real_delta)
 			_update_hint(delta)
-		if _draw_cast_t > 0.0 and spells.aiming_spell == "light_burst" and not aim_drawing and aim_strokes.size() == 1:
+		if _draw_cast_t > 0.0 and spells.aiming_spell != "" and SpellCtrl.stencil_strokes(spells.aiming_spell) > 1 and not aim_drawing and aim_strokes.size() >= 1:
 			_draw_cast_t -= real_delta
 			if _draw_cast_t <= 0.0:
-				_cast_drawing_spell("light_burst")
+				_cast_drawing_spell(spells.aiming_spell)
 		var tick_res := spells.tick(real_delta, 0.0 if ankh_freeze else delta)
 		_spell_audio_watch()
 		if tick_res == "aim_failed":
@@ -8459,7 +9070,10 @@ func _process(delta: float) -> void:
 
 		# Periodic Apep drop without impact frame. Journey stages follow the stage's own Apep
 		# interval/count, and stages without `apep` have no Apep attacks.
-		var apep_active: bool = stage.has("apep") if not stage.is_empty() else phase >= Data.APEP_FIRST_LEVEL
+		if not ankh_freeze:
+			_update_boss(delta)
+		var waves_on := boss == null
+		var apep_active: bool = waves_on and (stage.has("apep") if not stage.is_empty() else phase >= Data.APEP_FIRST_LEVEL)
 		if apep_active and not ankh_freeze:
 			if not apep_armed:
 				apep_armed = true
@@ -8484,7 +9098,7 @@ func _process(delta: float) -> void:
 
 		# Red mummy waves: the forecast widget announces the exact count that drops on this wave; same
 		# pause / modal guard as Apep (this whole block only runs while the board is live).
-		if Data.mummy_wave_active(phase, time) and not ankh_freeze:
+		if waves_on and Data.mummy_wave_active(phase, time) and not ankh_freeze:
 			mummy_timer -= delta
 			if mummy_timer <= 0.0:
 				mummy_interval = Data.mummy_interval_for_phase(phase)
@@ -8501,7 +9115,7 @@ func _process(delta: float) -> void:
 
 		# Negative sand block waves: the burnt-yellow forecast card announces the exact count that drops; the wave
 		# banner and the card recoil use the same burnt yellow ("amarelo queimado").
-		if Data.sand_wave_active(phase, time) and not ankh_freeze:
+		if waves_on and Data.sand_wave_active(phase, time) and not ankh_freeze:
 			if not sand_armed:
 				sand_armed = true
 				sand_next_count = Data.sand_count_for_phase(phase)
@@ -8520,7 +9134,7 @@ func _process(delta: float) -> void:
 
 		# Negative seal block waves: own wave; the card announces the exact count that drops, the banner "SEALS FALLING!"
 		# / "SELOS CAINDO!" and the card recoil use the chosen seal colour. A drop seals any gesture being aimed.
-		if Data.seal_wave_active(phase, time) and not ankh_freeze:
+		if waves_on and Data.seal_wave_active(phase, time) and not ankh_freeze:
 			seal_timer -= delta
 			if seal_timer <= 0.0:
 				seal_interval = Data.seal_interval_for_phase(phase)
@@ -8539,14 +9153,47 @@ func _process(delta: float) -> void:
 						_end_aim_ui()
 				seal_next_count = Data.seal_count_for_phase(phase)
 
+		# Special ink block waves (creator, 2026-12-21): own wave from phase 8; the card announces the exact count and the
+		# banner uses the provisional ink colour (options page bloco-tinta-visual-opcoes).
+		if waves_on and Data.ink_wave_active(phase, time) and not ankh_freeze:
+			ink_timer -= delta
+			if ink_timer <= 0.0:
+				ink_interval = Data.ink_interval_for_phase(phase)
+				ink_timer = ink_interval
+				var planned_ink := ink_next_count
+				var dropped_ink: int = board.drop_ink(planned_ink)
+				if dropped_ink > 0:
+					ink_recoil = 1.0
+					_shake(0.2)
+					_sfx("ink_wave", 1.0, -2.0)   # kit A "Tinta Líquida" (creator's pick, 2026-12-22), in step with the banner
+					_banner(tr("BANNER_INK_ATTACK"), "inkwave")
+					_portrait_trigger_emotion("danger", 2.0)
+				ink_next_count = Data.ink_count_for_phase(phase)
+
+		# Negative metal block waves (creator, 2026-12-21): own wave from phase 9. The count (1, or 1-3 from phase 13) is rolled
+		# when the card appears, so the card always announces what really drops.
+		if waves_on and Data.metal_wave_active(phase, time) and not ankh_freeze:
+			metal_timer -= delta
+			if metal_timer <= THREAT_LEAD_TIME and metal_next_count <= 0:
+				metal_next_count = Data.metal_count_for_phase(phase)
+			if metal_timer <= 0.0:
+				metal_interval = Data.metal_interval_for_phase(phase)
+				metal_timer = metal_interval
+				if board.drop_metal(metal_next_count) > 0:
+					metal_recoil = 1.0
+					_shake(0.22)
+					_metal_sfx("wave")
+					_banner(tr("BANNER_METAL_ATTACK"), "metalwave")
+					_portrait_trigger_emotion("danger", 2.0)
+				metal_next_count = 0
+
 		if not ankh_freeze:
 			if not stage.is_empty():
 				_check_stage()
-			else:
-				run_save_timer += real_delta
-				if run_save_timer >= 3.0 and not intro_active and spells.aiming_spell == "":
-					run_save_timer = 0.0
-					_save_run()
+			run_save_timer += real_delta
+			if run_save_timer >= 3.0 and not intro_active and spells.aiming_spell == "":
+				run_save_timer = 0.0
+				_save_run()
 
 	_flush_chain_end()
 	if UiSfx.stroke_active() and not UiSfx.stroke_releasing() and not (spells.aiming_spell != "" and aim_drawing):
@@ -8595,9 +9242,13 @@ func _process(delta: float) -> void:
 	mummy_widget.queue_redraw()
 	sand_widget.queue_redraw()
 	seal_widget.queue_redraw()
+	ink_widget.queue_redraw()
+	metal_widget.queue_redraw()
+	_update_ink_shots(real_delta)
 	seal_deny_t = maxf(0.0, seal_deny_t - real_delta)
 	_threat_recoil_step(real_delta)
 
+	metal_fx.update(delta)
 	_update_fx(delta)
 	trauma = maxf(0.0, trauma - delta * 1.7)
 	fov_kick = move_toward(fov_kick, 0.0, delta * 9.0)
@@ -8667,8 +9318,13 @@ func _process(delta: float) -> void:
 	if danger > 0.5:
 		shk = [Vector2(-1.5, 1), Vector2(1, -1), Vector2(-1, 0), Vector2.ZERO][int(time / maxf(0.05, Engine.time_scale) * 8.0) % 4]
 	hudb_portrait.position = Vector2(0, bob) + shk
+	var pk := 1.0
+	if boss != null:
+		pk = boss.player_scale
+		hudb_portrait.position += boss.player_off
+		seq_widget.position = boss.player_off
 	var pp := 1.0 - seq_pop
-	hudb_portrait.scale = Vector2.ONE * (1.0 + (0.09 * sin(PI * clampf(pp / 0.42, 0.0, 1.0)) if seq_pop > 0.0 else 0.0))
+	hudb_portrait.scale = Vector2.ONE * pk * (1.0 + (0.09 * sin(PI * clampf(pp / 0.42, 0.0, 1.0)) if seq_pop > 0.0 else 0.0))
 	for ch in hudb_portrait.get_children():
 		ch.queue_redraw()
 	phase_bar.queue_redraw()
@@ -8810,6 +9466,14 @@ func demo_reset(seed_value := 7, height := 8) -> void:
 	seal_timer = 1e9
 	seal_interval = Data.SEAL_FIRST_INTERVAL
 	seal_next_count = Data.SEAL_FIRST_COUNT
+	ink_timer = 1e9
+	ink_interval = Data.INK_FIRST_INTERVAL
+	ink_next_count = Data.INK_FIRST_COUNT
+	metal_timer = 1e9
+	metal_interval = Data.METAL_FIRST_INTERVAL
+	metal_next_count = 0
+	if metal_fx != null:
+		metal_fx.clear()
 	spells.reset()
 	_spell_audio_watch(true)
 	_linen_was_active = false
@@ -9019,6 +9683,46 @@ func demo_line_cut_gesture(level: int) -> void:
 	_finger = Vector2(-100, -100)
 	_finger_layer.queue_redraw()
 	_step_lbl.text = ""
+
+
+## Scripted board of the metal block demos: rows from the bottom up, two characters per cell (".." empty, "3 " symbol 3,
+## "3m" metal block of symbol 3).
+func _metal_demo_board(rows: Array) -> void:
+	demo_reset(11, 4)
+	for r in Board.ROWS:
+		for c in Board.COLS:
+			board.grid[r][c] = null
+	for i in rows.size():
+		var row: String = rows[i]
+		for c in Board.COLS:
+			var cell := row.substr(c * 3, 2)
+			if cell == "..":
+				continue
+			var b = board.new_block(int(cell.substr(0, 1)))
+			b.sp = "metal" if cell.ends_with("m") else ""
+			board.grid[Board.ROWS - 1 - i][c] = b
+
+
+## A metal block enters falling from the sky on column c.
+func _metal_demo_drop(c: int, sym: int) -> void:
+	var b = board.new_block(sym)
+	b.sp = "metal"
+	b.s = Board.S.FALL
+	b.fy = -Board.CELL * 2.0
+	board.grid[0][c] = b
+
+
+## Drags the block at `from` toward column `to_col` like a finger would, then lets go.
+func _metal_demo_drag(from: Vector2i, to_col: int, dur := 0.35) -> void:
+	var a: Vector2 = board.cell_center(from)
+	var b: Vector2 = board.cell_center(Vector2i(to_col, from.y))
+	board.press(a)
+	await _real_wait(0.22)
+	for i in 10:
+		board.drag(a.lerp(b, float(i + 1) / 10.0))
+		await _real_wait(dur / 10.0)
+	await _real_wait(0.25)
+	board.release()
 
 
 ## The whole Divine Light gesture: tap the spell, draw the triangle, then make matches under the light.
@@ -9377,6 +10081,26 @@ func probe_scenario(name: String, probe) -> void:
 			await probe._shot("seq_7_timeout_ends")
 			_showcase_caption("")
 			get_viewport().gui_disable_input = false
+		"sky_cycle":
+			# Free-run phases above 8 (creator, 2026-12-21): the sky cycles every 6 phases after phase 7. Each phase is
+			# reached through the real score path (_check_phase: banner, rise, sky tween); the relic modal is held off.
+			get_viewport().gui_disable_input = true
+			var sk_movie := Engine.get_write_movie_path() != ""
+			demo_reset(11, 8)
+			choosing_upgrade = true
+			phase = 5
+			hour = Data.sky_hour_for_phase(5)
+			_apply_daylight(true)
+			await _real_wait(1.0)
+			for sp in [6, 7, 8, 9, 10, 11, 12, 13, 14, 15]:
+				score = Data.phase_start_points(sp)
+				_check_phase()
+				_showcase_caption("FASE %s  ·  CÉU %d%%  ·  SOBE 1 LINHA A CADA %.2f s" % [_roman(sp), int(round(Data.sky_hour_for_phase(sp) * 100.0)), rise_spr_for_phase(sp)])
+				await _real_wait(3.0)
+				if not sk_movie:
+					await probe._shot("sky_p%02d" % sp)
+			_showcase_caption("")
+			get_viewport().gui_disable_input = false
 		"dusk":
 			for hv in [0.0, 0.33, 0.66, 1.0]:
 				hour = hv
@@ -9587,6 +10311,266 @@ func probe_scenario(name: String, probe) -> void:
 					await probe._shot("seal_5_after")
 			_showcase_caption("")
 			await _real_wait(0.4)
+			get_viewport().gui_disable_input = false
+		"ink_block":
+			# Special ink block (creator's pick B "Pigmentos em Mancha", 2026-12-21): own wave from phase 8, card + banner,
+			# the block lands, charges for 0.4 s, paints its 8 neighbours every 8 s (laterals at once, diagonals 3 frames
+			# later), universal match, destroyed by powers. Movie Maker video + stills.
+			get_viewport().gui_disable_input = true
+			var i_movie := Engine.get_write_movie_path() != ""
+			demo_reset(11, 8)
+			for sid in spells.order:
+				spells.spells[sid].charge = 100.0
+			_showcase_caption("BLOCO DE TINTA: PINTA OS 8 VIZINHOS A CADA 8 s")
+			await _real_wait(0.5)
+			time = 40.0
+			phase = 8
+			ink_interval = 50.0
+			ink_next_count = 1
+			ink_timer = 1.6
+			await _real_wait(1.0)
+			if not i_movie:
+				await probe._shot("ink_0_forecast")
+			await _real_wait(0.95)
+			if not i_movie:
+				await probe._shot("ink_0b_banner")
+			var waited := 0.0
+			while board.ink_origins().is_empty() and waited < 6.0:
+				await _real_wait(0.1)
+				waited += 0.1
+			await _real_wait(0.6)
+			# demo: a second ink block sits in the middle of the stack so the 8 neighbours are all there to be painted
+			var mid_cell := Vector2i(-1, -1)
+			for rr in range(9, 6, -1):
+				for cc in range(1, 5):
+					if mid_cell.x >= 0:
+						continue
+					var keep = board.grid[rr][cc]
+					if keep == null:
+						continue
+					var trial = board.new_block(0)
+					trial.sp = "ink"
+					board.grid[rr][cc] = trial
+					if board.find_matches().is_empty():
+						mid_cell = Vector2i(cc, rr)
+					else:
+						board.grid[rr][cc] = keep
+			await _real_wait(0.3)
+			if not i_movie:
+				await probe._shot("ink_1_landed")
+			_showcase_caption("RELOGIO GLOBAL DE 8 s: O BLOCO CARREGA")
+			board.ink_clock = Board.INK_PULSE - 0.9
+			await _real_wait(0.62)
+			if not i_movie:
+				await probe._shot("ink_2_charging")
+			await _real_wait(0.30)
+			if not i_movie:
+				await probe._shot("ink_3_shots")
+			await _real_wait(0.28)
+			if not i_movie:
+				await probe._shot("ink_4_painted")
+			_showcase_caption("OS VIZINHOS VIRAM OUTROS TIPOS ALEATORIOS")
+			await _real_wait(1.6)
+			if not i_movie:
+				await probe._shot("ink_5_after")
+			_showcase_caption("")
+			await _real_wait(0.4)
+			get_viewport().gui_disable_input = false
+		"metal_block", "metal_block_1", "metal_block_2", "metal_block_3", "metal_block_4", "metal_block_5":
+			# Negative metal block, every rule: 1 card, countdown, banner, fall and crush; 2 the lateral lock and the free slide;
+			# 3 the stacked fall and the chain; 4 the match and a power; 5 a wave of three (phase 13+).
+			get_viewport().gui_disable_input = true
+			var mb_part := int(name.trim_prefix("metal_block_")) if name != "metal_block" else 0
+			for mp_b in music_players:
+				mp_b.volume_db = -60.0
+			if mb_part in [0, 1]:
+				demo_reset(11, 5)
+				_showcase_caption("FASE 9: A CARTA AVISA NOS ÚLTIMOS 10 s")
+				time = 40.0
+				last_move = time   # no idle hint: the glow is not part of this block
+				phase = 9
+				metal_timer = 4.3
+				await _real_wait(4.2)
+				_showcase_caption("CAI E ESMAGA 1 BLOCO: O RESTO DA COLUNA FICA")
+				await _real_wait(2.6)
+				phase = 1
+			if mb_part in [0, 2]:
+				_metal_demo_board(["0  1  2  3  4  1 ", "2  3  4m 1  .. .."])
+				_showcase_caption("COM VIZINHO DO LADO ELE NÃO SAI DO LUGAR")
+				await _real_wait(0.7)
+				await _metal_demo_drag(Vector2i(2, 10), 4)
+				await _real_wait(0.5)
+				_metal_demo_board(["0  1  2  3  4  1 ", "2  .. 4m .. .. .."])
+				_showcase_caption("SEM VIZINHOS: DESLIZA PARA A CASA VAZIA")
+				await _real_wait(0.6)
+				await _metal_demo_drag(Vector2i(2, 10), 5, 0.6)
+				await _real_wait(0.7)
+			if mb_part in [0, 3]:
+				_metal_demo_board(["0  2  0  2  4  1 ", "5  5  3  5  1  0 ", "1  0  1  4  .. ..", ".. .. 4m .. .. .."])
+				_showcase_caption("CAINDO JUNTO, ESMAGA O BLOCO EM QUE ESTAVA APOIADO")
+				await _real_wait(0.9)
+				board.try_swap(10, 2)
+				await _real_wait(2.9)
+				_metal_demo_board(["0  1  3  2  1  0 ", "4  4  2  1  3  2 "])
+				_showcase_caption("LINHA FEITA DEPOIS DE ESMAGAR CONTA COMO CHAIN")
+				await _real_wait(0.6)
+				_metal_demo_drop(2, 4)
+				await _real_wait(2.6)
+			if mb_part in [0, 4]:
+				_metal_demo_board(["1  2  0  4  1  2 ", "0  0m 3  0  2  1 "])
+				_showcase_caption("1 MATCH COM O PRÓPRIO SÍMBOLO DESTRÓI")
+				await _real_wait(0.8)
+				board.try_swap(10, 2)
+				await _real_wait(2.0)
+				_metal_demo_board(["1  2  0  4  1  2 ", "0  4m 3  1m 2m 5 ", "2  1  4  0  5  1 "])
+				_showcase_caption("PODERES TAMBÉM DESTROEM")
+				await _real_wait(0.5)
+				await demo_line_cut([BOARD_POS + board.cell_center(Vector2i(0, 10)), BOARD_POS + board.cell_center(Vector2i(5, 10))], 0.5)
+				await _real_wait(2.4)
+			if mb_part in [0, 5]:
+				demo_reset(23, 6)
+				time = 40.0
+				last_move = time
+				phase = 13
+				metal_next_count = 3
+				metal_timer = 1.6
+				_showcase_caption("FASE 13 EM DIANTE: DE 1 A 3 POR ONDA")
+				await _real_wait(4.6)
+			_showcase_caption("")
+			await _real_wait(0.3)
+			get_viewport().gui_disable_input = false
+		"ink_sound":
+			# The announcement, two pulses and a match, to hear the sounds of the ink block in the game.
+			get_viewport().gui_disable_input = true
+			pause_after_intro = false
+			demo_reset(11, 5)
+			for ip_s in music_players:
+				ip_s.volume_db = -60.0
+			_showcase_caption("ANÚNCIO: ENXURRADA")
+			time = 40.0
+			last_move = time
+			phase = 8
+			ink_next_count = 1
+			ink_timer = 0.02
+			await _real_wait(3.0)
+			phase = 1
+			for ip_k in 2:
+				if board.ink_origins().is_empty():
+					board.drop_ink(1)          # the last pulse made a match with it
+					await _real_wait(1.2)
+				_showcase_caption("O BLOCO CARREGA E PINTA")
+				board.ink_clock = Board.INK_PULSE - 0.9
+				await _real_wait(2.0)
+			_showcase_caption("SAI EM UM MATCH")
+			if board.ink_origins().is_empty():
+				board.drop_ink(1)
+				await _real_wait(1.2)
+			var ip_o: Array = board.ink_origins()
+			if not ip_o.is_empty():
+				board.destroy_cells([ip_o[0]], false, "")
+			await _real_wait(1.8)
+			_showcase_caption("")
+			await _real_wait(0.2)
+			get_viewport().gui_disable_input = false
+		"metal_stills":
+			# Stills of the card (countdown), the banner and the wave of three.
+			get_viewport().gui_disable_input = true
+			demo_reset(23, 6)
+			time = 40.0
+			last_move = time
+			phase = 13
+			metal_next_count = 3
+			metal_timer = 7.4
+			await _real_wait(1.2)
+			await probe._shot("card")
+			metal_timer = 2.4
+			await _real_wait(0.5)
+			await probe._shot("card_urgent")
+			await _real_wait(1.9)
+			await probe._shot("fall")
+			await _real_wait(0.45)
+			await probe._shot("banner")
+			await _real_wait(1.8)
+			await probe._shot("landed")
+			get_viewport().gui_disable_input = false
+		"metal_look":
+			# Still of the six metal blocks (one per symbol) resting among normal stones.
+			get_viewport().gui_disable_input = true
+			demo_reset(11, 4)
+			for mi_i in 6:
+				var top_r := 0
+				while top_r < Board.ROWS and board.grid[top_r][mi_i] == null:
+					top_r += 1
+				var lb = board.new_block(mi_i)
+				lb.sp = "metal"
+				board.grid[top_r - 1][mi_i] = lb
+			await _real_wait(1.0)
+			await probe._shot("look_0")
+			await _real_wait(0.45)
+			await probe._shot("look_1")
+			await _real_wait(0.45)
+			await probe._shot("look_2")
+			get_viewport().gui_disable_input = false
+		"metal_crush":
+			# Negative metal block: four crushes in a row with the style given by --metal-crush=A|B|C (video or stills).
+			get_viewport().gui_disable_input = true
+			var mc_movie := Engine.get_write_movie_path() != ""
+			demo_reset(11, 5)
+			for mp_c in music_players:
+				mp_c.volume_db = -60.0
+			_showcase_caption(["OPÇÃO A: PRENSADO", "OPÇÃO B: ESTILHAÇO LATERAL", "OPÇÃO C: MOÍDO A PÓ"][metal_crush_style])
+			await _real_wait(0.9)
+			for mc_i in 4:
+				var mc_c: int = [1, 4, 2, 3][mc_i]
+				var mc_b = board.new_block((mc_i * 2 + 1) % 6)
+				mc_b.sp = "metal"
+				mc_b.s = Board.S.FALL
+				mc_b.fy = -Board.CELL * 2.0
+				board.grid[0][mc_c] = mc_b
+				if not mc_movie and mc_i == 0:
+					await probe.record("crush", 75)
+					await _real_wait(0.6)
+				else:
+					await _real_wait(1.9)
+			_showcase_caption("")
+			await _real_wait(0.3)
+			get_viewport().gui_disable_input = false
+		"ink_banner":
+			# The three new ink-wave banner designs (creator's pick A): the wave fires and the banner plays; stills at
+			# 0.2 / 0.5 / 1.0 / 1.7 / 2.3 s after the drop, or a Movie Maker video.
+			get_viewport().gui_disable_input = true
+			var ib_movie := Engine.get_write_movie_path() != ""
+			pause_after_intro = false   # a focus loss during the entrance would open the pause menu over the capture
+			demo_reset(11, 8)
+			time = 40.0
+			phase = 8
+			ink_interval = 50.0
+			ink_next_count = 1
+			ink_timer = 0.02
+			var ib_marks := [0.2, 0.5, 1.0, 1.7, 2.3]
+			var ib_prev := 0.0
+			for ib_i in ib_marks.size():
+				await _real_wait(float(ib_marks[ib_i]) - ib_prev)
+				ib_prev = float(ib_marks[ib_i])
+				if not ib_movie:
+					await probe._shot("banner_%d" % ib_i)
+			await _real_wait(0.6)
+			get_viewport().gui_disable_input = false
+		"ink_options":
+			# Stills for the card / banner options page, with --ink-color= --ink-glyph=: first the forecast card
+			# (countdown 6 s), then the wave banner right after the wave fires.
+			get_viewport().gui_disable_input = true
+			demo_reset(11, 8)
+			time = 40.0
+			phase = 8
+			ink_interval = 50.0
+			ink_next_count = 2
+			ink_timer = 6.0
+			await _real_wait(1.2)
+			await probe._shot("ink_card")
+			ink_timer = 0.05
+			await _real_wait(0.95)
+			await probe._shot("ink_banner")
 			get_viewport().gui_disable_input = false
 		"seal_options":
 			# One still for the visual options page: seal wave banner + forecast card + sealed spell cards, using the
@@ -10325,12 +11309,46 @@ func probe_scenario(name: String, probe) -> void:
 				await probe._shot(name)
 
 
+# ---------------- Boss fights (GDD §8.4) ----------------
+
+func _start_boss(id: String, from_score: int, target: int) -> void:
+	boss = BossFight.new()
+	add_child(boss)
+	boss.setup(self, id, from_score, target)
+
+
+func _update_boss(delta: float) -> void:
+	if boss == null:
+		# Endless: every BossFight.ENDLESS_EVERY phases, once the choices of the phase-up are closed
+		if Journey.boss_trials and stage.is_empty() and not daily and phase % BossFight.ENDLESS_EVERY == 0 and boss_beaten != phase:
+			var id: String = Journey.BOSSES[god_id]
+			if BossFight.can_fight(id):
+				var from := Data.phase_start_points(phase)
+				_start_boss(id, from, Data.phase_start_points(phase + 1) - from)
+		return
+	if boss.update(delta):
+		boss.defeat(_boss_defeated)
+
+
+func _boss_defeated() -> void:
+	if not stage.is_empty():
+		_stage_won()
+		return
+	boss_beaten = phase
+	boss_curse_t = BossFight.CURSE_EVERY
+	boss_last_curse = ""
+	boss.leave()
+	boss = null
+	board.running = not paused and not game_over
+	_check_phase()
+
+
 # ---------------- Journey stages ----------------
 
 
 func _goal_value() -> int:
 	match String(stage.goal.type):
-		"score":
+		"score", "boss":
 			return score
 		"symbol":
 			return stage_symbols
@@ -10343,7 +11361,7 @@ func _goal_value() -> int:
 
 func _goal_target() -> int:
 	match String(stage.goal.type):
-		"score":
+		"score", "boss":
 			return int(stage.goal.target)
 		"symbol", "chains":
 			return int(stage.goal.count)
@@ -10357,7 +11375,7 @@ func _goal_progress_text() -> String:
 
 
 func _check_stage() -> void:
-	if stage.is_empty() or paused or game_over or choosing_upgrade:
+	if stage.is_empty() or paused or game_over or choosing_upgrade or boss != null:
 		return
 	if board.chain > 1 or board.any_clearing():
 		return
@@ -10375,8 +11393,10 @@ func _stage_won() -> void:
 	_end_aim_ui()
 	board.running = false
 	finalized = true
+	if not probe_lock:
+		Save.clear_run(true)
 	Settings.set_playing(false)
-	var stars := Journey.stars_for(stage, time, scales_run)
+	var stars := Journey.stars_for(stage, time if boss == null else boss.win_time, scales_run)
 	var first := int(Save.journey.get(String(stage.id), 0)) == 0
 	Save.journey_record(String(stage.id), stars)
 	var reward := 10 * stars + 10 * int(stage.index) + (40 if first else 0) + run_coins   # + coin blocks' coins
@@ -10399,6 +11419,8 @@ func _stage_lost() -> void:
 	_end_aim_ui()
 	board.running = false
 	finalized = true
+	if not probe_lock:
+		Save.clear_run(true)
 	Settings.set_playing(false)
 	Save.stat_add("runs")
 	Save.save_data()

@@ -363,7 +363,7 @@ func test_assets_mesh_and_shader() -> void:
 	check(FileAccess.file_exists("res://assets/art/stones/seal.glb"), "seal.glb mesh exists")
 	check(ResourceLoader.exists("res://assets/art/stones/seal.glb"), "seal.glb mesh is imported")
 	var sh := FileAccess.get_file_as_string("res://prototypes/egistone/stone_common.gdshaderinc")
-	check(sh.contains("if (wrap_anim < -0.5)"), "stone shader has the seal branch (wrap_anim < -0.5)")
+	check(sh.contains("if (wrap_anim < -0.5 && wrap_anim > -1.5)"), "stone shader has the seal branch (-1.5 < wrap_anim < -0.5; ink uses wrap_anim < -1.5)")
 	check(sh.contains("seal_col") and sh.contains("seal_on"), "stone shader computes the seal look")
 	check(sh.contains("VERTEX.xy = c + vec2(q.x * ca - q.y * sa, q.x * sa + q.y * ca) + off;"),
 		"stone shader slides the 3 stone pieces apart as the seal cracks")

@@ -8,12 +8,17 @@ signal continue_pressed(data: Dictionary)
 signal stage_pressed(stage_id: String, god_id: String)
 
 
+const TitleAlive = preload("res://scripts/ui/title_alive.gd")
+const TitleRibbons = preload("res://scripts/ui/title_ribbons.gd")
 const DrawBox = preload("res://scripts/draw_box.gd")
 const Motion = preload("res://scripts/ui/ui_motion.gd")
 const Elastic = preload("res://scripts/ui/elastic_button.gd")
 const SoundMix = preload("res://scripts/sound_mix.gd")
 const W := 720.0
-const H := 1280.0
+var H := 1280.0          # usable height below the camera cutout (taller phones: more than 1280)
+var safe_top := 0.0
+var safe_bottom := 0.0   # gesture bar / home indicator
+const ScreenFit = preload("res://scripts/ui/screen_fit.gd")
 ## Character-selection themes (creator, 2026-12-20): only the playable gods Ra and Anubis ship a theme now; Isis, Set
 ## and Sobek stay planned in docs for when they become playable (their MP3s are not in the project). The files are used
 ## unmodified (no pitch/speed changes, no reprocessing) on the Music bus, so Settings > Music volume applies.
@@ -40,6 +45,10 @@ var ach_list: VBoxContainer
 var ach_more: Button
 var altar_last := ""
 var altar_won_id := ""   # the relic just won at the Altar: its tablet greets the player once in the collection
+## Living title (scripts/ui/title_alive.gd) of the gods that have one; the others keep the still painting.
+var alive: TitleAlive
+var _title_ribbons: Array = []  # the ribbons on the title, and the footer that stays over whatever happens to them
+var _title_foot: Control
 var title_shade: TextureRect     # Nilo title: the kit's dusk gradient under the menu ribbons
 var gods_view := ""              # Nilo gallery: the god shown (browsing never equips a god)
 var _snd_rows: Array = []         # advanced sound options: [{slab, hay}] for the search filter
@@ -58,12 +67,16 @@ func _ready() -> void:
 	selected = Save.selected_god
 	if not (selected in Data.ACTIVE_GOD_IDS) or not Save.is_god_unlocked(selected):
 		selected = Data.ACTIVE_GOD_IDS[0]
+	_measure()
+	get_viewport().size_changed.connect(_on_screen_resized)
 	bg = TextureRect.new()
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
+	alive = TitleAlive.new()
+	add_child(alive)                 # over the still picture, under the shade, the logo and the ribbons
 	veil = ColorRect.new()
 	veil.color = Color(Ui.INK, 0.35)
 	veil.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -93,6 +106,28 @@ func _ready() -> void:
 	_show(_build_title())
 
 
+## Everything is laid out on 720 x H, H being what is left between the camera cutout and the gesture bar.
+func _measure() -> void:
+	var vis := get_viewport().get_visible_rect().size
+	var ins: Vector2 = ScreenFit.insets(vis)
+	safe_top = ins.x
+	safe_bottom = ins.y
+	H = maxf(1280.0, vis.y - safe_top - safe_bottom)
+
+
+func _on_screen_resized() -> void:
+	if not is_inside_tree():
+		return
+	var was := [H, safe_top, safe_bottom]
+	_measure()
+	if screen == null or was == [H, safe_top, safe_bottom]:
+		return
+	for n in ["RunBox", "QuitBox"]:
+		if has_node(n):
+			get_node(n).free()
+	_rebuild()
+
+
 func _apply_god() -> void:
 	accent = Data.god(selected).accent
 	theme = Ui.make_theme(accent)
@@ -104,6 +139,13 @@ func _backdrop(name: String) -> void:
 	veil.color = Color(0, 0, 0, 0)
 	title_shade.visible = name == "title"
 	bg.self_modulate = Color.WHITE
+	var living: bool = name == "title" and TitleAlive.GODS.has(selected)
+	alive.visible = living
+	bg.visible = not living
+	if living:
+		alive.set_god(selected, 0.8)
+	else:
+		alive.leave(0.35)
 	match name:
 		"title":
 			bg.texture = Nilo.title_bg(selected)
@@ -146,6 +188,8 @@ func _build(name: String) -> Control:
 
 func open(name: String) -> void:
 	stack.append(name)
+	if name != "title" and name != "gods":
+		_theme_leave(THEME_LEAVE_FADE)
 	_cut(func(): _show(_build(name)), "forward")
 
 
@@ -154,7 +198,10 @@ func back() -> bool:
 		return false
 	stack.pop_back()
 	var name: String = stack.back() if not stack.is_empty() else "title"
-	_theme_leave(THEME_LEAVE_FADE)   # no-op unless a selection theme is active/leaving the gods screen
+	if name == "title":
+		_theme_set_god(selected, THEME_CROSSFADE)
+	elif name != "gods":
+		_theme_leave(THEME_LEAVE_FADE)
 	_cut(func(): _show(_build(name)), "back")
 	return true
 
@@ -165,6 +212,8 @@ func _show(c: Control, animate: bool = true) -> void:
 		screen.queue_free()
 	screen = c
 	add_child(c)
+	if stack.is_empty() and TitleAlive.GODS.has(selected):
+		TitleRibbons.new().setup(self, _title_ribbons, _title_foot)
 	for n in c.find_children("*", "PanelContainer", true, false):
 		if n.has_meta("stone"):
 			StoneUi.engrave_all(n)
@@ -185,7 +234,7 @@ func _cut(swap: Callable, dir := "forward") -> void:
 	if Settings.reduce_motion():
 		swap.call()
 		return
-	wipe.polygon = PackedVector2Array([Vector2(-200, 0), Vector2(W + 40, 0), Vector2(W + 240, H), Vector2(0, H)])
+	wipe.polygon = PackedVector2Array([Vector2(-200, 0), Vector2(W + 40, 0), Vector2(W + 240, H + safe_top + safe_bottom), Vector2(0, H + safe_top + safe_bottom)])
 	wipe.position = Vector2(-W - 300, 0)
 	wipe.visible = true
 	var tw := create_tween()
@@ -197,7 +246,9 @@ func _cut(swap: Callable, dir := "forward") -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if not back():
+		if has_node("RunBox"):
+			get_node("RunBox").queue_free()
+		elif not back():
 			_quit_confirm()
 
 
@@ -226,11 +277,14 @@ func _theme_stream(path: String) -> AudioStream:
 	return st
 
 
-## Keeps the theme in step with the screen on top of the stack: on the gods screen the highlighted god's theme plays;
-## on any other screen (or leaving the gods screen) it fades out. Gods without a shipped theme stay silent.
+## Keeps the theme in step with the screen on top of the stack: on the title screen the selected god's theme plays;
+## on the gods screen the highlighted god's theme plays; on any other screen it fades out. Gods without a shipped
+## theme stay silent.
 func _sync_theme() -> void:
 	var top: String = stack.back() if not stack.is_empty() else "title"
-	if top == "gods":
+	if top == "title":
+		_theme_set_god(selected, THEME_CROSSFADE)
+	elif top == "gods":
 		_theme_set_god(gods_view, THEME_CROSSFADE)
 	else:
 		_theme_leave(THEME_LEAVE_FADE)
@@ -260,6 +314,7 @@ func _theme_set_god(g: String, fade: float) -> void:
 
 ## Fades out every theme player (leaving the gods screen or confirming the god).
 func _theme_leave(fade: float) -> void:
+	alive.leave(fade)
 	if _theme_god == "" and _theme_active < 0:
 		return
 	_theme_god = ""
@@ -317,6 +372,7 @@ func _exit_tree() -> void:
 func _root() -> Control:
 	var r := Control.new()
 	r.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	r.offset_top = safe_top
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
 
@@ -425,40 +481,55 @@ func _build_title() -> Control:
 	var coin := Nilo.coin(Vector2(W - 200, 236), 172, Color("6c361c"))
 	r.add_child(coin)
 	var modes := [["MENU_JOURNEY", "carnelian", "mountains", func(): open("journey")],
-		["MENU_ENDLESS", "lapis", "infinity", func(): play_pressed.emit(selected, false)],
+		["MENU_ENDLESS", "lapis", "infinity", func():
+			_ask_suspended(false, func():
+				_theme_leave(THEME_CONFIRM_FADE)
+				play_pressed.emit(selected, false))],
 		["MENU_DAILY", "sand", "calendar", func():
 			var d := Data.daily_run()
-			play_pressed.emit(String(d.god), true)]]
+			_ask_suspended(false, func():
+				_theme_leave(THEME_CONFIRM_FADE)
+				play_pressed.emit(String(d.god), true))]]
 	if Save.has_run():
-		modes.push_front(["MENU_RESUME", "gold", "next", func(): continue_pressed.emit(Save.load_run())])
+		modes.push_front(["MENU_RESUME", "gold", "next", func():
+			_theme_leave(THEME_CONFIRM_FADE)
+			continue_pressed.emit(Save.load_run())])
 	var ys := [800.0, 917.0, 1012.0]
 	if modes.size() == 4:
 		ys = [690.0, 800.0, 917.0, 1012.0]
+	var dy := H - 1280.0   # the ribbons and the footer keep to the bottom edge, near the thumb
+	ys = ys.map(func(v): return v + dy)
 	var ribbon_infos := []
+	_title_ribbons = []
+	var slide := TitleRibbons.SHIFT if selected == "anubis" else 0.0      # his lantern hangs on the left
 	for i in modes.size():
 		var first: bool = modes[i][0] == "MENU_JOURNEY"
 		var sz := Vector2(547, 103) if first else Vector2(483, 87)
 		var b := Nilo.ribbon(StoneUi.sentence(tr(modes[i][0])), modes[i][1], sz, 52 if first else 43, modes[i][2])
-		b.position = Vector2((W - sz.x) * 0.5, ys[i])
+		b.position = Vector2((W - sz.x) * 0.5 + slide, ys[i])
+		if slide > 0.0 and (first or modes[i][0] == "MENU_RESUME"):
+			Nilo.nudge_label(b, 20.0 if first else 34.0)                # clear of the burnt end
 		b.pressed.connect(modes[i][3])
 		r.add_child(b)
 		ribbon_infos.append({"b": b, "kind": modes[i][1]})
+		_title_ribbons.append(b)
 		if not Motion.active():
 			StoneUi.drop(b, 0.15 + 0.08 * i)
 	var daily_hint := StoneUi.outlined(tr("MENU_DAILY_HINT") % Data.god_name(String(Data.daily_run().god)), 22, "num")
 	daily_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	daily_hint.position = Vector2(110, 1106)
+	daily_hint.position = Vector2(110 + slide, 1106 + dy)
 	daily_hint.size = Vector2(500, 34)
 	r.add_child(daily_hint)
 	# footer (.bottom): night blue, a gold hairline, four pictograms with Barlow labels
 	var foot := ColorRect.new()
 	foot.color = Color("122536db")
-	foot.position = Vector2(0, 1154)
-	foot.size = Vector2(W, 126)
+	foot.position = Vector2(0, 1154 + dy)
+	foot.size = Vector2(W, 126 + safe_bottom)
 	r.add_child(foot)
+	_title_foot = foot
 	var hair := ColorRect.new()
 	hair.color = Color("dbac66")
-	hair.position = Vector2(0, 1154)
+	hair.position = Vector2(0, 1154 + dy)
 	hair.size = Vector2(W, 2)
 	r.add_child(hair)
 	var row := [["MENU_GODS", "gods", "eye"], ["MENU_ACHIEVEMENTS", "achievements", "trophy"],
@@ -466,7 +537,7 @@ func _build_title() -> Control:
 	var foot_btns := []
 	for i in row.size():
 		var b := Nilo.foot_button(tr(row[i][0]), row[i][2])
-		b.position = Vector2(6 + 177 * i, 1166)
+		b.position = Vector2(6 + 177 * i, 1166 + dy)
 		var target: String = row[i][1]
 		b.pressed.connect(func():
 			Settings.haptic(12, 0.3)
@@ -496,7 +567,8 @@ func _build_gods() -> Control:
 	var unlocked := Save.is_god_unlocked(g) and g in Data.ACTIVE_GOD_IDS
 	var hero := Control.new()
 	hero.position = Vector2(0, 140)
-	hero.size = Vector2(W, 660)
+	var dy := H - 1280.0
+	hero.size = Vector2(W, 660 + dy)
 	hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	r.add_child(hero)
 	var grad := GradientTexture2D.new()
@@ -519,7 +591,7 @@ func _build_gods() -> Control:
 		img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		img.position = Vector2(14, 6)
-		img.size = Vector2(W - 28, 643)
+		img.size = Vector2(W - 28, 643 + dy)
 		var mul := CanvasItemMaterial.new()
 		mul.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
 		img.material = mul
@@ -529,7 +601,7 @@ func _build_gods() -> Control:
 	var idx := ids.find(g)
 	for k in 2:
 		var arrow := Nilo.round_button("prev" if k == 0 else "next", 72)
-		arrow.position = Vector2(27 if k == 0 else W - 99, 140 + 560)
+		arrow.position = Vector2(27 if k == 0 else W - 99, 140 + 560 + dy)
 		var step := -1 if k == 0 else 1
 		arrow.pressed.connect(func():
 			gods_view = ids[(idx + step + ids.size()) % ids.size()]
@@ -541,16 +613,16 @@ func _build_gods() -> Control:
 	name_l.add_theme_font_size_override("font_size", Ui.fs(57))
 	name_l.add_theme_color_override("font_color", Nilo.BROWN)
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_l.position = Vector2(110, 790)
+	name_l.position = Vector2(110, 790 + dy)
 	name_l.size = Vector2(W - 220, 70)
 	name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	r.add_child(name_l)
 	var rl := Nilo.rule(Data.god_title(g), 640.0)
-	rl.position = Vector2(40, 860)
+	rl.position = Vector2(40, 860 + dy)
 	r.add_child(rl)
 	# portraits row (scrolls when the catalogue is wider than the screen)
 	var sc := ScrollContainer.new()
-	sc.position = Vector2(20, 900)
+	sc.position = Vector2(20, 900 + dy)
 	sc.size = Vector2(W - 40, 146)
 	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
@@ -604,7 +676,7 @@ func _build_gods() -> Control:
 	desc.add_theme_font_size_override("font_size", Ui.fs(22))
 	desc.add_theme_color_override("font_color", Nilo.BROWN)
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	desc.position = Vector2(46, 1050)
+	desc.position = Vector2(46, 1050 + dy)
 	desc.size = Vector2(W - 92, 100)
 	desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	r.add_child(desc)
@@ -616,12 +688,13 @@ func _build_gods() -> Control:
 	else:
 		label = tr("GODS_SELECT")
 	var act := Nilo.ribbon(label, "carnelian" if unlocked else "granite", Vector2(483, 87), 40)
-	act.position = Vector2((W - 483) * 0.5, 1162)
+	act.position = Vector2((W - 483) * 0.5, 1162 + dy)
 	act.disabled = not unlocked
 	act.pressed.connect(func():
 		if g == selected:
-			_theme_leave(THEME_CONFIRM_FADE)
-			play_pressed.emit(selected, false)
+			_ask_suspended(false, func():
+				_theme_leave(THEME_CONFIRM_FADE)
+				play_pressed.emit(selected, false))
 		else:
 			selected = g
 			Save.selected_god = g
@@ -656,7 +729,7 @@ func _build_journey() -> Control:
 	_stone_header(r, tr("MENU_JOURNEY"), tr("JOURNEY_STARS") % [got, total], "emerald")
 	var sc := ScrollContainer.new()
 	sc.position = Vector2(0, 200)
-	sc.size = Vector2(W, H - 200)
+	sc.size = Vector2(W, H - 200 + safe_bottom)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	r.add_child(sc)
 	var map := Control.new()
@@ -724,7 +797,7 @@ func _build_journey() -> Control:
 			var sid: String = st.id
 			b.pressed.connect(func():
 				Settings.haptic(12, 0.3)
-				stage_pressed.emit(sid, g))
+				_ask_suspended(true, func(): stage_pressed.emit(sid, g)))
 			map.add_child(b)
 			var label := ("%d" % st.index) if st.index < 4 else tr("STAGE_TRIAL").substr(0, 1)
 			if rg == "duat":
@@ -760,7 +833,7 @@ func _build_journey() -> Control:
 	path.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	map.add_child(path)
 	map.move_child(path, 0)
-	map.custom_minimum_size = Vector2(W, y + 60)
+	map.custom_minimum_size = Vector2(W, y + 60 + safe_bottom)
 	if focus_y > 0.0:
 		var fy := focus_y
 		sc.ready.connect(func(): sc.set_deferred("scroll_vertical", int(maxf(0.0, fy - 380.0))), CONNECT_ONE_SHOT)
@@ -1026,7 +1099,7 @@ func _build_altar() -> Control:
 	r.add_child(coll)
 	var sc := ScrollContainer.new()
 	sc.position = Vector2(0, y + 52)
-	sc.size = Vector2(W, H - y - 52)
+	sc.size = Vector2(W, H - y - 52 + safe_bottom)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	r.add_child(sc)
 	var grid := GridContainer.new()
@@ -1036,7 +1109,7 @@ func _build_altar() -> Control:
 	var pad := MarginContainer.new()
 	pad.add_theme_constant_override("margin_left", 30)
 	pad.add_theme_constant_override("margin_top", 6)
-	pad.add_theme_constant_override("margin_bottom", 60)
+	pad.add_theme_constant_override("margin_bottom", 60 + int(safe_bottom))
 	pad.add_child(grid)
 	sc.add_child(pad)
 	var j := 0
@@ -1286,6 +1359,15 @@ func _group(vb: VBoxContainer, key: String) -> Control:
 func _stone_header(r: Control, title: String, sub := "", _kind := "sand", _sub_color := Color(0, 0, 0, 0)) -> void:
 	# Nilo header bar (.top): paper, round back button, title, gold
 	Nilo.header(r, StoneUi.sentence(title), func(): back(), sub)
+	if safe_top > 0.0:
+		var strip := Panel.new()
+		var sb := StyleBoxTexture.new()
+		sb.texture = Nilo.tex("paper.webp")
+		sb.modulate_color = Nilo.PAPER.lightened(0.15)
+		strip.add_theme_stylebox_override("panel", sb)
+		strip.position = Vector2(0, -safe_top)
+		strip.size = Vector2(W, safe_top + 1.0)
+		r.add_child(strip)
 
 
 ## One setting = one sandstone slab with its name cut into it and the control on the right.
@@ -1435,7 +1517,7 @@ func _toast(text: String) -> void:
 	box.add_child(l)
 	add_child(box)
 	box.reset_size()
-	box.position = Vector2((W - box.size.x) * 0.5, H * 0.86 - box.size.y)
+	box.position = Vector2((W - box.size.x) * 0.5, safe_top + H * 0.86 - box.size.y)
 	Ui.enter(box, 0.0, Vector2(0, 80))
 	var tw := box.create_tween()
 	tw.tween_interval(2.3)
@@ -1461,7 +1543,7 @@ func _build_credits() -> Control:
 	var r := _root()
 	_header(r, tr("SET_CREDITS"))
 	var vb := _scroll(r, 170.0, true)
-	for key in ["CREDITS_GAME", "CREDITS_FONTS", "CREDITS_MUSEUMS", "CREDITS_SKILLS", "CREDITS_ENGINE"]:
+	for key in ["CREDITS_GAME", "CREDITS_FONTS", "CREDITS_MUSEUMS", "CREDITS_SOUNDS", "CREDITS_SKILLS", "CREDITS_ENGINE"]:
 		var l := Ui.label(tr(key), 22, Ui.CREAM)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		vb.add_child(l)
@@ -1469,6 +1551,83 @@ func _build_credits() -> Control:
 
 
 # ---------------- quit ----------------
+
+## A new run of a kind that has one suspended asks first (creator, 2026-12-21). Same sheet as the quit question.
+func _ask_suspended(is_stage: bool, start: Callable) -> void:
+	var d: Dictionary = Save.read_json(Save.stage_run_path() if is_stage else Save.run_path)
+	if d.is_empty() or (is_stage and Journey.stage(String(d.get("stage", ""))).is_empty()):
+		start.call()
+		return
+	if has_node("RunBox"):
+		return
+	var shade := ColorRect.new()
+	shade.name = "RunBox"
+	shade.color = Color("160f23b9")
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(shade)
+	shade.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.pressed:
+			shade.queue_free())
+	var sheet := PanelContainer.new()
+	sheet.add_theme_stylebox_override("panel", Nilo.modal_style())
+	sheet.draw.connect(func(): Nilo.modal_frame(sheet))
+	sheet.custom_minimum_size = Vector2(628, 0)
+	shade.add_child(sheet)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 20)
+	sheet.add_child(vb)
+	var q := Ui.label(tr("RUNBOX_ASK_STAGE" if is_stage else "RUNBOX_ASK"), 46, Nilo.BROWN, "head")
+	q.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(q)
+	var god := String(d.get("god", "ra"))
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 20)
+	vb.add_child(line)
+	var hd := TextureRect.new()
+	hd.texture = Nilo.head(god)
+	hd.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hd.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hd.custom_minimum_size = Vector2(107, 124)
+	var mul := CanvasItemMaterial.new()
+	mul.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
+	hd.material = mul
+	line.add_child(hd)
+	var where := ""
+	if is_stage:
+		where = Journey.goal_text(Journey.stage(String(d.stage)))
+	else:
+		where = tr("BANNER_PHASE") % Achievements.ROMAN[clampi(int(d.get("phase", 1)), 1, Achievements.ROMAN.size()) - 1]
+		if bool(d.get("daily", false)):
+			where = tr("MENU_DAILY") + " · " + where
+	var info := Ui.label("%s · %s\n%s" % [Data.god_name(god), StoneUi.sentence(where), tr("RUNBOX_POINTS") % StoneUi.group(int(d.get("score", 0)))], 28, Nilo.BROWN, "body")
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	line.add_child(info)
+	var go := Nilo.ribbon(StoneUi.sentence(tr("RUNBOX_CONTINUE")), "lapis", Vector2(540, 87), 38)
+	go.pressed.connect(func():
+		_theme_leave(THEME_CONFIRM_FADE)
+		continue_pressed.emit(d))
+	vb.add_child(go)
+	var other := Nilo.ribbon(StoneUi.sentence(tr("RUNBOX_NEW")), "carnelian", Vector2(540, 87), 38)
+	other.pressed.connect(func():
+		shade.queue_free()
+		start.call())
+	vb.add_child(other)
+	var note := Ui.label(tr("RUNBOX_NOTE_STAGE" if is_stage else "RUNBOX_NOTE"), 22, Nilo.BROWN, "body")
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(note)
+	for l in [q, info, note]:
+		(l as Label).add_theme_constant_override("outline_size", 0)
+		(l as Label).add_theme_constant_override("shadow_offset_y", 0)
+		(l as Label).add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
+	sheet.position = Vector2(46, (H + safe_top) * 0.5 - 300.0)
+	sheet.resized.connect(func(): sheet.position.y = (H + safe_top - sheet.size.y) * 0.5, CONNECT_ONE_SHOT)
+	Ui.enter(sheet, 0.0, Vector2(0, 60))
+	go.call_deferred("grab_focus")
+
 
 func _quit_confirm() -> void:
 	# Nilo (kit screen 17): the title stays under a dark veil, a paper sheet asks; "Stay" holds the first focus
@@ -1482,7 +1641,7 @@ func _quit_confirm() -> void:
 	var sheet := PanelContainer.new()
 	sheet.add_theme_stylebox_override("panel", Nilo.modal_style())
 	sheet.draw.connect(func(): Nilo.modal_frame(sheet))
-	sheet.position = Vector2(46, 430)
+	sheet.position = Vector2(46, 430 + (H - 1280.0) * 0.5 + safe_top)
 	sheet.custom_minimum_size = Vector2(628, 0)
 	shade.add_child(sheet)
 	var vb := VBoxContainer.new()

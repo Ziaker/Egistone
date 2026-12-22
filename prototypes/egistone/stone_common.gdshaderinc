@@ -10,6 +10,8 @@ uniform float metal = 0.0;   // coin block: the flan outside the glass cell (fx.
 uniform float night = 0.0;   // Item 9 dusk: the painted faces keep their colour against the lapis wall
 uniform float burn = 0.0;    // Anubis Duat Flames: charred blue-black burned block (material uniform)
 uniform float wrap = 0.0;    // Anubis walking mummy: bandage cut recoloured to own_color (material uniform)
+uniform float steel = 0.0;   // negative metal block: hammered face + cold steel frame (material uniform)
+uniform float blaze = 0.0;   // boss curse: blue mummy on fire (material uniform)
 
 instance uniform float flash : instance_index(0) = 0.0;     // white-hot hit (impact)
 instance uniform float heat : instance_index(1) = 0.0;      // matched: the glyph fills with light, the face warms in its own colour
@@ -47,13 +49,83 @@ float vnoise(vec2 p) {
 	return texture(noise_tex, p * 0.125).r;
 }
 
+// Special ink block (creator, 2026-12-21, option B "Pigmentos em Mancha"): wrap_anim = -2 marks the ink material,
+// wrap_white = charge 0..1 (the last 0.4 s before the 8 s pulse). Splashes of 12 pigments drift, swell, shrink,
+// change pigment and vanish at random paces. The cell hash is an integer hash (sin-hash noise is blocky on Mobile).
+const vec3 INK_PIG[12] = vec3[12](
+	vec3(0.30, 0.020, 0.030), vec3(0.020, 0.070, 0.30), vec3(0.020, 0.32, 0.12), vec3(0.70, 0.36, 0.035),
+	vec3(0.03, 0.42, 0.46), vec3(0.80, 0.22, 0.02), vec3(0.26, 0.04, 0.32), vec3(0.90, 0.88, 0.80),
+	vec3(0.72, 0.16, 0.30), vec3(0.82, 0.62, 0.02), vec3(0.34, 0.13, 0.05), vec3(0.03, 0.03, 0.04));
+
+float ink_hash(vec2 p, float salt) {
+	uvec2 q = uvec2(ivec2(floor(p))) * uvec2(1597334673u, 3812015801u);
+	uint n = (q.x ^ q.y ^ uint(salt * 7919.0)) * 1597334673u;
+	n ^= n >> 15u;
+	n *= 2246822519u;
+	n ^= n >> 13u;
+	return float(n & 0xFFFFFFu) / 16777215.0;
+}
+
+// One layer of drifting splashes: additively weighted Voronoi (the point with the smallest distance - radius wins),
+// so big splashes push their borders into small ones and every splash stays round. Returns (mask, pigment index).
+vec2 ink_layer(vec2 p, float scale, float t, float seedv, float rmax, float enable_above, float soft) {
+	vec2 q = p * scale + vec2(seedv * 1.7, seedv * 0.9);
+	vec2 cell0 = floor(q);
+	float best = 9.0;
+	float pig = 0.0;
+	for (int j = -1; j <= 1; j++) {
+		for (int i = -1; i <= 1; i++) {
+			vec2 c = cell0 + vec2(float(i), float(j));
+			float h1 = ink_hash(c, 1.0 + seedv);
+			float h2 = ink_hash(c, 2.0 + seedv);
+			float h3 = ink_hash(c, 3.0 + seedv);
+			float h4 = ink_hash(c, 4.0 + seedv);
+			float h5 = ink_hash(c, 5.0 + seedv);
+			float h6 = ink_hash(c, 6.0 + seedv);
+			vec2 fp = c + vec2(0.5) + 0.42 * vec2(sin(t * (0.30 + 0.55 * h3) + h1 * 6.283), cos(t * (0.25 + 0.50 * h4) + h2 * 6.283));
+			float life = 0.5 + 0.5 * sin(t * (0.22 + 0.45 * h5) + h6 * 6.283);   // 0 gone .. 1 full
+			float r = rmax * (0.40 + 0.60 * h5) * (0.42 + 0.58 * smoothstep(0.0, 0.55, life));
+			float on = step(enable_above, h1 * 0.5 + h6 * 0.5);
+			float d = length(q - fp) - r;
+			d = mix(9.0, d, on);
+			if (d < best) {
+				best = d;
+				pig = floor(h2 * 11.999);
+			}
+		}
+	}
+	return vec2(1.0 - smoothstep(-soft, soft, best), pig);
+}
+
+// Negative metal block (creator, 2026-12-21, "Mix D"): the hammered face is a Voronoi of round dents (object space, integer
+// hash). xy = offset from the nearest dent centre, z = random tone of that dent.
+vec3 steel_dents(vec2 p) {
+	vec2 c0 = floor(p);
+	vec2 best = vec2(0.0);
+	float bd = 99.0;
+	float tone = 0.5;
+	for (int j = -1; j <= 1; j++) {
+		for (int i = -1; i <= 1; i++) {
+			vec2 c = c0 + vec2(float(i), float(j));
+			vec2 d = p - (c + vec2(0.12) + 0.76 * vec2(ink_hash(c, 21.0), ink_hash(c, 22.0)));
+			float l = dot(d, d);
+			if (l < bd) {
+				bd = l;
+				best = d;
+				tone = ink_hash(c, 23.0);
+			}
+		}
+	}
+	return vec3(best, tone);
+}
+
 void vertex() {
 	obj_pos = VERTEX;
 #ifndef GHOST
 	// Negative seal block (creator's pick C "Bulla de Argila", 2026-12-19): wrap_anim = -1 marks the seal material and
 	// wrap_white carries hits / 6 (0..1). The three stone pieces (vertex color r = piece id: 0 top, 0.25 bottom-left,
 	// 0.5 bottom-right) slide apart and tilt as the block cracks, leaving real gaps through the block.
-	if (wrap_anim < -0.5) {
+	if (wrap_anim < -0.5 && wrap_anim > -1.5) {
 		float h = clamp(wrap_white, 0.0, 1.0) * 6.0;
 		float d = 0.030 * clamp(h, 0.0, 1.0) + 0.029 * clamp(h - 1.0, 0.0, 1.0)
 			+ 0.037 * clamp(h - 2.0, 0.0, 1.0) + 0.042 * clamp(h - 3.0, 0.0, 1.0)
@@ -88,12 +160,40 @@ void fragment() {
 	vec3 seal_col = vec3(0.6);
 	vec3 seal_nrm = vec3(0.5, 0.5, 1.0);
 	float seal_rough = 0.9;
+	// Negative metal block: the painted face is beaten metal (the symbol and its colour stay readable through the dents);
+	// the frame bars carry a black vertex colour and are cold dark steel with bright chamfers.
+	float steel_k = steel;
+	float steel_bar = 0.0;
+	float steel_rough = 0.3;
+	float steel_gl = 0.0;   // painted symbol on the beaten face: shallower dents and a lift, so it reads at board size
+	vec2 steel_tilt = vec2(0.0);
+	if (steel > 0.5) {
+		steel_bar = 1.0 - step(0.5, COLOR.r);
+		vec2 sp = obj_pos.xy;
+		float sn1 = vnoise(sp * 9.0 + vec2(obj_pos.z * 5.0 + seed * 1.3, seed * 2.1));
+		float sn2 = vnoise(sp * 34.0 + vec2(obj_pos.z * 21.0 + seed * 3.7, seed));
+		if (steel_bar > 0.5) {
+			// bluer than the approved render on purpose: the sun here is orange and the ambient violet
+			base = mix(vec3(0.075, 0.115, 0.165), vec3(0.23, 0.32, 0.42), clamp(sn1 * 0.7 + sn2 * 0.3, 0.0, 1.0));
+			fx = vec4(0.0, 0.0, 1.0, 1.0);
+			glyph = 0.0;
+			steel_tilt = vec2(sn1 - 0.5, sn2 - 0.5) * 0.34;
+			steel_rough = mix(0.16, 0.34, sn2);
+		} else {
+			// hollow dents: the normal leans back to the centre of each one, so the light pools on its lower lip
+			vec3 dn = steel_dents(sp * 8.5 + vec2(seed * 1.9, seed * 0.7));
+			steel_gl = clamp(glyph, 0.0, 1.0);
+			base = mix(base, vec3(0.05, 0.045, 0.045), mix(0.16, 0.02, steel_gl)) * mix(0.90 + 0.18 * dn.z, 0.98 + 0.04 * dn.z, steel_gl);
+			steel_tilt = (-dn.xy * 0.52 + vec2(sn1 - 0.5, sn2 - 0.5) * 0.12) * mix(1.0, 0.36, steel_gl);
+			steel_rough = 0.26 + 0.16 * dn.z;
+		}
+	}
 #ifndef GHOST
 	float wrap_edge = 0.0;
 	// Negative seal block (creator's pick C "Bulla de Argila", 2026-12-19): the universal grey stone block (no glyph,
 	// no symbol colour) tied with crossed hemp ropes and sealed by a lumpy terracotta bulla stamped with two pressed
 	// rings + shen bar + boss; jagged cracks spread across the clay as it is tapped (wrap_white = hits / 6).
-	if (wrap_anim < -0.5) {
+	if (wrap_anim < -0.5 && wrap_anim > -1.5) {
 		float hits = clamp(wrap_white, 0.0, 1.0) * 6.0;
 		float part = COLOR.g;
 		vec2 p = obj_pos.xy;
@@ -137,6 +237,26 @@ void fragment() {
 			seal_col = mix(seal_col, vec3(0.03, 0.015, 0.008), clamp(ck, 0.0, 1.0) * 0.96);
 		}
 		seal_nrm = normalize(vec3(0.5 + (n2 - 0.5) * 0.42, 0.5 + (n1 - 0.5) * 0.42, 1.0));
+		seal_on = 1.0;
+	}
+	// Special ink block: neutral limestone with drifting wet pigment splashes (see ink_layer).
+	if (wrap_anim < -1.5 && wrap_anim > -2.5) {
+		vec2 p = obj_pos.xy;
+		float tt = TIME + seed * 5.0;
+		float n1 = vnoise(p * 3.2 + seed * 1.7);
+		float n2 = vnoise(p * 15.0 + seed * 3.1);
+		float grain = clamp(n1 * 0.65 + n2 * 0.35, 0.0, 1.0);
+		vec3 stone = mix(vec3(0.30, 0.31, 0.32), vec3(0.62, 0.62, 0.60), grain);
+		float ripple = (vnoise(p * 9.0 + vec2(tt * 0.12, -tt * 0.09)) - 0.5) * 0.10;
+		vec2 l1 = ink_layer(p + vec2(ripple), 1.57, tt, seed, 0.46, 0.12, 0.035);
+		vec2 l2 = ink_layer(p + vec2(ripple * 0.5), 0.64, tt * 0.7, seed + 9.0, 0.44, 0.50, 0.030);
+		vec3 col = mix(stone, INK_PIG[int(l1.y)], l1.x);
+		col = mix(col, INK_PIG[int(l2.y)], l2.x);
+		float m = max(l1.x, l2.x);
+		seal_col = col;
+		seal_rough = mix(0.84, 0.16, m);
+		vec2 g = vec2(dFdx(m), dFdy(m));
+		seal_nrm = normalize(vec3(0.5 + (n2 - 0.5) * 0.30 - g.x * 5.0, 0.5 + (n1 - 0.5) * 0.30 - g.y * 5.0, 1.0));
 		seal_on = 1.0;
 	}
 	// Negative sand block (creator's pick, option A "Véu de Areia", 2026-12-19): wind-rippled sand veil over the
@@ -243,6 +363,7 @@ void fragment() {
 			edge_d = abs(bn - front);
 		}
 		base = mix(base, band_col, reveal * 0.94);
+		steel_k *= 1.0 - reveal;   // linen covers the metal block being bandaged
 		wrap_edge = max(wrap_edge, smoothstep(0.07, 0.0, edge_d) * step(0.004, wp) * (1.0 - step(0.995, wp)));
 	}
 #endif
@@ -265,6 +386,34 @@ void fragment() {
 		vec3 fcol = mix(vec3(0.05, 0.16, 0.65), vec3(0.36, 0.64, 1.0), smoothstep(0.55, 0.95, tongue));
 		base = mix(base, fcol, tongue * 0.40 * burn);
 	}
+	// Boss curses: fire on the block itself. A burning block (wrap_anim = -3, wrap_white = 0..1 of its 2 s) chars from the
+	// edges inwards, the charred part cools into steel and the burning front glows; the symbol stays lit, so the player can
+	// still match it in time. A blue mummy on fire (blaze) burns all over, forever.
+	vec3 fire_e = vec3(0.0);
+#ifndef GHOST
+	float scorch_k = step(wrap_anim, -2.5) * clamp(wrap_white, 0.0, 1.0);
+	if (wrap_anim < -2.5 || blaze > 0.0) {
+		float rise = 1.0 - UV.y;
+		float f1 = vnoise(vec2(UV.x * 7.0 + seed, UV.y * 4.0 + TIME * 2.6));
+		float f2 = vnoise(vec2(UV.x * 15.0 - seed * 2.0, UV.y * 8.0 + TIME * 4.2));
+		float lick = f1 * 0.65 + f2 * 0.35;
+		if (wrap_anim < -2.5) {
+			float inward = 1.0 - max(abs(UV.x - 0.5), abs(UV.y - 0.5)) * 2.0;   // 0 at the rim, 1 in the centre
+			float front = scorch_k * 1.25 - 0.10 - inward + (vnoise(UV * 6.0 + seed * 3.0) - 0.5) * 0.42;
+			float burnt = smoothstep(-0.02, 0.06, front);
+			float keep = clamp(glyph, 0.0, 1.0);
+			vec3 cinder = mix(vec3(0.012, 0.014, 0.024), vec3(0.12, 0.17, 0.23), smoothstep(0.10, 0.75, front));
+			base = mix(base, cinder, burnt * mix(0.95, 0.30, keep));
+			fire_e += vec3(0.06, 0.30, 1.0) * exp(-front * front * 260.0) * (0.9 + 1.1 * f2);
+			fire_e += mix(own_color, vec3(1.0, 0.86, 0.62), 0.45) * keep * (0.22 + 0.40 * scorch_k) * (0.75 + 0.25 * sin(TIME * (9.0 + 22.0 * scorch_k)));
+		}
+		float power = blaze * 0.9 + step(wrap_anim, -2.5) * (0.45 + 0.35 * scorch_k);
+		float tongue = smoothstep(0.58, 0.90, lick + (0.42 - rise) * 0.70) * clamp(power, 0.0, 1.0) * (1.0 - 0.7 * clamp(glyph, 0.0, 1.0) * step(wrap_anim, -2.5));
+		vec3 flame = mix(vec3(0.01, 0.06, 0.50), vec3(0.10, 0.42, 1.0), smoothstep(0.45, 1.0, tongue));
+		base = mix(base, flame * 0.5, tongue * 0.55);
+		fire_e += flame * tongue * 0.62;
+	}
+#endif
 	// gold special (creator 2026-12-20: the symbol must be clearly visible on it): the painted face becomes gold
 	// leaf and the carved glyph turns dark bronze ink with a thin bright lip, so every symbol reads at a glance.
 	if (gilded > 0.0) {
@@ -279,7 +428,7 @@ void fragment() {
 	base = mix(base, base + own_color * 0.12 * fx.g, heat);
 	base *= 1.0 - dim * 0.55;
 	ALBEDO = mix(base, seal_col, seal_on);
-	NORMAL_MAP = mix(texture(normal_tex, UV).rgb, seal_nrm, seal_on);
+	NORMAL_MAP = mix(texture(normal_tex, UV).rgb, seal_nrm, max(seal_on, steel_bar));
 	float flan = metal * (1.0 - fx.g) * (1.0 - fx.r);   // glass (fx.g) and painted glyph (fx.r) stay dielectric
 	ROUGHNESS = mix(mix(0.85, 0.35, gilded * fx.g), mix(0.3, 0.18, fx.g), metal);
 #ifndef GHOST
@@ -289,6 +438,12 @@ void fragment() {
 #endif
 	METALLIC = max(gilded * fx.g * 0.6, flan * 0.9);
 	SPECULAR = 0.35;
+	if (steel > 0.5) {
+		NORMAL = normalize(NORMAL + vec3(steel_tilt * steel_k, 0.0));
+		ROUGHNESS = mix(ROUGHNESS, steel_rough, steel_k);
+		METALLIC = mix(METALLIC, mix(mix(0.25, 0.04, steel_gl), 0.50, steel_bar), steel_k);
+		SPECULAR = mix(0.35, 0.75, steel_k);
+	}
 	AO = mix(mix(1.0, fx.b, 0.6), 1.0, seal_on);
 	AO_LIGHT_AFFECT = 0.3;
 	// light in the carving
@@ -303,7 +458,7 @@ void fragment() {
 	// the sky catches the arrises that face up (cheap fresnel × up, as in the target frame)
 	vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	float sky = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.5) * smoothstep(0.2, 0.8, wn.y);
-	vec3 e = glyph_light + sky_rim * sky * 0.35 + gold * rim * hover * 1.4 + vec3(1.0, 0.92, 0.75) * flash * 0.45;
+	vec3 e = glyph_light + sky_rim * sky * 0.35 + mix(gold * 1.4, vec3(0.20, 0.27, 0.36), step(0.5, steel)) * rim * hover + vec3(1.0, 0.92, 0.75) * flash * 0.45;
 	e += vec3(1.0, 0.18, 0.08) * rim * alarm * (0.6 + 0.4 * sin(TIME * 9.0));
 	// Apep's scale breaking: red light leaks through growing cracks
 	if (crack > 0.0) {
@@ -313,16 +468,31 @@ void fragment() {
 		e += vec3(1.0, 0.25, 0.1) * line * crack * 4.0;
 	}
 	e += base * fx.g * night * 0.28 * (1.0 - seal_on);
+	if (steel_k > 0.0) {
+		// beaten metal mirrors a cold sky above it (there is no reflection probe): every dent and chamfer catches it
+		vec3 rv = reflect(-VIEW, NORMAL);
+		float up = smoothstep(-0.05, 0.80, rv.y);
+		float hot = smoothstep(0.86, 0.99, dot(rv, normalize(vec3(-0.42, 0.60, 0.68))));
+		vec3 cold = mix(base * mix(0.42, 0.20, steel_gl), vec3(0.30, 0.42, 0.56) * 0.50, steel_bar) * up
+			+ vec3(0.84, 0.92, 1.0) * hot * mix(mix(0.18, 0.08, steel_gl), 0.42, steel_bar) + base * steel_gl * 0.10;
+		e += cold * steel_k * (1.0 - dim * 0.7);
+	}
 	// coin block: a narrow glint crosses the struck gold diagonally (strong on the flan, soft on the glass);
 	// gold special (sp = gold): the same shine uniform sweeps a warm glint over the gold leaf and its carved glyph
 	if (shine > 0.0) {
 		float d = (obj_pos.x + obj_pos.y) * 0.7071 - (shine * 1.6 - 0.8);
 		float band = exp(-d * d * 90.0) * sin(shine * 3.14159);
+		e += vec3(0.78, 0.89, 1.0) * band * steel_k * mix(0.55, 1.10, steel_bar);   // metal block: a cold white glint
+		band *= 1.0 - step(0.5, steel);
 		e += vec3(1.0, 0.86, 0.52) * band * (0.55 + 2.6 * (1.0 - fx.g) * (1.0 - fx.r));
 		e += vec3(1.0, 0.88, 0.56) * band * gilded * (0.25 + 0.48 * fx.g);
 	}
-	EMISSION = e;
+	EMISSION = e + fire_e;
 #ifndef GHOST
+	if (wrap_anim < -1.5 && wrap_anim > -2.5) {
+		// charging before the pulse: the whole face glows in its own splash colours
+		EMISSION += seal_col * clamp(wrap_white, 0.0, 1.0) * (0.55 + 0.35 * sin(TIME * 30.0));
+	}
 	if (wrap_anim > 0.0) {
 		EMISSION += vec3(1.0, 0.86, 0.6) * wrap_edge * 0.9;
 	}
