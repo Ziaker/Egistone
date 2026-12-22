@@ -1,5 +1,5 @@
 extends Node
-## 551 achievements implemented today; the official target is 888 by the 1.0 release (creator, 2026-12-20) — the
+## 488 achievements implemented today (551 before the Journey rework to Ra + Anubis + Duat, 2026-12-21); the official target is 888 by the 1.0 release (creator, 2026-12-20) — the
 ## remaining entries return as new content (gods, items/powers if they return, secrets) enters the game.
 ## Generated from families × tiers (docs/settings-and-app-basics.md §5). The 2D-era item, power and secret
 ## families were removed with the 2D version purge (2026-12-20). Each one reads a lifetime stat from Save.stats;
@@ -8,7 +8,7 @@ extends Node
 
 signal unlocked(def: Dictionary)
 
-const TOTAL := 551
+const TOTAL := 488
 const ROMAN := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV",
 	"XV", "XVI", "XVII", "XVIII", "XIX", "XX", "XXI", "XXII", "XXIII", "XXIV", "XXV", "XXVI", "XXVII",
 	"XXVIII", "XXIX", "XXX", "XXXI", "XXXII", "XXXIII"]
@@ -34,8 +34,10 @@ const GOLD := [250, 600, 1200, 2200, 3800, 6000, 9000, 13000, 18000, 25000, 3400
 	140000, 180000, 230000, 290000, 360000]
 const ALTAR := [5, 12, 25, 45, 70, 100, 140, 190, 260, 350]
 const ASC_PHASES := [5, 8, 11, 14]
-const REGIONS := ["ra", "isis", "anubis", "horus", "thoth", "sekhmet", "set", "bastet", "duat"]
-const JOURNEY_STAGES := 33
+const REGIONS := ["ra", "anubis", "duat"]
+## The Duat is a single stage (3 stars at most): its star achievements are 1, 2 and 3 stars (creator, 2026-12-21).
+const STARS_DUAT := [1, 2, 3]
+const JOURNEY_STAGES := 9
 
 var defs: Array = []
 var _by_id := {}
@@ -89,9 +91,10 @@ func _build() -> void:
 			_add("cleared", "cleared_%s_%d" % [s, i + 1], "cleared_" + s, CLEARED[i], i + 1,
 				["@SYMBOL_" + s.to_upper(), ROMAN[i]], [CLEARED[i], "@SYMBOL_" + s.to_upper()])
 	for rg in REGIONS:
-		for i in STARS.size():
-			_add("stars", "stars_%s_%d" % [rg, i + 1], "journey_stars_" + rg, STARS[i], i + 1,
-				["@REGION_%s" % rg.to_upper(), ROMAN[i]], [STARS[i], "@REGION_%s" % rg.to_upper()],
+		var tiers: Array = STARS_DUAT if rg == "duat" else STARS
+		for i in tiers.size():
+			_add("stars", "stars_%s_%d" % [rg, i + 1], "journey_stars_" + rg, tiers[i], i + 1,
+				["@REGION_%s" % rg.to_upper(), ROMAN[i]], [tiers[i], "@REGION_%s" % rg.to_upper()],
 				{"region": rg, "mode": "journey"})
 	for i in JOURNEY_STAGES:
 		_add("stages", "stages_%d" % (i + 1), "journey_stages", i + 1, mini(i + 1, 12), [ROMAN[i]], [i + 1],

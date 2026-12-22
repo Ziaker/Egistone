@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Egistone - título: fundo vivo de Rá e Anúbis (protótipo)</title>
+<style>
+  :root { --bg:#0d0b09; --panel:#1b1611; --line:#3a2d1e; --ink:#f0e6d2; --dim:#b7a78d; --gold:#ffc24a; --hot:#fff3d0; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:Georgia,'Times New Roman',serif; line-height:1.45; }
+  header { padding:26px 32px 16px; border-bottom:1px solid var(--line); }
+  h1 { margin:0 0 6px; font-size:28px; color:var(--gold); font-weight:normal; }
+  h2 { margin:34px 0 10px; font-size:22px; color:var(--gold); font-weight:normal; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  h3 { margin:0 0 6px; font-size:18px; color:var(--hot); font-weight:normal; }
+  .wrap { padding:0 32px 60px; max-width:1400px; }
+  .sub, figcaption { color:var(--dim); font-size:14px; }
+  .note { background:var(--panel); border:1px solid var(--line); padding:10px 14px; margin:16px 0; font-size:15px; }
+  .row { display:grid; gap:20px; align-items:start; }
+  .two { grid-template-columns:repeat(auto-fit,minmax(280px,420px)); }
+  .three { grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); }
+  .four { grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; }
+  figure { margin:0; }
+  video, img { width:100%; height:auto; display:block; background:#000; border:1px solid var(--line); }
+  figcaption { margin-top:5px; }
+  .scroll { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:14px; margin:8px 0 12px; }
+  th, td { text-align:left; border-bottom:1px solid var(--line); padding:5px 9px; vertical-align:top; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  th { color:var(--gold); font-weight:normal; }
+  a { color:var(--gold); }
+  li { margin:3px 0; }
+  code { font-family:Consolas,monospace; font-size:13px; color:#ffe0a0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Título: fundo vivo de Rá e Anúbis</h1>
+  <div class="sub">Protótipo isolado, 21/12/2026. O jogo não foi alterado. Aguarda o julgamento do criador.</div>
+</header>
+<div class="wrap">
+
+<h2>O que mudou com o seu retorno</h2>
+<ul>
+  <li><b>Água do Rá:</b> agora corre de verdade, com ondas, cristas e reflexos do sol que andam junto.</li>
+  <li><b>Sol:</b> solta calor a cada 9 a 14 s. São três jeitos para você escolher.</li>
+  <li><b>Fundo:</b> nuvens mais de quatro vezes mais rápidas e com volume. No Anúbis, também se movem a palmeira, os juncos, a luz da lua nas nuvens e as tochas da cidade.</li>
+  <li><b>Fogo do Anúbis:</b> três propostas de menu que deixam a lanterna à mostra.</li>
+</ul>
+
+<h2>Escolha 1: o calor do sol</h2>
+<p class="sub">Vídeos com som. O calor aparece aos 3 s e volta perto do fim.</p>
+<div class="row three">
+  <figure><video controls playsinline preload="metadata" poster="img/v2_ra_calor_A.jpg?v=2" src="video/v2_ra_calor_A.mp4?v=2"></video><figcaption>A. Onda de calor: um anel quente sai do sol e faz o ar tremer</figcaption></figure>
+  <figure><video controls playsinline preload="metadata" poster="img/v2_ra_calor_B.jpg?v=2" src="video/v2_ra_calor_B.mp4?v=2"></video><figcaption>B. Raios pintados: faixas de aquarela se abrem em volta do sol</figcaption></figure>
+  <figure><video controls playsinline preload="metadata" poster="img/v2_ra_calor_C.jpg?v=2" src="video/v2_ra_calor_C.mp4?v=2"></video><figcaption>C. Luz que banha: o céu esquenta e a luz cai sobre o Rá e o barco</figcaption></figure>
+</div>
+
+<h2>Escolha 2: o menu e o fogo do Anúbis</h2>
+<div class="row three">
+  <figure><video controls playsinline preload="metadata" poster="img/v2_anubis_menu_A.jpg?v=2" src="video/v2_anubis_menu_A.mp4?v=2"></video><figcaption>A. Botões mais baixos, em duas linhas. A base da lanterna fica atrás de Jornada</figcaption></figure>
+  <figure><video controls playsinline preload="metadata" poster="img/v2_anubis_menu_B.jpg?v=2" src="video/v2_anubis_menu_B.mp4?v=2"></video><figcaption>B. Botões à direita. A lanterna aparece inteira</figcaption></figure>
+  <figure><video controls playsinline preload="metadata" poster="img/v2_anubis_menu_C.jpg?v=2" src="video/v2_anubis_menu_C.mp4?v=2"></video><figcaption>C. Botões no lugar de hoje. A lanterna passa na frente e ilumina as faixas</figcaption></figure>
+</div>
+<div class="row four" style="margin-top:16px">
+  <figure><img src="img/v2_anubis_A_4botoes.jpg?v=2" alt="A com partida guardada: quatro botões"><figcaption>A com partida guardada: quatro botões</figcaption></figure>
+  <figure><img src="img/v2_anubis_A_720x1600.jpg?v=2" alt="A em 720×1600"><figcaption>A em 720×1600</figcaption></figure>
+  <figure><img src="img/v2_anubis_B_720x1600.jpg?v=2" alt="B em 720×1600"><figcaption>B em 720×1600</figcaption></figure>
+  <figure><img src="img/v2_anubis_C_720x1600.jpg?v=2" alt="C em 720×1600"><figcaption>C em 720×1600</figcaption></figure>
+</div>
+
+<h2>Arte limpa, só com o ambiente</h2>
+<div class="row two">
+  <figure><video controls playsinline preload="metadata" poster="img/v2_ra_limpo.jpg?v=2" src="video/v2_ra_limpo.mp4?v=2"></video><figcaption>Rá, sem menu: calor A aos 5 s, rajada de areia aos 13 s</figcaption></figure>
+  <figure><video controls playsinline preload="metadata" poster="img/v2_anubis_limpo.jpg?v=2" src="video/v2_anubis_limpo.mp4?v=2"></video><figcaption>Anúbis, sem menu: rajada aos 8 s</figcaption></figure>
+</div>
+<div class="row four" style="margin-top:16px">
+  <figure><img src="img/v2_ra_720x1600.jpg?v=2" alt="Rá em 720×1600"><figcaption>Rá em 720×1600</figcaption></figure>
+  <figure><img src="img/v2_ra_reduzido.jpg?v=2" alt="Rá com movimento reduzido"><figcaption>Rá com movimento reduzido</figcaption></figure>
+  <figure><img src="img/v2_anubis_reduzido.jpg?v=2" alt="Anúbis com movimento reduzido, menu B"><figcaption>Anúbis com movimento reduzido, menu B</figcaption></figure>
+</div>
+
+<h2>Troca de deus e saída do título</h2>
+<p class="sub">Vídeo da versão anterior: mostra só a passagem do som, que não mudou.</p>
+<div class="row two">
+  <figure><video controls preload="metadata" src="video/troca.mp4"></video><figcaption>Rá passa para Anúbis aos 8 s; aos 16 s abre Conquistas e o ambiente some</figcaption></figure>
+</div>
+
+<h2>Desempenho</h2>
+<p class="sub">Medido neste PC (RTX 2050), a 720×1280, sem limite de quadros. Não há celular conectado, então não existe medida em celular.</p>
+<div class="scroll"><table>
+<tr><th></th><th class="n">FPS</th><th class="n">GPU por quadro</th><th class="n">Draw calls</th><th class="n">Memória de vídeo</th></tr>
+<tr><td>Rá, menu atual</td><td class="n">1576</td><td class="n">0,20 ms</td><td class="n">29</td><td class="n">48,9 MB</td></tr>
+<tr><td>Rá, alta</td><td class="n">1278</td><td class="n">0,33 ms</td><td class="n">30</td><td class="n">66,1 MB</td></tr>
+<tr><td>Rá, média</td><td class="n">1291</td><td class="n">0,32 ms</td><td class="n">30</td><td class="n">66,1 MB</td></tr>
+<tr><td>Rá, baixa</td><td class="n">1277</td><td class="n">0,29 ms</td><td class="n">30</td><td class="n">57,5 MB</td></tr>
+<tr><td>Rá, movimento reduzido</td><td class="n">1327</td><td class="n">0,27 ms</td><td class="n">29</td><td class="n">54,1 MB</td></tr>
+<tr><td>Anúbis, menu atual</td><td class="n">1381</td><td class="n">0,22 ms</td><td class="n">29</td><td class="n">66,1 MB</td></tr>
+<tr><td>Anúbis, alta (menu C)</td><td class="n">1104</td><td class="n">0,43 ms</td><td class="n">31</td><td class="n">87,6 MB</td></tr>
+<tr><td>Anúbis, média (menu C)</td><td class="n">1114</td><td class="n">0,43 ms</td><td class="n">31</td><td class="n">87,6 MB</td></tr>
+<tr><td>Anúbis, baixa (menu C)</td><td class="n">1217</td><td class="n">0,37 ms</td><td class="n">31</td><td class="n">76,3 MB</td></tr>
+<tr><td>Anúbis, movimento reduzido (menu C)</td><td class="n">1248</td><td class="n">0,36 ms</td><td class="n">30</td><td class="n">74,8 MB</td></tr>
+</table></div>
+
+<h2>Conferências</h2>
+<ul>
+  <li>Comparei seis instantes de cada deus ponto a ponto, sem areia e sem menu: os personagens, o barco e a pedra não se mexem. Fora do céu e da água, só mudam o sol, a chama, a palmeira, os juncos e as tochas.</li>
+  <li>Na opção C do sol, a luz cai sobre o Rá de propósito: muda a cor dele, não a forma.</li>
+</ul>
+
+<h2>Sons e licenças</h2>
+<div class="scroll"><table>
+<tr><th>Som</th><th>Fonte e autor</th><th>Licença</th></tr>
+<tr><td>Água na madeira (Rá)</td><td><a href="https://freesound.org/s/843242/">Venise_Gondola_Lapping_water</a>, nicotep</td><td>CC0</td></tr>
+<tr><td>Brisa quente (Rá)</td><td><a href="https://freesound.org/s/718973/">Chergui wind in Agadir</a>, clement.bernardeau</td><td>CC0</td></tr>
+<tr><td>Areia (rajadas)</td><td><a href="https://freesound.org/s/438877/">G56-22-Sandstorm</a>, craigsmith; <a href="https://freesound.org/s/627070/">SAND POUR</a>, nicoproson</td><td>CC0</td></tr>
+<tr><td>Pássaros do rio (Rá)</td><td><a href="https://commons.wikimedia.org/wiki/File:Spur-winged_Lapwing_(Vanellus_spinosus)_(022A-WA03044X0007-0011M0).ogg">Abibe-esporado</a>, A.R. Gregory / British Library; <a href="https://commons.wikimedia.org/wiki/File:Great_Egret_(Ardea_alba_alba)_call.ogg">Garça-branca-grande</a>, Stanislas Wroza</td><td>CC BY 4.0: exige crédito no jogo</td></tr>
+<tr><td>Água calma (Anúbis)</td><td><a href="https://freesound.org/s/518467/">Small Waves Lapping on Lake Ontario</a>, robotjay</td><td>CC0</td></tr>
+<tr><td>Brisa grave (Anúbis)</td><td><a href="https://freesound.org/s/117136/">Wind__Artic__Cold</a>, cobratronik</td><td>CC0</td></tr>
+<tr><td>Grilos (Anúbis)</td><td><a href="https://freesound.org/s/162324/">Single Cricket</a>, unfa; <a href="https://freesound.org/s/523540/">Night Cricket (single)</a>, Nakhas</td><td>CC0</td></tr>
+<tr><td>Zumbido da chama</td><td>Sintetizado para o jogo</td><td>Original</td></tr>
+</table></div>
+<p class="sub">Dos sons do Freesound foi usada a prévia em MP3 de alta qualidade do site; o arquivo original exige conta. Registro completo em <code>docs/audio-credits.md</code>.</p>
+
+</div>
+</body>
+</html>

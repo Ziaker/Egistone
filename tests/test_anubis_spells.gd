@@ -54,6 +54,7 @@ func _run() -> void:
 	test_mummy_walk_colored()
 	test_mummy_walk_white()
 	test_mummy_walk_real_match_stop()
+	test_mummy_walk_after_plain_3_match()
 	test_mummy_targets_and_levels()
 	test_linen_wrap_recharge_and_board_lock()
 	test_ankh_history_and_flow()
@@ -138,18 +139,18 @@ func test_stencils() -> void:
 	check(SpellCtrl.stencil_segments("mummy_path").is_empty(), "mummy spell has no drawing stencil (tap targets)")
 	for sid in ["linen_wrap", "ankh_return", "duat_flames"]:
 		check(not SpellCtrl.stencil_segments(sid).is_empty(), "%s has a drawing stencil" % sid)
-	check(SpellCtrl.stencil_strokes("linen_wrap") == 1, "3 loops = one continuous coil stroke")
-	check(SpellCtrl.stencil_strokes("ankh_return") == 2, "ankh = 2 strokes")
-	check(SpellCtrl.stencil_strokes("duat_flames") == 3, "scales = 3 strokes")
+	check(SpellCtrl.stencil_strokes("linen_wrap") == 1, "infinity loop = one continuous stroke")
+	check(SpellCtrl.stencil_strokes("ankh_return") == 2, "compact ankh = 2 strokes")
+	check(SpellCtrl.stencil_strokes("duat_flames") == 2, "angular scales = 2 strokes")
 	var segs := SpellCtrl.stencil_segments("linen_wrap")
 	var continuous := true
 	for i in range(1, segs.size()):
 		if (segs[i][0] as Vector2).distance_to(segs[i - 1][1]) > 0.01:
 			continuous = false
-	check(continuous, "3-loop stencil is one continuous coil (no pen lifts)")
-	# finger-sized gestures: the stencils must be large (creator: "os desenhos são MINÚSCULOS")
+	check(continuous, "infinity stencil is one continuous stroke (no pen lifts)")
+	# compact finger-drawable gestures (creator pick 2026-12-21): similar scale to Ra's triangle/X (~176-252 px)
 	var sizes_ok := true
-	for spec in [["linen_wrap", 320.0, 150.0], ["ankh_return", 260.0, 420.0], ["duat_flames", 400.0, 360.0]]:
+	for spec in [["linen_wrap", 220.0, 80.0], ["ankh_return", 160.0, 230.0], ["duat_flames", 230.0, 180.0]]:
 		var mn := Vector2(1e9, 1e9)
 		var mx := Vector2(-1e9, -1e9)
 		for seg in SpellCtrl.stencil_segments(spec[0]):
@@ -158,7 +159,7 @@ func test_stencils() -> void:
 				mx = Vector2(maxf(mx.x, pt.x), maxf(mx.y, pt.y))
 		if mx.x - mn.x < float(spec[1]) or mx.y - mn.y < float(spec[2]):
 			sizes_ok = false
-	check(sizes_ok, "Anubis stencils are big finger gestures (coil ~405x188, ankh ~300x486, scales ~448x420)")
+	check(sizes_ok, "Anubis stencils are compact finger gestures (infinity ~240x92, ankh ~176x252, scales ~252x196)")
 	var mid := Vector2(360, 690)
 	for sid in ["linen_wrap", "ankh_return", "duat_flames"]:
 		var strokes := _trace_segments(SpellCtrl.stencil_segments(sid), mid)
@@ -168,7 +169,7 @@ func test_stencils() -> void:
 	var wrong := []
 	for i in 3:
 		wrong.append([mid + tri[0], mid + tri[1]])
-	check(SpellCtrl.grade_drawing("linen_wrap", wrong, mid) == SpellCtrl.GRADE_TRY_AGAIN, "triangle scribble does not grade on the 3-loop coil")
+	check(SpellCtrl.grade_drawing("linen_wrap", wrong, mid) == SpellCtrl.GRADE_TRY_AGAIN, "triangle scribble does not grade on the infinity loop")
 
 func test_mummy_walk_colored() -> void:
 	var b = _make_board()
@@ -281,6 +282,67 @@ func test_mummy_walk_real_match_stop() -> void:
 	check(cleared[0] >= 8 and b.walk_count() == 0,
 		"the mummy closes the green match in the same stop (cleared %d, walkers %d)" % [cleared[0], b.walk_count()])
 	b.free()
+
+
+## Creator, 2026-12-21: the mummies must move during the half-time of ANY match, even a plain 3-match (which opens no
+## rise stop). The pile keeps rising: the 3-match must not freeze it.
+func test_mummy_walk_after_plain_3_match() -> void:
+	var b = _make_board()
+	b._empty_grid()
+	for r in b.ROWS:
+		for c in b.COLS:
+			b.grid[r][c] = null if r < 4 else b.new_block((r + c * 2) % 5)
+	b.grid[11][0].t = 2
+	b.grid[11][3].t = 2
+	b.grid[11][4].t = 2
+	# plain vertical 3-match of colour 1 in column 2 rows 6..8 via swap (7,2)<->(7,3)
+	b.grid[6][2].t = 1
+	b.grid[7][2].t = 3
+	b.grid[8][2].t = 1
+	b.grid[7][3].t = 1
+	var mummy = b.grid[11][0]
+	mummy.walk = 1
+	mummy.walk_t = b.WALK_FIRST
+	check(b.find_matches().is_empty(), "3-match board starts with no matches")
+	var steps := [0]
+	var cleared := [0]
+	b.walker_stepped.connect(func(_cell, _white): steps[0] += 1)
+	b.blocks_cleared.connect(func(n, _l, _p, _c, _s): cleared[0] += n)
+	check(b.try_swap(7, 2), "plain 3-match swap accepted")
+	var max_pause := 0.0
+	var t := 0.0
+	var first_step_clearing := [-1]
+	b.walker_stepped.connect(func(_cell, _white): if first_step_clearing[0] < 0: first_step_clearing[0] = 1 if b.any_clearing() else 0)
+	while t < 3.0:
+		b.step(DT)
+		max_pause = maxf(max_pause, b.rise_pause)
+		t += DT
+	check(max_pause <= 0.0001, "a plain 3-match opens no rise stop (%.2f s)" % max_pause)
+	check(steps[0] >= 2, "mummy walks after a plain 3-match (%d steps)" % steps[0])
+	check(first_step_clearing[0] == 1, "the first step happens DURING the match clear, not after it")
+	check(cleared[0] >= 6 and b.walk_count() == 0, "the mummy closes the green match (cleared %d, walkers %d)" % [cleared[0], b.walk_count()])
+	# at rest (no match) the mummy stays still
+	var b2 = _make_board()
+	b2._empty_grid()
+	for r in b2.ROWS:
+		for c in b2.COLS:
+			b2.grid[r][c] = null if r < 4 else b2.new_block((r + c * 2) % 5)
+	b2.grid[11][0].t = 2
+	b2.grid[11][3].t = 2
+	b2.grid[11][4].t = 2
+	b2.grid[11][0].walk = 1
+	b2.grid[11][0].walk_t = b2.WALK_FIRST
+	var steps2 := [0]
+	b2.walker_stepped.connect(func(_cell, _white): steps2[0] += 1)
+	_run_for(b2, 2.0)
+	check(steps2[0] == 0, "with no match the mummy stays still")
+	# Restless Sands (no_stop): no walk window either
+	var b3 = _make_board()
+	b3.no_stop = true
+	check(not b3.walk_active(), "no walk window at rest")
+	b.free()
+	b2.free()
+	b3.free()
 
 
 func test_mummy_targets_and_levels() -> void:

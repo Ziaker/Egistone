@@ -11,7 +11,7 @@ const RA_REACTIONS := {
 	"advantage": "res://assets/ui/hud_b/reactions/ra_vantagem.png",
 	"victory": "res://assets/ui/hud_b/reactions/ra_vitoria.png",
 	"defeat": "res://assets/ui/hud_b/reactions/ra_derrota.png",
-	"spell": "res://assets/ui/hud_b/reactions/ra_magia.jpg",
+	"spell": "res://assets/ui/hud_b/reactions/ra_magia.png",
 }
 const ANUBIS_REACTIONS := {
 	"danger": "res://assets/ui/hud_b/reactions/anubis_perigo.png",
@@ -74,6 +74,23 @@ func _run() -> void:
 		var tex = load(path)
 		check(tex is Texture2D, "texture loads cleanly: %s" % path.get_file())
 
+	# --- shadow + 3 boil halo frames for every baked transparent reaction ---
+	var baked := {
+		"ra": RA_REACTIONS.keys(),
+		"anubis": ANUBIS_REACTIONS.keys(),
+	}
+	for god in baked.keys():
+		var reactions_map: Dictionary = RA_REACTIONS if god == "ra" else ANUBIS_REACTIONS
+		for e in baked[god]:
+			var base: String = String(reactions_map[e]).get_basename()
+			var sp := base + "_shadow.png"
+			check(ResourceLoader.exists(sp), "shadow exists: %s" % sp.get_file())
+			check(load(sp) is Texture2D, "shadow loads cleanly: %s" % sp.get_file())
+			for b in 3:
+				var hp := "%s_halo_%d.png" % [base, b]
+				check(ResourceLoader.exists(hp), "halo exists: %s" % hp.get_file())
+				check(load(hp) is Texture2D, "halo loads cleanly: %s" % hp.get_file())
+
 	# --- Ra: preload + trigger + replacement + expiry ---
 	var g = _new_game("ra")
 	await _wait(0.2)
@@ -85,6 +102,13 @@ func _run() -> void:
 		if not g.portrait_reaction_tex.has(e) or g.portrait_reaction_tex[e] == null:
 			all_loaded = false
 	check(all_loaded, "all five Ra reaction textures are loaded (not null)")
+	check(g.portrait_reaction_shadow.size() == 5, "5 reaction shadows preloaded for Ra (got %d)" % g.portrait_reaction_shadow.size())
+	var ra_halos_ok := true
+	for e in RA_REACTIONS.keys():
+		var hs = g.portrait_reaction_halo.get(e)
+		if hs == null or hs.size() != 3:
+			ra_halos_ok = false
+	check(ra_halos_ok, "all five Ra reaction halo boil sets (3 frames each) are preloaded")
 	check(g.portrait_reaction_tex.get("danger") is Texture2D, "danger texture is a Texture2D")
 	check(g.portrait_reaction_tex.get("spell") is Texture2D, "Ra spell texture is a Texture2D")
 	check(g.portrait_emotion == "" and not g.portrait_emotion_locked, "portrait starts neutral and unlocked")
@@ -158,6 +182,14 @@ func _run() -> void:
 		if not a.portrait_reaction_tex.has(e) or a.portrait_reaction_tex[e] is not Texture2D:
 			anubis_loaded = false
 	check(anubis_loaded, "all five Anubis reaction textures are loaded Texture2Ds")
+	check(a.portrait_reaction_shadow.size() == 5, "5 reaction shadows preloaded for Anubis (got %d)" % a.portrait_reaction_shadow.size())
+	check(a.portrait_reaction_halo.size() == 5, "5 reaction halo boil sets preloaded for Anubis (got %d)" % a.portrait_reaction_halo.size())
+	var anubis_halos_ok := true
+	for e in ANUBIS_REACTIONS.keys():
+		var hs = a.portrait_reaction_halo.get(e)
+		if hs == null or hs.size() != 3:
+			anubis_halos_ok = false
+	check(anubis_halos_ok, "all five Anubis reaction halo boil sets (3 frames each) are preloaded")
 	for e in ["danger", "advantage", "victory", "defeat", "spell"]:
 		a._portrait_emotion_reset()
 		a._portrait_trigger_emotion(e)

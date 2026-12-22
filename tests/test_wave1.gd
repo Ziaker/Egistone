@@ -132,7 +132,8 @@ func _test_rise_speed() -> void:
 	var s1x2: float = game.board.rise_speed
 	check(absf(BoardScript.CELL / s1 - 14.0) < 0.01, "phase 1 rises in 14 s per row")
 	check(absf(BoardScript.CELL / s8 - 2.5) < 0.01, "phase 8 rises in 2.5 s per row")
-	check(absf(s12 - s8) < 0.001, "rise stays at 2.5 s per row after phase 8")
+	# creator, 2026-12-21: the rise keeps accelerating above phase 8 (x0.94 per phase, floor 1.3 s per row)
+	check(absf(BoardScript.CELL / s12 - 2.5 * pow(0.94, 4.0)) < 0.01, "phase 12 rises in 2.5 x 0.94^4 s per row")
 	check(absf(s1x2 - s1 * 2.0) < 0.01, "relic rise multiplier still applies")
 	game.phase = old_phase
 	game.relic_mods = old_mods

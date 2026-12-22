@@ -54,6 +54,7 @@
 | Rocha de Apep | `scale` | `#8a8a86` (cinza) | 12 (pedra rachada) | `apep` (sand × cinza 0.6,0.58,0.56) | `BANNER_APEP_ATTACK` — "STONES FALLING!" / "PEDRAS CAINDO!" |
 | **Bloco de areia** | `sand` | **`#be8226` no card (amarelo queimado fosco; bloco/badge `#c48e2b`)** | **16 (duna + grãos caindo)** | **`sandwave` (sand × 1.0,0.72,0.26)** | **`BANNER_SAND_ATTACK` — "SAND FALLING!" / "AREIA CAINDO!"** |
 | **Bloco de selo** | `seal` | **`#8a8a86` (pedra cinza — escolha C, 2026-12-20)** | **17 (lacre de argila — escolha A)** | **`sealwave` (pedra cinza × 0.56,0.55,0.53)** | **`BANNER_SEAL_ATTACK` — "SEALS FALLING!" / "SELOS CAINDO!"** |
+| **Bloco de metal** | `metal` | **`#6b7684` (aço frio)** | **23 (bigorna — escolha A, 2026-12-21)** | **`metalwave` (chapa martelada — escolha A)** | **`BANNER_METAL_ATTACK` — "METAL FALLING!" / "METAL CAINDO!"** |
 
 Texturas do card de areia: `sand_paper.png`, `sand_shadow.png`, `sand_halo_0..2.png` em `assets/ui/hud_b/`
 (copiadas do conjunto `apep_*`; o tom vem do `col` passado ao `_hudb_paper`). Ver §6 para o layout/regra atual dos
@@ -175,7 +176,85 @@ Texto do criador (guardar; cada um terá sua própria entrega seguindo o checkli
 3. **Bloco de tinta** — "Este bloco pinta todos os outros blocos adjacentes (horizontal vertical e diagonal) ao seu
    redor, trocando seus tipos, ele também pode transformar blocos especiais em blocos normais, mas n cria blocos
    especiais a cada 5 segundos. Este bloco é do tipo universal, podendo ser match com qualquer outros."
-   - Pendências: cor/ícone/anúncio, visual do filtro de tinta, onda, partículas, testes.
+   - **Esclarecido pelo criador (2026-12-21):** pinta a cada **8 s**; **não cria** blocos especiais; transforma blocos
+     **especiais** vizinhos em blocos **normais genéricos de qualquer tipo**; tudo **aleatório** (tipo dos vizinhos e
+     tipo dos normais); **especiais ≠ negativos** (negativos não contam como especiais); **universal = faz match com
+     qualquer um**. Os blocos negativos (múmia, pedra de Apep, areia, selo) **não são afetados** pela tinta: ficam como
+     estão, sem pintar nem transformar. O sorteio do tipo é totalmente aleatório e **pode repetir o mesmo tipo**. Ao entrar num match, o bloco de tinta **some como um bloco normal**.
+   - **Protótipo visual (2026-12-21, aguardando escolha do criador):** 3 opções no Blender — A "Nanquim Escorrendo",
+     B "Pigmentos em Mancha", C "Marmorizado Vivo" — com vídeo do pulso de 8 s, stills e leitura a 80 px em
+     `docs/art-previews/bloco-tinta-3-opcoes-2026-12-21/index.html` (gerador `tools/art/ink_block_blender.py`,
+     página `tools/art/make_ink_block_review.py`).
+   - **Escolha do criador (2026-12-21): opção B "Pigmentos em Mancha"**, com estes pedidos: **12 pigmentos** (carmim,
+     lazuli, malaquita, ocre, azul-egito, laranja, roxo, branco-cal, rosa, amarelo, terracota, carvão); **movimento
+     aleatório** das cores no bloco (Voronoi 4D no shader do Blender, não é loop); pigmentos **no mínimo 40 % maiores**,
+     **alguns cobrindo grande parte do branco**; "de resto aprovo". Depois pediu "ainda maiores" e escolheu **+40 % sobre
+     o atual** (≈2× a primeira versão). Versão com os tamanhos novos reapresentada na página (aguardando o julgamento
+     do criador). O Motion Lens (addon) analisou o osso `InkRig` (Score 98,9, 1 alerta BAIXO
+     irrelevante: só mede ossos humanoides); o movimento das cores é de shader e ele não o enxerga.
+   - **Visual APROVADO pelo criador (2026-12-21): "Aprovo, seguir"** — opção B, 12 pigmentos, movimento aleatório,
+     pigmentos ≈2× a primeira versão (escala das manchas 1,57 e das grandes 0,64 em `tools/art/ink_block_blender.py`).
+   - **Entrada (criador, 2026-12-21):** **onda própria, como areia e selo** (cai do alto, card nos últimos 10 s + banner).
+   - **Fase inicial da onda (criador, 2026-12-21): fase 8.**
+   - **Tempo da onda (criador, 2026-12-21):** 1º timer **40 s**; intervalo **50 s + 4 s por fase depois da 8**
+     (`50 + 4·(fase−8)`, como o selo faz com 46).
+   - **Quantidade (criador, 2026-12-21):** **1, com chance de 2** (como o selo: `2% + 1%·(fase−8)`, teto 10%; nunca 3).
+   - **Troca (criador, 2026-12-21):** o bloco de tinta é **arrastável/trocável** como um bloco normal.
+   - **Pulso (criador, 2026-12-21):** **um relógio global de 8 s**: todos os blocos de tinta no tabuleiro pintam juntos a
+     cada 8 s, contados desde o 1º que pousou.
+   - **Animação do pulso (criador, 2026-12-21): como no vídeo aprovado** — carrega ~0,4 s, lança 8 gotas, os 4
+     vizinhos laterais viram no mesmo instante e os 4 diagonais 3 quadros (24 fps) depois, com a tinta escorrendo da
+     peça nova.
+   - **Match criado pela tinta (criador, 2026-12-21):** se pintar formar linha de 3+ iguais, **limpa sozinho e vira
+     chain** (resolve na hora, pontua e pode encadear).
+   - **Magias/poderes (criador, 2026-12-21):** magias e poderes destrutivos **destroem** o bloco de tinta (como um
+     bloco normal, sem pontuar como símbolo).
+   - **Implementado no jogo (2026-12-21):** `Board` (`sp = "ink"`): `find_matches` com curinga universal
+     (`_line_key`/`_mark_line_runs`), `drop_ink`, relógio global `_update_ink` (`INK_PULSE = 8`, `INK_CHARGE = 0,4`,
+     `INK_DIAG_DELAY = 0,125`), sinais `ink_charging/ink_fired/ink_painted/ink_cleared`, pintura em `_ink_apply`
+     (símbolo aleatório que pode repetir, vira bloco normal, `chain = true`); `Data.INK_*` (fase 8, 1º timer 40 s,
+     intervalo `50 + 4·(fase−8)`, 1 bloco ou 2 com chance 2 % + 1 %/fase, teto 10 %); shader `stone_common.gdshaderinc`
+     (`wrap_anim = -2` = tinta, `wrap_white` = carga; 12 pigmentos em Voronoi ponderado animado, hash inteiro); jogo
+     `game_3d.gd` (material `ink`, onda, card, banner `inkwave`, gotas/partículas em `seal_mm`, tiros de tinta,
+     cenários de probe `ink_block` e `ink_options`); `run_state.gd` salva `ink_timer/ink_interval/ink_next_count/
+     ink_clock`; `locale/strings.csv` `BANNER_INK_ATTACK`; testes `tests/test_ink_block.gd` (39 ok).
+   - **Opções provisórias aguardando o criador** (página de revisão `docs/art-previews/bloco-tinta-hud-opcoes-2026-12-21`):
+     cor do card/banner (A magenta pigmento `#a23a6b`, B azul-egito `#2f8a94`, C índigo-carvão `#3b3f66`), ícone do HUD
+     (glifos 20 gota, 21 pincel, 22 mancha com respingos), texto do anúncio (A "TINTA CAINDO!", B "TINTAS CAINDO!",
+     C "PIGMENTOS CAINDO!"); flags `--ink-color= --ink-glyph= --ink-text=`. Som: nenhum SFX de tinta escolhido ainda
+     (a onda toca provisoriamente `seal_wave`).
+   - **Escolhas do criador (2026-12-21) sobre a página de opções:** cor do card **C "Índigo-carvão"** (`#3b3f66`);
+     ícone **C "Mancha com respingos" mas "sem parecer um olho"** (o glifo 22 foi redesenhado: mancha irregular +
+     respingos, sem anel nem ponto central); **banner reprovado por completo** ("quero um artefato de design
+     melhor") — o ribbon com bolinhas foi removido e o anúncio ganha 3 novos desenhos para o criador escolher.
+   - **Novo anúncio (2026-12-21):** `Game3D._ink_banner` com 3 desenhos (A "Estampa de mancha", B "Pincelada", C "Papiro e
+     pigmentos"; flag `--ink-banner=A|B|C`, padrão A provisório) em `docs/art-previews/bloco-tinta-banner-2026-12-21/index.html`
+     (vídeos Movie Maker 720×1280 + stills); o card já usa a cor C e o glifo 22 redesenhado.
+   - **Banner escolhido (2026-12-21): C "Papiro e pigmentos"**, pedido "pigmentos muito maiores e mais aleatórios,
+     preenchendo grande parte do papiro" + "mais melhorias": v2 aplicada (padrão `ink_opt_banner = 2`): 15 manchas grandes
+     de tamanho/posição/cor/ordem sorteados (`ink_banner_seed`, novo layout a cada onda) + 16 menores + 26 respingos,
+     manchas que respiram, brilho úmido e borda escura, papiro com bordas irregulares e fibras, pontas enroladas maiores,
+     escorridos com brilho, texto índigo com halo creme grosso e sombra. A e B continuam como opções (`--ink-banner=A|B`).
+   - **Banner C aprovado com ajuste (criador, 2026-12-21):** "aprovo mas tem pigmentos demais, exagerou" → escolheu
+     **"só as grandes (8 + 0 + 6)"**: 8 manchas grandes, nenhuma pequena e 6 respingos (a v2 tinha 15 + 16 + 26).
+   - **Splashes de tinta no papiro (criador, 2026-12-21):** "eu não pedi pra refazer do zero, eu só mandei mudar os
+     splashes de tinta" → o banner C (papiro) é **mantido inteiro**; só as manchas redondas ("coisas estranhas") viraram
+     **splashes de tinta** (8 por onda, sorteados), com 4 opções A "Splash radial", B "Ligamentos longos", C "Splash
+     escorrido", D "Estouro duplo" (`--ink-splash=A|B|C|D`, padrão A provisório; helpers `_ink_splat`/`_ink_draw_splat`/
+     `_ink_droplets`; passada de motion design: antecipação, overshoot, squash & stretch, gotas balísticas, ligamentos)
+     em `docs/art-previews/bloco-tinta-papiro-splashes-2026-12-21/index.html`. As 4 propostas de banner novo (D–G)
+     foram descartadas e removidas do código.
+   - **Reprovado (criador, 2026-12-21): "todos lixo"** aos splashes A–D, e depois **"refaz do zero esse banner por completo"**.
+     Papiro, manchas, splashes, estampa e pincelada foram removidos do código.
+   - **Anúncio refeito do zero; APROVADO (criador, 2026-12-22): A "Enxurrada"** — onda de tinta grossa, com as letras boiando
+     nela. Fluido simulado e gravado em `assets/fx/ink_surge.webp` por `tools/art/ink_banner_sim.py`; `scripts/fx/ink_banner.gd`.
+     B "Tinta na água" e C "Letras de tinta" saíram do código; ficam só na página
+     `docs/art-previews/bloco-tinta-banner-do-zero-2026-12-21/index.html`.
+   - **Sons do bloco e do anúncio: APROVADO o kit A "Tinta Líquida" (criador, 2026-12-22).** No jogo:
+     `assets/audio/duat/ink_{wave,charge,paint,clear}.wav` (anúncio, carga, pintura, saída), canal `shatter`; gerador
+     `tools/audio/ink_sfx.py`. B e C ficam só na página `docs/art-previews/escolhas-2026-12-22/index.html`.
+   - **Texto do anúncio, APROVADO (criador, 2026-12-22): "TINTA CAINDO!"** ("INK FALLING!" em inglês, `BANNER_INK_ATTACK`). As
+     alternativas saíram do jogo. O bloco de tinta não tem mais pendências.
 4. **Bloco camaleão** — "Ao realizar um match com este bloco, ele se transforma em outro. isso pode ocorrer mais duas
    vezes antes de se destruir por completo. ELe pode ter qualquer cor, e tem um filtro de escamas animado. além de que
    clicar nele faz com que ele se transforme em outro bloco de outro tipo não-especial."
@@ -541,3 +620,126 @@ NADA remanescente daquilo" e respondeu às perguntas de ambiguidade do GDD. Deci
   origem `docs/art-previews/anubis-talisma-linhas-2026-12-19/`).
 - **Teste:** `tests/test_anubis_run.gd` passa a exigir `wrap_fx_style == 7`, `mummy_fx_style == 3`,
   `ankh_hud_style == 2` e `ankh_fx_style == 1` como padrões (59 ok).
+
+## 15. Fases além da 8 (criador, 2026-12-21)
+
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
+
+Decisões fechadas em conversa (uma pergunta por decisão; as de valor foram propostas por mim e aprovadas com "sim", exceto onde indicado). **Implementado em 2026-12-21** (`Data.phase_start_points`, `Data.roman`, `Data.sky_hour_for_phase`, `Data.weights_for_level` travado na 8, `rise_spr_for_phase` em `game_3d.gd`; teste novo `tests/test_phases_above_8.gd` 67 ok; `test_wave1` atualizado para a nova regra de subida, 12 ok; regressão: meta 45, board 86, pack_part2 20, wave0 9, sequence 63, relics_new 22, anubis_run 59, anubis_spells 116, mummy 111, sand 90, seal 111, threat_announce 30, resume 11, journey_3d 810, hud_digits 4 — 0 falhas; `test_text_layout` já falhava antes da mudança, 778 violações no baseline). **O ciclo de céu aguarda o julgamento visual do criador:** `docs/art-previews/ceu-ciclo-fases-2026-12-21/index.html` (vídeo Movie Maker 720×1280 30 fps 33 s + stills das fases VI–XV + quadros da transição VII → VIII; cenário `sky_cycle`). Ponto a julgar: a volta noite → amanhecer reaproveita o tween de 2,5 s, então o céu percorre o dia ao contrário.
+
+- **Pontos por fase:** +15.000 por fase acima da 8 (fase 9 = 70.000, 10 = 85.000, 11 = 100.000, 20 = 235.000, 32 = 415.000). Fórmula linear aprovada ("sim").
+- **Subida da pilha:** continua acelerando. Criador pediu "um pouco menos" que a proposta ×0,92 / piso 1,0 s; aprovado **×0,94 por fase e piso de 1,3 s por linha** (2,50 s na fase 8, 2,35 na 9, 1,95 na 12, 1,62 na 15, piso na fase 19).
+- **Céu:** cicla. Ciclo de **6 fases** depois da fase 7 (volta ao amanhecer na fase 8). É mudança visual: exige protótipo com vídeo + stills e página aberta no Browser antes de entrar (a transição noite → amanhecer deve aparecer no vídeo).
+- **Fase máxima:** infinito, sem teto.
+- **Numeração:** romano completo (XI, XII, XX, XXXII…) no banner, na escolha de relíquia, no game over e no HUD (hoje `_roman` para no X).
+- **Raridade das relíquias:** trava na fase 8 (os pesos param nos valores da fase 8).
+- **Ondas negativas acima da fase 8:** seguem exatamente a tabela do GDD §5, tetos incluídos (areia: máx. 5 por onda, teto de 60 % para a chance de 5, sem limite de blocos no tabuleiro; Apep máx. 4; múmia máx. 2; selo chance de 2 até 10 %). Múmia e selo continuam ficando mais raros por fase (intervalos crescentes), decisão confirmada pelo criador.
+- **Pontos de código afetados (levantamento):** `PHASE_POINTS` e `_check_phase` (game_3d.gd), `_hudb_phase_target` e `_hud_phase_value`, `_apply_rise` / `RISE_SPR_P8` / `RISE_FAST_PHASE`, o `tween` de `hour` em `_check_phase`, `_roman`, `Data.weights_for_level`, `Data.ascension_unlocked`, conquistas de fase (`PHASES` até 32, `ASC_PHASES`), testes `test_meta`, `test_wave1`, `test_pack_part2`, `probe_bg_fx_video`.
+
+## 16. Jornada Ra + Anúbis + Duat (criador, 2026-12-21)
+
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
+
+Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas do mapa legado e aprovados com "sim"; as outras escolhidas pelo criador). **Implementado em 2026-12-21** em `scripts/journey.gd`, `scripts/save.gd` (versão 3) e `scripts/achievements.gd`.
+
+- **Tabela das 9 fases:** ver GDD §8.3 (Ra 1500 pts / 15 sóis / 3 correntes / provação 60 s; Anúbis 2200 pts / 18 pirâmides / 3 correntes / provação 70 s; Duat 150 s). Níveis 1,1,2,2 / 2,2,3,3 / 10; Apep a cada 12 s nas provações e 9 s no Duat.
+- **Duat:** abre com 1 estrela na Provação de Anúbis. O deus é **escolhido na hora de entrar** (Ra ou Anúbis). A tela de escolha ainda **não existe** — é visual e exige protótipo com vídeo + stills; até lá o Duat joga com o deus selecionado.
+- **Saves antigos (versão < 3):** estrelas da Jornada zeradas; desbloqueio de deuses refeito só pelas regras novas (Provação de Ra ou fase 3 no Infinito); conquistas de estrelas/fases da Jornada recalculadas (o ouro já pago fica). Ao recalcular, quem já tinha conquistas de Jornada pode receber o ouro delas de novo ao reganhá-las.
+- **Ouro da vitória:** índice da fase de 1 a 4 por região (Duat = 1), como já era.
+- **Conquistas da Jornada:** estrelas Ra 6 níveis (2–12), Anúbis 6 níveis (2–12), Duat 3 níveis (1, 2, 3) = 15; fases concluídas 1–9 = 9. Total geral: **488** (eram 551). `Achievements.TOTAL` e os testes `test_meta` e `test_relics_new` atualizados.
+- **Testes:** `tests/test_journey_v3.gd` (34 ok: estrutura, valores de cada fase, desbloqueios, conquistas, migração de save v2 → v3); `test_journey_3d` (228 ok, 9 fases); `test_meta` 45; `test_relics_new` 22.
+- **Pendente:** tela de escolha do deus ao entrar no Duat; conferir visualmente o mapa da Jornada com 2 regiões + Duat (protótipo com vídeo + stills); textos de região dos deuses removidos continuam em `locale/strings.csv` sem uso.
+
+## 17. Pausa, retomada e salvamento (criador, 2026-12-21)
+
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
+
+- **Fase da Jornada interrompida:** volta pela **tela-título**, no mesmo botão Retomar do Infinito; com as duas guardadas, abre a mais recente.
+- **"Sair para o menu" na pausa:** **guarda** a partida (Infinito, Diário e Jornada). Ouro, recorde e contagem só entram quando ela termina de verdade (antes, sair e retomar pagava ouro repetido).
+- **Começar outra partida com uma guardada:** o jogo **pergunta antes** ("Continuar a guardada" / "Começar outra"). Tela e textos aprovados no protótipo em 2026-12-21. "Começar outra" encerra a guardada e paga uma única vez; fase da Jornada encerra sem prêmio.
+- **Implementado:** som no jogo exportado (`ResourceLoader.list_directory`), pausa ao perder o foco, reinício na Jornada recomeça a própria fase, cópia `.bak` dos saves e leitura dela quando o arquivo está corrompido. Teste: `tests/test_interruption.gd`.
+
+## 18. Tela 20:9 e área segura (criador, 2026-12-21)
+
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
+
+- **Tabuleiro em telas altas:** opção **B, no meio**. Ele desce metade do espaço extra; o tamanho dos blocos não muda. A e C foram descartadas.
+- **Menus e janelas em telas altas:** aprovados. Botões e rodapé do título na borda de baixo, listas na altura toda, pausa, resultado e relíquia centralizados.
+- **Faixa de conquista em telas altas:** fica logo abaixo dos cartões do topo, à mesma distância do 16:9; não desce com o tabuleiro (correção pedida pelo criador).
+- **Aviso de conquista na partida, APROVADO (criador, 2026-12-22): opção B "Talhada no paredão"**, no lugar da faixa, levando em conta
+  outros pilares e **"visualmente diferente pra cada tipo de pilar"**. `scripts/ui/wall_carving.gd` (`LOOKS`): rocha talhada com
+  ouro (a B escolhida), papiro pintado a pincel, pilone com porta que se abre, djed com colar de contas que gira. **Os quatro
+  APROVADOS pelo criador (2026-12-22).** **Pilar novo precisa de uma entrada em `LOOKS`** (lugar, shader, tempos
+  e pó); `tests/test_wall_carving.gd` cobra isso. Página: `docs/art-previews/escolhas-2026-12-22/index.html`.
+- **Protótipo julgado:** `docs/art-previews/tela-20x9-partida-guardada-2026-12-21/`.
+- **Implementado:** a área segura vem do próprio celular (`scripts/ui/screen_fit.gd`), só no celular. Cartões, retrato e botão voltar ficam abaixo do furo da câmera; paredões, areia e véus vão até a borda. Teste: `tests/test_tall_screen.gd`.
+
+## 19. Bloco de metal (criador, 2026-12-21)
+
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
+
+- **Visual aprovado no Blender: Mix D** — face martelada com símbolo e cor legíveis e moldura grossa de aço escuro, sem rebites.
+  **A versão no jogo foi APROVADA pelo criador (2026-12-22).**
+- **Regras:** negativo, não universal, símbolo sorteado; combina só com o próprio símbolo. Ao cair sobre um bloco, esmaga só
+  esse bloco e para (areia, selo, Apep e múmia vermelha também); não esmaga outro metal. O esmagado some sem pontos, fora do
+  tally e fora do histórico do Ankh. Se os dois caem juntos, o metal esmaga o de baixo ao pousar. Linha formada depois de
+  esmagar conta como **chain**. Só se move sem vizinhos laterais e para uma célula vazia. Sai em 1 match ou com magia.
+- **Queda:** espera de 0,10 s, com riscos brancos **em pé** (no sentido da queda).
+- **Onda:** fase ≥ 9, sem atalho de tempo; 1º timer 60 s; intervalo `max(40, 60 − 3·(fase−9))` s; 1 bloco nas fases 9–12 e
+  1 a 3 a partir da 13. Também cai no Duat (nível 10).
+- **Carta e banner:** ícone A "Bigorna", banner A "Chapa Martelada".
+- **APROVADOS (criador, 2026-12-22):** esmagamento **C "Moído a Pó"** e som **B "Prensa de Ferro"**
+  (`assets/audio/duat/metal_{wave,crush}.wav`). `--metal-crush=A|B|C` continua para comparação.
+- **Código:** `scripts/board.gd`, `scripts/data.gd`, `scripts/game_3d.gd`, `scripts/run_state.gd`, `scripts/fx/metal_fx.gd`,
+  `scripts/fx/metal_streak.gdshader`, `stone_common.gdshaderinc` (`steel`), `tools/audio/metal_sfx.py`.
+- **Teste:** `tests/test_metal_block.gd` (116 ok). **Página:** `docs/art-previews/bloco-metal-final-2026-12-21/index.html`.
+
+## 20. Fundo vivo da tela de título (criador, 2026-12-22)
+
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
+
+- **Rá, APROVADO: calor A "Onda de calor".** `scripts/ui/title_alive.gd`, `scripts/ui/title_ambience.gd`,
+  `scripts/fx/title_*`, arte em `assets/ui/nilo/alive/`, sons em `assets/audio/title/`. Créditos CC BY dos pássaros em
+  Ajustes > Créditos (`CREDITS_SOUNDS`).
+- **O calor do sol também passa pelas faixas do Rá (criador, 2026-12-22).** A mesma onda do céu aquece o pano, acende o fio de
+  ouro e faz o ar tremer só dentro das faixas (`title_heat.gdshader`, `title_haze.gdshader`). **APROVADO pelo
+  criador (2026-12-22).**
+- **Anúbis, APROVADO: faixas queimadas em volta do fogo (E).** Elas mantêm o tamanho original e só andam para a direita; a
+  lanterna fica à mostra. **Correções do criador (2026-12-22):** depois de queimar, a borda **continua queimando e se movendo
+  com brasa, sem queimar o resto**, e **o fogo das faixas é azul**, como o da lanterna. `scripts/ui/title_ribbons.gd`,
+  `title_burn.gdshader`, `title_lamp.gdshader`. **APROVADO pelo criador (2026-12-22).**
+- **Teste:** `tests/test_title_alive.gd`. **Página:** `docs/art-previews/escolhas-2026-12-22/index.html`.
+
+## 21. Categorias de bloco, desafio do dia e boss fights (criador, 2026-12-21)
+
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
+
+- **Categorias de bloco (texto do criador):** normal = "blocos de cores genéricos de sempre"; especial = "bloco com efeito
+  unico positivo ao dar match ou interagir"; interação = "blocos onde o jogador pode clicar, isso inclui alguns negativos
+  como as rochas"; negativo = "blocos com efeitos que dificultam o jogo"; universal = "bloco que pode dar match com
+  qualquer trio de qualquer cor". Tabela em GDD §4.2.
+- **Desafio do dia (GDD §8.2):** abre ao meio-dia e fecha ao **meio-dia seguinte**, na **hora local do jogador**; igual para
+  todos; fase 4 / 8 / 12 = 1 / 2 / 3 estrelas; **uma conquista por estrela**; **3 tentativas, +1 por anúncio assistido**;
+  sorteio diário de 1 a 3 modificadores, 1 o mais comum; nunca repete o modificador do dia anterior. 15 modificadores do
+  criador na tabela do GDD. Ainda sem código.
+- **Dia de boss no desafio do dia (criador, 2026-12-22):** "boss fights também podem estar em eventos do dia com os
+  modificadores, fazendo questão de que não sejam selecionados modificadores que deixem a luta impossível". Escolhas: a luta
+  **é o evento inteiro**; **1 vez por semana**; estrelas **por tempo**; pontos **4.000 + 2.000 por modificador**. A lista de
+  modificadores bloqueados sai da simulação (`tools/sim_boss_modifiers.py`, `tests/sim_boss_modifiers.gd`) e espera o
+  criador.
+- **Boss fights (GDD §8.4):** nas **Provações da Jornada** e no Infinito **a cada 10 fases, depois da loja** (entrando ou
+  pulando); a loja abre **a cada 5 fases**. Provação de Ra = boss Anúbis; Provação de Anúbis = boss Ra (espera as
+  maldições de Ra). Pontos: **4.000 + 2.000 por ordem do boss na Jornada**; no Infinito, os 15.000 da própria fase. Só se
+  perde com a pilha no topo. Estrelas por tempo (tempos a definir). Sem ondas normais durante a luta.
+- **Maldições:** uma a cada 10 s, sorteio **sem repetir a anterior**. Queimar: match antes dos 2 s **salva** o bloco.
+  Fileira enfaixada: não move nem toca, mas **combina normalmente**. Múmia azul: destruída **igual à vermelha**.
+- **Ícones:** boss no ícone de magia por **1,5 s** ao conjurar; perigo com mais de 3 matches seguidos do jogador e a partir
+  de 90 % dos pontos (treme); vantagem quando o jogador está em perigo.
+- **Implementado (2026-12-22), desligado até o julgamento** (`Journey.boss_trials`; `-- --boss` abre a luta): regras em
+  `scripts/board.gd` ("Boss curses"), `scripts/boss_fight.gd`, `scripts/fx/boss_fx.gd`, `boss_flame.gdshader`,
+  `boss_linen.gdshader`, `scripts/ui/boss_defeat.gd`, ramo -3 e `blaze` em `stone_common.gdshaderinc`, save em
+  `run_state.gd`.
+- **Provisório, aguardando o criador:** visual da múmia azul e das 4 maldições; texto "MÚMIAS AZUIS!"; sons (reaproveitados
+  dos já aprovados); a fileira enfaixada é sorteada entre as completas; o metal da queima mantém o símbolo do bloco.
+- **Teste:** `tests/test_boss_fight.gd` (55 ok). **Página:** `docs/art-previews/boss-fight-anubis-2026-12-21/index.html`
+  (`tests/probe_boss.gd`, `tools/art/make_boss_fight_review.py`).

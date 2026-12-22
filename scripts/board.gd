@@ -36,10 +36,32 @@ signal sand_crumbled(cells: Array, reason: String)
 ## player cannot cast any spell. `seal_hit` fires on every tap (broken = 6th), `seal_broken` when it leaves the board.
 signal seal_hit(cell: Vector2i, hits: int, broken: bool)
 signal seal_broken(cells: Array, reason: String)
+## Special ink block (universal: matches any symbol): every INK_PULSE s (one global clock) it paints its 8 neighbours.
+## `ink_charging` fires in the last INK_CHARGE s; `ink_fired` at the pulse (origins, lateral cells, diagonal cells);
+## `ink_painted` for each neighbour when it changes (laterals at once, diagonals INK_DIAG_DELAY later);
+## `ink_cleared` when an ink block leaves the board ("match" or "power").
+signal ink_charging(cells: Array)
+signal ink_fired(origins: Array, lateral: Array, diagonal: Array)
+signal ink_painted(cell: Vector2i, from_t: int, from_sp: String, to_t: int)
+signal ink_cleared(cells: Array, reason: String)
+## Negative metal block (heavy): `metal_crushed` when it falls onto the block below and destroys it (`victim` is that
+## block; it just vanishes: no points, no tally); `metal_landed` when it comes to rest (`crushed` = it crushed a block in
+## this fall); `metal_cleared` when a metal block leaves the board ("match" or "power").
+signal metal_crushed(cell: Vector2i, victim: Dictionary)
+signal metal_landed(cell: Vector2i, crushed: bool)
+signal metal_cleared(cells: Array, reason: String)
 ## Anubis spell 1: a wrapped block finished its 1.5 s bandaging animation and is now a walking mummy.
 signal walker_ready(cell: Vector2i, white: bool)
 ## Anubis spell 1: a walking mummy starts one step (grid swap begins) while the rise is stopped.
 signal walker_stepped(cell: Vector2i, white: bool)
+## Boss curses (creator, 2026-12-21). `scorch_done`: a burning block became metal; `bind_refused`: the player pressed a
+## block of the wrapped row; `bind_ended`: the linen let go of these cells; `doom_triggered`: the player's match called
+## `count` red mummies; `doom_dropped`: `count` of them just entered from the sky.
+signal scorch_done(cell: Vector2i)
+signal bind_refused(cell: Vector2i)
+signal bind_ended(cells: Array)
+signal doom_triggered(count: int, center: Vector2)
+signal doom_dropped(count: int)
 
 
 const COLS := 6
@@ -66,7 +88,21 @@ const SAND_MOVES := 3
 
 ## Negative seal block: taps that break it (creator: "destruido tocando 6 vezes").
 const SEAL_HITS := 6
+## Special ink block (creator, 2026-12-21): one global 8 s clock paints the 8 neighbours of every ink block.
+const INK_PULSE := 8.0
+const INK_CHARGE := 0.4          # s: the ink blocks charge before the pulse (video: ~0.4 s)
+const INK_DIAG_DELAY := 0.125    # s: diagonal neighbours change 3 frames (24 fps) after the lateral ones
+## Negative metal block (creator, 2026-12-21): it hangs only 0.10 s before falling ("por ser um bloco pesado") and sinks
+## through the block it crushes in 0.125 s (the squash of the approved Blender drop: 3 frames at 24 fps).
+const METAL_HANG := 0.10
+const METAL_CRUSH_TIME := 0.125
 ## Orthogonal neighbours only: a red mummy never moves diagonally.
+## Boss curses (creator, 2026-12-21): a burning block turns to metal after SCORCH_TIME; a wrapped row holds for BIND_TIME; the
+## called mummies leave the sky DOOM_DELAY after the match (its blocks are gone by then), one per column at a time.
+const SCORCH_TIME := 2.0
+const BIND_TIME := 4.0
+const DOOM_DELAY := 0.55
+const FIRE_MUMMY_SPEED := 2.0    # blue mummies on fire move this many times faster than the red ones
 const MUMMY_DIRS := [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]
 ## Anubis spell 1 (walking mummies). A chosen block is bandaged for WRAP_TIME (1.5 s) before becoming a mummy;
 ## after that the mummies only walk while the rise is stopped by the player's match (rise_pause > 0), marching
@@ -76,6 +112,9 @@ const WRAP_TIME := 1.5
 const WALK_STEP := 0.15
 const WALK_ANIM := 0.12
 const WALK_FIRST := 0.05
+## Walking mummies march for this long from the moment of ANY match (even a plain 3-match, which gives no rise stop) without
+## freezing the rise (creator, 2026-12-21: "é pra se moverem durante o meio tempo de qualquer tipo de match").
+const WALK_MATCH_WINDOW := 0.4
 ## Anubis spell 3 (Ankh): how many destroyed blocks the history keeps.
 const HISTORY_MAX := 24
 
@@ -111,6 +150,9 @@ var drag_active := false
 var drag_cell := Vector2i(-1, -1)
 var drag_px := 0.0
 var drag_start := Vector2.ZERO
+var ink_clock := 0.0             # s since the first ink block landed (global for all ink blocks)
+var _ink_charged := false
+var _ink_pending: Array = []     # diagonal paints waiting: [{cell, to_t, delay}]
 var _seal_tap_cell := Vector2i(-1, -1)   # negative seal block pressed: a release without dragging counts as a tap
 var _seal_tap_pos := Vector2.ZERO
 var _seal_tap_moved := false
@@ -130,6 +172,12 @@ var coin_gap := -1
 var top_wrap := false
 ## Anubis spell 3 (Ankh): recent destroyed blocks [{t, sp}], oldest first.
 var destroyed_history: Array = []
+## Seconds left of the walking-mummy window opened by a match; counts down from the moment of the match.
+var walk_window := 0.0
+## Boss curse: the player's next match calls as many red mummies as the blocks it destroys.
+var doom_armed := false
+var doom_left := 0
+var doom_t := 0.0
 
 
 
@@ -149,6 +197,9 @@ var _clear_causes := {}          # cell -> clear reason for sand blocks on remov
 
 func _empty_grid() -> void:
 	_clear_causes.clear()
+	ink_clock = 0.0
+	_ink_charged = false
+	_ink_pending.clear()
 	grid.clear()
 	for r in ROWS:
 		var row := []
@@ -165,7 +216,7 @@ func new_block(t: int, seed_value: int = -1) -> Dictionary:
 		"mode": "", "fx_t": 0.0, "fx_total": FX_TIME, "crack_t": 0.0, "hits": 0,
 		"mummy_t": 0.0, "mummy_cause": "", "mummy_target": Vector2i(-1, -1), "throw_armed": false,
 		"walk": 0, "walk_t": 0.0, "burn": false, "wrap_to": 0, "wrap_t": 0.0, "sw_dur": SWAP_TIME,
-		"sand_moves": 0}
+		"sand_moves": 0, "metal_spent": false, "scorch": 0.0, "bound": 0.0, "fire": false}
 
 
 ## Starting stack with uneven heights, no ready-made matches and at least one possible move.
@@ -210,6 +261,8 @@ func has_productive_swap() -> bool:
 				continue
 			var a = grid[r][c]
 			var b = grid[r][c + 1]
+			if a.sp == "metal" or b.sp == "metal":
+				continue
 			grid[r][c] = b
 			grid[r][c + 1] = a
 			var ok := not find_matches().is_empty()
@@ -312,6 +365,9 @@ func step(delta: float) -> void:
 	_update_mummies(delta)
 	_update_walk_mummies(delta)
 	_update_chain_flags()
+	# After the chain flags: blocks painted by the ink keep `chain` until the next step's _start_matches reads it.
+	_update_ink(delta)
+	_update_curses(delta)
 	_update_rise(delta)
 
 
@@ -382,6 +438,8 @@ func _update_clears(delta: float) -> void:
 	var mummies_out := {}
 	var sand_out := {}
 	var seal_out := []
+	var ink_out := {}
+	var metal_out := {}
 	for p in removed:
 		var b = grid[p.y][p.x]
 		_remember_destroyed(b)
@@ -400,6 +458,14 @@ func _update_clears(delta: float) -> void:
 			sand_out[clear_cause].append(p)
 		elif b.sp == "seal":
 			seal_out.append(p)
+		elif b.sp == "ink":
+			if not ink_out.has(clear_cause):
+				ink_out[clear_cause] = []
+			ink_out[clear_cause].append(p)
+		elif b.sp == "metal":
+			if not metal_out.has(clear_cause):
+				metal_out[clear_cause] = []
+			metal_out[clear_cause].append(p)
 		elif b.sp == "gold":
 			gold_count += 1
 		elif b.sp == "coin":
@@ -423,6 +489,10 @@ func _update_clears(delta: float) -> void:
 		sand_crumbled.emit(sand_out[cause], cause)
 	if not seal_out.is_empty():
 		seal_broken.emit(seal_out, "power")
+	for cause in ink_out:
+		ink_cleared.emit(ink_out[cause], cause)
+	for cause in metal_out:
+		metal_cleared.emit(metal_out[cause], cause)
 	# Blocks above a removed block can make a chain when they fall.
 	for p in removed:
 		var r: int = p.y - 1
@@ -436,14 +506,32 @@ func _update_clears(delta: float) -> void:
 
 func _update_gravity(delta: float) -> void:
 	var crushed := []
+	var metal_hits := []
+	var metal_lands := []
 	for r in range(ROWS - 2, -1, -1):
 		for c in COLS:
 			var b = grid[r][c]
 			if b == null or b.s == S.SWAP or b.s == S.CLEAR:
 				continue
 			var below = grid[r + 1][c]
+			var is_metal: bool = b.sp == "metal"
+			if is_metal and b.s == S.FALL and below != null and below.s != S.FALL:
+				if b.fy < 0.0:
+					continue   # still dropping into this cell: it only hits what is below when it gets there
+				if below.sp != "metal" and not bool(b.metal_spent):
+					# Negative metal block: it crushes the ONE block right below and stops in its cell. Any block but another
+					# metal block; also the block it was resting on when both fell together (creator, 2026-12-21).
+					if below.s == S.SWAP or (below.s == S.IDLE and below.fy < 0.0):
+						b.fall = 0.0
+						continue
+					if below.s == S.IDLE:
+						metal_hits.append([Vector2i(c, r + 1), below])
+						grid[r + 1][c] = null
+						below = null
+						b.metal_spent = true
+						b.fall = FALL_STEP   # it sinks at once into the crushed cell (METAL_CRUSH_TIME)
 			# Negative sand block: a block falling onto it crushes it; the falling block drops into the gap.
-			if below != null and below.sp == "sand" and below.s == S.IDLE and b.s == S.FALL:
+			if not is_metal and below != null and below.sp == "sand" and below.s == S.IDLE and b.s == S.FALL:
 				crushed.append([Vector2i(c, r + 1), below])
 				grid[r + 1][c] = null
 				below = null
@@ -452,17 +540,23 @@ func _update_gravity(delta: float) -> void:
 				if b.s != S.FALL:
 					b.s = S.FALL
 					# Starts hanging; if the one below is already falling, follow its rhythm.
-					b.fall = below.fall if below_falling else -hang_time
+					b.fall = below.fall if below_falling else (-METAL_HANG if is_metal else -hang_time)
+					b.metal_spent = false
 				b.fall += delta
+				if is_metal and below_falling:
+					b.fall = minf(b.fall, below.fall)
 				if below == null and b.fall >= FALL_STEP:
-					b.fall -= FALL_STEP
+					b.fall = 0.0 if is_metal and bool(b.metal_spent) else b.fall - FALL_STEP
 					grid[r + 1][c] = b
 					grid[r][c] = null
-					b.fy = -CELL
+					b.fy = b.fy - CELL if is_metal else -CELL
 			elif b.s == S.FALL:
 				b.s = S.IDLE
 				b.fall = 0.0
 				b.pop = POP_TIME * 0.5
+				if is_metal:
+					metal_lands.append([Vector2i(c, r), bool(b.metal_spent)])
+					b.metal_spent = false
 	if not crushed.is_empty():
 		var cells := []
 		for rec in crushed:
@@ -477,60 +571,134 @@ func _update_gravity(delta: float) -> void:
 				ab.chain = true
 				rr -= 1
 		sand_crumbled.emit(cells, "fall")
+	for rec in metal_hits:
+		var hit: Vector2i = rec[0]
+		if drag_active and drag_cell == hit:
+			drag_active = false   # the block under the finger is gone; the metal must not inherit the drag
+			_seal_tap_cell = Vector2i(-1, -1)
+		# the metal block and everything above it drop one cell: a line they form is a chain (creator, 2026-12-21)
+		var mr: int = hit.y
+		if grid[mr][hit.x] == null:
+			mr -= 1
+		while mr >= 0:
+			var mb = grid[mr][hit.x]
+			if mb == null or mb.s == S.CLEAR:
+				break
+			mb.chain = true
+			mr -= 1
+		metal_crushed.emit(hit, rec[1])
 	for c in COLS:
 		var b = grid[ROWS - 1][c]
 		if b != null and b.s == S.FALL:
+			if b.sp == "metal":
+				if b.fy < 0.0:
+					continue
+				metal_lands.append([Vector2i(c, ROWS - 1), bool(b.metal_spent)])
+				b.metal_spent = false
 			b.s = S.IDLE
 			b.fall = 0.0
 			b.pop = POP_TIME * 0.5
 	var fy_speed := CELL / FALL_STEP
-	for r in ROWS:
-		for c in COLS:
+	for c in COLS:
+		var lag := 0.0   # a metal block sinking through what it crushes holds back the blocks riding on it
+		for r in range(ROWS - 1, -1, -1):
 			var b = grid[r][c]
-			if b != null and b.fy < 0.0:
-				b.fy = minf(0.0, b.fy + fy_speed * delta)
+			if b == null:
+				lag = 0.0
+				continue
+			if b.fy < 0.0:
+				var sinking: bool = b.sp == "metal" and b.s == S.FALL and bool(b.metal_spent)
+				b.fy = minf(0.0, b.fy + (CELL / METAL_CRUSH_TIME if sinking else fy_speed) * delta)
+				if sinking:
+					lag = b.fy
+				elif lag < 0.0:
+					b.fy = minf(b.fy, lag)
+	for rec in metal_lands:
+		metal_landed.emit(rec[0], rec[1])
 
 
 func _idle_type(r: int, c: int) -> int:
 	var b = grid[r][c]
-	if b == null or b.s != S.IDLE or b.sp == "scale" or b.sp == "mummy" or b.sp == "seal":
+	if b == null or b.s != S.IDLE or b.sp == "scale" or b.sp == "mummy" or b.sp == "seal" or b.sp == "ink":
+		return -1
+	if _metal_dooms(r, c):
 		return -1
 	return b.t
 
 
+## True while a metal block is falling its last cell onto the block at (r, c): that block is about to be crushed, so it no
+## longer matches (the crush always wins over a line it would form on landing).
+func _metal_dooms(r: int, c: int) -> bool:
+	if r <= 0:
+		return false
+	var a = grid[r - 1][c]
+	return a != null and a.sp == "metal" and a.s == S.FALL and not bool(a.metal_spent) and a.fy >= -CELL \
+		and grid[r][c].sp != "metal"
+
+
+const INK_WILD := -2
+
+
+## Line key of a cell for matching: -1 blocked, INK_WILD for an idle ink block (universal), else the symbol.
+func _line_key(r: int, c: int) -> int:
+	var b = grid[r][c]
+	if b != null and b.s == S.IDLE and b.sp == "ink" and not _metal_dooms(r, c):
+		return INK_WILD
+	return _idle_type(r, c)
+
+
+## Marks every run of 3+ in `keys` (a row or column): blocks of one symbol, where ink blocks (INK_WILD) stand for
+## that symbol. A run needs at least one real block; an ink block between two runs can complete either of them.
+func _mark_line_runs(keys: Array, cells: Array, mark: Dictionary) -> void:
+	var n := keys.size()
+	var i := 0
+	while i < n:
+		if keys[i] == -1:
+			i += 1
+			continue
+		var k := i
+		while k < n and keys[k] == INK_WILD:
+			k += 1
+		if k >= n or keys[k] < 0:
+			i = k
+			continue
+		var t: int = keys[k]
+		var e := k + 1
+		while e < n and (keys[e] == INK_WILD or keys[e] == t):
+			e += 1
+		if e - i >= 3:
+			for j in range(i, e):
+				mark[cells[j]] = true
+		var trailing := 0
+		while e - 1 - trailing >= i and keys[e - 1 - trailing] == INK_WILD:
+			trailing += 1
+		i = maxi(i + 1, e - trailing)
+
+
 ## Cells (Vector2i) that form lines of 3+ equal idle blocks. Apep's scales, red mummies and seal never match;
-## sand blocks match with their own symbol like normal blocks (creator, 2026-12-20).
+## sand blocks match with their own symbol like normal blocks (creator, 2026-12-20); ink blocks match with any
+## symbol (creator, 2026-12-21: "universal = match com qualquer um").
 func find_matches() -> Dictionary:
 	var mark := {}
 	for r in ROWS:
-		var c := 0
-		while c < COLS:
-			var t := _idle_type(r, c)
-			if t < 0:
-				c += 1
-				continue
-			var e := c + 1
-			while e < COLS and _idle_type(r, e) == t:
-				e += 1
-			if e - c >= 3:
-				for k in range(c, e):
-					mark[Vector2i(k, r)] = true
-			c = e
+		var keys := []
+		var cells := []
+		for c in COLS:
+			keys.append(_line_key(r, c))
+			cells.append(Vector2i(c, r))
+		_mark_line_runs(keys, cells, mark)
 	for c in COLS:
-		var r := 0
-		while r < ROWS:
-			var t := _idle_type(r, c)
-			if t < 0:
-				r += 1
-				continue
-			var e := r + 1
-			while e < ROWS and _idle_type(e, c) == t:
-				e += 1
-			if e - r >= 3:
-				for k in range(r, e):
-					mark[Vector2i(c, k)] = true
-			r = e
+		var keys := []
+		var cells := []
+		for r in ROWS:
+			keys.append(_line_key(r, c))
+			cells.append(Vector2i(c, r))
+		_mark_line_runs(keys, cells, mark)
 	return mark
+
+
+## Kinds a wildcard can pair with: the ones that match with their own symbol like a normal block.
+const PAIR_SPS := ["", "sand", "metal"]
 
 
 ## Wild tile: completes a trio in any position (A W A, A A W or W A A).
@@ -554,8 +722,8 @@ func _resolve_wildcards() -> void:
 					var b1 = at.call(pair[0])
 					var b2 = at.call(pair[1])
 					var ok: bool = b1 != null and b2 != null and b1.s == S.IDLE and b2.s == S.IDLE
-					# Plain blocks and sand blocks (sand matches since the creator's correction, 2026-12-20).
-					if ok and (b1.sp == "" or b1.sp == "sand") and (b2.sp == "" or b2.sp == "sand") and b1.t == b2.t:
+					# Plain, sand (creator's correction, 2026-12-20) and metal blocks: they match with their own symbol.
+					if ok and b1.sp in PAIR_SPS and b2.sp in PAIR_SPS and b1.t == b2.t:
 						b.t = b1.t
 						b.sp = ""
 						break
@@ -599,10 +767,17 @@ func _start_matches() -> void:
 	if is_chain:
 		chain += 1
 	var n: int = mark.size()
+	var doomed := doom_armed and from_move
+	if doomed:
+		doom_armed = false
+		doom_left += n
+		doom_t = DOOM_DELAY
+	if not no_stop:
+		walk_window = maxf(walk_window, WALK_MATCH_WINDOW)
 	var symbol := -1
 	for p in mark:
 		var b0 = grid[p.y][p.x]
-		if b0 != null:
+		if b0 != null and b0.sp != "ink":
 			symbol = int(b0.t)
 			break
 	if symbol < 0:
@@ -624,6 +799,8 @@ func _start_matches() -> void:
 			rise_pause = minf(MAX_STOP * freeze_mult, rise_pause + 1.0 * freeze_mult)
 	blocks_cleared.emit(n, lvl, false, center, symbol)
 	cells_destroyed.emit(n, tally.symbol_counts, tally.radiant_counts, "", true, center)
+	if doomed:
+		doom_triggered.emit(n, center)
 	if not tally.diag_bursts.is_empty():
 		last_bursts = tally.bursts
 		destroy_cells(tally.diag_bursts, "light_burst", false)
@@ -673,7 +850,7 @@ func _tally_clear(cells: Array) -> Dictionary:
 		var b = grid[p.y][p.x]
 		if b == null:
 			continue
-		if b.sp == "mummy" or b.sp == "seal":
+		if b.sp == "mummy" or b.sp == "seal" or b.sp == "ink":
 			continue
 		var sym := int(b.t)
 		symbol_counts[sym] = int(symbol_counts.get(sym, 0)) + 1
@@ -853,15 +1030,20 @@ func raise_now() -> bool:
 
 
 func _swappable(b) -> bool:
-	if b != null and (b.sp == "scale" or b.sp == "mummy"):
+	if b != null and (b.sp == "scale" or b.sp == "mummy" or float(b.bound) > 0.0):
 		return false
 	return b == null or b.s == S.IDLE or b.s == S.SWAP
 
 
-## Swaps (r, c) with (r, c + 1). Swapping next to falling blocks is allowed, including putting a block
-## under one that is hanging.
-func try_swap(r: int, c: int) -> bool:
-	if over or r < 0 or r >= ROWS or c < 0 or c + 1 >= COLS:
+## Negative metal block: too heavy to push past anything. It only slides into an empty cell, and only while BOTH its
+## lateral cells are empty (the wall is not a block).
+func metal_can_move(r: int, c: int) -> bool:
+	return (c == 0 or grid[r][c - 1] == null) and (c == COLS - 1 or grid[r][c + 1] == null)
+
+
+## Whether the player can swap (r, c) with (r, c + 1) right now.
+func can_swap(r: int, c: int) -> bool:
+	if r < 0 or r >= ROWS or c < 0 or c + 1 >= COLS:
 		return false
 	var a = grid[r][c]
 	var b = grid[r][c + 1]
@@ -869,6 +1051,20 @@ func try_swap(r: int, c: int) -> bool:
 		return false
 	if not _swappable(a) or not _swappable(b):
 		return false
+	if a != null and a.sp == "metal" and not metal_can_move(r, c):
+		return false
+	if b != null and b.sp == "metal" and not metal_can_move(r, c + 1):
+		return false
+	return true
+
+
+## Swaps (r, c) with (r, c + 1). Swapping next to falling blocks is allowed, including putting a block
+## under one that is hanging.
+func try_swap(r: int, c: int) -> bool:
+	if over or not can_swap(r, c):
+		return false
+	var a = grid[r][c]
+	var b = grid[r][c + 1]
 	grid[r][c] = b
 	grid[r][c + 1] = a
 	if a != null:
@@ -896,6 +1092,8 @@ func try_swap_vertical(r: int, c: int, dir: int) -> bool:
 	var b = grid[other][c]
 	if a == null and b == null:
 		return false
+	if (a != null and a.sp == "metal") or (b != null and b.sp == "metal"):
+		return false   # the metal block only slides sideways into an empty cell
 	if not _swappable(a) or not _swappable(b):
 		return false
 	grid[r][c] = b
@@ -932,7 +1130,7 @@ func idle_counts() -> Array:
 	for r in ROWS:
 		for c in COLS:
 			var b = grid[r][c]
-			if b != null and b.s == S.IDLE and b.sp != "scale" and b.sp != "mummy" and b.sp != "seal":
+			if b != null and b.s == S.IDLE and b.sp != "scale" and b.sp != "mummy" and b.sp != "seal" and b.sp != "ink":
 				counts[b.t] += 1
 	return counts
 
@@ -942,7 +1140,7 @@ func _cells_of_type(t: int) -> Array:
 	for r in ROWS:
 		for c in COLS:
 			var b = grid[r][c]
-			if b != null and b.s == S.IDLE and b.t == t and b.sp != "scale" and b.sp != "mummy" and b.sp != "seal":
+			if b != null and b.s == S.IDLE and b.t == t and b.sp != "scale" and b.sp != "mummy" and b.sp != "seal" and b.sp != "ink":
 				cells.append(Vector2i(c, r))
 	return cells
 
@@ -985,7 +1183,7 @@ func destroy_cells(cells: Array, arg2 = false, arg3 = "") -> int:
 	var tally := _tally_clear(valid)
 	var sym := -1
 	for p in valid:
-		if grid[p.y][p.x].sp != "mummy" and grid[p.y][p.x].sp != "seal":
+		if grid[p.y][p.x].sp != "mummy" and grid[p.y][p.x].sp != "seal" and grid[p.y][p.x].sp != "ink":
 			sym = int(grid[p.y][p.x].t)
 			break
 	if sym < 0:
@@ -1016,7 +1214,7 @@ func find_matchable_cells() -> Array:
 				continue
 			if c + 1 < COLS:
 				var b = grid[r][c + 1]
-				if _swappable(b) and (a != null or b != null):
+				if can_swap(r, c):
 					grid[r][c] = b
 					grid[r][c + 1] = a
 					var mh := find_matches()
@@ -1032,7 +1230,7 @@ func find_matchable_cells() -> Array:
 							found[orig] = true
 			if allow_vertical_swap and r + 1 < ROWS:
 				var d = grid[r + 1][c]
-				if _swappable(d) and (a != null or d != null):
+				if _swappable(d) and (a != null or d != null) and (a == null or a.sp != "metal") and (d == null or d.sp != "metal"):
 					grid[r][c] = d
 					grid[r + 1][c] = a
 					var mv := find_matches()
@@ -1189,6 +1387,118 @@ func drop_scales(count: int) -> int:
 	return made
 
 
+# ---------------- Boss curses (creator, 2026-12-21) ----------------
+
+## Plain blocks that a curse can set on fire: idle, settled, no special / negative / Anubis state, not burning yet.
+func _scorchable(b) -> bool:
+	return b != null and b.s == S.IDLE and b.fy >= 0.0 and b.sp == "" and float(b.scorch) <= 0.0 \
+		and int(b.walk) == 0 and int(b.wrap_to) == 0 and not bool(b.burn)
+
+
+func pick_scorch(count: int) -> Array:
+	var pool := []
+	for r in ROWS:
+		for c in COLS:
+			if _scorchable(grid[r][c]):
+				pool.append(Vector2i(c, r))
+	var out := []
+	while out.size() < count and not pool.is_empty():
+		out.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+	return out
+
+
+## The block starts to burn: after SCORCH_TIME it is metal, unless a match (or a spell) takes it first.
+func scorch(cell: Vector2i) -> bool:
+	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS or not _scorchable(grid[cell.y][cell.x]):
+		return false
+	grid[cell.y][cell.x].scorch = SCORCH_TIME
+	return true
+
+
+## A random complete row; without one, the row with the most blocks (-1 on an empty board).
+func pick_bind_row() -> int:
+	var full := []
+	var best := -1
+	var best_n := 0
+	for r in ROWS:
+		var n := 0
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null and b.s != S.CLEAR and float(b.bound) <= 0.0:
+				n += 1
+		if n == COLS:
+			full.append(r)
+		if n >= best_n and n > 0:
+			best_n = n
+			best = r
+	return best if full.is_empty() else int(full[rng.randi_range(0, full.size() - 1)])
+
+
+## Wraps every block of the row: the player can neither move nor tap them for BIND_TIME; they still match and fall.
+func bind_row(r: int) -> Array:
+	var cells := []
+	if r < 0 or r >= ROWS:
+		return cells
+	for c in COLS:
+		var b = grid[r][c]
+		if b != null and b.s != S.CLEAR:
+			b.bound = BIND_TIME
+			cells.append(Vector2i(c, r))
+			if drag_active and drag_cell == Vector2i(c, r):
+				_drop_drag()
+	return cells
+
+
+func _drop_drag() -> void:
+	drag_active = false
+	_seal_tap_cell = Vector2i(-1, -1)
+
+
+func bound_count() -> int:
+	var n := 0
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null and float(b.bound) > 0.0:
+				n += 1
+	return n
+
+
+func _update_curses(delta: float) -> void:
+	if not running:
+		return
+	var freed := []
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b == null or b.s == S.CLEAR:
+				continue
+			if float(b.bound) > 0.0:
+				b.bound = maxf(0.0, float(b.bound) - delta)
+				if b.bound <= 0.0:
+					freed.append(Vector2i(c, r))
+			if float(b.scorch) > 0.0:
+				# a block caught in the air or by the finger waits until it rests to become metal
+				var rests: bool = b.s == S.IDLE and b.fy >= 0.0
+				b.scorch = maxf(0.0 if rests else 0.001, float(b.scorch) - delta)
+				if b.scorch <= 0.0 and b.sp == "":
+					b.sp = "metal"
+					b.pop = POP_TIME
+					if drag_active and drag_cell == Vector2i(c, r):
+						_drop_drag()
+					scorch_done.emit(Vector2i(c, r))
+	if not freed.is_empty():
+		bind_ended.emit(freed)
+	if doom_left > 0:
+		doom_t -= delta
+		if doom_t <= 0.0:
+			var made := drop_mummies(doom_left)
+			doom_left = doom_left - made if made > 0 else 0   # no free column: the rest is lost
+			doom_t = DOOM_DELAY
+			if made > 0:
+				doom_dropped.emit(made)
+
+
 # ---------------- Red mummies ----------------
 # A red mummy is a fully wrapped block (sp == "mummy") that never matches normal symbols and cannot be dragged.
 # It is destroyed by 5 taps (reuses `hits`, same as Apep's rock), by any match orthogonally next to it, or by
@@ -1197,7 +1507,12 @@ func drop_scales(count: int) -> int:
 
 ## True while a red mummy is in the warning half of its cycle (elapsed >= MUMMY_WARN, before its self-move).
 func mummy_shake(b) -> bool:
-	return b != null and b.sp == "mummy" and b.s == S.IDLE and float(b.get("mummy_t", 0.0)) >= MUMMY_WARN
+	return b != null and b.sp == "mummy" and b.s == S.IDLE and float(b.get("mummy_t", 0.0)) >= mummy_cycle(b) * MUMMY_WARN / MUMMY_CYCLE
+
+
+## Seconds between two moves of this mummy: MUMMY_CYCLE, or half of it for the blue ones on fire.
+func mummy_cycle(b) -> float:
+	return MUMMY_CYCLE / FIRE_MUMMY_SPEED if bool(b.get("fire", false)) else MUMMY_CYCLE
 
 
 func mummy_count() -> int:
@@ -1212,7 +1527,7 @@ func mummy_count() -> int:
 
 ## Red mummies fall from the sky on top of random non-full columns, entering above the well with a negative `fy`
 ## and settling by the normal gravity/visual path. Returns how many were created.
-func drop_mummies(count: int) -> int:
+func drop_mummies(count: int, fire := false) -> int:
 	var cols := []
 	for c in COLS:
 		if column_top(c) != 0:
@@ -1226,6 +1541,7 @@ func drop_mummies(count: int) -> int:
 			continue
 		var b = new_block(rng.randi_range(0, types - 1))
 		b.sp = "mummy"
+		b.fire = fire
 		b.fy = -CELL * float(r + 2)
 		b.pop = POP_TIME
 		b.mummy_t = 0.0
@@ -1304,6 +1620,163 @@ func seal_count() -> int:
 	return n
 
 
+## Drops special ink blocks from the sky on top of random non-full columns (own wave, like sand and seal).
+## Returns how many were created. They are swappable, match with any symbol and are destroyed by spells/powers.
+func drop_ink(count: int) -> int:
+	var cols := []
+	for c in COLS:
+		if column_top(c) != 0:
+			cols.append(c)
+	var made := 0
+	while made < count and not cols.is_empty():
+		var c: int = cols.pop_at(rng.randi_range(0, cols.size() - 1))
+		var top := column_top(c)
+		var r := ROWS - 1 if top < 0 else top - 1
+		if r < 0:
+			continue
+		var b = new_block(rng.randi_range(0, types - 1))
+		b.sp = "ink"
+		b.fy = -CELL * float(r + 2)
+		b.pop = POP_TIME
+		grid[r][c] = b
+		made += 1
+	return made
+
+
+func ink_count() -> int:
+	var n := 0
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null and b.sp == "ink":
+				n += 1
+	return n
+
+
+## Drops negative metal blocks from the sky on top of random non-full columns (own wave). They come in FALLING, so each
+## one crushes the block on top of its column when it arrives. Returns how many were created.
+func drop_metal(count: int) -> int:
+	var cols := []
+	for c in COLS:
+		if column_top(c) != 0:
+			cols.append(c)
+	var made := 0
+	while made < count and not cols.is_empty():
+		var c: int = cols.pop_at(rng.randi_range(0, cols.size() - 1))
+		var top := column_top(c)
+		var r := ROWS - 1 if top < 0 else top - 1
+		var b = new_block(rng.randi_range(0, types - 1))
+		b.sp = "metal"
+		b.s = S.FALL
+		b.fy = -CELL * float(r + 2)
+		grid[r][c] = b
+		made += 1
+	return made
+
+
+func metal_count() -> int:
+	var n := 0
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null and b.sp == "metal":
+				n += 1
+	return n
+
+
+## Idle settled ink blocks (the ones that paint), row-major.
+func ink_origins() -> Array:
+	var out := []
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null and b.sp == "ink" and b.s == S.IDLE and b.fy >= 0.0:
+				out.append(Vector2i(c, r))
+	return out
+
+
+## A neighbour the ink can paint: idle, settled, not empty, not negative (mummy, rock, sand, seal, metal), not another
+## ink block and not an Anubis walker/wrap. Special blocks (gold, coin, wild, radiant, light burst) are valid:
+## they become plain blocks (creator, 2026-12-21).
+func _ink_paintable(cell: Vector2i) -> bool:
+	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS:
+		return false
+	var b = grid[cell.y][cell.x]
+	if b == null or b.s != S.IDLE or b.fy < 0.0:
+		return false
+	if String(b.sp) in ["mummy", "scale", "sand", "seal", "ink", "metal"]:
+		return false
+	if int(b.get("walk", 0)) != 0 or int(b.get("wrap_to", 0)) != 0:
+		return false
+	return true
+
+
+## Global ink clock: starts when the first ink block lands, pulses every INK_PULSE s, stops when none is left.
+func _update_ink(delta: float) -> void:
+	if not running:
+		return
+	var origins := ink_origins()
+	if ink_count() == 0:
+		ink_clock = 0.0
+		_ink_charged = false
+	elif not origins.is_empty():
+		ink_clock += delta
+		if not _ink_charged and ink_clock >= INK_PULSE - INK_CHARGE:
+			_ink_charged = true
+			ink_charging.emit(origins)
+		if ink_clock >= INK_PULSE:
+			ink_clock = 0.0
+			_ink_charged = false
+			_ink_fire(origins)
+	var keep := []
+	for rec in _ink_pending:
+		rec.delay = float(rec.delay) - delta
+		if float(rec.delay) <= 0.0:
+			_ink_apply(rec.cell, int(rec.to_t))
+		else:
+			keep.append(rec)
+	_ink_pending = keep
+
+
+func _ink_fire(origins: Array) -> void:
+	var lateral := {}
+	var diagonal := {}
+	for o in origins:
+		for dx in [-1, 0, 1]:
+			for dy in [-1, 0, 1]:
+				if dx == 0 and dy == 0:
+					continue
+				var q: Vector2i = o + Vector2i(dx, dy)
+				if not _ink_paintable(q):
+					continue
+				if dx == 0 or dy == 0:
+					lateral[q] = true
+				else:
+					diagonal[q] = true
+	for q in lateral:
+		diagonal.erase(q)
+	ink_fired.emit(origins, lateral.keys(), diagonal.keys())
+	for q in lateral:
+		_ink_apply(q, rng.randi_range(0, types - 1))
+	for q in diagonal:
+		_ink_pending.append({"cell": q, "to_t": rng.randi_range(0, types - 1), "delay": INK_DIAG_DELAY})
+
+
+## Paints one neighbour: a random symbol (it may repeat the old one) and a plain block (no special type).
+func _ink_apply(cell: Vector2i, to_t: int) -> void:
+	if not _ink_paintable(cell):
+		return
+	var b = grid[cell.y][cell.x]
+	var from_t := int(b.t)
+	var from_sp := String(b.sp)
+	b.t = to_t
+	b.sp = ""
+	b.hits = 0
+	b.pop = POP_TIME
+	b.chain = true
+	ink_painted.emit(cell, from_t, from_sp, to_t)
+
+
 ## Taps a seal block (only while idle and settled). Each tap emits seal_hit(cell, hits, false); the sixth tap removes
 ## it from the grid, emits seal_hit(cell, 6, true) and seal_broken([cell], "tap"), and the blocks above fall.
 func tap_seal(cell: Vector2i) -> bool:
@@ -1370,14 +1843,14 @@ func _update_mummies(delta: float) -> void:
 				b.throw_armed = false
 				b.mummy_target = Vector2i(-1, -1)
 				armed = false
-			if not armed and b.mummy_t >= MUMMY_CYCLE - MUMMY_THROW:
+			if not armed and b.mummy_t >= mummy_cycle(b) - MUMMY_THROW:
 				var safe := _mummy_safe_targets(cell)
 				if not safe.is_empty():
 					var pick: Vector2i = safe[rng.randi_range(0, safe.size() - 1)]
 					b.mummy_target = pick
 					b.throw_armed = true
 					mummy_throw_started.emit(cell, pick)
-			if b.mummy_t >= MUMMY_CYCLE:
+			if b.mummy_t >= mummy_cycle(b):
 				due.append(cell)
 	for cell in due:
 		var b = grid[cell.y][cell.x]
@@ -1397,7 +1870,7 @@ func _update_mummies(delta: float) -> void:
 func _mummy_partner_ok(b) -> bool:
 	if b == null or b.s != S.IDLE:
 		return false
-	if b.sp == "scale" or b.sp == "mummy" or b.sp == "sand" or b.sp == "seal":
+	if b.sp == "scale" or b.sp == "mummy" or b.sp == "sand" or b.sp == "seal" or b.sp == "ink" or b.sp == "metal":
 		return false
 	if b.fy < 0.0:
 		return false
@@ -1487,7 +1960,7 @@ func _wildcard_ready() -> bool:
 					var b1 = grid[p1.y][p1.x]
 					var b2 = grid[p2.y][p2.x]
 					if b1 != null and b2 != null and b1.s == S.IDLE and b2.s == S.IDLE and b1.sp != "wild" and b2.sp != "wild" \
-						and (b1.sp == "" or b1.sp == "sand") and (b2.sp == "" or b2.sp == "sand") and b1.t == b2.t:
+						and b1.sp in PAIR_SPS and b2.sp in PAIR_SPS and b1.t == b2.t:
 						return true
 	return false
 
@@ -1616,16 +2089,16 @@ func can_mummy_target(cell: Vector2i) -> bool:
 		return false
 	if int(b.get("walk", 0)) != 0:
 		return false
-	return not (String(b.sp) in ["coin", "mummy", "scale", "sand", "seal"])
+	return not (String(b.sp) in ["coin", "mummy", "scale", "sand", "seal", "ink", "metal"])
 
 
-## Idle negative blocks on the board (red mummies, Apep rocks, sand and seal blocks), row-major, for Lv.3 conversion.
+## Idle negative blocks on the board (red mummies, Apep rocks, sand, seal and metal blocks), row-major, for Lv.3 conversion.
 func negative_cells() -> Array:
 	var out := []
 	for r in ROWS:
 		for c in COLS:
 			var b = grid[r][c]
-			if b != null and b.s == S.IDLE and b.fy >= 0.0 and (b.sp == "mummy" or b.sp == "scale" or b.sp == "sand" or b.sp == "seal"):
+			if b != null and b.s == S.IDLE and b.fy >= 0.0 and (b.sp == "mummy" or b.sp == "scale" or b.sp == "sand" or b.sp == "seal" or b.sp == "metal"):
 				out.append(Vector2i(c, r))
 	return out
 
@@ -1644,7 +2117,7 @@ func make_walk_mummy(cell: Vector2i, white: bool = false) -> bool:
 		return false
 	var to := 0
 	if white:
-		if not (b.sp == "mummy" or b.sp == "scale" or b.sp == "sand" or b.sp == "seal"):
+		if not (b.sp == "mummy" or b.sp == "scale" or b.sp == "sand" or b.sp == "seal" or b.sp == "metal"):
 			return false
 		to = 2
 	elif b.sp == "wild":
@@ -1681,6 +2154,11 @@ func _finish_wrap(cell: Vector2i, b) -> void:
 	walker_ready.emit(cell, to == 2)
 
 
+## True while walking mummies may march: a rise stop, or the walk window of a recent match.
+func walk_active() -> bool:
+	return rise_pause > 0.0 or walk_window > 0.0
+
+
 func walk_count() -> int:
 	var n := 0
 	for r in ROWS:
@@ -1713,18 +2191,18 @@ func _update_walk_mummies(delta: float) -> void:
 			b.wrap_t = maxf(0.0, float(b.get("wrap_t", 0.0)) - delta)
 			if b.wrap_t <= 0.0:
 				_finish_wrap(Vector2i(c, r), b)
-	# 2) walking only happens during the rise stop (time stop) granted by the player's own match
-	if rise_pause <= 0.0:
+	# 2) walking only happens during the rise stop (time stop) or the short walk window opened by a match
+	if rise_pause <= 0.0 and walk_window <= 0.0:
 		for r in ROWS:
 			for c in COLS:
 				var b2 = grid[r][c]
 				if b2 != null and int(b2.get("walk", 0)) != 0:
 					b2.walk_t = WALK_FIRST
 		return
-	# The match that opened the stop is still clearing/falling: wait for the settled grid (the stop clock is
-	# frozen meanwhile in _update_rise), so the mummy plans a real path instead of failing on CLEAR/FALL cells.
-	if _board_settling():
-		return
+	# Walking starts the moment the match happens and runs DURING its clear/fall animation (creator, 2026-12-21: "é pra
+	# se moverem DURANTE o meio tempo do match, não depois"). Only idle, settled cells are walkable (walk_next_cell).
+	if rise_pause <= 0.0:
+		walk_window = maxf(0.0, walk_window - delta)
 	for r in ROWS:
 		for c in COLS:
 			var b3 = grid[r][c]
@@ -1777,7 +2255,7 @@ func walk_next_cell(cell: Vector2i, mummy) -> Vector2i:
 			var nb = grid[q.y][q.x]
 			if nb == null or nb.s != S.IDLE or nb.fy < 0.0 or int(nb.get("walk", 0)) != 0:
 				continue
-			if nb.sp == "scale" or nb.sp == "mummy" or nb.sp == "sand" or nb.sp == "seal":
+			if nb.sp == "scale" or nb.sp == "mummy" or nb.sp == "sand" or nb.sp == "seal" or nb.sp == "ink" or nb.sp == "metal":
 				continue
 			paths[q] = path + [q]
 			queue.append(q)
@@ -1818,7 +2296,7 @@ func _walk_path_matches(path: Array, mummy, types: Dictionary, sps: Dictionary, 
 						continue
 					var p1_sp := String(sim_sps.get(p1, ""))
 					var p2_sp := String(sim_sps.get(p2, ""))
-					if (p1_sp == "" or p1_sp == "sand") and (p2_sp == "" or p2_sp == "sand") and int(sim_types[p1]) == int(sim_types[p2]):
+					if p1_sp in PAIR_SPS and p2_sp in PAIR_SPS and int(sim_types[p1]) == int(sim_types[p2]):
 						sim_types[p] = int(sim_types[p1])
 						sim_sps[p] = ""
 						changed = true
@@ -1847,7 +2325,7 @@ func _walk_sim_type(p: Vector2i, sim_types: Dictionary, sim_sps: Dictionary, sim
 	if not sim_types.has(p) or not bool(sim_idle.get(p, false)):
 		return -1
 	var sp := String(sim_sps.get(p, ""))
-	if sp == "scale" or sp == "mummy" or sp == "seal":
+	if sp == "scale" or sp == "mummy" or sp == "seal" or sp == "ink":
 		return -1
 	return int(sim_types[p])
 
@@ -1970,6 +2448,9 @@ func press(pos: Vector2) -> void:
 		_buf_t = INPUT_BUFFER
 		return
 	_buf_active = false
+	if float(b.bound) > 0.0:
+		bind_refused.emit(cell)
+		return
 	if b.sp == "scale":
 		tap_rock(cell)
 		return

@@ -144,6 +144,20 @@ static func ribbon(text: String, kind := "lapis", size := Vector2(483, 87), font
 	return b
 
 
+## Moves the label of a ribbon and its pictogram to the right together.
+static func nudge_label(b: Button, px: float) -> void:
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		var sb := b.get_theme_stylebox(st)
+		if sb != null and not (sb is StyleBoxEmpty):
+			var d: StyleBox = sb.duplicate()
+			d.content_margin_left = maxf(sb.content_margin_left, 0.0) + px * 2.0
+			b.add_theme_stylebox_override(st, d)
+	b.ready.connect(func():
+		for c in b.get_children():
+			if c is TextureRect:
+				c.position.x += px)
+
+
 ## The kit's small-caps rule title (.rule): Barlow, letter-spaced, rust, a thin line each side.
 static func rule(text: String, width := 640.0, color := RULE, font_size := 25) -> Control:
 	var f := Ui.font("num")

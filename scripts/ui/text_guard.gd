@@ -487,7 +487,7 @@ static func _fit_box(c: Control) -> Rect2:
 
 
 static func _to_global_rect(ci: CanvasItem, local: Rect2) -> Rect2:
-	var xf := ci.get_global_transform()
+	var xf := ci.get_global_transform_with_canvas()   # the run's HUD layer moves down on tall screens
 	var p0 := xf * local.position
 	var p1 := xf * (local.position + Vector2(local.size.x, 0.0))
 	var p2 := xf * (local.position + Vector2(0.0, local.size.y))
@@ -500,7 +500,7 @@ static func _to_global_rect(ci: CanvasItem, local: Rect2) -> Rect2:
 
 
 static func _to_control_local(c: Control, global_rect: Rect2) -> Rect2:
-	var inv := c.get_global_transform().affine_inverse()
+	var inv := c.get_global_transform_with_canvas().affine_inverse()
 	var p0 := inv * global_rect.position
 	var p1 := inv * (global_rect.position + Vector2(global_rect.size.x, 0.0))
 	var p2 := inv * (global_rect.position + Vector2(0.0, global_rect.size.y))

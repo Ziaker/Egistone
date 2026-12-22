@@ -131,6 +131,12 @@ func _run() -> void:
 	# natural finish
 	var wait_left: float = (g.intro_ctrl.total if g.intro_ctrl != null else 1.4) + 0.45
 	await _wait(wait_left)
+	# a slow frame is clamped in the entrance's own clock but not in the timer above: wait for the real end
+	for i in 600:
+		if not g.intro_active:
+			break
+		await process_frame
+	await _wait(0.1)
 	check(not g.intro_active and g.intro_ctrl == null and g.intro_blocker == null, "entrance finished by itself and freed its controller/blocker")
 	check(g.board.running and not g.paused and g.board.rise_pause <= 0.36, "board running again when the entrance ends")
 	check(_hud_home(g), "every HUD B control at its exact home (band full + reveal neutral, cards/portrait/pillars opaque and unrotated)")

@@ -30,13 +30,18 @@ uniform float alpha = 1.0;                     // < 1 = translucent dune (sand o
 varying highp vec3 wpos;   // highp: world coords reach |y| ≈ 13, half precision stair-stepped every line drawn from them
 varying float v_crest;
 
-float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float vnoise(vec2 p) {
-	vec2 i = floor(p), f = fract(p);
+// highp: on the Mobile renderer half precision gave each side of a noise cell a different corner value and broke the ripples
+float hash2(highp vec2 p) {
+	highp vec3 q = fract(vec3(p.xyx) * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+float vnoise(highp vec2 p) {
+	highp vec2 i = floor(p), f = fract(p);
 	vec2 u = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash2(i), hash2(i + vec2(1, 0)), u.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), u.x), u.y);
 }
-float fbm(vec2 p) {
+float fbm(highp vec2 p) {
 	float s = 0.0, a = 0.5;
 	for (int i = 0; i < 3; i++) { s += a * vnoise(p); p = p * 2.03 + 1.7; a *= 0.5; }
 	return s;
@@ -67,10 +72,10 @@ vec2 sand_wave(vec2 p, float drift, float foot) {
 }
 
 // The wind ripples (per pixel): crawl downwind; returns the slope (world xz) and the profile 0..1.
-vec3 ripple_at(vec2 p, float drift) {
+vec3 ripple_at(highp vec2 p, float drift) {
 	vec2 wd = normalize(wind_dir);
 	float along = dot(p, wd);
-	float phase = along / ripple_len + fbm(p * 0.4) * 2.2 + fbm(p * 1.3 + 5.0) * 0.35 - TIME * wind * ripple_speed;
+	highp float phase = along / ripple_len + fbm(p * 0.4) * 2.2 + fbm(p * 1.3 + 5.0) * 0.35 - TIME * wind * ripple_speed;
 	float t = fract(phase);
 	float dh = t < 0.78 ? cos(t / 0.78 * 1.5708) * 1.5708 / 0.78 : -0.55 * pow(max((t - 0.78) / 0.22, 0.02), -0.45) / 0.22;
 	float amp = ripple_amp * (0.55 + 0.9 * clamp(fbm(p * 0.6 + 4.0), 0.0, 1.0)) * (1.0 - drift * 0.8);

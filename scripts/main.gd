@@ -52,6 +52,11 @@ func _ready() -> void:
 	wipe_mat = ShaderMaterial.new()
 	wipe_mat.shader = sh
 	wipe_mat.set_shader_parameter("progress", 1.0)
+	if "--boss" in OS.get_cmdline_user_args():
+		# prototype (GDD §8.4): opens Ra's Trial as the boss fight
+		Journey.boss_trials = true
+		start_stage("ra_trial", "ra")
+		return
 	show_menu()
 
 
@@ -116,12 +121,14 @@ func _attach(g) -> void:
 
 
 func start_game(god_id: String, is_daily: bool = false) -> void:
+	Save.close_suspended(false)
 	_attach(GameScript.new(god_id, is_daily))
 
 
 func start_stage(stage_id: String, god_id: String) -> void:
+	Save.close_suspended(true)
 	_attach(GameScript.new(god_id, false, {}, stage_id))
 
 
 func continue_game(data: Dictionary) -> void:
-	_attach(GameScript.new(data.get("god", "ra"), bool(data.get("daily", false)), data))
+	_attach(GameScript.new(data.get("god", "ra"), bool(data.get("daily", false)), data, String(data.get("stage", ""))))

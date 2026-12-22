@@ -51,24 +51,22 @@ func _draw(points: Array) -> void:
 	game._on_aim_input(_btn(points[points.size() - 1], false))
 
 
-func _circle(center: Vector2, rx: float, ry: float, n := 14) -> Array:
-	var pts := []
-	for k in n + 1:
-		var a := TAU * float(k) / float(n)
-		pts.append(Mid + center + Vector2(cos(a) * rx, sin(a) * ry))
+## Stem and loop of the compact ankh, one continuous stroke.
+func _ankh_stroke() -> Array:
+	var pts := [Mid + Vector2(0, 120), Mid + Vector2(0, -20)]
+	for k in range(1, 23):
+		var a := PI * 0.5 + TAU * float(k) / 22.0
+		pts.append(Mid + Vector2(cos(a) * 48.0, -76.0 + sin(a) * 56.0))
 	return pts
 
 
-## The 3-loop coil gesture: one continuous stroke on the prolate-cycloid stencil (same formula as the controller).
-func _spring_stroke() -> Array:
+## The infinity gesture: one continuous stroke on the lemniscate stencil (same formula as the controller).
+func _infinity_stroke() -> Array:
 	var pts := []
-	var a := 11.5
-	var b := 94.0
-	var turns := 3.0
-	var x_shift := a * turns * TAU * 0.5
-	for i in 61:
-		var u := turns * TAU * float(i) / 60.0
-		pts.append(Mid + Vector2(a * u - b * sin(u) - x_shift, -b * cos(u)))
+	for i in 49:
+		var t := PI * 0.5 + TAU * float(i) / 48.0
+		var denom := 1.0 + sin(t) * sin(t)
+		pts.append(Mid + Vector2(cos(t) * 120.0 / denom, sin(t) * cos(t) * 130.0 / denom))
 	return pts
 
 
@@ -184,7 +182,7 @@ func _run() -> void:
 			white_ready += 1
 	check(white_ready >= 2, "Lv.3 converted the red mummy and the Apep rock into white universal mummies (%d)" % white_ready)
 
-	# ---------------- Spell 2: Linen Bindings (3 loops glyph) ----------------
+	# ---------------- Spell 2: Linen Bindings (infinity glyph) ----------------
 	_reset_board()
 	await _wait(0.2)
 	_charge("linen_wrap")
@@ -192,12 +190,12 @@ func _run() -> void:
 	game._begin_spell_aim("linen_wrap")
 	await _wait(0.05)
 	check(game.spells.aiming_spell == "linen_wrap", "linen wrap aim starts")
-	_draw(_spring_stroke())
+	_draw(_infinity_stroke())
 	await _wait(0.1)
 	check(game.spells.aiming_spell == "" and game.spells.is_wrap_active() and game.spells.wrap_left > 4.5 and game.spells.wrap_left <= 5.0,
-		"one continuous 3-loop coil stroke casts Linen Bindings for 5 s (Lv.1)")
+		"one continuous infinity stroke casts Linen Bindings for 5 s (Lv.1)")
 	check(game.spells.get_charge("linen_wrap") == 0.0, "Linen Bindings charge is spent")
-	check(game.score == 1000, "PERFECT 3-loop coil drawing adds 1000 points (%d)" % game.score)
+	check(game.score == 1000, "PERFECT infinity drawing adds 1000 points (%d)" % game.score)
 	check(game.board.top_wrap and game.wrap_overlay.visible, "the top is locked and the discreet linen indicator is visible while active")
 	game.spells.add_charge_from_clear({5: 9}, {}, "", true)
 	check(game.spells.get_charge("linen_wrap") == 0.0, "Linen Bindings cannot recharge while active")
@@ -225,9 +223,9 @@ func _run() -> void:
 	game._begin_spell_aim("ankh_return")
 	await _wait(0.05)
 	check(game.spells.aiming_spell == "ankh_return", "ankh aim starts")
-	# big ankh: loop + (crossbar back to centre + stem) = 2 strokes
-	_draw(_circle(Vector2(0, -150), 66, 96))
-	_draw([Mid + Vector2(-150, -20), Mid + Vector2(150, -20), Mid + Vector2(0, -20), Mid + Vector2(0, -54), Mid + Vector2(0, 240)])
+	# compact ankh: stem + loop, then crossbar = 2 strokes
+	_draw(_ankh_stroke())
+	_draw([Mid + Vector2(-88, -12), Mid + Vector2(88, -12)])
 	await _wait(0.15)
 	check(game.spells.aiming_spell == "" and game.spells.ankh_phase == "choose", "ankh glyph opens the 3 s destroyed-block picker")
 	check(game.ankh_overlay.visible, "the Ankh overlay is visible")
@@ -265,8 +263,8 @@ func _run() -> void:
 	_charge("ankh_return")
 	game._begin_spell_aim("ankh_return")
 	await _wait(0.05)
-	_draw(_circle(Vector2(0, -150), 66, 96))
-	_draw([Mid + Vector2(-150, -20), Mid + Vector2(150, -20), Mid + Vector2(0, -20), Mid + Vector2(0, -54), Mid + Vector2(0, 240)])
+	_draw(_ankh_stroke())
+	_draw([Mid + Vector2(-88, -12), Mid + Vector2(88, -12)])
 	await _wait(0.15)
 	check(game.spells.ankh_phase == "choose", "second Ankh offer opened")
 	check(not game.board.running, "second offer pauses the world too")
@@ -285,17 +283,12 @@ func _run() -> void:
 	game._begin_spell_aim("duat_flames")
 	await _wait(0.05)
 	check(game.spells.aiming_spell == "duat_flames", "duat flames aim starts")
-	_draw([Mid + Vector2(0, -104), Mid + Vector2(0, 96), Mid + Vector2(-44, 96), Mid + Vector2(44, 96)])
-	_draw([Mid + Vector2(-92, -76), Mid + Vector2(92, -76)])
-	check(game.spells.aiming_spell == "duat_flames", "after two strokes the scales are still waiting for the third")
-	# left pan arc as the 3rd stroke
-	var pan := []
-	for k in 9:
-		var a := PI * float(k) / 8.0
-		pan.append(Mid + Vector2(-86.0 - cos(a) * 42.0, -28.0 + sin(a) * 34.0))
-	_draw(pan)
+	_draw([Mid + Vector2(0, -96), Mid + Vector2(0, 100)])
+	check(game.spells.aiming_spell == "duat_flames", "after the post the scales are still waiting for the beam")
+	_draw([Mid + Vector2(-126, -62), Mid + Vector2(-94, -14), Mid + Vector2(-62, -62), Mid + Vector2(62, -62),
+		Mid + Vector2(94, -14), Mid + Vector2(126, -62)])
 	await _wait(0.2)
-	check(game.spells.aiming_spell == "" and game.spells.get_charge("duat_flames") == 0.0, "three-stroke scales cast Duat Flames")
+	check(game.spells.aiming_spell == "" and game.spells.get_charge("duat_flames") == 0.0, "two-stroke scales cast Duat Flames")
 	check(game.board.burn_count() == 1, "Lv.1 burns 1 bottom block")
 	await _wait(0.3)
 	check(game.flame_amt > 0.1, "the dark blue flames layer fades in while a burned block remains (%.2f)" % game.flame_amt)

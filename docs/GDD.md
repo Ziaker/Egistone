@@ -32,7 +32,8 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
 2. **One clear peak.** Rising tension, an explosion, a breath.
 3. **The stone tells everything.** Feedback happens in the world (stone, sun, sand), never in stickers.
 4. **Depth before quantity.** Few modes, well made.
-5. **No trap.** Luck only with in-game currency, odds in plain sight, no pressure timers.
+5. **No trap.** Luck only with in-game currency, odds in plain sight, no pressure timers. (The daily challenge of §8.2
+   has a closing time and a limit of attempts by the creator's decision of 2026-12-21.)
 
 ## 3. Art direction and presentation
 
@@ -104,7 +105,17 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
 - **Revive:** after losing, a rewarded ad (simulated) offers one continue per run: clears the top 4 rows,
   freezes the rise for 3 s and resumes. The Heavy Heart relic does the same once per run for free.
 
-### 4.2 Symbols and special blocks
+### 4.2 Block categories, symbols and special blocks
+
+**Block categories (creator, 2026-12-21).** A block can belong to more than one category.
+
+| Category | Definition | Blocks today |
+|---|---|---|
+| **Normal** | The generic coloured blocks of always. | The 6 symbols. |
+| **Special** | Has a unique **positive** effect when matched or interacted with. | Gold, coin, radiant, light-burst mark, walking mummy, burned block, ink. |
+| **Interaction** | The player can **tap** it; includes some negatives, such as the rocks. | Apep rock (10 taps), red mummy (5), seal (6). |
+| **Negative** | Has an effect that makes the game harder. | Red mummy, Apep rock, sand, seal, metal. |
+| **Universal** | Matches with **any trio of any colour**. | Wildcard, white universal mummy, ink. |
 
 - **Symbols (6):** Sun (red), Pyramid (gold), Scarab (green), Ankh (turquoise), Eye (lapis blue), Lotus (purple).
   Free runs start with 5 symbols; **Lotus joins from phase 3** (Journey stages from stage level 3).
@@ -139,10 +150,12 @@ Every negative block has its own HUD glyph, banner in the block colour, particle
 | **Apep rock** | `scale` | Never matches and cannot be swapped. **10 taps** break and remove it (`ROCK_HITS = 10`; Mason's Chisel sets 6). A match orthogonally next to it **cracks it into the normal tile it hides** (its symbol). Destructive spells crack it instead of destroying it; non-destructive conversion ignores it. | `#8a8a86` grey stone; glyph 12; banner `apep` — "STONES FALLING!" / "PEDRAS CAINDO!" |
 | **Sand block** | `sand` | **Matches with its own symbol like a normal block** (creator's correction, 2026-12-20: enters lines of 3+, wildcards complete pairs with sand and a sand match emits `sand_crumbled("match")`); **swappable** by the player; falls by normal gravity; does not move on its own. Each player swap wears it (`sand_moves` 1→3, visual veil erodes top-down in 3 stages); on the 3rd swap it crumbles after the animation, opens the cell and blocks above fall marked for chain. A falling block landing on it crushes it and continues into the cell. Destructive spells destroy it. Walking Mummy cannot pick it (Lv.3 converts negatives); red mummy does not swap with it. | `#c48e2b` burnt yellow (not gold); glyph 16 (dune + falling grains); banner `sandwave` (no sheen, sand filter overlay) — "SAND FALLING!" / "AREIA CAINDO!" |
 | **Seal block** | `seal` | Never matches (breaks lines); **swappable**; falls normally. **6 taps** break it (`SEAL_HITS = 6`; a tap without dragging = 1 tap). While **any** seal is on the board, **all spells are blocked** (`seal_blocking()`): the four spell cards show the petrified clay seal overlay and tapping a spell is refused; a seal falling during an aim cancels the aim. **Destructive spells/powers destroy the seal** (`destroy_cells` includes it; `seal_broken(cells, "power")`, no symbol tally). Non-destructive effects ignore it; not targetable by Walking Mummy (Lv.3 can convert it as a negative). | `#8a8a86` grey stone (choice C); glyph 17 (clay seal, choice A); banner `sealwave` — "SEALS FALLING!" / "SELOS CAINDO!" |
+| **Metal block** | `metal` | Falls with a random active symbol and **matches only with its own symbol**. Landing on a block **crushes that one block and stops** (sand, seal, Apep rock and red mummy included; never another metal). The crushed block just vanishes: no points, no symbol tally, not in the Ankh history. A line formed after the crush counts as a **chain**. The player can move it only when it has **no lateral neighbours**, into an empty cell. Leaves with one match or by destructive spells/powers. Hangs 0.10 s before falling. | `#6b7684` cold steel; glyph 23 (anvil); banner `metalwave` (hammered plate) — "METAL FALLING!" / "METAL CAINDO!"; crushed blocks are ground to powder (pick C), sound kit "Prensa de Ferro" (pick B) |
+| **Ink block** (special, not negative) | `ink` | **Universal: matches with any symbol** (an ink block between two runs completes either; it needs at least one real block in the run; it vanishes like a normal block when matched). **Swappable**; falls normally. One **global 8 s clock** (`Board.INK_PULSE`, starts when the first ink block lands): charges for the last 0.4 s, then paints the **8 neighbours** — laterals at once, diagonals 0.125 s later — to a **random symbol (may repeat)** and a **plain block** (gold, coin, wild, radiant and light-burst neighbours become plain); it never creates special blocks and never touches negatives (mummy, rock, sand, seal) or other ink blocks. A match formed by the paint clears by itself as a **chain**. Destructive spells/powers destroy it. Own wave from **phase 8**: first at 40 s, then every `50 + 4·(phase−8)` s; 1 block, or 2 with chance `2% + 1%·(phase−8)` (cap 10%). | Visual: option B "Pigmentos em Mancha" (12 drifting pigments, ≈2× the first size, some splashes cover most of the white); card `#3b3f66` indigo charcoal; glyph 22; banner `inkwave` "Enxurrada" (a wave of thick ink that carries the words) — "INK FALLING!" / "TINTA CAINDO!" |
 
 ## 5. Negative-block waves
 
-All four waves run on the board clock in free runs (Endless and Daily). In **Journey** stages sand, mummy and
+All waves run on the board clock in free runs (Endless and Daily) and stop during a boss fight (§8.4). In **Journey** stages sand, mummy and
 seal waves still follow the stage's phase/time, while **Apep rocks only attack in stages that define `apep`**
 (the Trials and the Duat finale), with the stage's own interval.
 
@@ -151,9 +164,10 @@ seal waves still follow the stage's phase/time, while **Apep rocks only attack i
 | Wave | Active from | First timer | Interval | Count per wave | Notes |
 |---|---|---|---|---|---|
 | **Sand** | phase ≥ 2 (no time bypass) | 30 s | **32 s constant** | random **1–5** | 5 has chance 10 % + 2 % × phase (cap 60 %: 14 % at phase 2, 20 % at 5, 30 % at 10, 60 % at 25+); the rest splits over 1–4 with weights `[max(18, 44−1.4·phase), 30, 14+0.6·phase, 12+0.6·phase]` (1 always most likely). First count is rolled when the wave first becomes live. |
-| **Apep rocks** | phase ≥ 5 (free run, no time bypass); Journey: only stages with `apep` | 30 s | `max(20, 36 − 2·(phase−5))` s (36 s at 5, 30 s at 8, floor 20 s) | `clamp(1 + (phase−5)/2, 1, 4)` (1 at 5–6, 2 at 7–8, 3 at 9–10, 4 from 11) | Journey Trials: interval = `stage.apep` (12 s + 2 s per region index in the legacy map), count from stage level. |
+| **Apep rocks** | phase ≥ 5 (free run, no time bypass); Journey: only stages with `apep` | 30 s | `max(20, 36 − 2·(phase−5))` s (36 s at 5, 30 s at 8, floor 20 s) | `clamp(1 + (phase−5)/2, 1, 4)` (1 at 5–6, 2 at 7–8, 3 at 9–10, 4 from 11) | Journey Trials: interval = `stage.apep` (12 s in the Trials of Ra and Anubis, 9 s in the Duat), count from stage level. |
 | **Red mummy** | phase ≥ 2 **or** run time > 20 s (time bypass kept by the creator, 2026-12-20) | 22 s | `30 + 3·(phase−2)` s (30 s at 2, 39 s at 5, 54 s at 10, 84 s at 20) | 1 up to phase 7, 2 from phase 8 (max 2) | |
 | **Seal** | phase ≥ 6 (no time bypass) | 38 s | `46 + 4·(phase−6)` s (46 s at 6, 62 s at 10, 102 s at 20) | almost always 1; chance of 2 = `clamp(2 % + 1 %·(phase−6), 2 %, 10 %)`; never 3 | |
+| **Metal** | phase ≥ 9 (no time bypass) | 60 s | `max(40, 60 − 3·(phase−9))` s | 1 at phases 9–12; random 1–3 from phase 13 | Also falls in the Duat stage (level 10). |
 
 The first count of Apep and sand waves is armed on the first live frame (`apep_armed`, `sand_armed`). All
 curves live in `scripts/data.gd` (`*_wave_active`, `*_interval_for_phase`, `*_count_for_phase`,
@@ -255,49 +269,181 @@ The main roguelite run, played with the selected god (Ra or Anubis).
 
 - **Phases by score:** `PHASE_POINTS = [0, 2500, 6500, 12000, 19000, 28000, 40000, 55000]` → phase 2 at 2,500,
   phase 3 at 6,500, phase 4 at 12,000, phase 5 at 19,000, phase 6 at 28,000, phase 7 at 40,000, phase 8 at
-  55,000. **Design (creator, 2026-12-20): phases continue past 8** (the achievement tiers go to phase 32 and
-  the negative-wave curves are defined up to phase 20+). *Current code still caps free runs at phase 8 — see
-  §13.*
+  55,000. **Design (creator, 2026-12-20/21): phases continue past 8, with no maximum phase** (the achievement
+  tiers go to phase 32 and the negative-wave curves are defined up to phase 20+). *Implemented 2026-12-21 in
+  `Data.phase_start_points`, `Data.roman`, `Data.sky_hour_for_phase` and `rise_spr_for_phase` (game_3d.gd); test
+  `tests/test_phases_above_8.gd`; the sky cycle awaits the creator's visual judgment.* Rules above phase 8
+  (decided 2026-12-21):
+  - **Points:** every phase above 8 needs **+15,000** points over the previous one (phase 9 = 70,000, 10 = 85,000,
+    11 = 100,000, 12 = 115,000, 20 = 235,000, 32 = 415,000).
+  - **Rise:** seconds per row are multiplied by **×0.94** per phase above 8, with a floor of **1.3 s per row**
+    (2.50 s at phase 8, 2.35 at 9, 1.95 at 12, 1.62 at 15, floor reached at phase 19).
+  - **Sky:** the day/night cycle repeats every **6 phases** after phase 7 (back to dawn at phase 8). It is a visual
+    change: it needs a video + stills prototype before it enters the game.
+  - **Phase numbering:** full Roman numerals (XI, XII, XX, XXXII…) in the banner, relic pick, game over and HUD.
+  - **Relic rarity weights** stop changing at phase 8 (they stay at the phase-8 values).
+  - **Negative waves** (sand, Apep, red mummy, seal) follow the §5 curves unchanged above phase 8, caps included
+    (sand: max 5 per wave, five-chance cap 60 %, no limit on the board).
+- **Shop and boss (creator, 2026-12-21; not implemented):** the **Feira do Nilo opens every 5 phases** (5, 10, 15,
+  20…) and a **boss fight happens every 10 phases** (10, 20, 30…), right after the shop, whether the player entered it
+  or skipped it. The boss phase is the fight itself: it is won by scoring the 15,000 points of that phase (§8.4).
 - **Per phase:** rise speeds up (§4.1), Lotus joins from phase 3, one relic choice, phase banner and day/night
   sky shift; Apep, sand, mummy and seal waves follow §5.
 - **Every 5,000 points:** a spell upgrade choice (one spell Lv.+1).
-- **End of run:** the stack tops out (or the run is ended from the pause menu). Results show the score, best
+- **End of run:** the stack tops out (or the run is restarted from the pause menu). Results show the score, best
   score / new record, best chain, phase reached, gold earned, achievements of the run as gold ribbons, and
   buttons Play again / Menu. A rewarded ad offers one continue per run (§10).
 - **Gold:** `floor((score/150 + phase·2) × (1 + coin_mult)) + chain_gold + tile_gold` (+ coin blocks' coins in
   Journey only); the free-run coin-block coins go to the shop purse (`Save.shop_coins`). Gold and shop coins
   are added to the profile; the best score (`Save.best`), best phase, runs and stats are recorded.
-- **Resume:** a free run autosaves every 3 s and on focus loss (`run.json`); the title screen shows **Resume**
-  while an unfinished run exists. Pause menu: Resume, Restart, Powers (spell rules/descriptions), Settings
-  (quick) and Quit to menu.
+- **Resume (creator, 2026-12-21):** free runs, the daily and Journey stages autosave every 3 s, on focus loss, on
+  pause and on quitting. The title screen shows **Resume** while an unfinished run exists and opens the most recent
+  one. Free run and daily share one slot (`run.json`); the Journey stage has its own (`run_stage.json`). Pause menu:
+  Resume, Restart, Powers (spell rules/descriptions), Settings (quick) and Quit to menu. **Quit to menu only suspends
+  the run**: gold, record and run count are given once, when it really ends. Starting another run of the same kind
+  asks first: *Continue it* or *Start another*, which closes the saved one and
+  pays it once (a Journey stage ends with no prize). A tap outside closes the question and changes nothing.
 - **Ascension (planned, not implemented in 3D):** 3 permanent difficulty levels unlocked by best phase
   (`ASCENSION_MAX = 3`, first level at phase 3, rise +10 % per level); save fields and 12 achievements exist,
   but the 3D run neither offers nor applies it yet.
 
-### 8.2 Daily run
+### 8.2 Daily challenge (creator, 2026-12-21; modifiers not implemented yet)
 
-- Same seed (UTC date: `YYYYMMDD`) and the same god for everyone on the same day; the god is drawn from the
-  active gods (Ra or Anubis) by the date seed. Shown on the title screen ("Today's god: …").
-- Same rules as Endless; separate best score (`Save.best_daily`), daily played count and daily streak
+One event per day, played with **puzzle modifiers**: rules that change how the board behaves.
+
+- **Window:** opens at **noon** and closes at **noon of the next day**, in the **player's local time**. There is always
+  one event open.
+- **Same for everyone:** same modifier(s), same starting board (seed) and same god for the same event date; the god is
+  drawn from the active gods. Shown on the title screen ("Today's god: …").
+- **Living title:** the painting of the selected god moves (Ra: river, clouds, heat waves from the sun that also cross the
+  menu ribbons; Anubis: moonlit clouds, palm, blue lantern that burns the ribbons' ends) with its own quiet ambience.
+  Reduced motion keeps only a weak halo; low quality drops clouds, rings and most of the sand.
+- **Goal and stars:** reach **phase 4** (12,000 points) = 1 star, **phase 8** (55,000) = 2 stars, **phase 12** (115,000)
+  = 3 stars. **Each star has its own achievement.**
+- **Attempts:** **3 per event, +1 for each rewarded ad watched.** The best number of stars counts.
+- **Pause and resume:** the player can leave and come back later, as long as the event is still open.
+- **Modifiers per event:** drawn every day: 1, 2 or 3, with 1 the most common. An event never has the same modifier
+  as the event before it.
+- **Boss day (creator, 2026-12-22):** **once a week** the event is a boss fight (§8.4) with the modifiers on. The fight is
+  the whole event: the player goes straight to it and beating the boss completes it. **Points: 4,000 + 2,000 per
+  modifier** (6,000 / 8,000 / 10,000). **Stars by time:** winning gives 1, winning faster gives 2 or 3. Window, attempts,
+  achievements per star and pause are the ones above.
+- **No impossible fight (creator, 2026-12-22):** a boss day never draws a modifier, or a combination of modifiers, that makes
+  the fight impossible. The curses of the boss count: they add up with the modifiers on the same board. Each set is
+  checked with `tools/sim_boss_modifiers.py` (real board and curses, a bot plays) before it can be drawn.
+- Otherwise the rules of Endless; separate best score (`Save.best_daily`), daily played count and daily streak
   (consecutive days; 12 achievement tiers each for streak and days played).
+- *Today's code still runs the old daily: UTC date, no modifiers, no stars, unlimited attempts.*
+
+**Modifiers (the creator's list):**
+
+| # | Modifier |
+|---|---|
+| 1 | Once every 10 seconds, a random block becomes metal. |
+| 2 | After every match, all blocks change type (except special, interaction and negative blocks) when the timer of consecutive combos ends (the sequence window, §4.1). |
+| 3 | The player's spells are drawn from the spells of every character at the start of each phase. |
+| 4 | Casting a spell turns 5 blocks into other random blocks (any kind). |
+| 5 | Once every 20 seconds, a whole row becomes metal. |
+| 6 | Matches have a 30 % chance to raise the stack. |
+| 7 | The chance and the number of negative blocks falling from the sky are doubled. |
+| 8 | Matches have a 30 % chance to turn a random block into an Anubis mummy (the walking mummy). |
+| 9 | Matches have a 30 % chance to turn a random block into a red mummy. |
+| 10 | The player can also move blocks diagonally. |
+| 11 | The player can also move blocks up. |
+| 12 | Casting a spell turns every block of a random row into metal or sand. |
+| 13 | Red mummies move 2 times faster. |
+| 14 | Red mummies move 4 times faster. |
+| 15 | Casting a spell turns a random block into a universal block (wildcard). |
+
+About 5 more modifiers are proposed to the creator in conversation; they enter this table only when approved.
 
 ### 8.3 Journey (intended design; code rework pending — see §13)
 
+- **Trials are boss fights (creator, 2026-12-21):** the Trial that closes each region is a boss fight (§8.4) instead of
+  "survive N seconds". Until the fight is approved the code still runs the survive Trials.
 - **Design (creator, 2026-12-20): the Journey covers Ra, Anubis and the Duat only** — **9 stages**:
   **Horizon of Ra** (3 stages + 1 Trial), **Necropolis of Anubis** (3 stages + 1 Trial) and the finale
   **The Duat — Belly of Apep**. Each region opens with its gate; stages are round tablets along a dotted sand
   path; the next stage pulses in lapis, locked ones are dulled.
-- **Goals:** score N points, clear N tiles of a symbol, make N chains (x2 or more), survive N seconds while
-  Apep attacks (Trials and finale). The finale uses every mechanic.
-- **Stars (1–3):** timed goals — 3 stars within par, 2 within 1.5× par, else 1; survive goals — 1 star for
+- **Goals:** score N points, clear N tiles of a symbol, make N chains (x2 or more), beat the boss by
+  points (Trials, §8.4), survive N seconds while Apep attacks (finale). The finale uses every mechanic.
+- **Stars (1–3):** timed goals and boss fights — 3 stars within par, 2 within 1.5× par, else 1; survive goals — 1 star for
   surviving, 2 for cracking the target scales, 3 for twice that. The best stars per stage are saved.
 - **Rewards:** gold per win (`10·stars + 10·stage index + 40 if first clear + coin blocks' coins`); the first
   clear of a region's Trial frees the next god (in the intended 3-region Journey: Ra's Trial frees Anubis).
   Losing a stage keeps recorded stars and offers retry/menu and the one ad continue.
 - Stage Apep attacks use the stage's own interval/count; sand, mummy and seal waves follow the stage phase.
-- **Current code:** `scripts/journey.gd` still holds the legacy 33-stage map (8 god regions + Duat); the
-  rework to Ra + Anubis + Duat is pending (the GDD is the reference; the creator ordered only the GDD
-  registration for now).
+- **Stage table (creator, 2026-12-21)** — implemented in `scripts/journey.gd`:
+
+  | Stage | Goal | Par | Level (= run phase) | Apep |
+  |---|---|---|---|---|
+  | Ra 1 | 1,500 points | 90 s | 1 | no |
+  | Ra 2 | 15 Sun tiles | 100 s | 1 | no |
+  | Ra 3 | 3 chains (x2 or more) | 120 s | 2 | no |
+  | Ra Trial | **boss: Anubis, 4,000 points** (code today: survive 60 s, crack 4 / 8 rocks) | to be defined | 2 | no (code today: every 12 s) |
+  | Anubis 1 | 2,200 points | 90 s | 2 | no |
+  | Anubis 2 | 18 Pyramid tiles | 100 s | 2 | no |
+  | Anubis 3 | 3 chains | 120 s | 3 | no |
+  | Anubis Trial | **boss: Ra, 6,000 points** (code today: survive 70 s, crack 5 / 10 rocks; the fight waits for Ra's curses) | to be defined | 3 | no (code today: every 12 s) |
+  | Duat — Belly of Apep | survive 150 s; stars: crack 16 / 32 rocks | — | 10 | every 9 s |
+
+- **Unlocks:** Ra's Trial frees Anubis; **Anubis's Trial (1 star) opens the Duat**; each stage opens when the
+  previous one has at least 1 star. The Duat has no fixed god: **the player picks Ra or Anubis on entering** (the
+  choice screen is pending a visual prototype; until then the Duat plays with the selected god).
+- **Rewards:** gold per win uses the stage index **1–4 per region** (Duat = 1).
+- **Saves from the 33-stage map (creator, 2026-12-21):** the save version is 3; loading an older save **zeroes the
+  Journey stars**, **recalculates the Journey achievements** (gold already paid is kept) and god unlocks are
+  re-earned only by the new rules (Ra's Trial, or phase 3 in Endless).
+- **Journey achievements:** stars per region (Ra 6 tiers 2–12, Anubis 6 tiers 2–12, **Duat 3 tiers 1–3**) = 15
+  and stages cleared 1–9 = 9.
+
+### 8.4 Boss fights (creator, 2026-12-21)
+
+The boss is **another playable character** fighting the player over the same board: the player clears blocks to score,
+the boss curses the board.
+
+- **Where:** the Trials of the Journey (Ra's Trial: the player is Ra, the boss is **Anubis**; Anubis's Trial: the player
+  is Anubis, the boss is **Ra**), Endless every 10 phases, after the shop (§8.1), and the weekly boss day of the daily
+  challenge, with modifiers (§8.2).
+- **Winning:** reach the points of the fight. Journey: **4,000 points, +2,000 per difficulty level**, the level being
+  the order of the boss in the Journey (Ra's Trial 4,000, Anubis's Trial 6,000, the next boss 8,000). Endless: the
+  15,000 points of the boss phase.
+- **Losing:** only by the stack reaching the top, as in the rest of the game. No time limit.
+- **Stars (Journey):** by time (§8.3).
+- **No waves:** the normal negative-block waves do not fall during a fight, only the boss's curses.
+- **Curses:** once every **10 s** the boss casts one of its curses: a random one, **never the same twice in a row**.
+
+**Curses of Anubis:**
+
+| # | Curse |
+|---|---|
+| 1 | Burns 2 random blocks; after 2 s they become metal. Matching a burning block before that saves it (it clears normally). |
+| 2 | Wraps a row in linen for 4 s: the player cannot move or tap its blocks. The blocks still match, for example in a vertical line. |
+| 3 | The player's next match makes as many red mummies fall from the sky as the blocks it destroyed. |
+| 4 | 2 **blue mummies on fire** fall from the sky. They move 2 times faster than normal red mummies and are destroyed like them (5 taps, a match next to them, or a spell). |
+
+**Curses of Ra:** not defined yet by the creator. A fight against Ra cannot be played until then.
+
+**Icons (HUD).** The two portraits face each other, player against boss, and react to the fight:
+
+| Moment | Player's icon | Boss's icon |
+|---|---|---|
+| The player makes more than 3 consecutive matches (sequence of 4 or more, §4.1) | advantage | **danger** |
+| The player's icon is in danger | danger | **advantage** |
+| The boss casts a curse | — | **magic, for 1.5 s** |
+| The score reaches **90 %** of the points of the fight | — | **danger, and it starts to shake** |
+
+**Defeat scene:** in the middle of the screen the player's portrait, on its magic icon, collides with the boss's
+portrait on its defeat icon and blows it into many pieces; then the victory of the fight is given.
+
+**Feel:** the boss slams into the HUD at the start; each curse flies from its portrait to the board and lands with
+hit-stop, shake and haptics; each match of the player flies back and knocks the boss's portrait, harder with more points;
+a line under the boss drains with the time to the next curse. Everything is scaled by the Settings (screen shake, flash
+mode, reduce motion).
+
+**State (2026-12-22):** the fight against Anubis is built (`scripts/boss_fight.gd`, `scripts/fx/boss_fx.gd`,
+`scripts/ui/boss_defeat.gd`, curse rules in `scripts/board.gd`; test `tests/test_boss_fight.gd`) and **switched off**
+(`Journey.boss_trials = false`) until the creator judges it. `-- --boss` on the command line opens it directly.
 
 ## 9. Meta and progression
 
@@ -308,15 +454,15 @@ The main roguelite run, played with the selected god (Ra or Anubis).
   grid shows every relic by rarity (dulled "?" until found); tapping a tablet shows what it does. Never bought
   with real money.
 - **Shop coins** (`Save.shop_coins`): earned from coin blocks in free runs; used at the **Feira do Nilo**.
-- **Feira do Nilo (official Endless shop — menu entry to be defined):** 11 shop-exclusive cards in three
+- **Feira do Nilo (official Endless shop; opens inside the run every 5 phases, §8.1):** 11 shop-exclusive cards in three
   colours — orange **Forja** (combat/stones/gold), green **Nilo** (special blocks/harvest), purple **Arcano**
   (time/spells): Obsidian Chisel, Rainbow, Eclipse, Spell Vessel, Living Ink, Nile Offering, Blessing of Ra,
   Radiant Heart, Echo of Isis, Blacksmith's Blow, Spell Level. Prices in shop coins (70–160; Spell Level 115 per
   level); reroll costs 40. The shop UI (ShopUi style 2 "Feira do Nilo" + ShopFeiraFx presentation layer) and
-  catalogue are implemented; the cards' effects on the board are not wired yet and there is no menu entry yet.
-- **Achievements:** **551 implemented today**; the creator's official target is **888 by the 1.0 release**
+  catalogue are implemented; the cards' effects on the board are not wired yet and the run does not open it yet.
+- **Achievements:** **488 implemented today** (551 before the Journey rework of 2026-12-21); the creator's official target is **888 by the 1.0 release**
   (the rest returns as content not yet in the game). Data-driven families × tiers with gold rewards
-  (10 + 5·tier), filters (All / Unlocked / Locked / per god / per mode), progress bar, live toasts
+  (10 + 5·tier), filters (All / Unlocked / Locked / per god / per mode), progress bar, announced in play on the right pillar, each pillar in its own way (`scripts/ui/wall_carving.gd`)
   (max 2 on screen) and gold ribbons in the results panel. Families: best score per mode × god (12 tiers),
   total score (24), chain per god (8), combo per god (6), tiles cleared per symbol (12), Journey stars per
   region (6), Journey stages (33), Apep scales cracked (16), relics distinct (10) / picked (16), phases reached
@@ -331,6 +477,7 @@ The main roguelite run, played with the selected god (Ra or Anubis).
 - **Only rewarded, optional ads.** No forced ads, no energy timers, no paid loot boxes, no purchasable power.
 - **Implemented today (simulated ad in `scripts/ads.gd`):** **continue once per run** after losing (clears the
   top 4 rows, freezes the rise 3 s, resumes; also offered on lost Journey stages).
+- **Planned (creator, 2026-12-21):** +1 attempt at the daily challenge per ad watched (§8.2).
 - **Planned (creator, 2026-12-20: keep all 3 planned for the mobile export):** extra reroll and double the
   end-of-run gold, alongside the continue.
 - The real SDK + consent flow (UMP), age gate and privacy placeholders arrive with the Android/iOS export.
@@ -357,6 +504,7 @@ The main roguelite run, played with the selected god (Ra or Anubis).
 - **Anubis spell audio kits:** Mummy Path (kit C "Sopro do Duat"), Linen Bindings (kit B "Tranca do
   Sarcófago", with a 2.0 s loop bed), Ankh of Return (kit A "Pulso do Ankh"), Duat Flames (kit A "Brasa Azul",
   with a 2.0 s loop bed). Sand block: option B "Ampulheta". Seal block: option A "Barro Seco" (tap/break/wave).
+  Ink block: kit A "Tinta Líquida" (wave/charge/paint/clear). Metal block: kit B "Prensa de Ferro" (wave/crush).
 - **Advanced sound options:** one 0–100 % slider per in-game channel (`SoundMix.GROUPS`, stored as `snd_<id>`
   in Settings) plus one per character voice, with a search field; Master/Music/SFX/Mute still apply on top.
 - **Credits and licenses:** [audio-credits.md](audio-credits.md).
@@ -380,29 +528,45 @@ Full specification in [settings-and-app-basics.md](settings-and-app-basics.md). 
   a file) / restore, cloud save placeholder, reset progress, delete all local data.
 - **Support:** replay tutorial (resets the flag; tutorial itself planned), rate, contact, restore purchases
   (none), credits & licenses, version.
-- **App lifecycle:** portrait lock; safe areas; back button pauses a run / goes back a screen / asks "Quit
-  Egistone?"; focus loss pauses the run and autosaves; atomic saves (`save.json`, `settings.cfg`,
-  `run.json`).
+- **App lifecycle:** portrait lock; safe areas; on tall screens (20:9) the board sits in the middle of the extra
+  height at the same block size and the scenery reaches the edges; back button pauses a run / goes back a screen / asks "Quit
+  Egistone?"; focus loss pauses the run and autosaves; atomic saves with a previous copy kept as `.bak`
+  and read back when the file is missing or corrupted (`save.json`, `settings.cfg`, `run.json`, `run_stage.json`).
 
 ## 13. Pending implementation and known divergences
 
 The GDD above is the design of record. These points are still different in the current code and are tracked
 here so nothing is ambiguous:
 
-1. **Journey map:** code still runs the legacy 33-stage map (8 regions + Duat) instead of Ra + Anubis + Duat
-   (9 stages). Removed gods' region titles remain only as strings for that legacy map.
-2. **Phases past 8:** free runs currently cap at phase 8 (55,000 points); the design says phases continue
-   (achievement tiers go to 32, negative-wave curves to phase 20+). Wave curves already accept any phase.
+1. **Journey map:** **done 2026-12-21** (Ra + Anubis + Duat, 9 stages, save version 3). Still pending: the screen
+   where the player picks Ra or Anubis on entering the Duat (visual prototype first) and the map layout check for
+   two regions + the Duat.
+2. **Phases past 8:** free runs currently cap at phase 8 (55,000 points); the design says phases continue with
+   no maximum (rules in §8.1: +15,000 points per phase, rise ×0.94 with a 1.3 s floor, 6-phase sky cycle, full
+   Roman numerals, rarity frozen at phase 8). Wave curves already accept any phase. **Implemented 2026-12-21** (the sky cycle awaits the creator's visual
+   judgment).
 3. **Ascension:** save fields and 12 achievements exist; the 3D run does not offer or apply ascension yet.
-4. **Feira do Nilo:** shop UI + 11-card catalogue exist; no menu entry yet and the cards do not change the
+4. **Feira do Nilo:** shop UI + 11-card catalogue exist; the run does not open it yet (§8.1) and the cards do not change the
    board yet.
-5. **Achievements:** 551 implemented; official target 888 by 1.0 (new content returns the missing entries).
+5. **Achievements:** 488 implemented; official target 888 by 1.0 (new content returns the missing entries).
 6. **Planned features not built:** interactive tutorial, Codex, statistics/run history screen, extra reroll
    and double-gold rewarded ads, real ad SDK/consent/notifications/cloud save.
 7. **Gods:** Isis, Set and Sobek have art and appear in the gallery but have no playable kit; Horus, Thoth,
    Sekhmet and Bastet are removed from the game.
-8. **Stage Apep count:** legacy Journey stages still derive their Apep count from the old stage levels; the
-   3-region Journey rework replaces them.
+8. **Stage Apep count:** Journey stages derive their Apep count from the stage level (`clamp(1 + (level − 5) / 2, 1, 4)`):
+   1 rock per wave in the Trials of Ra and Anubis, 3 in the Duat.
+
+9. **Daily challenge and boss fights (2026-12-21):** designed in §8.2 and §8.4. Questions still open for the creator:
+   - Daily: odds of 1, 2 and 3 modifiers; which modifiers cannot fall together (1 with 5, 13 with 14); whether the
+     "continue" ad is allowed; what "chance" means in modifier 7 for waves that fall by timer; whether the row of
+     modifier 5 is random; whether modifier 12 draws one material for the row or one per block; which symbol the new
+     metal gets; charge and levels of the spells redrawn by modifier 3; whether modifier 11 also allows moving down.
+   - Boss: par times of the two Trials (without them every win gives 1 star); the curses of Ra; the look of the blue mummy
+     and its announcement ("BLUE MUMMIES!" / "MÚMIAS AZUIS!", provisional); whether a boss also comes at phase 10 of the
+     daily challenge on normal days (today it does not).
+   - Boss day: the list of blocked modifiers and combinations (simulation running); the day of the week; the times for 2 and 3
+     stars; the speed of the rise. Modifier 7 has no effect there, because the waves are off during a fight.
+   - Shop: its cards still do not change the board (item 4), so the shop before the Endless boss waits for that.
 
 ## 14. Out of scope for this version
 

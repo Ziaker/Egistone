@@ -60,6 +60,7 @@ class Buf extends RefCounted:
 	var uv := PackedVector2Array()
 	var c := PackedColorArray()
 	var idx := PackedInt32Array()
+	var blue := 0.0   # COLOR.b of the strips being added: 1 = the blue linen of a mummy on fire
 
 
 var _mi: MeshInstance3D
@@ -120,7 +121,7 @@ func set_throws(items: Array) -> void:
 
 
 ## Called by game_3d when the automatic swap fires: the wraps snap and their scraps fly off.
-func release_at(from_xy: Vector2, to_xy: Vector2) -> void:
+func release_at(from_xy: Vector2, to_xy: Vector2, blue := false) -> void:
 	_ensure()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(from_xy.x * 7919.0 + from_xy.y * 104729.0 + to_xy.x * 15485863.0) + 31
@@ -131,7 +132,7 @@ func release_at(from_xy: Vector2, to_xy: Vector2) -> void:
 		var spill := dir * rng.randf_range(-0.2, 1.1) if i < 5 else -dir * rng.randf_range(0.2, 0.9)
 		var vel := off.normalized() * rng.randf_range(0.7, 1.6) + spill + Vector2(0.0, rng.randf_range(0.15, 0.55))
 		_spawn(at + off, vel, rng.randf_range(0.15, 0.24), rng.randf_range(0.055, 0.085),
-			rng.randf_range(0.24, 0.36), rng)
+			rng.randf_range(0.24, 0.36), rng, blue)
 	_rebuild()
 
 
@@ -201,8 +202,10 @@ func _rebuild() -> void:
 	b.c.clear()
 	b.idx.clear()
 	for th in _items:
+		b.blue = 1.0 if bool(th.get("blue", false)) else 0.0
 		_build_throw(b, th)
 	for s in _tatters:
+		b.blue = 1.0 if bool(s.get("blue", false)) else 0.0
 		_emit_tatter(b, s)
 	if b.v.is_empty():
 		_mi.mesh = null
@@ -371,7 +374,7 @@ func _add_strip(b: Buf, pts: PackedVector2Array, hws: PackedFloat32Array, vvs: P
 			var p2: Vector2 = c + nrm * float(offs[j])
 			b.v.append(_lift(p2.x, p2.y, z))
 			b.uv.append(Vector2(float(us[j]), float(r.v)))
-			b.c.append(Color(float(edges[j]), float(r.t), 0.0, 1.0))
+			b.c.append(Color(float(edges[j]), float(r.t), b.blue, 1.0))
 		if ri > 0:
 			var k0 := base + (ri - 1) * 4
 			for j in 3:
@@ -387,8 +390,8 @@ func _add_strip(b: Buf, pts: PackedVector2Array, hws: PackedFloat32Array, vvs: P
 # =====================================================================================================
 
 func _spawn(pos: Vector2, vel: Vector2, length: float, width: float, life: float,
-		rng: RandomNumberGenerator) -> void:
-	_tatters.append({"pos": pos, "vel": vel, "ang": rng.randf() * TAU,
+		rng: RandomNumberGenerator, blue := false) -> void:
+	_tatters.append({"blue": blue, "pos": pos, "vel": vel, "ang": rng.randf() * TAU,
 		"spin": rng.randf_range(-11.0, 11.0), "len": length, "wid": width, "age": 0.0,
 		"life": life, "z": Z_TATTER, "seed": rng.randf() * 10.0})
 
@@ -408,7 +411,7 @@ func _puff(th: Dictionary, band_i: int, count: int) -> void:
 			+ Vector2(rng.randf_range(-0.22, 0.22), rng.randf_range(-0.22, 0.22))
 		var pos := to_c + to_off + dir * along * 0.9 + perp * sgn * 0.16
 		_spawn(pos, side * rng.randf_range(1.1, 2.2) + dir * 0.25, rng.randf_range(0.13, 0.21),
-			rng.randf_range(0.052, 0.082), rng.randf_range(0.20, 0.32), rng)
+			rng.randf_range(0.052, 0.082), rng.randf_range(0.20, 0.32), rng, bool(th.get("blue", false)))
 
 
 func _emit_tatter(b: Buf, s: Dictionary) -> void:

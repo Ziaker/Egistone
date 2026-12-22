@@ -59,7 +59,7 @@ func _run() -> void:
 	check(save.path == "user://test_save.json", "test uses the test save file")
 	check(root.get_node("Settings").path == "user://test_settings.cfg", "test uses the test settings file")
 	var stages: Array = Journey.stages()
-	check(stages.size() == 33, "33 Journey stages (%d)" % stages.size())
+	check(stages.size() == 9, "9 Journey stages: Ra 4 + Anubis 4 + Duat (%d)" % stages.size())
 	for st in stages:
 		_test_stage(st)
 	for st in stages:

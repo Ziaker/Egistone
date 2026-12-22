@@ -631,3 +631,38 @@ three-piece split in the vertex shader), scripts/board.gd (tap_seal / drop_seal 
 (seal material, crumbs MultiMesh, HUD card/banner/glyph, spell blocking + seal overlay, own wave). Visual choices for
 colour, HUD glyph and spell-icon seal effect are presented in docs/art-previews/bloco-selo-opcoes-2026-12-19/index.html
 (real in-game captures + Movie Maker video). Creator's picks (2026-12-20): colour C "Pedra cinza", HUD glyph A "Lacre de argila", spell-icon effect C "Ícone petrificado"; rules: swappable (never matches), destructive spells/powers destroy it. Final page: docs/art-previews/bloco-selo-final-2026-12-20/index.html; SFX audition (A Barro Seco / B Sino de Argila / C Pedra e Lacre): docs/art-previews/bloco-selo-som-3-opcoes-2026-12-20/index.html.
+
+## 27. Negative metal block (hammered steel) - 2026-12-21
+
+- **Planished / hammered metal**: a domed hammer face leaves overlapping small facets, each catching the light at its own
+  angle. Sources: [Planishing](https://en.wikipedia.org/wiki/Planishing); Getty, bronze guidelines,
+  [peening](https://www.getty.edu/publications/bronze-guidelines/vocabulary/peening/). Matches the approved Blender face:
+  Voronoi dents, each tilted on its own, inside a chamfered steel frame.
+- In-game result: `scripts/fx/metal_fx.gd`, `steel` in `prototypes/egistone/stone_common.gdshaderinc`; page
+  `docs/art-previews/bloco-metal-final-2026-12-21/index.html`. Approved by the creator (2026-12-22).
+
+## 28. Ink-wave banner, redone from scratch - 2026-12-21
+
+- **Ink in water, high speed**: [Alberto Seveso](https://www.diyphotography.net/beautiful-high-speed-photographs-ink-water/)
+  (dense folds, curled edges, thin veils) for option B.
+- **Thrown ink**: [Shinichi Maruyama](https://www.designboom.com/art/high-speed-water-shooting-by-shinichi-maruyama/)
+  (one coherent body with a crest and fingers) for option A.
+- **Fused drops**: [2D metaballs](https://captainproton42.github.io/2DMetaballs/) (blur, then cut) for option C.
+- In-game result: `scripts/fx/ink_banner.gd`, `ink_banner.gdshader`, `ink_blur.gdshader`; page
+  `docs/art-previews/bloco-tinta-banner-do-zero-2026-12-21/index.html`. Approved by the creator (2026-12-22).
+
+## 29. Achievement announcements, one per pillar - 2026-12-22
+
+- **Rock**: sunk relief with gold leaf (sources in `docs/art-previews/conquista-3-opcoes-2026-12-21/index.html`).
+- **Papyrus column**: painted bands and dipinti on plastered columns, in the red, blue and ochre of the game's own pillar.
+- **Pylon**: doorway with cavetto cornice and torus moulding; behind it the blue ceiling with five-pointed gold stars of the
+  royal tombs.
+- **Djed**: the *usekh* broad collar, rows of gold, turquoise and lapis beads round a carnelian band.
+- In-game result: `scripts/ui/wall_carving.gd`, `scripts/fx/wall_*.gdshader`. All four approved by the creator (2026-12-22).
+
+## 30. Boss fight against Anubis - 2026-12-22
+
+- **No new painted art:** the fight reuses the creator's reaction portraits (`assets/ui/hud_b/reactions`), the red mummy cut and
+  its bandage cloth (recoloured blue), the VFX masks of §11 and the torn-paper language of HUD B.
+- In-game result: `scripts/fx/boss_fx.gd`, `scripts/ui/boss_defeat.gd`; page
+  `docs/art-previews/boss-fight-anubis-2026-12-21/index.html`. Awaiting the creator's judgment.

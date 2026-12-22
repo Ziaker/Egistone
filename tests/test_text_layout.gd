@@ -122,6 +122,7 @@ func _run_game(ctx: Dictionary) -> void:
 	var game = game_script.new("ra")
 	root.add_child(game)
 	await _frames(3)
+	await _end_intro(game)
 	game.probe_lock = true
 	game.demo_reset(11, 8)
 	await _frames(2)
@@ -202,11 +203,20 @@ func _run_game(ctx: Dictionary) -> void:
 	await _frames(2)
 
 
+## The audit reads the resting layout, and the pause menu only opens once the entrance is over.
+func _end_intro(game: Node) -> void:
+	game.skip_intro()
+	while game.intro_active:
+		await process_frame
+	await _wait(0.6)
+
+
 func _run_journey(ctx: Dictionary) -> void:
 	var st: Dictionary = Journey.stages()[0]
 	var game = game_script.new("ra", false, {}, String(st.id))
 	root.add_child(game)
 	await _frames(3)
+	await _end_intro(game)
 	game.probe_lock = true
 	game.demo_reset(11, 8)
 	var half := maxi(1, game._goal_target() / 2)

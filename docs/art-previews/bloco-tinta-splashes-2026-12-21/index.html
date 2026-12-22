@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Egistone - Bloco de Tinta: an&uacute;ncio em splashes de tinta (4 op&ccedil;&otilde;es)</title>
+<style>
+  :root { --bg:#0d0b09; --panel:#1b1611; --line:#3a2d1e; --ink:#f0e6d2; --dim:#b7a78d; --gold:#ffc24a; --hot:#fff3d0; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:Georgia,'Times New Roman',serif; line-height:1.45; }
+  header { padding:26px 32px 16px; border-bottom:1px solid var(--line); background:linear-gradient(180deg,#1a130b,#0d0b09); }
+  h1 { margin:0 0 6px; font-size:27px; color:var(--gold); font-weight:normal; }
+  h2 { margin:0 0 4px; font-size:23px; color:var(--hot); font-weight:normal; }
+  .wrap { padding:0 32px 60px; max-width:1500px; }
+  .sub { color:var(--dim); font-size:14px; margin:2px 0 10px; }
+  .cap { color:var(--dim); font-size:12.5px; margin-top:3px; }
+  .note { background:var(--panel); border:1px solid var(--line); border-left:4px solid #8d63d6; padding:10px 14px; margin:14px 0; font-size:14px; }
+  .opt { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; margin:18px 0; }
+  .game { display:grid; grid-template-columns:minmax(260px,400px) minmax(300px,1fr); gap:16px; align-items:start; }
+  .game video, .game img, .sheet { width:100%; display:block; border:1px solid #000; border-radius:5px; background:#000; }
+  .sheet { margin-top:12px; max-width:1000px; }
+  code { background:#120e0a; border:1px solid var(--line); border-radius:3px; padding:1px 5px; font-family:Consolas,monospace; font-size:13px; color:#ffe0a0; }
+  @media (max-width:900px) { .game { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bloco de Tinta &mdash; an&uacute;ncio em <em>splashes de tinta</em> (4 op&ccedil;&otilde;es)</h1>
+  <div class="sub">Egistone &middot; 2026-12-21 &middot; no lugar das manchas redondas: splashes de espetos, ligamentos e gotas. Cor base &iacute;ndigo-carv&atilde;o do card (<code>#3b3f66</code>) + os 12 pigmentos. Texto provis&oacute;rio: <b>TINTA CAINDO!</b>.</div>
+</header>
+<div class="wrap">
+<p class="note"><b>Aguardando o criador escolher D, E, F ou G</b> (ou dizer o que mudar). Passada de motion design (skill <code>godot-animation</code>: tweens com easing, suaviza&ccedil;&atilde;o independente de frame): <b>antecipa&ccedil;&atilde;o</b> antes do impacto, <b>overshoot e assentamento</b> do splash, <b>squash &amp; stretch</b> no impacto e no voo, <b>gotas balísticas</b> com gravidade e rastro (a&ccedil;&atilde;o secund&aacute;ria), <b>ligamentos</b> que se soltam em gotas, <b>escalonamento</b> (as partes n&atilde;o entram juntas) e sa&iacute;da com fade. Cada onda sorteia um layout novo. Para comparar com o papiro anterior (C): <code>--ink-banner=C</code>.</p>
+
+<section class="opt">
+  <h2>D &middot; Splash de impacto</h2>
+  <p class="sub">Uma gota carregada (antecipa&ccedil;&atilde;o) explode num splash enorme de espetos com ligamentos que se soltam em gotas; o splash passa do tamanho e assenta (overshoot), 34 gotas dos 12 pigmentos voam em par&aacute;bolas com gravidade e escorridos descem.</p>
+  <div class="game">
+    <div>
+      <video src="video/splash_d.mp4" controls playsinline loop muted autoplay preload="metadata" poster="img/splash_d_full.jpg"></video>
+      <div class="cap">V&iacute;deo real in-game (Movie Maker 720&times;1280, 30 fps): a onda cai e o an&uacute;ncio toca por 2,5 s.</div>
+    </div>
+    <div>
+      <img src="img/splash_d.jpg" alt="Quadros do splash D">
+      <div class="cap">Stills do an&uacute;ncio a 0,2 / 0,5 / 1,0 / 1,7 / 2,3 s depois da queda.</div>
+    </div>
+  </div>
+  <img class="sheet" src="img/video_contato_d.jpg" alt="Contact sheet D">
+  <div class="cap">Quadros do v&iacute;deo durante o an&uacute;ncio.</div>
+</section>
+<section class="opt">
+  <h2>E &middot; Arremesso</h2>
+  <p class="sub">Uma bola de tinta &eacute; jogada da esquerda (estica no caminho, deixa gotas), achata na parede (squash) e vira um splash direcional: espetos e rastros de velocidade apontam para onde foi lan&ccedil;ada; um segundo splat de pigmento cai por cima.</p>
+  <div class="game">
+    <div>
+      <video src="video/splash_e.mp4" controls playsinline loop muted autoplay preload="metadata" poster="img/splash_e_full.jpg"></video>
+      <div class="cap">V&iacute;deo real in-game (Movie Maker 720&times;1280, 30 fps): a onda cai e o an&uacute;ncio toca por 2,5 s.</div>
+    </div>
+    <div>
+      <img src="img/splash_e.jpg" alt="Quadros do splash E">
+      <div class="cap">Stills do an&uacute;ncio a 0,2 / 0,5 / 1,0 / 1,7 / 2,3 s depois da queda.</div>
+    </div>
+  </div>
+  <img class="sheet" src="img/video_contato_e.jpg" alt="Contact sheet E">
+  <div class="cap">Quadros do v&iacute;deo durante o an&uacute;ncio.</div>
+</section>
+<section class="opt">
+  <h2>F &middot; Tr&ecirc;s respingos</h2>
+  <p class="sub">Tr&ecirc;s splashes pousam em sequ&ecirc;ncia (squash em cada impacto): dois nos pigmentos sorteados nas pontas e o grande em &iacute;ndigo no meio, que carrega as palavras.</p>
+  <div class="game">
+    <div>
+      <video src="video/splash_f.mp4" controls playsinline loop muted autoplay preload="metadata" poster="img/splash_f_full.jpg"></video>
+      <div class="cap">V&iacute;deo real in-game (Movie Maker 720&times;1280, 30 fps): a onda cai e o an&uacute;ncio toca por 2,5 s.</div>
+    </div>
+    <div>
+      <img src="img/splash_f.jpg" alt="Quadros do splash F">
+      <div class="cap">Stills do an&uacute;ncio a 0,2 / 0,5 / 1,0 / 1,7 / 2,3 s depois da queda.</div>
+    </div>
+  </div>
+  <img class="sheet" src="img/video_contato_f.jpg" alt="Contact sheet F">
+  <div class="cap">Quadros do v&iacute;deo durante o an&uacute;ncio.</div>
+</section>
+<section class="opt">
+  <h2>G &middot; Coroa de gota</h2>
+  <p class="sub">Uma gota cai (estica), bate numa po&ccedil;a fina e uma coroa de respingo sobe com uma gota em cada ponta, an&eacute;is correm pela po&ccedil;a, que se espalha como uma mancha irregular at&eacute; virar a faixa.</p>
+  <div class="game">
+    <div>
+      <video src="video/splash_g.mp4" controls playsinline loop muted autoplay preload="metadata" poster="img/splash_g_full.jpg"></video>
+      <div class="cap">V&iacute;deo real in-game (Movie Maker 720&times;1280, 30 fps): a onda cai e o an&uacute;ncio toca por 2,5 s.</div>
+    </div>
+    <div>
+      <img src="img/splash_g.jpg" alt="Quadros do splash G">
+      <div class="cap">Stills do an&uacute;ncio a 0,2 / 0,5 / 1,0 / 1,7 / 2,3 s depois da queda.</div>
+    </div>
+  </div>
+  <img class="sheet" src="img/video_contato_g.jpg" alt="Contact sheet G">
+  <div class="cap">Quadros do v&iacute;deo durante o an&uacute;ncio.</div>
+</section>
+</div>
+</body>
+</html>
