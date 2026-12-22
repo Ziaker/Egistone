@@ -670,8 +670,8 @@ colour, HUD glyph and spell-icon seal effect are presented in docs/art-previews/
   [Puzzle & Dragons](https://en.wikipedia.org/wiki/Puzzle_%26_Dragons). The ring that empties clockwise comes from the
   [Time Timer](https://timetimer.com/pages/time-timer-in-the-classroom), a clock whose coloured disk disappears as time
   passes: "Time is up when the disk is gone!". Drawn on the torn stamp of HUD B, the twin of the sequence stamp
-  (`_draw_timer` in `scripts/boss_fight.gd`); page `docs/art-previews/boss-fight-vs-2026-12-22/index.html`. Awaiting the
-  creator's judgment.
+  (`_draw_timer` in `scripts/boss_fight.gd`); page `docs/art-previews/boss-fight-vs-2026-12-22/index.html`. Approved by
+  the creator (2026-12-22).
 - **Burning banner of the blue mummies:** no new source; it reuses the fire of Anubis's title ribbons, approved by the
   creator (`scripts/fx/title_burn.gdshaderinc`). In-game result: `scripts/fx/burn_banner.gd`; page
   `docs/art-previews/banner-mumias-azuis-fogo-2026-12-22/index.html`. Awaiting the creator's judgment.
@@ -722,3 +722,31 @@ itself comes apart into marks and the marks become the next panel; no curtain co
   sandals. NASA: [Great Sand Sea, ISS031-E-30783](https://science.nasa.gov/earth/earth-observatory/linear-dunes-great-sand-sea-egypt-78151/).
   Text, credit and source of each curiosity, in Portuguese and English: `prototypes/transicoes/facts.gd`.
 - Page: `docs/art-previews/transicoes-2026-12-22/index.html` (`tools/art/make_transitions_review.py`).
+
+## 32. Results poster - 2026-12-22
+
+- **The character owns the result:** in Persona 5 the finishing screen belongs to who struck, and the gains are laid over their
+  splash art ([Megami Tensei Wiki](https://megatenwiki.com/wiki/All-Out_Attack)). Here the god's own reaction portrait does it.
+- **Central lines lead the eye, one accent colour:** Atlus on the interface of Persona 5
+  ([Siliconera](https://www.siliconera.com/atlus-reveals-design-secrets-behind-persona-5s-distinctive-ui/)): the rays leave the sun over
+  the portrait.
+- **Stars one at a time, each with a ring of sparks:** [Defold, level complete](https://defold.com/tutorials/level-complete).
+- **The count that stops at the old record and then breaks it:** the staged scoring of
+  [Balatro](https://blakecrosley.com/guides/design/balatro) (the threshold gets its own hit).
+- **The star itself:** five points with a round red heart, as on the tomb ceilings (Petrie, *Egyptian Decorative Art*, 1895,
+  [Heidelberg](https://digi.ub.uni-heidelberg.de/diglit/petrie1895/0098/text_ocr)).
+- **No new painted art:** the creator's reaction portraits and the torn paper, hatching and halftone of HUD B.
+- In-game result: `scripts/ui/results_board.gd`; page `docs/art-previews/resultados-cartaz-2026-12-22/index.html`. Approved by the
+  creator on 2026-12-22, except the sounds: three kits in `docs/art-previews/resultados-sons-2026-12-22/index.html`.
+
+## 33. The clock of the sequence - 2026-12-22
+
+Creator: other options for the line, more different from each other. Each one lives in a different place of the screen.
+
+- **1 "Reflexo":** the glitter path of a low sun, many small glints on the slopes of the waves:
+  [NOAA](https://psl.noaa.gov/outreach/education/science/glitter).
+- **2 "Pavio":** the management of the royal necropolis kept account of the wicks it used:
+  [Janssen, 2005](https://mqtrinh.github.io/other/egyptian/deir-el-medina/janssen_accountancy-at-deir-el-medina.pdf).
+- **3 "Tinta":** colour that comes back to a drained world, in Okami: [PC Gamer](https://www.pcgamer.com/why-i-love-restoring-nature-in-okami).
+- **4 "Contorno de ouro":** no external reference.
+- Page: `docs/art-previews/linha-tempo-2026-12-22/index.html`. The creator chose 1; its look in the game awaits the creator's judgment.

@@ -16,24 +16,24 @@ REPO = Path(__file__).resolve().parents[2]
 PREVIEWS = REPO / "docs" / "art-previews"
 OUT = PREVIEWS / "boss-fight-vs-2026-12-22"
 FPS = 30
-V = "?v=4"
+V = "?v=5"
 
 FIGHT_FIRST = 36               # the sand curtain and the intro of the run stay out
 RUN_FIRST = 30
 AFTER_RUN = 40                 # frames for the "after" pictures
 AFTER_FIGHT = 90
-CLOSE = (270, 440)             # the last seconds of a count, the cast and the new count
-BLOW = 2300                       # frame of the last blow in the recording, and in the earlier video
+CLOSE = (212, 382)             # the last seconds of a count, the cast and the new count
+BLOW = 1938                       # frame of the last blow in the recording, and in the earlier video
 BLOW_BEFORE = 2264
 STILLS = [
     (66, "01_chegada", "Anúbis chega do outro lado"),
-    (236, "02_sequencia", "Sequência ×8: Ra em vantagem, Anúbis em perigo"),
-    (344, "03_dourado", "Faltam 2 s: o timer fica dourado"),
-    (386, "04_conjura", "Anúbis conjura e a conta volta para 10"),
-    (416, "05_mumias_azuis", "A faixa abre embaixo dos ícones e do timer"),
-    (720, "06_enfaixada", "Fileira enfaixada"),
-    (1016, "07_fogo", "Blocos em chamas no meio de uma sequência"),
-    (2203, "08_perigo", "90 % dos pontos: Anúbis em perigo"),
+    (236, "02_sequencia", "Sequência ×8, com o timer já dourado"),
+    (286, "03_dourado", "Falta 1 s para a magia"),
+    (325, "04_conjura", "Anúbis conjura e a conta volta para 8"),
+    (350, "05_mumias_azuis", "A faixa abre embaixo dos ícones e do timer"),
+    (590, "06_enfaixada", "Fileira enfaixada"),
+    (1330, "07_fogo", "Dois blocos em chamas"),
+    (1665, "08_perigo", "90 % dos pontos: Anúbis em perigo"),
 ]
 
 MORE_CSS = """
@@ -101,6 +101,7 @@ def main() -> None:
 <p>Gravado no próprio jogo, com som. A luta está inteira e sem cortes: um robô joga e faz todos os pontos. Aguarda o seu julgamento.</p>
 <div class="hero">{film("luta_inteira.mp4", "luta.png", "Luta inteira: da entrada de Anúbis até a vitória")}
 <div><h3>O que mudou</h3><ul>
+<li><b>Timer:</b> Anúbis conjura a cada 8 segundos. Eram 10.</li>
 <li><b>Tabuleiro:</b> desceu 60 px. É o que faltava para o ícone mais alto da luta terminar acima da primeira fileira.</li>
 <li><b>Areia de baixo:</b> diminuiu os mesmos 60 px.</li>
 <li><b>Desceram junto:</b> paredões, cartas de magia, medidor de subir, faixas e avisos.</li>
@@ -120,7 +121,7 @@ def main() -> None:
 <p>Aqui nada mudou: o tabuleiro já ficava no meio da tela e os ícones não encostavam nele.</p></div>
 <h2>O timer de perto</h2>
 <div class="close">{film("timer_de_perto.mp4", "timer_de_perto.png", "Fim da contagem, a magia e o recomeço, em velocidade normal", "controls muted loop autoplay")}
-<p>Falta você decidir: o timer deve mostrar também qual magia vem, ou só quando ela vem?</p></div>
+<p>A conta agora vai de 8 a 1. O timer mostra só quando a magia vem, não qual.</p></div>
 <h2>Quadros da luta</h2><div class="grid">{grid}</div>
 </main></body></html>"""
     (OUT / "index.html").write_text(html, encoding="utf-8")

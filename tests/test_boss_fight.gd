@@ -298,6 +298,68 @@ func _test_fight() -> void:
 	await _frames(3)
 
 
+## The boss casts with its own voice, the one its god has on a sequence of 4, and never cuts the voice of the player's god.
+func _test_voice(f) -> void:
+	var paths: Array = game.SoundMix.CHARACTER_VOICES["anubis"]
+	var heard := {}
+	var loud := true
+	for i in 60:
+		f.voice.stop()
+		f.cast(["scorch", "bind", "doom", "blue"][i % 4])
+		f.release_t = -1.0   # only the cast is under test
+		loud = loud and f.voice.playing and is_equal_approx(f.voice.volume_db, game.GOD_VOICE_DB + game.SoundMix.db("voice_anubis"))
+		heard[f.voice.stream.resource_path] = true
+	check(loud and f.voice.bus == "SFX", "voice: every curse is cast with it, at the level of its own channel")
+	check(heard.size() == 2 and heard.has(paths[0]) and heard.has(paths[1]), "voice: both howls of Anubis are used %s" % [heard.keys()])
+	game._god_voice(4)
+	f.cast("doom")
+	f.release_t = -1.0
+	check(game.god_voice_player.playing and f.voice.playing and game.god_voice_player != f.voice
+		and "ra" in String(game.god_voice_player.stream.resource_path).get_file().to_lower(), "voice: Ra and Anubis are heard together")
+	f.voice.stop()
+	game.boss_curse_t = 7.0
+	f.update(0.5)
+	check(not f.voice.playing, "voice: silent between two curses")
+	await _frames(1)
+
+
+## A callout and a banner together, whichever opens first: the callout rests below the lowest edge of the banner.
+func _test_together(where: String) -> void:
+	for kind in ["sand", "mummy", "mummyblue", "inkwave"]:
+		for callout_first in [false, true]:
+			for ch in game.callouts.get_children():
+				ch.free()
+			var box = null
+			for i in 8:   # a long frame of a busy computer can carry the notices from their opening to their end
+				for ch in game.callouts.get_children():
+					ch.free()
+				if callout_first:
+					game._callout("X", 4, Vector2(360, 900))
+					game._banner("X", kind)
+				else:
+					game._banner("X", kind)
+					game._callout("X", 4, Vector2(360, 900))
+				box = game.callouts.get_children().filter(func(ch) -> bool: return ch.has_meta("callout"))[0]
+				await create_timer(0.35, true, false, true).timeout
+				await process_frame
+				if is_instance_valid(box) and game.callouts.get_child_count() == 2:
+					break
+			var slab: Control = box.find_children("*", "Panel", true, false)[0]
+			var top: Vector2 = game.callouts.get_global_transform_with_canvas().affine_inverse() * (slab.get_global_transform_with_canvas() * Vector2.ZERO)
+			check(top.y >= 390.0 and top.y <= 402.0, "%s: %s banner, the callout opens below it%s (%.0f)" % [where, kind, " (it was there first)" if callout_first else "", top.y])
+	for ch in game.callouts.get_children():
+		ch.free()
+	game._callout("X", 4, Vector2(360, 900))
+	check(is_equal_approx(float(game.callouts.get_child(-1).get_meta("callout")), 260.0), "%s: alone, the callout opens in its old place" % where)
+	game.callouts.get_child(-1).free()
+	game._banner("X")
+	game._callout("X", 4, Vector2(360, 300))
+	check(is_equal_approx(float(game.callouts.get_child(-1).get_meta("callout")), 760.0), "%s: a match high on the board keeps its callout on the lower half" % where)
+	for ch in game.callouts.get_children():
+		ch.free()
+	await _frames(1)
+
+
 ## Centre of a portrait on the screen (the idle bob moves it up to 3 px).
 func _centre(portrait: Control) -> Vector2:
 	return portrait.get_global_transform_with_canvas() * Vector2(76, 110)
@@ -372,6 +434,7 @@ func _test_hud() -> void:
 	game.boss_curse_t = 0.01
 	f.update(0.02)
 	check(f.timer_secs() == 8 and f.cast_left > 0.0, "timer: starts over when the boss casts")
+	await _test_voice(f)
 	# a hit-stop starts with the delta of the frame before it: the HUD must not jump
 	f._timer_pop = 1.0
 	Engine.time_scale = 0.05
@@ -381,6 +444,7 @@ func _test_hud() -> void:
 	# nothing opens over the portraits (the art and the magic of the boss) or the timer
 	check(await _open_under([[342.0, 268.0], [544.0, 255.0], [515.0, 268.0], [f.TIMER_AT.x + 34.0, f.TIMER_AT.y + 38.0]]),
 		"hud: in a fight, the banners and callouts open under the portraits and the timer")
+	await _test_together("hud, in a fight")
 	check(268.0 < _board_top() and f.TIMER_AT.y + 38.0 < _board_top(), "hud: in a fight, the icons and the timer end above the board")
 	# the last points come while a spell is being aimed and a banner is open: both leave, and the spell keeps its charge
 	var sid: String = game.spells.order[0]
@@ -420,7 +484,7 @@ func _test_hud() -> void:
 	await _frames(3)
 	check(not parts.any(func(p) -> bool: return is_instance_valid(p)), "hud: nothing of the fight stays on the screen")
 	check(game.hudb_portrait.is_visible_in_tree() and _near(_centre(game.hudb_portrait), Vector2(360, 144)) and game.hudb_portrait.scale.is_equal_approx(Vector2.ONE), "hud: after the fight the portrait is back")
-	check(game.hudb_phase.position.is_equal_approx(Vector2(470, 14)) and game.seq_widget.position == Vector2.ZERO
+	check(game.hudb_phase.position.is_equal_approx(Vector2(470, 14))
 		and is_equal_approx(game.gain_lbl.position.x, 150.0) and game.gain_lbl.get_index() == gain_at, "hud: and the cards too")
 	# a stage lost while aiming: its continue brings the board back without the old aim
 	game._begin_spell_aim(sid)

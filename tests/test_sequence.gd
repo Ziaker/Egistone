@@ -80,9 +80,11 @@ func _run() -> void:
 	var s3: int = game.score
 	check(b.try_swap(11, 3), "non-matching swap accepted")
 	await _wait(0.2)
-	check(game.seq_level == 0 and not game.seq_widget.visible, "move without a match ends the sequence and hides the timeline")
+	check(game.seq_level == 0, "move without a match ends the sequence")
 	check(game.score == s3, "move without a match scores nothing")
 	check(game.seq_timer == 0.0, "sequence timer cleared when the move fails")
+	await _wait(0.6)
+	check(not game.seq_widget.visible, "and the reflection fades out")
 
 	# --- the 2 s window: alive before it ends, gone after it ---
 	_stage()
@@ -93,8 +95,67 @@ func _run() -> void:
 	await _wait(1.2)
 	check(game.seq_level == 1 and game.seq_timer > 0.3, "sequence still alive before 2 s (%.2f s left)" % game.seq_timer)
 	await _wait(1.1)
-	check(game.seq_level == 0 and not game.seq_widget.visible, "sequence ends when the 2 s window runs out (level %d)" % game.seq_level)
+	check(game.seq_level == 0, "sequence ends when the 2 s window runs out (level %d)" % game.seq_level)
+	await _wait(0.6)
+	check(not game.seq_widget.visible, "and the reflection fades out with it")
 	check(game.score == s4, "expiring scores nothing")
+
+	# --- the reflection: x N on the river, always over the pile ---
+	for rows in [4, 7, 10]:
+		game.demo_reset(12, rows)
+		b = game.board
+		b.rise_pause = 1e9
+		b.running = false
+		await _wait(0.9)
+		for lv in [1, 5, 12, 30]:
+			game.seq_level = lv
+			game.seq_timer = game._seq_window()
+			await _wait(0.1)
+			check(game.seq_widget.visible and game.seq_widget.word.text == "×%d" % (1 << (lv - 1)), "reflection writes ×%d" % (1 << (lv - 1)))
+			check(game.seq_widget.word.size.x <= game.seq_widget.AREA.x, "×%d fits the river" % (1 << (lv - 1)))
+		await _wait(0.6)
+		var w: Control = game.seq_widget
+		var top := 2000.0
+		for uid in game.pieces:
+			var P = game.pieces[uid]
+			if P.mi.visible:
+				top = minf(top, b.position.y - P.mi.global_position.y * 80.0 - 40.0)
+		var glyph_foot: float = w.position.y + w.scale.y * 256.0
+		check(glyph_foot <= top + 2.0, "%d rows: the word ends over the pile (%.0f, pile %.0f)" % [rows, glyph_foot, top])
+		check(w.position.y > 180.0, "%d rows: and under the portrait (%.0f)" % [rows, w.position.y])
+	# stones that drop in from the sky pass in front of the word, they do not push it
+	game.demo_reset(12, 4)
+	b = game.board
+	b.rise_pause = 1e9
+	b.running = false
+	game.seq_level = 2
+	game.seq_timer = game._seq_window()
+	await _wait(0.9)
+	var rest_y: float = game.seq_widget.position.y
+	for c in 6:
+		if b.grid[8][c] == null:
+			_place(8, c, 0)
+		b.grid[8][c].fy = -560.0
+	await _wait(0.6)
+	check(is_equal_approx(game.seq_widget.scale.x, 1.0) and absf(game.seq_widget.position.y - rest_y) < 1.0, "falling stones do not push the reflection (%.0f, %.0f)" % [rest_y, game.seq_widget.position.y])
+	# "reduce motion": the light still goes back with the time, nothing sways, swells or beats
+	var settings = root.get_node("Settings")
+	var kept = settings.get_value("reduce_motion")
+	settings.set_value("reduce_motion", "on")
+	var still_t: float = game.seq_widget.t
+	game.seq_level = 3
+	game.seq_timer = game._seq_window()
+	await _wait(0.1)
+	check(game.seq_widget.word.text == "×4" and game.seq_widget.pop == 0.0 and game.seq_widget.t == still_t, "reduce motion: the reflection does not move")
+	game.seq_timer = 0.5 * game._seq_window()
+	await _wait(0.1)
+	check(absf(game.seq_widget.frac - game._seq_fraction()) < 0.05, "reduce motion: and still shows the time left")
+	settings.set_value("reduce_motion", kept)
+	game.game_over = true
+	await _wait(0.6)
+	check(not game.seq_widget.visible, "the end of the run puts the reflection out")
+	game.game_over = false
+	game._end_sequence()
 
 	# --- powers and cascades never advance the sequence nor take its multiplier ---
 	game.demo_reset(11, 8)

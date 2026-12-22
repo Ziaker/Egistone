@@ -250,7 +250,7 @@ func _fight(p_mods: Array, target: int, spr: float, seed_v: int) -> Array:
 	shuffle_due = false
 	_raise = false
 	var t := 0.0
-	var curse_t := 10.0
+	var curse_t := 8.0
 	var last := ""
 	var move_t := 1.0
 	var spell_t := SPELL
@@ -270,7 +270,7 @@ func _fight(p_mods: Array, target: int, spr: float, seed_v: int) -> Array:
 				x.t = b.rng.randi_range(0, b.types - 1)
 		curse_t -= DT
 		if curse_t <= 0.0:
-			curse_t = 10.0
+			curse_t = 8.0
 			var pool := CURSES.duplicate()
 			pool.erase(last)
 			last = pool[b.rng.randi_range(0, 2 if pool.size() == 3 else 3)]

@@ -63,7 +63,7 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
   settings, advanced sound, credits, quit confirmation.
 - **HUD B (Nilo) in the run:** painted top cards (god portrait + phase bar, score, gold/coins, pause), the four
   spell cards on the left pillar (symbol, charge, level, seal overlay when sealed), the raise pillar on the
-  right, sequence timeline, callouts, threat announcement cards, banner, toasts, pause and results panels.
+  right, callouts, threat announcement cards, banner, toasts, pause and results panels.
   The portrait hangs 30 px lower than in the first study (creator, 2026-12-22). In a boss fight the portraits have their own place (§8.4).
 - **Board on the screen:** on 16:9 the board, the side walls, the spell cards and the banners sit 60 px lower than in the
   first study and the sand at the foot is that much shorter (creator, 2026-12-22), so the portraits never cover the first
@@ -86,7 +86,7 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
   **chain**.
 - **Chain vs combo:** a **chain** is a cascade (x2, x3, …) caused by falling blocks; a **combo** is clearing
   4 or more blocks in one match.
-- **Sequence:** a match made by the player's own swap opens a **2.0 s window** (timeline under the god plaque).
+- **Sequence:** a match made by the player's own swap opens a **2.0 s window** (the xN written in light on the river, behind the stones: the light goes back to the far bank with the time left, `scripts/ui/seq_reflection.gd`; it stops while a spell is being aimed).
   The next swap that makes a match in the window doubles the points (×2, ×4, ×8, …) and resets the window. A
   swap without a match, or the window running out, ends the sequence. Cascades and spell/power clears never
   advance the sequence and never take its multiplier. `Clepsydra` adds +1 s per copy (hard cap 5.0 s);
@@ -294,9 +294,11 @@ The main roguelite run, played with the selected god (Ra or Anubis).
 - **Per phase:** rise speeds up (§4.1), Lotus joins from phase 3, one relic choice, phase banner and day/night
   sky shift; Apep, sand, mummy and seal waves follow §5.
 - **Every 5,000 points:** a spell upgrade choice (one spell Lv.+1).
-- **End of run:** the stack tops out (or the run is restarted from the pause menu). Results show the score, best
+- **End of run:** the stack tops out (or the run is restarted from the pause menu). Results (a torn-paper poster with the
+  god's reaction portrait, `scripts/ui/results_board.gd`) show the score, best
   score / new record, best chain, phase reached, gold earned, achievements of the run as gold ribbons, and
-  buttons Play again / Menu. A rewarded ad offers one continue per run (§10).
+  buttons Play again / Menu. The points count up with a sound; past the old record the number turns gold and its sound changes, and
+  the climb above it lasts longer the bigger the difference (0.36 to 2 s) (creator, 2026-12-22; the sounds await his pick). A rewarded ad offers one continue per run (§10).
 - **Gold:** `floor((score/150 + phase·2) × (1 + coin_mult)) + chain_gold + tile_gold` (+ coin blocks' coins in
   Journey only); the free-run coin-block coins go to the shop purse (`Save.shop_coins`). Gold and shop coins
   are added to the profile; the best score (`Save.best`), best phase, runs and stats are recorded.
@@ -441,7 +443,14 @@ x 240 and 480, y 174, on the 720-wide layout. They react to the fight:
 
 **Timer of the next curse (creator, 2026-12-22):** a stamp on the boss's outer side counts the seconds, 8 to 1, inside a
 ring that empties clockwise with them. In the last 3 s the digits turn gold and the stamp beats once per second.
-When the boss casts, the ring winds up and the count starts over. The look awaits the creator's judgment.
+When the boss casts, the ring winds up and the count starts over. It never tells which curse comes. Approved by the creator (2026-12-22).
+
+**Voice (creator, 2026-12-22):** the boss casts every curse with the voice its god has from a sequence of 4 on (§11): Anubis
+howls, one of his two howls at random. It plays over the sound of the curse, at the level of that god's own voice channel,
+and never cuts the voice of the player's god.
+
+**Notices that come together (creator, 2026-12-22, also in a normal run):** a callout (CHAIN, SEQUENCE, COMBO, a drawing
+grade) opens just below a banner that is on the screen; if the callout was there first, it slides down to that place.
 
 **Defeat scene:** in the middle of the screen the player's portrait, on its magic icon, collides with the boss's
 portrait on its defeat icon and blows it into many pieces; then the victory of the fight is given.
@@ -509,7 +518,7 @@ Everything is scaled by the Settings (screen shake, flash mode, reduce motion).
   (`LADDER = [0, 2, 4, 5, 7, 9, 10, 11]` → `note_00` … `note_11`); SFX with pitch variation and round-robin
   voice stealing.
 - **Character voices (chain ≥ 4):** Ra — "Ancestral Falcon" (1 WAV); Anubis — "Uivo do Lobo" + "Uivo do
-  Guardião" (50/50 per play, ≤ 0.8 s, dedicated player, never overlaps itself).
+  Guardião" (50/50 per play, ≤ 0.8 s, dedicated player, never overlaps itself). A boss also casts with it (§8.4).
 - **Anubis spell audio kits:** Mummy Path (kit C "Sopro do Duat"), Linen Bindings (kit B "Tranca do
   Sarcófago", with a 2.0 s loop bed), Ankh of Return (kit A "Pulso do Ankh"), Duat Flames (kit A "Brasa Azul",
   with a 2.0 s loop bed). Sand block: option B "Ampulheta". Seal block: option A "Barro Seco" (tap/break/wave).
