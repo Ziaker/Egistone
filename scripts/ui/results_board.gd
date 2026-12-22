@@ -31,6 +31,8 @@ const SPARKS := [Color("ffd36b"), Color("fff0b8"), Color("e8892a")]
 const STARS_AT := [Vector2(140, 714), Vector2(360, 710), Vector2(580, 714)]
 const STARS_R := [73.0, 83.0, 73.0]
 const SHELF_Y := 690.0                     # the first achievement ribbon
+const PENTA := [0, 3, 5, 7, 10, 12]        # A minor pentatonic, like the matches: the ticks of the count climb it
+const TICK_GAP := 0.045                    # s; faster than this the ticks run into each other
 
 var game
 var kind := "won"
@@ -50,6 +52,9 @@ var _grains: Array = []
 var _rng := RandomNumberGenerator.new()
 var _serif: Font
 var _end := 0.0
+var _mute := false                         # the show is being skipped: only its last word sounds
+var _tick_at := -1
+var _tick_t := -1.0
 
 
 func setup(p_game, p_kind: String, data: Dictionary) -> void:
@@ -83,10 +88,12 @@ func setup(p_game, p_kind: String, data: Dictionary) -> void:
 
 ## Everything lands at once: a tap, or reduced motion.
 func finish() -> void:
+	_mute = true
 	for a in _anims:
 		a.tw.kill()
 		a.fn.call(a.to)
 	_anims.clear()
+	_mute = false
 	for f in _late:
 		f.call()
 	_late.clear()
@@ -145,8 +152,29 @@ func _fade(v: float, c: CanvasItem) -> void:
 
 
 func _snd(n: String, pitch := 1.0, db := 0.0) -> void:
-	if not _still:
+	if not _still and not _mute:
 		game._sfx(n, pitch, db)
+
+
+## A sound of the results' own kit (tools/audio/results_sfx.py). Until the creator picks one, the sound used so far.
+func _res(part: String, before := "", pitch := 1.0, db := 0.0) -> void:
+	if game.sfx.has("res_" + part):
+		_snd("res_" + part)
+	elif before != "":
+		_snd(before, pitch, db)
+
+
+## The points going up, `u` 0..1 of this stretch in `steps` ticks: they climb an octave, and past the record (`gold`) they
+## turn to gold and climb the next one.
+func _tick(u: float, steps: int, gold: bool) -> void:
+	u = lerpf(1.0 - pow(1.0 - u, 1.0 / 3.0), u, 0.35)   # the number crawls at its end (cubic): the ticks slow down less, or they would fall silent
+	var k := int(u * steps) + (1000 if gold else 0)
+	if k == _tick_at or (t - _tick_t < TICK_GAP and u < 1.0):
+		return
+	_tick_at = k
+	_tick_t = t
+	var n := "res_%s_%d" % ["gold" if gold else "count", _rng.randi() % 3]
+	_snd(n, pow(2.0, PENTA[mini(int(u * PENTA.size()), PENTA.size() - 1)] / 12.0))
 
 
 func _hit(power: float) -> void:
@@ -268,7 +296,7 @@ func _enter_portrait(box: Control, delay: float, from := Vector2.ZERO) -> void:
 		box.scale = Vector2.ONE * lerpf(1.5, 1.0, v)
 		box.position = at + from * (1.0 - v), 0.0, 1.0, delay, 0.20, Tween.TRANS_QUART, Tween.EASE_IN)
 	_at(delay + 0.20, func() -> void:
-		_snd("slam", 1.1, -2.0)
+		_res("slam", "slam", 1.1, -2.0)
 		_hit(0.55)
 		_scraps(Rect2(at + box.size * Vector2(0.05, 0.75), box.size * Vector2(0.9, 0.2)), 18, [PAPER_COL, game.HUDB_GODS.get(d.god, game.HUDB_GODS.ra).acc, Color("c0573a")]))
 
@@ -285,7 +313,7 @@ func _title(y: float, delay: float) -> void:
 	var l := _shadow(_label(d.title, 56, "serif", CREAM, rb.size * 0.5 + Vector2(0, -3), 520, rb, 62))
 	_go(_put.bind(rb.material, "open"), 0.0, 1.0, delay, 0.26)
 	_go(_fade.bind(l), 0.0, 1.0, delay + 0.10, 0.14)
-	_at(delay, func() -> void: _snd("raise", 1.3, -8.0))
+	_at(delay, func() -> void: _res("title", "raise", 1.3, -8.0))
 
 
 func _goal(y: float, delay: float) -> void:
@@ -335,7 +363,7 @@ func _win_star(i: int, delay: float) -> void:
 	_go(func(v: float) -> void: m.set_shader_parameter("flash", v if v < 1.0 else 0.0), 1.0, 0.0, delay, 0.34, Tween.TRANS_QUAD)
 	_go(_put.bind(m, "glint"), -0.2, 1.2, delay + 0.45, 0.55, Tween.TRANS_SINE, Tween.EASE_IN_OUT)
 	_at(delay, func() -> void:
-		_snd("sun_ding", 1.0 + 0.17 * i, -3.0)
+		_res("star_%d" % (i + 1), "sun_ding", 1.0 + 0.17 * i, -3.0)
 		_hit(0.28 + 0.14 * i)
 		_burst(STARS_AT[i], 16 + 8 * i, 330.0 + 60.0 * i))
 
@@ -357,7 +385,7 @@ func _free(me: Control, her: Control, delay: float) -> void:
 	_label(String(d.freed_text).to_upper(), 27, "num", SEPIA, rb.size * 0.5, 258, rb, 34)
 	_pop(rb, delay + 0.34)
 	_at(delay + 0.36, func() -> void:
-		_snd("grade_perfect", 1.0, -5.0)
+		_res("freed", "grade_perfect", 1.0, -5.0)
 		_burst(cap, 26, 420.0))
 
 
@@ -392,7 +420,10 @@ func _stats(y: float, delay: float) -> void:
 			ic.mouse_filter = MOUSE_FILTER_IGNORE
 			bg.add_child(ic)
 			_pop(ic, tv)
-			_at(tv + 0.5, func() -> void: _snd("coin_ching", 1.0, -7.0))
+			_at(tv, _res.bind("coin"))
+			_at(tv + 0.5, func() -> void:
+				if not game.sfx.has("res_coin"):
+					_snd("coin_ching", 1.0, -7.0))
 		var amount: int = rows[i][3]
 		if amount > 0:
 			_go(func(v: float) -> void: val.text = ("+" if coin else "") + StoneUi.group(int(round(v))), 0.0, float(amount), tv, 0.65)
@@ -437,7 +468,7 @@ func _bar(c: Vector2, delay: float) -> void:
 ## The sands won: they heap up at the foot of the poster, behind the buttons.
 func _bury(delay: float) -> void:
 	_go(_put.bind(_back, "crest"), 1400.0, 966.0, delay, 1.7, Tween.TRANS_SINE)
-	_at(delay, func() -> void: _snd("sand_crumble", 0.8, -6.0))
+	_at(delay, func() -> void: _res("sand", "sand_crumble", 0.8, -6.0))
 	for i in 46:
 		_at(delay + 0.03 * i, func() -> void:
 			for k in 3:
@@ -468,25 +499,44 @@ func _over() -> void:
 	var old := _shadow(_label(d.best_text, 30, "body", Color(CREAM, 0.9), line, 640, null, 38))
 	var te := tn + DUR + 0.15
 	if record:
-		# the number runs to the old record, holds its breath, and goes past it
-		var th := tn + DUR * 0.62 + 0.46
+		# the number runs to the old record, holds its breath, and goes past it, from there on in gold
+		var rise := rise_time(target, best)
+		var th := tn + DUR * 0.62 + 0.10 + rise
 		if best > 0:
 			_go(func(v: float) -> void:
 				if v < 1.0 or not landed:
-					roll.call(best * v), 0.0, 1.0, tn, DUR * 0.62)
+					roll.call(best * v)
+				if v > 0.0:
+					_tick(v, 16, false), 0.0, 1.0, tn, DUR * 0.62)
+			_at(th - rise, func() -> void:
+				num.add_theme_color_override("font_color", GOLD)
+				_res("pass"))
 			_go(func(v: float) -> void:
 				if v > 0.0:
-					roll.call(lerpf(best, target, v)), 0.0, 1.0, th - 0.36, 0.36)
+					roll.call(lerpf(best, target, v))
+					_tick(v, int(rise * 17.0), true), 0.0, 1.0, th - rise, rise)
 		else:
-			_go(roll, 0.0, target, tn, th - tn)
+			_go(func(v: float) -> void:
+				roll.call(target * v)
+				if v > 0.0:
+					_tick(v, 22, false), 0.0, 1.0, tn, th - tn)
 		_go(_fade.bind(old), 0.0, 1.0 if best > 0 else 0.0, tn + 0.1, 0.2)
 		_celebrate(th, sad, c, num, nc, old, line)
 		te = th + 0.55
 	else:
-		_go(roll, 0.0, target, tn, DUR)
+		_go(func(v: float) -> void:
+			roll.call(target * v)
+			if v > 0.0:
+				_tick(v, 22, false), 0.0, 1.0, tn, DUR)
 		_go(_fade.bind(old), 0.0, 1.0, tn + 0.1, 0.2)
 		_bury(0.5)
 	_stats(836.0 if shelf else 812.0, te)
+
+
+## How long the number climbs past the record: 0.36 s for a record beaten by a hair, up to 2 s when it is doubled (creator,
+## 2026-12-22: it depends on the difference).
+static func rise_time(points: int, best: int) -> float:
+	return 0.36 if best <= 0 else lerpf(0.36, 2.0, clampf(float(points - best) / best, 0.0, 1.0))
 
 
 ## The record falls: the god lifts their head, the night opens in rays, the line becomes a gold ribbon.
@@ -507,8 +557,9 @@ func _celebrate(th: float, sad: Control, c: Vector2, num: Label, nc: Vector2, ol
 				sad.visible = false
 		old.visible = false
 		num.add_theme_color_override("font_color", GOLD)
-		_snd("grade_perfect")
-		_snd("impact", 1.0, -6.0)
+		_res("record", "grade_perfect")
+		if not game.sfx.has("res_record"):
+			_snd("impact", 1.0, -6.0)
 		_hit(0.85)
 		_burst(nc, 46, 640.0), true)
 	var rb := _paper(line, Vector2(400, 60), -2.0, Color("f5bf64"), {"notch": 20.0})

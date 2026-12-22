@@ -4,6 +4,7 @@ extends "res://tests/probe_boss.gd"
 ##   --mode run    a normal run with Ra: sequence, threat card and banner under the lower portrait
 ##   --mode audit  stills only, of every state that shares that area of the screen (a fight; --god anubis: his spells;
 ##                 --god ra --normal: every banner and callout of a normal run)
+##   --mode both   stills of a callout and a banner together, whichever opened first (a fight; --normal: every banner)
 ##   --mode top    stills of the stack at the top of the well (a fight; --normal: a normal run, calm and with a reaction)
 ## The stills come with OUT/manifest.json, the rectangles of what the renderer drew at the top of the screen, for
 ## .claude/skills/auditing-game-screen-readability/scripts/check-screen-frames.mjs
@@ -42,6 +43,8 @@ func _initialize() -> void:
 				await _normal()
 			"top":
 				await _top()
+			"both":
+				await _both()
 			_:
 				if god != "ra":
 					await _audit_anubis()
@@ -103,9 +106,7 @@ func _elements() -> Array:
 			var w: float = p.size.x / 12.0
 			out.append({"id": "slab %d" % k, "kind": "panel", "opaque": true, "z": z[p], "rect": _box(p, Rect2(w * k, 0, w, p.size.y))})
 	if game.seq_level > 0:
-		var c: Vector2 = game.HUDB_PORTRAIT_POS + Vector2(149, 175)
-		out.append({"id": "stamp xN", "kind": "text", "z": z[game.seq_widget], "glyphH": 17.0, "rect": _box(game.seq_widget, Rect2(c - Vector2(18, 11), Vector2(36, 22)))})
-		out.append({"id": "stamp paper", "kind": "panel", "opaque": true, "z": z[game.seq_widget] - 0.5, "rect": _box(game.seq_widget, Rect2(c - Vector2(22, 22), Vector2(44, 44)))})
+		out.append({"id": "xN on the river", "kind": "text", "z": -10, "glyphH": 180.0 * game.seq_widget.scale.y, "rect": _box(game.seq_widget, Rect2(60, 45, 360, 211))})
 	out.append({"id": "player portrait", "kind": "panel", "opaque": true, "z": z[game.hudb_portrait_slot], "rect": _box(game.hudb_portrait, Rect2(1, 47, 150, _foot(game.portrait_emotion) - 47.0))})
 	if game.boss != null:
 		out.append({"id": "boss portrait", "kind": "panel", "opaque": true, "z": z[game.boss.slot], "rect": _box(game.boss.slot, Rect2(1, 47, 150, _foot(game.boss.icon()) - 47.0))})
@@ -324,6 +325,44 @@ func _top() -> void:
 		game._portrait_trigger_emotion("advantage", 99.0)
 		await _wait(0.6)
 		await _shot("partida_no_topo_vantagem_%d" % int(root.get_visible_rect().size.y))
+
+
+## A callout and a banner that come together: both have to be read.
+func _both() -> void:
+	await _entered()
+	await _wait(1.6)
+	var kinds := [["mummy", "BANNER_RED_MUMMY_ATTACK"], ["mummyblue", "BANNER_BLUE_MUMMY_ATTACK"]]
+	if normal:
+		kinds = [["mummy", "BANNER_RED_MUMMY_ATTACK"], ["apep", "BANNER_APEP_ATTACK"], ["sandwave", "BANNER_SAND_ATTACK"],
+			["sealwave", "BANNER_SEAL_ATTACK"], ["metalwave", "BANNER_METAL_ATTACK"], ["inkwave", "BANNER_INK_ATTACK"]]
+	for k in kinds:
+		game.boss_curse_t = 7.0
+		game._banner(game.tr(k[1]), k[0])
+		await _wait(0.3)
+		game._callout("CHAIN", 2, Vector2(360, 900))
+		await _wait(0.4)
+		await _shot("both_%s_%s" % ["run" if normal else "vs", k[0]])
+		await _wait(2.4)
+	game.boss_curse_t = 7.0
+	game._callout("CHAIN", 2, Vector2(360, 900))
+	await _wait(0.25)
+	game._banner(game.tr("BANNER_RED_MUMMY_ATTACK"), "mummy")
+	for i in 4:
+		await _wait(0.06)
+		await _shot("both_%s_callout_first_%d" % ["run" if normal else "vs", i])
+	await _wait(1.5)
+	if normal:
+		game._callout("CHAIN", 2, Vector2(360, 900))
+		await _wait(0.1)
+		game._banner(game.tr("BANNER_INK_ATTACK"), "inkwave")
+		await _wait(0.5)
+		await _shot("both_run_callout_first_ink")
+		await _wait(2.4)
+	game._banner(game.tr("BANNER_RED_MUMMY_ATTACK"), "mummy")
+	await _wait(0.2)
+	game._grade_callout("try_again", Vector2(360, 900))
+	await _wait(0.4)
+	await _shot("both_%s_grade" % ["run" if normal else "vs"])
 
 
 ## Every state of a fight around the portraits.

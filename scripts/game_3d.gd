@@ -19,6 +19,7 @@ const InkBanner = preload("res://scripts/fx/ink_banner.gd")
 const BurnBanner = preload("res://scripts/fx/burn_banner.gd")
 const ResultsBoard = preload("res://scripts/ui/results_board.gd")
 const WallCarving = preload("res://scripts/ui/wall_carving.gd")
+const SeqReflection = preload("res://scripts/ui/seq_reflection.gd")
 const MetalFx = preload("res://scripts/fx/metal_fx.gd")
 const CardChoiceFx = preload("res://scripts/ui/card_choice_fx.gd")
 const RunState = preload("res://scripts/run_state.gd")
@@ -650,18 +651,7 @@ func _build_audio() -> void:
 			p.bus = "SFX"
 		add_child(p)
 		sfx_players.append(p)
-	god_voice_streams.clear()
-	if SoundMix.CHARACTER_VOICES.has(god_id):
-		var vdef: Variant = SoundMix.CHARACTER_VOICES[god_id]
-		if vdef is Array:
-			for vp in (vdef as Array):
-				var vs: AudioStream = load(String(vp)) as AudioStream
-				if vs != null:
-					god_voice_streams.append(vs)
-		elif vdef is String:
-			var vs1: AudioStream = load(String(vdef)) as AudioStream
-			if vs1 != null:
-				god_voice_streams.append(vs1)
+	god_voice_streams = voices_of(god_id)
 	god_voice_stream = god_voice_streams[0] if not god_voice_streams.is_empty() else null
 	god_voice_player = AudioStreamPlayer.new()
 	if AudioServer.get_bus_index("SFX") >= 0:
@@ -669,6 +659,17 @@ func _build_audio() -> void:
 	god_voice_player.volume_db = GOD_VOICE_DB + SoundMix.db(SoundMix.voice_channel(god_id))
 	god_voice_player.stream = god_voice_stream
 	add_child(god_voice_player)
+
+
+## Every approved variant of a god's signature vocalization.
+static func voices_of(god: String) -> Array:
+	var out := []
+	var vdef: Variant = SoundMix.CHARACTER_VOICES.get(god, [])
+	for vp in (vdef if vdef is Array else [vdef]):
+		var vs: AudioStream = load(String(vp)) as AudioStream
+		if vs != null:
+			out.append(vs)
+	return out
 
 
 ## God signature vocalization on consecutive chains. Played unmodified (pitch 1.0, full length) on the SFX bus.
@@ -4203,9 +4204,9 @@ func _grade_callout(grade: String, at: Vector2) -> void:
 		if ch.has_meta("callout"):
 			ch.queue_free()
 	var root := Control.new()
-	root.set_meta("callout", true)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.position = Vector2(0, 260.0 if at.y > 640.0 else 760.0)
+	root.position = Vector2(0, _callout_y(at))
+	root.set_meta("callout", root.position.y)
 	root.rotation = -0.105
 	callouts.add_child(root)
 	var slab := StoneUi.panel(kind, Vector2(slab_x, 26), Vector2(slab_w, 84))
@@ -6765,11 +6766,10 @@ void fragment() {
 	dz.material = dz_mat
 	hudb_portrait.add_child(dz)
 
-	# sequence: a sepia line under the portrait drains with the window; a round stamp shows x N
-	seq_widget = DrawBox.new(_draw_hudb_sequence, Vector2(720, 270))
-	seq_widget.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	seq_widget.visible = false
-	hud_top.add_child(seq_widget)
+	# sequence: x N written in light on the river, over the dusk of the painting and behind the stones
+	seq_widget = SeqReflection.new()
+	nile_bg.get_parent().add_child(seq_widget)
+	seq_widget.setup(self)
 
 	# threats: small crayon cards (sand / grey stones / red mummies / seal blocks + count + countdown). They are NOT
 	# parked on the HUD: each one appears only during the 10 s before its wave drops, announcing just what is really
@@ -6893,6 +6893,9 @@ void fragment() {
 ## ---- HUD B top helpers ------------------------------------------------------------------------------------
 const HUDB_PAPER := Color("f4dcc0")
 const HUDB_BAND_H := 230.0
+const CALLOUT_Y := 260.0        # the CHAIN / SEQUENCE / COMBO and grade slabs: under the top cards,
+const CALLOUT_UNDER_Y := 392.0  # below the lowest bandage of a banner that is open there,
+const CALLOUT_LOW_Y := 760.0    # or on the lower half of the board
 const HUDB_DROP := 30.0   # the portrait hangs lower than in the study (creator, 2026-12-22)
 const HUDB_PORTRAIT_POS := Vector2(284, 4.0 + HUDB_DROP)
 const HUDB_SEPIA := Color("3a1c18")
@@ -7111,45 +7114,12 @@ func _draw_hudb_portrait(ci: Control) -> void:
 	ci.draw_texture_rect(_hudb("portrait_%s_halo_%d" % [g, _hudb_boil()]), dst, false)
 
 
-func _draw_hudb_sequence(ci: Control) -> void:
-	if seq_level <= 0:
-		return
-	var frac := _seq_fraction()
-	# the line under the portrait (study data-sline: 130 px wide, 8 px below it), drawn as a slightly wobbling pencil stroke
-	var pts := PackedVector2Array()
-	var n := 24
-	for k in n + 1:
-		var u := float(k) / float(n)
-		if u > frac:
-			break
-		pts.append(HUDB_PORTRAIT_POS + Vector2(12.0 + 130.0 * u, 204.0 + 0.8 * sin(u * 17.0 + float(_hudb_boil()) * 2.1)))
-	if pts.size() >= 2:
-		var lc := HUDB_SEPIA if frac >= 0.3 else HUDB_SEPIA.lerp(Color("b8331f"), 0.5 + 0.5 * sin(time * 18.0))
-		ci.draw_polyline(pts, lc, 4.0, true)
-		ci.draw_circle(pts[0], 2.0, lc, true, -1.0, true)
-		ci.draw_circle(pts[pts.size() - 1], 2.0, lc, true, -1.0, true)
-	# the stamp: pops in rotated -8 deg, in the god's accent, x N in cream
-	var c := HUDB_PORTRAIT_POS + Vector2(149, 175)
-	var sc := 1.0 + 0.14 * seq_pop
-	ci.draw_set_transform(c, deg_to_rad(-8.0), Vector2(sc, sc))
-	_hudb_paper(ci, "stamp", Rect2(-29, -29, 58, 58), _hudb_god_cols().acc, false, true)
-	if hudb_serif == null:
-		hudb_serif = hudb_font()
-	var txt := "×%d" % (1 << mini(seq_level - 1, 29))
-	var fs := 24
-	while fs > 12 and hudb_serif.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > 50.0:
-		fs -= 1
-	var tw := hudb_serif.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	ci.draw_string(hudb_serif, Vector2(-tw * 0.5, fs * 0.36), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, HUDB_CREAM)
-	ci.draw_set_transform(Vector2.ZERO)
-
-
 ## Effective Sequence window: base 2 s + 1 s per Clepsydra copy, capped at Data.SEQ_WINDOW_MAX (5 s).
 func _seq_window() -> float:
 	return clampf(SEQ_WINDOW + float(relic_mods.get("seq_bonus", 0.0)), SEQ_WINDOW, Data.SEQ_WINDOW_MAX)
 
 
-## Share of the current Sequence window still left, used by the HUD timeline bar.
+## Share of the current Sequence window still left: the light of the x N on the river (SeqReflection).
 func _seq_fraction() -> float:
 	return clampf(seq_timer / _seq_window(), 0.0, 1.0)
 
@@ -7160,6 +7130,9 @@ func _update_sequence(rdelta: float) -> void:
 	# The countdown waits while the player's next swap settles: the move counts if it was made in time.
 	if board.move_pending():
 		return
+	# It also stops while a spell is being aimed (creator, 2026-12-22).
+	if spells.aiming_spell != "":
+		return
 	seq_timer = maxf(0.0, seq_timer - rdelta)
 	if seq_timer <= 0.0:
 		_end_sequence()
@@ -7169,8 +7142,6 @@ func _end_sequence() -> void:
 	seq_level = 0
 	seq_timer = 0.0
 	seq_pop = 0.0
-	if seq_widget != null:
-		seq_widget.visible = false
 
 
 func _on_move_failed() -> void:
@@ -7620,6 +7591,7 @@ func _draw_metal_banner(ci: Control) -> void:
 ## Redone from scratch; creator's pick A "Enxurrada" (2026-12-21), scripts/fx/ink_banner.gd.
 func _ink_banner(text: String) -> void:
 	var b := InkBanner.new()
+	b.set_meta("banner", true)
 	callouts.add_child(b)
 	b.position = Vector2(0, 236.0)
 	b.setup(text)
@@ -8860,15 +8832,32 @@ func _popup_text(text: String, at: Vector2, font_size := 38, col := Color("ffd67
 	tw.chain().tween_callback(l.queue_free)
 
 
+## Where a callout opens: right under the top cards, or on the lower half when the match was high on the board. While a
+## banner is there it opens just below it, so both can be read (creator, 2026-12-22).
+func _callout_y(at: Vector2) -> float:
+	if at.y <= 640.0:
+		return CALLOUT_LOW_Y
+	var under: bool = callouts.get_children().any(func(ch: Node) -> bool: return ch.has_meta("banner") and not ch.is_queued_for_deletion())
+	return CALLOUT_UNDER_Y if under else CALLOUT_Y
+
+
+## A banner opens where a callout already is: the callout gives way to the place below it.
+func _callouts_give_way() -> void:
+	for ch in callouts.get_children():
+		if ch.has_meta("callout") and is_equal_approx(float(ch.get_meta("callout")), CALLOUT_Y):
+			ch.set_meta("callout", CALLOUT_UNDER_Y)
+			ch.create_tween().set_ignore_time_scale(true).tween_property(ch, "position:y", CALLOUT_UNDER_Y - CALLOUT_Y, 0.12) 				.as_relative().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
 func _callout(word: String, n: int, at: Vector2) -> void:
 	_sfx("slam", 1.0 + 0.05 * n, -4.0, 0.08)
 	for ch in callouts.get_children():
 		if ch.has_meta("callout"):
 			ch.queue_free()
 	var root := Control.new()
-	root.set_meta("callout", true)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.position = Vector2(0, 260.0 if at.y > 640.0 else 760.0)
+	root.position = Vector2(0, _callout_y(at))
+	root.set_meta("callout", root.position.y)
 	root.rotation = -0.105
 	callouts.add_child(root)
 	var slab := StoneUi.panel("carnelian", Vector2(196, 26), Vector2(328, 84))
@@ -8928,11 +8917,13 @@ func _gain(pts: int) -> void:
 ## Coloured by announcement kind: "mummy" = red mummy wraps (crimson slab), "apep" = Apep's rock (granite slab),
 ## default = sandstone. Positioned above the stack, just under the top HUD, so it no longer covers the middle.
 func _banner(text: String, kind := "sand") -> void:
+	_callouts_give_way()
 	if kind == "inkwave":
 		_ink_banner(text)
 		return
 	var root := Control.new()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.set_meta("banner", true)
 	root.size = Vector2(720, 130)
 	root.position = Vector2(300, 228.0)
 	root.pivot_offset = Vector2(360, 65)
@@ -9320,10 +9311,6 @@ func _process(delta: float) -> void:
 		var gs := lerpf(0.6, 1.15, gp / 0.15) if gp < 0.15 else (lerpf(1.15, 1.0, (gp - 0.15) / 0.15) if gp < 0.3 else 1.0)
 		gain_lbl.scale = Vector2(gs, gs)
 	seq_pop = maxf(0.0, seq_pop - real_delta * 2.4)
-	if seq_widget != null:
-		seq_widget.visible = seq_level > 0
-		if seq_level > 0:
-			seq_widget.queue_redraw()
 	shown_score = move_toward(shown_score, float(score), maxf(30.0, absf(score - shown_score) * 6.0) * delta)
 	var stxt := StoneUi.group(int(shown_score))
 	_update_coin_counter(delta)
@@ -9358,7 +9345,6 @@ func _process(delta: float) -> void:
 	if boss != null:
 		pk = boss.player_scale
 		hudb_portrait.position += boss.player_off
-		seq_widget.position = boss.player_off
 	var pp := 1.0 - seq_pop
 	hudb_portrait.scale = Vector2.ONE * pk * (1.0 + (0.09 * sin(PI * clampf(pp / 0.42, 0.0, 1.0)) if seq_pop > 0.0 else 0.0))
 	for ch in hudb_portrait.get_children():

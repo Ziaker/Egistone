@@ -166,6 +166,8 @@ static func sfx_channel(n: String) -> String:
 		return "grade_" + g if g in ["perfect", "good", "nice", "miss"] else ""
 	if n.begins_with("metal_") or n.begins_with("ink_"):
 		return "shatter"   # metal block (wave / crush) and ink block (wave / charge / paint / clear), same slider as sand and seal
+	if n.begins_with("res_"):
+		return "gameover"  # the results posters, same slider as the end of a run
 	return String(SFX_CHANNELS.get(n, ""))
 
 

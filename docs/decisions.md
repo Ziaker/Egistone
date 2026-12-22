@@ -749,12 +749,13 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
     areia mais embaixo, a ideia é que de espaço pros 2 icones". Em 16:9 o tabuleiro desce 60 px (`BOARD_DROP`), o que falta
     para o ícone mais alto da luta terminar acima da 1ª fileira, e a areia visível diminui o mesmo tanto. Paredões, cartas de
     magia, medidor, faixas e avisos descem junto. Vale na luta e na partida normal, para o tabuleiro não pular quando o boss
-    chega no Infinito. Em 20:9 nada muda (§18). **Visual aguardando o criador.**
+    chega no Infinito. Em 20:9 nada muda (§18). **Aprovado (criador, 2026-12-22: "aprovo tudo").**
   - **Consertado junto:** com papiro, pilone ou djed, um pedaço do paredão de rocha cobria o capitel dos pilares em tela alta (e
     cobriria em 16:9 com o tabuleiro mais baixo). Teste: `tests/test_tall_screen.gd`.
   - **Timer:** carimbo do lado de fora do boss, com os segundos e um anel que esvazia no sentido do relógio, dourado nos 3
     últimos. Troca a linha que ficava embaixo dele. No lado de dentro, junto do carimbo "×N" do jogador, uma IA que só viu
-    o quadro leu "×1 por 10 segundos". **Desenho aguardando o criador.**
+    o quadro leu "×1 por 10 segundos". **Aprovado (criador, 2026-12-22: "aprovo tudo").**
+    O timer mostra **só quando** a magia vem, não qual ("só quando ela vem", criador, 2026-12-22), e conta de 8 a 1.
 - **Banner das múmias azuis em chamas (criador, 2026-12-22):** "quero que trabalhe no banner das mumias azuis pra ter o efeito
   de fogo do titulo do personagem anubis também, além de queimar as faixas por completo no fim do tempo do banner".
   Escolhas: o fogo entra **pelos dois lados** enquanto se lê; na queima final as palavras **queimam junto**; dura **1,5 s + a
@@ -765,6 +766,15 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   - **Aguardando o criador:** o visual, a duração da queima (1 s) e a versão de movimento reduzido. Página:
     `docs/art-previews/banner-mumias-azuis-fogo-2026-12-22/index.html` (`tests/probe_burn_banner.gd`,
     `tools/art/make_burn_banner_review.py`).
+- **Aviso junto com faixa (criador, 2026-12-22: "aprovo tudo", sobre a sugestão):** o aviso de CHAIN, SEQUÊNCIA, COMBO ou nota
+  abre **logo abaixo da faixa** que estiver na tela. Se o aviso chegou antes, ele escorrega para baixo dela. Vale em toda
+  partida (`_callout_y`, `_callouts_give_way`).
+- **Branco nas orelhas de Anúbis (criador, 2026-12-22: "remova ele"):** eram restos do papel do desenho no recorte. Saíram dos
+  cinco retratos que os tinham (normal, vantagem, perigo, magia, derrota); o de vitória já era limpo. O resto da arte não
+  mudou (`tools/art/clean_anubis_ears.py`).
+- **Voz do boss (criador, 2026-12-22):** "quando o inimigo lança uma magia, ele toca o som de sequencia 4x". A cada maldição
+  Anúbis solta o uivo que é dele a partir de 4 matches seguidos (um dos dois, 50 % cada), junto com o som da magia, num
+  tocador próprio: não corta a voz do deus do jogador (`BossFight._call_out`).
 - **Som do golpe final (criador, 2026-12-22):** o som da magia que o jogador junta na cena da derrota acaba no golpe. Antes
   tocava o arquivo inteiro (3,7 s), por cima da vitória.
 - **Implementado (2026-12-22), desligado até o julgamento** (`Journey.boss_trials`; `-- --boss` abre a luta): regras em
@@ -773,7 +783,7 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   `run_state.gd`.
 - **Provisório, aguardando o criador:** visual da múmia azul e das 4 maldições; texto "MÚMIAS AZUIS!"; sons (reaproveitados
   dos já aprovados); a fileira enfaixada é sorteada entre as completas; o metal da queima mantém o símbolo do bloco.
-- **Teste:** `tests/test_boss_fight.gd` (92 ok). **Páginas:** `docs/art-previews/boss-fight-anubis-2026-12-21/index.html`
+- **Teste:** `tests/test_boss_fight.gd` (106 ok). **Páginas:** `docs/art-previews/boss-fight-anubis-2026-12-21/index.html`
   (`tests/probe_boss.gd`, `tools/art/make_boss_fight_review.py`); retratos e timer em
   `docs/art-previews/boss-fight-vs-2026-12-22/index.html` (`tests/probe_vs_hud.gd`, `tools/art/make_vs_hud_review.py`).
 
@@ -789,6 +799,9 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Textos:** as duas relíquias usam os nomes atuais, "Corte Solar" e "Raio Solar".
 - **Corte Solar com um traço só** (criador, 2026-12-22: "sim, deve cortar com um traço só"): nos níveis 2 e 3, se o tempo da
   mira acaba com um traço feito, ele corta. Antes a magia falhava e descansava 10 s. O segundo traço continua possível.
+  Com um traço só, o corte **continua esperando o fim da mira** (criador, 2026-12-22: "deixa como esta").
+- **Relógio da sequência na mira** (criador, 2026-12-22: "sim"): o tempo da sequência para enquanto uma magia está sendo
+  mirada e volta a correr de onde estava. Vale para as magias de todos os deuses.
 - **Teste:** `tests/test_fair_play.gd`. `tests/test_journey_3d.gd` atualizado para o relógio novo.
 
 ## 23. Transições entre painéis e carregamento (criador, 2026-12-22)
@@ -798,12 +811,78 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Pedido:** refazer do zero o loading e a transição entre painéis, com pesquisa antes, na estética de "rashuras, psicodelia, areia, particulas, halftone". Vale para o T7 da auditoria (a abertura da partida não pode travar).
 - **Quantas opções:** quatro. "É o bastante já, não precisa de mais outros."
 - **Fotos reais e curiosidades:** durante as transições aparecem fotos de objetos ou cenários egípcios reais em domínio público junto de curiosidades com fontes conferidas, trazidas por cada transição do seu próprio jeito.
-- **Quatro protótipos, aguardando a escolha do criador:** 1 "Canto da areia" (partículas), 2 "Travessia" (rashura), 3 "Pente de tinta" (psicodelia), 4 "Mil sóis" (halftone). Cada um tem troca curta entre painéis (0,8 a 1,2 s, sem foto) e espera longa na abertura do app e na entrada da partida, com 12 curiosidades com foto no protótipo. A entrada aprovada "Vento do Nilo" continua igual e é ela que varre a espera e mostra o tabuleiro.
-- **Novo requisito de tempo mínimo (criador, 2026-12-22, via conversa lateral de curiosidades):**
-  - Exibição das curiosidades/histórias no loading: **no mínimo 5 segundos**.
-  - Loading de compilação de shaders: **no mínimo uns 6 a 10 segundos** para dar tempo de ler tudo (confirmar número exato e em quais transições vale).
-  - Base textual em `docs/curiosidades-egito.md` atualizada na conversa lateral: **45 itens** (30 originais + 15 novos, com rótulos *Curiosidade* e *Cotidiano*, EN + PT, leitura em até 10 s, 130 links HTTP 200 verificados).
+- **Quatro protótipos:** 1 "Canto da areia" (partículas), 2 "Travessia" (rashura), 3 "Pente de tinta" (psicodelia), 4 "Mil sóis" (halftone). Cada um tem troca curta entre painéis (0,8 a 1,2 s, sem foto) e espera longa na abertura do app e na entrada da partida. A entrada aprovada "Vento do Nilo" continua igual e é ela que varre a espera e mostra o tabuleiro.
+- **Decisão do criador (2026-12-22): TODAS as quatro entram no jogo.**
+  - **Base/principal (padrão desde o início):** **2 "Travessia"** (rashura).
+  - **Desbloqueáveis com ouro (recompensas de late game):** **1 "Canto da areia"**, **3 "Pente de tinta"** e **4 "Mil sóis"**.
+    - **Moeda (criador, 2026-12-22):** o mesmo ouro que aparece nas telas e no Altar (**`Save.coins`**, giro do Altar = `40`).
+    - **Preço (criador, 2026-12-22):** **todos custam 20.000** `Save.coins`.
+    - **Onde comprar e trocar (criador, 2026-12-22):** no **Altar** (`scripts/menu.gd`, `_build_altar()`).
+  - **Duração do loading:** **mínimo de 8 segundos** (pode passar de 8 s se a compilação de shaders ainda estiver rodando, para não travar nada in-game).
+  - **Largada de 3 segundos (criador, 2026-12-22):** acontece **só ao iniciar a partida** (depois do loading), com contagem visual **`3 · 2 · 1`** na tela e um **som característico**, para a partida não começar de imediato sem o jogador perceber.
+  - **Onde vale a trava mínima de shaders (criador, 2026-12-22: "sigo sua melhor recomendação para melhor desempenho"):**
+    - **Em toda abertura do app:** aquece/compila todos os shaders e pré-carrega os recursos pesados atrás da transição (mínimo 8 s, estendendo só se ainda estiver compilando), evitando travamento mesmo após troca/atualização de driver, SO ou build.
+    - **Na entrada da partida:** não trava outros 8 s à toa quando os shaders já foram aquecidos na abertura — só faz a montagem fatiada (um pedaço por quadro), estendendo se faltar algum shader ou se o jogador estiver com o modo infinito ligado.
+  - **Sem texto técnico no loading (criador, 2026-12-22):** o jogador **nunca** deve saber que está compilando shaders; o loading existe para distrair disso. Sem contador "shaders · X/8 s", sem barra/faixa moderna colada fora da estética.
+  - **Modo "loading infinito" + controles no próprio loading (criador, 2026-12-22):** começa **desligado** por padrão. A chave aparece **no próprio loading (`∞`) e também nos Ajustes**. Com ele desligado, **sai sozinho** após os 8 s mínimos e tudo carregado. Com ele ligado, fica parado esperando o jogador escolher entre **prosseguir para a próxima** (`Outra →`) ou **pular** (`Pular »`). Visual e rótulos integrados na linha da duna **aprovados** pelo criador (`∞`, `Outra →`, `Pular »`). Cada uma das quatro transições adapta essa mesma linha ao seu próprio traço (areia na 1, pena na 2, etiqueta de livro na 3, cartucho na 4).
+- **Base de curiosidades (criador, 2026-12-22: "mantem estas e adicione as novas"):**
+  - Mantém as **12 curiosidades com foto** de domínio público do protótipo **e adiciona os 45 itens** de `docs/curiosidades-egito.md` (total: **57**, com rótulos *Mito*, *Conto antigo*, *História*, *Curiosidade* e *Cotidiano*, EN + PT, leitura em até 10 s, 130 links HTTP 200 verificados).
+  - **Fotos dos 45 itens novos (criador, 2026-12-22):** caçar fotos reais de domínio público para os que tiverem; caso não tenham, **não** usar alternativas — deixar apenas o texto + fontes.
+- **Histórico de curiosidades (criador, 2026-12-22):** novo botão **"Curiosidades"** na tela de título para reler as já vistas no loading. Ao selecionar uma, ela aparece **usando a transição equipada**, com os **links de fonte clicáveis** abrindo no navegador do celular (`OS.shell_open`). Curiosidades ligadas a **transições ainda bloqueadas não podem ser vistas**.
+- **Som (criador, 2026-12-22: escolhas fechadas sobre as 15 opções de `docs/art-previews/transicoes-sons-2026-12-22/index.html`):**
+  - **Travessia (base):** **B** (*Vento do Deserto*)
+  - **Canto da areia:** **B** (*Duna que Canta*)
+  - **Pente de tinta:** **C** (*Gotas em Flor*)
+  - **Mil sóis:** **C** (*Pulso Solar*)
+  - **Largada `3 · 2 · 1`:** **C** (*Sino de Pedra*)
 - **Refilmagem encerrada (criador, 2026-12-22):** "BASTA de refilmagens". A página de revisão foi montada com o conjunto completo já gravado (`film_f`), sem novas gravações.
-- **Nada disso está no jogo.** Código e fotos em `prototypes/transicoes/` (fora da importação e do pacote por `.gdignore`). Pesquisa em `docs/art-references.md` §31.
+- **Nada disso está no jogo ainda.** Código e fotos em `prototypes/transicoes/` (fora da importação e do pacote por `.gdignore`). Pesquisa em `docs/art-references.md` §31.
 - **Página:** `docs/art-previews/transicoes-2026-12-22/index.html` (`tools/art/make_transitions_review.py`).
-- **Em aberto (perguntar):** qual das quatro (ou qual em cada lugar); duração exata da trava mínima do loading de compilação de shaders (6 s, 8 s ou 10 s) e em quais transições vale; se as curiosidades ficam no mínimo 5 s fixos ou seguram mais com o dedo na tela/aguardam toque; se os 45 itens de `docs/curiosidades-egito.md` substituem/se juntam às 12 fotos do protótipo; se as já vistas ficam guardadas para reler; som das transições.
+- **Próximas entregas antes de integrar ao jogo:** (1) caçar fotos reais de domínio público para os 45 itens de `docs/curiosidades-egito.md` (sem alternativas quando não houver); (2) gerar 3 opções de som para cada transição e para a largada de 3 s, em página de audição para escolha do criador; (3) integrar transições, Altar, Ajustes, loading infinito, tela "Curiosidades" e largada `3 · 2 · 1` (após escolha dos sons).
+
+## 24. Telas de resultado: o cartaz (criador, 2026-12-22)
+
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
+
+- **Pedido:** "a questão agora é refazer essa parte do hud de resultados, não me apetece". Escolhas: **as três telas** (vitória e
+  derrota da Jornada, fim do Infinito); **os botões não mudam de desenho**, só de lugar; **o deus aparece grande** com a arte de
+  vitória ou derrota; a vitória mostra também os pontos, como ganhar cada estrela, o resultado e o objetivo.
+- **Direção escolhida (criador, sobre um print): o cartaz de papel rasgado e meio-tom do HUD B.** A rocha talhada e o teto de
+  estrelas, feitos junto, foram descartados.
+- **Vitória:** retrato, título, objetivo, três estrelas de ouro com o que cada uma pede, e o rodapé com o resultado, os pontos e o
+  ouro. Na Provação vencida pela primeira vez, o deus libertado entra ao lado.
+- **Derrota:** noite cor de vinho, barra de progresso e a areia se amontoando atrás dos botões.
+- **Fim do Infinito:** com recorde, o número para no antigo, passa por ele, e só então o deus troca a arte de derrota pela de
+  vitória e aparece "Novo recorde!". Mesmos dados de antes.
+- **Comum:** um toque pula a animação; com movimento reduzido tudo já aparece no lugar.
+- **APROVADO (criador, 2026-12-22: "criaremos sons novos, de resto eu aprovo tudo"):** o visual das três telas no jogo; os textos
+  "Vencer", "Até 1:30", "4 rochas", "Rochas quebradas", "Tempo" e "Anúbis está livre!"; a troca de retrato no recorde.
+- **Sons novos (criador, 2026-12-22):** "um dos sons que eu queria era dos pontos aumentando, inclusive mudando de cor apartir do
+  momento que passasse do recorde atual". Escolhas dele: ao passar do recorde mudam **o número e o som**; o som da contagem toca
+  **só no Infinito**; ganham som novo **todos** os momentos (deus e título, estrelas, recorde e deus livre, ouro e areia); o
+  tempo da subida acima do recorde **depende da diferença**, até 2 s.
+- **Já no jogo:** o número fica dourado no instante em que passa do recorde, e a subida leva de 0,36 s (batido por pouco) a 2 s
+  (recorde dobrado ou mais). `ResultsBoard.rise_time`.
+- **Três kits de som, aguardando a escolha do criador:** A "Ouro e Papel", B "Tambor e Sistro", C "Harpa do Nilo", 16 sons cada, em
+  lá menor pentatônico como os matches. Até a escolha, o jogo toca os sons de antes e a contagem fica muda. O kit escolhido vai para
+  `assets/audio/duat/res_*.wav` (volume no canal "Fim de jogo" do Som avançado). Gerador `tools/audio/results_sfx.py`; página
+  `docs/art-previews/resultados-sons-2026-12-22/index.html` (`tools/art/make_results_sfx_review.py`).
+- **Em aberto (perguntar):** qual kit; na primeira partida de todas, sem recorde anterior, o número só fica dourado no fim.
+- **Em aberto (perguntar):** a luta de boss na Jornada ainda não tem tempos para 2 e 3 estrelas, então só a primeira estrela traz texto.
+- **Código:** `scripts/ui/results_board.gd`, `scripts/fx/results_back.gdshader`, `results_star.gdshader`, `torn_paper.gdshader`,
+  `Journey.star_texts`. **Teste:** `tests/test_results.gd` (67 ok). **Página:**
+  `docs/art-previews/resultados-cartaz-2026-12-22/index.html` (`tests/probe_results.gd`, `tools/art/make_results_review.py`).
+
+## 25. O tempo da sequência na tela: outras opções (criador, 2026-12-22)
+
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
+
+- **Pedido:** "quanto a linha que marca o tempo eu quero outras opções mais diferentes" (além das três de
+  `docs/art-previews/linha-combo-3-opcoes-2026-12-19`).
+- **Escolhido: "Reflexo"** (criador, 2026-12-22: "opção A de reflexo"). O ×N é escrito pela luz do sol no rio, atrás das pedras; a
+  luz recua para a outra margem com o tempo e volta inteira a cada combinação. Descartados: "Pavio", "Tinta" e "Contorno de ouro".
+- **No jogo:** a linha e o carimbo ×N do retrato saíram, também na luta de boss. A pilha alta empurra o número para cima e o
+  diminui; pedra que ainda cai não empurra. Com "reduzir movimento" só a luz recua, sem balanço nem pulso.
+- **Aguardando o criador:** o visual no jogo.
+- **Código:** `scripts/ui/seq_reflection.gd`, `scripts/fx/seq_reflection.gdshader`. **Teste:** `tests/test_sequence.gd`. Protótipos em
+  `prototypes/linha-tempo/`. **Página:** `docs/art-previews/linha-tempo-2026-12-22/index.html` (`tools/art/make_sequence_clock_review.py`).

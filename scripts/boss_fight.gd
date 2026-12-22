@@ -61,6 +61,8 @@ var _knock_v := 0.0
 var _veil := 0.0
 var _hit_done := false
 var _timer_pop := 0.0            # 1 -> 0 when the timer arrives, and when it starts over with a curse
+var voice: AudioStreamPlayer     # its own player: the voice of the player's god never cuts it off
+var _voices: Array = []
 var _gain_at := 0                # place of the "+points" label among the cards, before the fight
 
 
@@ -78,6 +80,11 @@ func setup(p_game, p_id: String, p_from: int, p_target: int) -> void:
 	fx.setup(game)
 	_load_icons()
 	_build_hud()
+	_voices = game.voices_of(id)
+	voice = AudioStreamPlayer.new()
+	if AudioServer.get_bus_index("SFX") >= 0:
+		voice.bus = "SFX"
+	add_child(voice)
 	game.board.scorch_done.connect(_on_scorch_done)
 	game.board.bind_refused.connect(_on_bind_refused)
 	game.board.bind_ended.connect(_on_bind_ended)
@@ -133,9 +140,19 @@ func cast(curse: String) -> void:
 	release_t = RELEASE
 	_veil = 1.0
 	_timer_pop = 1.0
+	_call_out()
 	game._sfx("anubis_linen_cast" if curse == "bind" else "anubis_duat_cast", 1.0, -3.0)
 	game._shake(0.14)
 	Settings.haptic(18, 0.35)
+
+
+## The boss casts with the voice its god has on a sequence of 4 (creator, 2026-12-22), any of its variants.
+func _call_out() -> void:
+	if _voices.is_empty():
+		return
+	voice.stream = _voices.pick_random()
+	voice.volume_db = game.GOD_VOICE_DB + game.SoundMix.db(game.SoundMix.voice_channel(id))
+	voice.play()
 
 
 func _release() -> void:
@@ -305,7 +322,6 @@ func clear_curses() -> void:
 
 ## Endless: the run goes on without the boss.
 func leave() -> void:
-	game.seq_widget.position = Vector2.ZERO
 	game.hudb_phase.position -= CARD_NUDGE
 	game.gain_lbl.position.x = 150.0
 	game.hud_top.move_child(game.gain_lbl, _gain_at)

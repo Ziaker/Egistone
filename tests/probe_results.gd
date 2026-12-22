@@ -2,15 +2,17 @@ extends SceneTree
 ## Films the results screens (creator, 2026-12-22) through the game's own functions: the Trial of Ra won with 2 stars and Anubis
 ## freed, a stage won with 3 stars, a stage lost, an Endless run with a new record and one without.
 ##   --show free,won,lost,record,over   which ones, in order; also "ach" (record with 3 achievements)
+##   --kit a|b|c    one of the three sound kits of tools/audio/results_sfx.py; also "hair" and "double": a record beaten by little, by a lot
 ##   --stills DIR   one picture of each at rest; --strip: one every 0.2 s; --lang en; --reduced; --text 2 (index of the size)
 ## Movie: godot --path . --write-movie captures/res/a.avi --fixed-fps 30 -s res://tests/probe_results.gd -- --fresh
 
-const HOLD := {"free": 5.0, "won": 4.2, "lost": 4.2, "record": 5.2, "ach": 6.0, "over": 4.6}
+const HOLD := {"free": 5.0, "won": 4.2, "lost": 4.2, "record": 5.7, "hair": 5.2, "double": 6.9, "ach": 6.0, "over": 4.6}
 
 var game
 var shows := ["free", "won", "lost", "record", "over"]
 var stills := ""
 var strip := false
+var kit := ""
 
 
 func _initialize() -> void:
@@ -39,6 +41,11 @@ func _open(god: String, stage: String) -> void:
 	await _wait(1.0)
 	game.board.running = false
 	game.game_over = true
+	if kit != "":
+		var dir := "res://docs/art-previews/resultados-sons-2026-12-22/audio/"
+		for f in DirAccess.get_files_at(dir):
+			if f.begins_with(kit + "_") and f.ends_with(".wav"):
+				game.sfx["res_" + f.get_basename().substr(2)] = AudioStreamWAV.load_from_file(dir + f)
 
 
 func _show(s: String) -> void:
@@ -60,7 +67,7 @@ func _show(s: String) -> void:
 			game._show_stage_lost()
 		_:
 			await _open("anubis" if s == "over" else "ra", "")
-			game.score = 7420 if s == "over" else 12840
+			game.score = {"over": 7420, "hair": 10010, "double": 21300}.get(s, 12840)
 			game.prev_best = 9950
 			game.chain_peak = 4
 			game.phase = 6
@@ -83,6 +90,8 @@ func _run() -> void:
 			"--stills":
 				stills = a[i + 1]
 				DirAccess.make_dir_recursive_absolute(stills)
+			"--kit":
+				kit = a[i + 1]
 			"--strip":
 				strip = true
 			"--lang":

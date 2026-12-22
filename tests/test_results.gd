@@ -102,6 +102,7 @@ func _run() -> void:
 	await _won()
 	await _lost()
 	await _over()
+	await _gold_count()
 	for size in [0, 2]:
 		settings.values["text_size"] = size
 		for lang in ["pt_BR", "en"]:
@@ -208,6 +209,52 @@ func _over() -> void:
 	await _wait(5.2)
 	var u := _texts()
 	check("12.840" in u and "NOVO RECORDE!" in u and _poster().landed, "over: it ends the same without a tap")
+
+
+## Below the record the number is cream; from the first point above it, gold (creator, 2026-12-22), before the party starts.
+func _gold_count() -> void:
+	check(absf(Poster.rise_time(10000, 9999) - 0.36) < 0.01, "rise: a record beaten by a hair takes 0.36 s")
+	check(is_equal_approx(Poster.rise_time(15000, 10000), 1.18) and Poster.rise_time(20000, 10000) == 2.0 and Poster.rise_time(900000, 10000) == 2.0, "rise: it grows with the difference, 2 s at most")
+	await _open("ra", "")
+	game.score = 20000
+	game.prev_best = 10000
+	for n in ["count_0", "count_1", "count_2", "gold_0", "gold_1", "gold_2", "pass", "record"]:
+		game.sfx["res_" + n] = AudioStreamWAV.new()
+	game.sfx_last.clear()
+	game._show_results()
+	var p = _poster()
+	var num: Label = null
+	for l in p.find_children("*", "Label", true, false):
+		if l.text == "0":
+			num = l
+	var wrong := 0
+	var cream := 0
+	var gold := 0
+	var early := false
+	while num != null and not p.landed and gold + cream < 2000:
+		await process_frame
+		var n := int(num.text.replace(".", ""))
+		var is_gold: bool = num.get_theme_color("font_color") == Poster.GOLD
+		if n < 10000 and is_gold or n > 10000 and not is_gold:
+			wrong += 1
+		cream += 1 if n > 0 and n < 10000 else 0
+		gold += 1 if n > 10000 and n < 20000 else 0
+		early = early or (n < 20000 and game.sfx_last.has("res_record"))
+	check(num != null and wrong == 0 and cream > 5 and gold > 5, "gold: the number changes colour as it passes the record (%d cream, %d gold, %d wrong)" % [cream, gold, wrong])
+	check(not early and game.sfx_last.has("res_record") and game.sfx_last.has("res_pass"), "gold: the pass sounds at the record, the party only at the end")
+	check([0, 1, 2].any(func(i): return game.sfx_last.has("res_count_%d" % i)) and [0, 1, 2].any(func(i): return game.sfx_last.has("res_gold_%d" % i)), "gold: the ticks change with the colour")
+	# skipped in the middle: gold at the end, and no burst of ticks
+	await _open("ra", "")
+	game.score = 20000
+	game.prev_best = 10000
+	for n in ["count_0", "count_1", "count_2", "gold_0", "gold_1", "gold_2", "pass", "record"]:
+		game.sfx["res_" + n] = AudioStreamWAV.new()
+	game.sfx_last.clear()
+	game._show_results()
+	await process_frame
+	_poster().finish()
+	check(_label("20.000").get_theme_color("font_color") == Poster.GOLD, "gold: skipped, the number is gold")
+	check(game.sfx_last.keys().filter(func(k): return String(k).begins_with("res_")) == ["res_record"], "gold: skipped, only the record sounds %s" % [game.sfx_last.keys()])
 
 
 func StoneUi_group(n: int) -> String:

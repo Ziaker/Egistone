@@ -1,7 +1,7 @@
 extends SceneTree
 ## Fixes of 2026-12-22: the stage clock stops with the board, a double match counts each stone for its own symbol, the idle
 ## hint shows with a red mummy on the board, Ink Pot / Sun Lens are only offered to a god that has the spell, and Solar
-## Slash level 2+ cuts with a single stroke when the aim time ends.
+## Slash level 2+ cuts with a single stroke when the aim time ends. The sequence clock stops while a spell is aimed.
 ## Run: godot --headless --path . -s res://tests/test_fair_play.gd -- --fresh
 
 const BoardScript = preload("res://scripts/board.gd")
@@ -57,6 +57,7 @@ func _run() -> void:
 	_test_hint()
 	_test_relics()
 	_test_one_stroke()
+	_test_sequence_aim()
 	print("RESULT: %d ok, %d failures" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -213,4 +214,26 @@ func _test_one_stroke() -> void:
 		g._begin_spell_aim("line_cut")
 		_run_aim(g)
 		check(st.charge == 100.0 and st.cooldown > 9.0 and g.spells._paid.is_empty(), "level %d: no stroke still fails" % lv)
+		g.free()
+
+
+func _test_sequence_aim() -> void:
+	for pair in [["ra", "sun_beam"], ["anubis", "mummy_path"]]:
+		var g = _game(pair[0])
+		g.board.running = false
+		g.spells.spells[pair[1]].charge = 100.0
+		g.seq_level = 3
+		g.seq_timer = 1.5
+		g._begin_spell_aim(pair[1])
+		for i in 90:
+			g._process(DT * Engine.time_scale)
+		check(g.spells.aiming_spell == pair[1] and g.seq_level == 3 and is_equal_approx(g.seq_timer, 1.5),
+			"%s: 3 s aiming do not spend the sequence (%.2f s left)" % [pair[1], g.seq_timer])
+		g._drop_aim()
+		for i in 15:
+			g._process(DT)
+		check(absf(g.seq_timer - 1.0) < 0.05, "%s: it runs again after the aim (%.2f s)" % [pair[1], g.seq_timer])
+		for i in 45:
+			g._process(DT)
+		check(g.seq_level == 0, "%s: and still ends" % pair[1])
 		g.free()
