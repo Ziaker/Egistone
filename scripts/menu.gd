@@ -14,6 +14,9 @@ const DrawBox = preload("res://scripts/draw_box.gd")
 const Motion = preload("res://scripts/ui/ui_motion.gd")
 const Elastic = preload("res://scripts/ui/elastic_button.gd")
 const SoundMix = preload("res://scripts/sound_mix.gd")
+const TransData = preload("res://scripts/transitions/trans_data.gd")
+const FactsData = preload("res://scripts/transitions/facts_data.gd")
+const CuriosityOverlay = preload("res://scripts/transitions/curiosity_overlay.gd")
 const W := 720.0
 var H := 1280.0          # usable height below the camera cutout (taller phones: more than 1280)
 var safe_top := 0.0
@@ -183,6 +186,8 @@ func _build(name: String) -> Control:
 			return _build_settings_sound()
 		"credits":
 			return _build_credits()
+		"curiosities":
+			return _build_curiosities()
 	return _build_title()
 
 
@@ -480,6 +485,13 @@ func _build_title() -> Control:
 	r.add_child(who)
 	var coin := Nilo.coin(Vector2(W - 200, 236), 172, Color("6c361c"))
 	r.add_child(coin)
+	var cur_btn := StoneUi.button(tr("MENU_CURIOSITIES"), "sand", 22)
+	cur_btn.position = Vector2(24, 240)
+	cur_btn.size = Vector2(188, 52)
+	cur_btn.pressed.connect(func():
+		Settings.haptic(12, 0.3)
+		open("curiosities"))
+	r.add_child(cur_btn)
 	var modes := [["MENU_JOURNEY", "carnelian", "mountains", func(): open("journey")],
 		["MENU_ENDLESS", "lapis", "infinity", func():
 			_ask_suspended(false, func():
@@ -1102,16 +1114,20 @@ func _build_altar() -> Control:
 	sc.size = Vector2(W, H - y - 52 + safe_bottom)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	r.add_child(sc)
+	var altar_vb := VBoxContainer.new()
+	altar_vb.add_theme_constant_override("separation", 24)
+	var pad := MarginContainer.new()
+	pad.add_theme_constant_override("margin_left", 30)
+	pad.add_theme_constant_override("margin_right", 30)
+	pad.add_theme_constant_override("margin_top", 6)
+	pad.add_theme_constant_override("margin_bottom", 60 + int(safe_bottom))
+	pad.add_child(altar_vb)
+	sc.add_child(pad)
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 18)
 	grid.add_theme_constant_override("v_separation", 52)
-	var pad := MarginContainer.new()
-	pad.add_theme_constant_override("margin_left", 30)
-	pad.add_theme_constant_override("margin_top", 6)
-	pad.add_theme_constant_override("margin_bottom", 60 + int(safe_bottom))
-	pad.add_child(grid)
-	sc.add_child(pad)
+	altar_vb.add_child(grid)
 	var j := 0
 	for rl in Data.RELICS:
 		var has: bool = rl.id in Save.unlocked
@@ -1159,6 +1175,93 @@ func _build_altar() -> Control:
 					wtw.tween_property(tile, "offset_transform_scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT), CONNECT_ONE_SHOT)
 		j += 1
 	altar_won_id = ""
+	# Unlockable screen transitions (docs/decisions.md §23): Travessia is base; the other 3 cost 20,000 Save.coins each.
+	var tr_head := _ink(tr("TRANS_TITLE"), 32, "head")
+	tr_head.custom_minimum_size = Vector2(660, 44)
+	altar_vb.add_child(tr_head)
+	var tr_grid := GridContainer.new()
+	tr_grid.columns = 2
+	tr_grid.add_theme_constant_override("h_separation", 18)
+	tr_grid.add_theme_constant_override("v_separation", 18)
+	altar_vb.add_child(tr_grid)
+	for td in TransData.ALL:
+		var tid: String = String(td.id)
+		var owned := Save.has_transition(tid)
+		var active := Save.active_transition == tid
+		var cost: int = int(td.cost)
+		var card := StoneUi.panel("gold" if active else ("lapis" if owned else "sand"), Vector2.ZERO, Vector2(321, 146))
+		card.custom_minimum_size = Vector2(321, 146)
+		var is_lapis := owned and not active
+		var nm := StoneUi.engraved(tr(String(td.name_key)), 24, "head", is_lapis)
+		nm.position = Vector2(12, 10)
+		nm.size = Vector2(297, 36)
+		StoneUi.fit(nm, 290)
+		card.add_child(nm)
+		var dsc := StoneUi.engraved(tr(String(td.desc_key)), 16, "body", is_lapis)
+		dsc.position = Vector2(12, 46)
+		dsc.size = Vector2(297, 38)
+		dsc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		card.add_child(dsc)
+		var act_txt := tr("TRANS_EQUIPPED") if active else (tr("TRANS_EQUIP") if owned else (tr("TRANS_BUY") % Achievements.group_digits(cost)))
+		var act_btn := StoneUi.button(act_txt, "sand" if active else ("gold" if owned else "carnelian"), 20)
+		act_btn.position = Vector2(16, 90)
+		act_btn.size = Vector2(289, 44)
+		act_btn.disabled = active or (not owned and Save.coins < cost)
+		act_btn.pressed.connect(func():
+			if owned:
+				Save.set_active_transition(tid)
+				Settings.haptic(12, 0.3)
+				_cut(func(): _show(_build_altar()))
+			elif Save.buy_transition(tid, cost):
+				Settings.haptic(30, 0.5)
+				_toast(tr("TRANS_UNLOCKED_MSG") % tr(String(td.name_key)))
+				_cut(func(): _show(_build_altar())))
+		card.add_child(act_btn)
+		tr_grid.add_child(card)
+	return r
+
+
+# ---------------- curiosities ----------------
+
+func _build_curiosities() -> Control:
+	var r := _root()
+	var seen := FactsData.seen_unlocked()
+	var avail := FactsData.available_for_save()
+	_stone_header(r, tr("CUR_TITLE"), tr("CUR_SEEN_COUNT") % [seen.size(), avail.size()], "lapis")
+	var sc := ScrollContainer.new()
+	sc.position = Vector2(0, 196)
+	sc.size = Vector2(W, H - 196 + safe_bottom)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	r.add_child(sc)
+	var pad := MarginContainer.new()
+	pad.add_theme_constant_override("margin_left", 28)
+	pad.add_theme_constant_override("margin_right", 28)
+	pad.add_theme_constant_override("margin_top", 10)
+	pad.add_theme_constant_override("margin_bottom", 60 + int(safe_bottom))
+	sc.add_child(pad)
+	var vb := VBoxContainer.new()
+	vb.custom_minimum_size.x = W - 56
+	vb.add_theme_constant_override("separation", 14)
+	pad.add_child(vb)
+	if seen.is_empty():
+		var empty := StoneUi.engraved(tr("CUR_EMPTY"), 24, "body")
+		empty.custom_minimum_size = Vector2(W - 56, 120)
+		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		vb.add_child(empty)
+		return r
+	var is_pt := Locale.current.begins_with("pt")
+	for entry in seen:
+		var tit_txt := String(entry.get("pt_title" if is_pt else "en_title", ""))
+		var kind_txt := String(entry.get("pt_kind" if is_pt else "en_kind", ""))
+		var b := StoneUi.button("%s  ·  %s" % [tit_txt, kind_txt], "sand", 21)
+		b.custom_minimum_size = Vector2(W - 56, 68)
+		var picked: Dictionary = entry
+		b.pressed.connect(func():
+			var ov := CuriosityOverlay.new()
+			ov.setup(picked, Save.active_transition, true)
+			ov.back_pressed.connect(func(): ov.queue_free())
+			r.add_child(ov))
+		vb.add_child(b)
 	return r
 
 
@@ -1197,6 +1300,7 @@ func _build_settings() -> Control:
 	_toggle(vb, "SET_HAPTICS", "haptics")
 	_toggle(vb, "SET_COLORBLIND", "colorblind")
 	_option(vb, "SET_TEXT_SIZE", "text_size", [[0, "SET_TEXT_NORMAL"], [1, "SET_TEXT_LARGE"], [2, "SET_TEXT_XL"]])
+	_toggle(vb, "SET_INFINITE_LOADING", "infinite_loading")
 	_group(vb, "SET_PERFORMANCE")
 	_option(vb, "SET_FPS", "fps", [[30, "SET_FPS_30"], [60, "SET_FPS_60"]])
 	_toggle(vb, "SET_BATTERY", "battery_saver")

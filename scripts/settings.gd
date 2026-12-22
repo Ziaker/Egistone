@@ -29,9 +29,10 @@ const DEFAULTS := {
 	"snd_shop_tick": 1.0, "snd_shop_reroll": 1.0, "snd_shop_deny": 1.0, "snd_shop_exit": 1.0,
 	"snd_music_calm": 1.0, "snd_music_tension": 1.0,
 	"snd_gameover": 1.0,
+	"snd_transition": 1.0, "snd_countdown": 1.0,
 	# gameplay and accessibility
 	"shake": 1.0, "reduce_motion": "auto", "reduce_flashes": false, "flash_mode": "normal", "haptics": true, "colorblind": false,
-	"text_size": 0,
+	"text_size": 0, "infinite_loading": false,
 	# performance
 	"fps": 60, "battery_saver": false, "keep_awake": true,
 	# graphics (creator: options that lower the game's load). The preset sets the individual switches below.

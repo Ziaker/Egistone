@@ -103,6 +103,8 @@ func _run() -> void:
 	await _lost()
 	await _over()
 	await _gold_count()
+	await _open("ra", "")
+	_kit()
 	for size in [0, 2]:
 		settings.values["text_size"] = size
 		for lang in ["pt_BR", "en"]:
@@ -255,6 +257,25 @@ func _gold_count() -> void:
 	_poster().finish()
 	check(_label("20.000").get_theme_color("font_color") == Poster.GOLD, "gold: skipped, the number is gold")
 	check(game.sfx_last.keys().filter(func(k): return String(k).begins_with("res_")) == ["res_record"], "gold: skipped, only the record sounds %s" % [game.sfx_last.keys()])
+
+
+## Every sound the poster asks for is in the game, is the kit the creator picked (C), and is on the slider of the results.
+func _kit() -> void:
+	var src := FileAccess.get_file_as_string("res://scripts/ui/results_board.gd")
+	var parts := {}
+	for m in RegEx.create_from_string(r'"res_([a-z]+)"').search_all(src):
+		parts[m.get_string(1)] = true
+	for n in ["star_1", "star_2", "star_3", "count_0", "count_1", "count_2", "gold_0", "gold_1", "gold_2"]:
+		parts[n] = true
+	var bad := ""
+	for n in parts:
+		var path := "res://assets/audio/duat/res_%s.wav" % n
+		if not game.sfx.has("res_" + n) or game.sfx["res_" + n].get_length() < 0.1:
+			bad += " %s not loaded" % n
+		if FileAccess.get_md5(path) != FileAccess.get_md5("res://docs/art-previews/resultados-sons-2026-12-22/audio/c_%s.wav" % n):
+			bad += " %s is not kit C" % n
+	check(parts.size() == 16 and bad == "", "kit: %d sounds, all in the game%s" % [parts.size(), bad])
+	check(load("res://scripts/sound_mix.gd").sfx_channel("res_gold_0") == "gameover", "kit: on the slider of the end of a run")
 
 
 func StoneUi_group(n: int) -> String:

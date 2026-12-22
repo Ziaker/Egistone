@@ -323,41 +323,114 @@ func _test_voice(f) -> void:
 	await _frames(1)
 
 
+## The lowest points of a banner over the width of a callout, in the space of the callouts: the foot of its ribbon or of
+## every bandage, and the two long drips of the ink once they ran down (measured on assets/fx/ink_surge.webp).
+func _feet(kind: String, banner: Control) -> Array:
+	if kind == "inkwave":
+		return [Vector2(265, 446), Vector2(410, 446)]
+	var to_local: Transform2D = game.callouts.get_global_transform_with_canvas().affine_inverse() * banner.get_global_transform_with_canvas()
+	var out := []
+	if kind == "sand":
+		var slab: Control = banner.find_children("*", "Panel", true, false)[0]
+		for x in [0.3, 0.5, 0.7]:
+			out.append(to_local * (slab.position + slab.size * Vector2(x, 1.0)))
+		return out
+	for s in game.MUMMY_STRIPS:
+		for k in 21:
+			out.append(to_local * ((s[0] as Vector2).lerp(s[1], k / 20.0) + Vector2(-90, -10 + float(s[2]) * 0.5)))
+	return out
+
+
 ## A callout and a banner together, whichever opens first: the callout rests below the lowest edge of the banner.
 func _test_together(where: String) -> void:
-	for kind in ["sand", "mummy", "mummyblue", "inkwave"]:
-		for callout_first in [false, true]:
-			for ch in game.callouts.get_children():
-				ch.free()
-			var box = null
-			for i in 8:   # a long frame of a busy computer can carry the notices from their opening to their end
-				for ch in game.callouts.get_children():
-					ch.free()
-				if callout_first:
-					game._callout("X", 4, Vector2(360, 900))
-					game._banner("X", kind)
-				else:
-					game._banner("X", kind)
-					game._callout("X", 4, Vector2(360, 900))
-				box = game.callouts.get_children().filter(func(ch) -> bool: return ch.has_meta("callout"))[0]
-				await create_timer(0.35, true, false, true).timeout
-				await process_frame
-				if is_instance_valid(box) and game.callouts.get_child_count() == 2:
-					break
-			var slab: Control = box.find_children("*", "Panel", true, false)[0]
-			var top: Vector2 = game.callouts.get_global_transform_with_canvas().affine_inverse() * (slab.get_global_transform_with_canvas() * Vector2.ZERO)
-			check(top.y >= 390.0 and top.y <= 402.0, "%s: %s banner, the callout opens below it%s (%.0f)" % [where, kind, " (it was there first)" if callout_first else "", top.y])
-	for ch in game.callouts.get_children():
-		ch.free()
+	for still in [false, true]:
+		root.get_node("Settings").values["reduce_motion"] = "on" if still else "off"
+		for kind in ["sand", "mummy", "mummyblue", "inkwave"]:
+			for callout_first in [false, true]:
+				var box: Control = null
+				var banner: Control = null
+				for i in 8:   # a long frame of a busy computer can carry the notices from their opening to their end
+					_clear_callouts()
+					if callout_first:
+						game._callout("X", 4, Vector2(360, 900))
+						game._banner("X", kind)
+					else:
+						game._banner("X", kind)
+						game._callout("X", 4, Vector2(360, 900))
+					box = game.callouts.get_children().filter(func(ch) -> bool: return ch.has_meta("callout"))[0]
+					banner = game.callouts.get_children().filter(func(ch) -> bool: return ch.has_meta("banner"))[0]
+					await create_timer(0.35, true, false, true).timeout
+					await process_frame
+					if is_instance_valid(box) and is_instance_valid(banner):
+						break
+				var slab: Control = box.find_children("*", "Panel", true, false)[0]
+				var xf: Transform2D = game.callouts.get_global_transform_with_canvas().affine_inverse() * slab.get_global_transform_with_canvas()
+				var l := xf * Vector2.ZERO
+				var r := xf * Vector2(slab.size.x, 0)
+				var gap := 999.0
+				for foot in _feet(kind, banner):
+					if foot.x >= l.x and foot.x <= r.x:
+						gap = minf(gap, lerpf(l.y, r.y, (foot.x - l.x) / (r.x - l.x)) - foot.y)
+				check(gap >= 0.0 and gap < 60.0, "%s: %s banner%s%s, the callout is just below it (%.0f px)" % [where, kind,
+					", callout first" if callout_first else "", ", reduced motion" if still else "", gap])
+	root.get_node("Settings").values["reduce_motion"] = "off"
+	_clear_callouts()
 	game._callout("X", 4, Vector2(360, 900))
 	check(is_equal_approx(float(game.callouts.get_child(-1).get_meta("callout")), 260.0), "%s: alone, the callout opens in its old place" % where)
-	game.callouts.get_child(-1).free()
+	_clear_callouts()
 	game._banner("X")
 	game._callout("X", 4, Vector2(360, 300))
 	check(is_equal_approx(float(game.callouts.get_child(-1).get_meta("callout")), 760.0), "%s: a match high on the board keeps its callout on the lower half" % where)
+	_clear_callouts()
+	game._banner("X", "mummyblue")
+	var fire = game.callouts.get_child(-1).get_child(0)
+	fire.step(fire.READ + fire.BURN)
+	game._callout("X", 4, Vector2(360, 900))
+	check(is_equal_approx(float(game.callouts.get_child(-1).get_meta("callout")), 260.0), "%s: over a banner that burned up, the callout opens in its old place" % where)
+	_clear_callouts()
+	await _frames(1)
+
+
+func _clear_callouts() -> void:
 	for ch in game.callouts.get_children():
 		ch.free()
-	await _frames(1)
+
+
+## No opaque pixel of any icon, at rest, over the score, coin and goal cards, and the two icons never touch.
+func _test_clear_of_cards(f) -> void:
+	var cards := {"score": [game.hudb_score, Rect2(0, 0, 214, 100)], "coins": [game.coin_card, Rect2(0, 0, 128, 54)],
+		"goal": [game.hudb_phase, Rect2(0, 0, 182, 100)]}
+	var mine := 0.0       # right edge of the player's icons
+	var his := 720.0      # left edge of the boss's
+	for boss_side in [true, false]:
+		var god: String = f.id if boss_side else game.god_id
+		var paths := {"normal": "res://assets/ui/hud_b/portrait_%s.png" % god}
+		paths.merge(game.PORTRAIT_REACTIONS[god])
+		var centre: Vector2 = f.BOSS_POS + Vector2(76, 110) if boss_side else game.HUDB_PORTRAIT_POS + f.PLAYER_OFF + Vector2(76, 110)
+		var hits := []
+		for icon in paths:
+			var im: Image = (load(paths[icon]) as Texture2D).get_image()
+			if im.is_compressed():
+				im.decompress()
+			var k := 184.0 / im.get_width()
+			for y in range(0, im.get_height(), 3):
+				for x in range(0, im.get_width(), 3):
+					if im.get_pixel(x, y).a < 0.4:
+						continue
+					var d: Vector2 = (Vector2(x, y) * k - Vector2(16, 16) - Vector2(76, 110)) * f.SMALL
+					var at := centre + Vector2(-d.x if boss_side else d.x, d.y)
+					if boss_side and icon == "victory":
+						at += f.VICTORY_NUDGE
+					if boss_side:
+						his = minf(his, at.x)
+					else:
+						mine = maxf(mine, at.x)
+					for c in cards:
+						var node: Control = cards[c][0]
+						if (cards[c][1] as Rect2).has_point((game.hud_top.get_global_transform().affine_inverse() * node.get_global_transform()).affine_inverse() * at) 								and not hits.has(icon + " on " + c):
+							hits.append(icon + " on " + c)
+		check(hits.is_empty(), "hud: no icon of %s covers a card %s" % ["the boss" if boss_side else "the player", hits])
+	check(mine < his, "hud: the two portraits never touch (%.0f, %.0f)" % [mine, his])
 
 
 ## Centre of a portrait on the screen (the idle bob moves it up to 3 px).
@@ -423,7 +496,8 @@ func _test_hud() -> void:
 		await process_frame
 	var me := _centre(game.hudb_portrait)
 	var foe := _centre(f.slot)
-	check(f.slot.is_visible_in_tree() and game.hudb_portrait.is_visible_in_tree() and _near(me, Vector2(240, 174)) and _near(foe, Vector2(480, 174)), "hud: both portraits where the creator marked them %s %s" % [me, foe])
+	check(f.slot.is_visible_in_tree() and game.hudb_portrait.is_visible_in_tree() and _near(me, Vector2(258, 174)) and _near(foe, Vector2(428, 174)), "hud: both portraits between the score and goal cards %s %s" % [me, foe])
+	_test_clear_of_cards(f)
 	check(f.timer.visible, "hud: the timer of the next curse is on")
 	var want := {8.0: 8, 7.01: 8, 7.0: 7, 3.2: 4, 0.4: 1, 0.0: 1}
 	var ok := true
@@ -442,7 +516,7 @@ func _test_hud() -> void:
 	Engine.time_scale = 1.0
 	check(f._timer_pop > 0.85, "hud: no jump when a hit-stop starts")
 	# nothing opens over the portraits (the art and the magic of the boss) or the timer
-	check(await _open_under([[342.0, 268.0], [544.0, 255.0], [515.0, 268.0], [f.TIMER_AT.x + 34.0, f.TIMER_AT.y + 38.0]]),
+	check(await _open_under([[330.0, 268.0], [492.0, 255.0], [498.0, 268.0], [f.TIMER_AT.x + 34.0, f.TIMER_AT.y + 38.0]]),
 		"hud: in a fight, the banners and callouts open under the portraits and the timer")
 	await _test_together("hud, in a fight")
 	check(268.0 < _board_top() and f.TIMER_AT.y + 38.0 < _board_top(), "hud: in a fight, the icons and the timer end above the board")
@@ -484,6 +558,7 @@ func _test_hud() -> void:
 	await _frames(3)
 	check(not parts.any(func(p) -> bool: return is_instance_valid(p)), "hud: nothing of the fight stays on the screen")
 	check(game.hudb_portrait.is_visible_in_tree() and _near(_centre(game.hudb_portrait), Vector2(360, 144)) and game.hudb_portrait.scale.is_equal_approx(Vector2.ONE), "hud: after the fight the portrait is back")
+	check(is_equal_approx(game.gain_y, 104.0), "hud: the points rise from their old place again")
 	check(game.hudb_phase.position.is_equal_approx(Vector2(470, 14))
 		and is_equal_approx(game.gain_lbl.position.x, 150.0) and game.gain_lbl.get_index() == gain_at, "hud: and the cards too")
 	# a stage lost while aiming: its continue brings the board back without the old aim

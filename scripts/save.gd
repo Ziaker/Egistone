@@ -35,6 +35,9 @@ var journey := {}
 var selected_god := "ra"
 var unlocked_filters: Array = []
 var active_filter := "none"
+var unlocked_transitions: Array = ["desert"]
+var active_transition := "desert"
+var seen_curiosities: Array = []
 
 
 func _ready() -> void:
@@ -73,6 +76,9 @@ func _reset_fields() -> void:
 	selected_god = "ra"
 	unlocked_filters = []
 	active_filter = "none"
+	unlocked_transitions = ["desert"]
+	active_transition = "desert"
+	seen_curiosities = []
 
 
 func load_data() -> void:
@@ -126,6 +132,23 @@ func load_data() -> void:
 	active_filter = String(d.get("active_filter", "none"))
 	if active_filter != "none" and not has_filter(active_filter):
 		active_filter = "none"
+	var ut = d.get("unlocked_transitions", ["desert"])
+	if ut is Array:
+		unlocked_transitions = ["desert"]
+		for t in ut:
+			var tid := String(t)
+			if not (tid in unlocked_transitions):
+				unlocked_transitions.append(tid)
+	active_transition = String(d.get("active_transition", "desert"))
+	if not has_transition(active_transition):
+		active_transition = "desert"
+	var sc = d.get("seen_curiosities", [])
+	if sc is Array:
+		seen_curiosities = []
+		for cid in sc:
+			var cs := String(cid)
+			if cs != "" and not (cs in seen_curiosities):
+				seen_curiosities.append(cs)
 	# v1 profiles had no stats: seed the lifetime counters that v1 already tracked
 	if int(d.get("version", 1)) < 2:
 		stat_max("runs", runs)
@@ -158,7 +181,9 @@ func to_dict() -> Dictionary:
 		"ascension_unlocked": ascension_unlocked, "stats": stats, "achievements": achievements,
 		"tutorial_done": tutorial_done, "daily_last_day": daily_last_day, "daily_streak": daily_streak,
 		"journey": journey, "selected_god": selected_god,
-		"unlocked_filters": unlocked_filters, "active_filter": active_filter}
+		"unlocked_filters": unlocked_filters, "active_filter": active_filter,
+		"unlocked_transitions": unlocked_transitions, "active_transition": active_transition,
+		"seen_curiosities": seen_curiosities}
 
 
 func has_filter(id: String) -> bool:
@@ -183,6 +208,35 @@ func set_active_filter(id: String) -> void:
 	if id != "none" and not has_filter(id):
 		return
 	active_filter = id
+	save_data()
+
+
+func has_transition(id: String) -> bool:
+	return id == "desert" or (id in unlocked_transitions)
+
+
+func buy_transition(id: String, cost: int) -> bool:
+	if has_transition(id) or coins < cost:
+		return false
+	coins -= cost
+	unlocked_transitions.append(id)
+	active_transition = id
+	save_data()
+	stats_changed.emit()
+	return true
+
+
+func set_active_transition(id: String) -> void:
+	if not has_transition(id):
+		return
+	active_transition = id
+	save_data()
+
+
+func mark_curiosity_seen(id: String) -> void:
+	if id == "" or (id in seen_curiosities):
+		return
+	seen_curiosities.append(id)
 	save_data()
 
 

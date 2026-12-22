@@ -90,6 +90,8 @@ func step(v: float) -> void:
 	_mat.set_shader_parameter("front", _front)
 	_mat.set_shader_parameter("ragged", _ragged)
 	game.banner_fire = smoothstep(CATCH, CATCH + 0.3, t) * (1.0 - smoothstep(0.35, 1.0, k))
+	if get_parent().has_meta("banner") and (k >= 1.0 or (_still and t > READ + 0.25)):
+		get_parent().remove_meta("banner")   # nothing left to read: a callout can open in its own place again
 	if k > 0.3 and not _out:
 		_out = true
 		if not (game.paused or game.game_over or game.choosing_upgrade):

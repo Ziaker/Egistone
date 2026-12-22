@@ -4,6 +4,7 @@ extends Node
 const MenuScript = preload("res://scripts/menu.gd")
 const GameScript = preload("res://scripts/game_3d.gd")
 const GuardScript = preload("res://scripts/ui/text_guard.gd")
+const TransitionHostScript = preload("res://scripts/transitions/transition_host.gd")
 const FADE_OUT := 0.15
 const FADE_IN := 0.25
 const WIPE_OUT := 0.24
@@ -35,10 +36,13 @@ void fragment() {
 var current: Node
 var fade: ColorRect
 var wipe_mat: ShaderMaterial
+var transition_host: CanvasLayer
 
 
 func _ready() -> void:
 	GuardScript.install(get_tree())
+	transition_host = TransitionHostScript.new()
+	add_child(transition_host)
 	var layer := CanvasLayer.new()
 	layer.layer = 50
 	add_child(layer)
@@ -57,11 +61,13 @@ func _ready() -> void:
 		Journey.boss_trials = true
 		start_stage("ra_trial", "ra")
 		return
-	show_menu()
+	transition_host.begin_app_open(func(): show_menu())
 
 
 func _swap(n: Node) -> void:
 	fade.mouse_filter = Control.MOUSE_FILTER_STOP
+	if current != null and transition_host != null:
+		transition_host.play_transition_sound()
 	var reduce := get_node_or_null("/root/Settings") != null and Settings.reduce_motion()
 	if reduce:
 		# reduced motion: the plain dark fade (tweens ignore the run's slow motion)

@@ -298,7 +298,8 @@ The main roguelite run, played with the selected god (Ra or Anubis).
   god's reaction portrait, `scripts/ui/results_board.gd`) show the score, best
   score / new record, best chain, phase reached, gold earned, achievements of the run as gold ribbons, and
   buttons Play again / Menu. The points count up with a sound; past the old record the number turns gold and its sound changes, and
-  the climb above it lasts longer the bigger the difference (0.36 to 2 s) (creator, 2026-12-22; the sounds await his pick). A rewarded ad offers one continue per run (§10).
+  the climb above it lasts longer the bigger the difference (0.36 to 2 s); with no old record it turns gold at the end. The sounds
+  are the kit "Harpa do Nilo", `res_*.wav` (creator, 2026-12-22). A rewarded ad offers one continue per run (§10).
 - **Gold:** `floor((score/150 + phase·2) × (1 + coin_mult)) + chain_gold + tile_gold` (+ coin blocks' coins in
   Journey only); the free-run coin-block coins go to the shop purse (`Save.shop_coins`). Gold and shop coins
   are added to the profile; the best score (`Save.best`), best phase, runs and stats are recorded.
@@ -431,8 +432,8 @@ the boss curses the board.
 **Curses of Ra:** not defined yet by the creator. A fight against Ra cannot be played until then.
 
 **Icons (HUD).** The two portraits face each other, player against boss, **lower than in a normal run and far from each
-other** (creator, 2026-12-22, with arrows on a print): each one moved by the length of its arrow, evened out to centres at
-x 240 and 480, y 174, on the 720-wide layout. They react to the fight:
+other, but no wider than the space between the score and goal cards, so that no icon covers them** (creator, 2026-12-22):
+centres at x 258 and 428, y 174, on the 720-wide layout. They react to the fight:
 
 | Moment | Player's icon | Boss's icon |
 |---|---|---|
@@ -582,8 +583,9 @@ here so nothing is ambiguous:
    - Boss: par times of the two Trials (without them every win gives 1 star); the curses of Ra; the look of the blue mummy
      and its announcement ("BLUE MUMMIES!" / "MÚMIAS AZUIS!", provisional); whether a boss also comes at phase 10 of the
      daily challenge on normal days (today it does not).
-   - Boss day: the list of blocked modifiers and combinations (simulated on 2026-12-22; the proposal waits for the creator);
-     the points of a fight with 3 modifiers (the bot never won at 10,000, even with none); the day of the week; the times for
+   - Boss day: the list of blocked modifiers and combinations (simulated again on 2026-12-22 with a curse every 8 s; the
+     proposal waits for the creator); the points of a fight with 3 modifiers (at 10,000 the bot wins 4 % with no modifier and
+     0 to 8 % with any three); the day of the week; the times for
      2 and 3 stars; the speed of the rise. Modifier 7 has no effect there, because the waves are off during a fight.
    - Shop: its cards still do not change the board (item 4), so the shop before the Endless boss waits for that.
 

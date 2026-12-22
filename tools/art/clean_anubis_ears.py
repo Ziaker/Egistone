@@ -28,13 +28,20 @@ PORTRAITS = {
 }
 ## his hood rises over the block of colour between the ears and is as pale as the paper: (x from, x to, y from)
 HOOD = {"reactions/anubis_magia": (171, 194, 100)}
-## the red between his lowered ears, crossed by pencil strokes
-STROKES = {"reactions/anubis_derrota": [(212, 121), (273, 121), (264, 127), (252, 134), (240, 143), (233, 149), (227, 158), (208, 151)]}
+## the red around his lowered ear, crossed by pencil strokes: polygons
+STROKES = {"reactions/anubis_derrota": [
+    [(212, 121), (273, 121), (264, 127), (252, 134), (240, 143), (233, 149), (226, 159), (216, 157), (208, 152)],
+    [(279, 178), (285, 178), (285, 203), (264, 203), (268, 194), (272, 187), (275, 180)]]}
+## the lit rim near the tip of his lowered ear is almost as pale as the paper: (x from, x to, y from, y to)
+LIT = {"reactions/anubis_derrota": (299, 314, 87, 99)}
+## a pencil whisker thick enough to pass for ink, on the outer ear just above the block of colour: its first row
+WHISKER = {"portrait_anubis": 112, "reactions/anubis_vantagem": 133, "reactions/anubis_perigo": 147}
+PAPER = 150        # nothing in the art but the paper is paler than this
 PALE = 112         # darkest channel of a pixel: the ears' ink and fur stay under this, paper and pencil go over it
 EDGE = 5           # rows of the ragged top of the block of colour
 
 
-def clean(px: np.ndarray, top: int, hood: tuple | None) -> np.ndarray:
+def clean(px: np.ndarray, top: int, hood: tuple | None, lit: tuple | None, whisker: int | None) -> np.ndarray:
     """The portrait without the paper above row `top`; everything below stays as it was."""
     low = px[..., :3].min(2)
     a = px[..., 3]
@@ -42,11 +49,19 @@ def clean(px: np.ndarray, top: int, hood: tuple | None) -> np.ndarray:
     if hood is not None:
         x0, x1, y0 = hood
         pale[y0:, x0:x1] &= a[y0:, x0:x1] < 8
+    if lit is not None:
+        x0, x1, y0, y1 = lit
+        pale[y0:y1, x0:x1] = (a < 8)[y0:y1, x0:x1] | (low > PAPER)[y0:y1, x0:x1]
+    if whisker is not None:
+        for k, x in enumerate((237, 237, 237, 238, 238)):
+            pale[whisker + k, x:x + 4] = True
     # under the slivers the paper also shows through the ragged edge: only there, or the whole edge would lose its rim
     paper = np.zeros_like(pale)
     paper[:top] = pale[:top]
     under = binary_dilation(((a > 128) & (low > PALE))[top - 6:top - 1].any(0), iterations=3)
-    paper[top:top + EDGE] = pale[top:top + EDGE] & under
+    paper[top:top + EDGE] = (pale & ((a < 8) | (low > PAPER)))[top:top + EDGE] & under
+    near = binary_dilation((a[:top - 5] > 40).any(0), iterations=10)      # columns of the ears: the block's rim stays elsewhere
+    paper &= near | (a < 8)
     out, _ = label(paper, np.ones((3, 3)))
     keep = ~np.isin(out, np.unique(out[a < 8])[1:])
     # pencil strokes darker than the paper: floating beside the ears, or whiskers on their outline
@@ -55,11 +70,14 @@ def clean(px: np.ndarray, top: int, hood: tuple | None) -> np.ndarray:
     parts, _ = label(solid, np.ones((3, 3)))
     solid = parts == np.bincount(parts[parts > 0]).argmax()
     ears = np.zeros_like(keep)
-    ears[:top] = True
+    ears[:top] = near
     if hood is not None:
-        ears[y0:, x0:x1] = False
+        ears[hood[2]:, hood[0]:hood[1]] = False
     keep = np.where(ears, solid, keep)
     res = px.copy()
+    if lit is not None:
+        x0, x1, y0, y1 = lit
+        res[y0:y1, x0:x1, :3] *= np.where(keep & (low > PALE - 20), 0.62, 1.0)[y0:y1, x0:x1, None]   # as dark as the rest of the rim
     gone = ~keep & (np.arange(px.shape[0])[:, None] < top + EDGE)
     # the pixels on the outline are half ink, half paper: they take the colour of the darkest ink beside them and only
     # its share of the cover
@@ -72,6 +90,10 @@ def clean(px: np.ndarray, top: int, hood: tuple | None) -> np.ndarray:
             ink_low = np.where(better, near, ink_low)
             ink_rgb[better] = np.roll(ink_rgb, (dy, dx), (0, 1))[better]
     share = np.clip((255.0 - low) / np.maximum(255.0 - ink_low, 1.0), 0.0, 1.0)
+    if whisker is not None:
+        low = low.copy()
+        low[whisker:whisker + 5, 237:242] = 255.0
+        share = np.where(low >= 255.0, 0.0, share)
     outline = ears & binary_dilation(gone) & (gone | (low - ink_low > 20.0)) & binary_dilation(solid)
     res[gone] = 0
     res[outline, :3] = ink_rgb[outline]
@@ -97,9 +119,9 @@ def main() -> None:
     for name, (top, sigma, strength) in PORTRAITS.items():
         src = os.path.join(SRC, name)
         px = np.asarray(Image.open(src + ".png").convert("RGBA")).astype(np.float32)
-        new = clean(px, top, HOOD.get(name))
-        if name in STROKES:
-            unpencil(new, STROKES[name])
+        new = clean(px, top, HOOD.get(name), LIT.get(name), WHISKER.get(name))
+        for area in STROKES.get(name, []):
+            unpencil(new, area)
         Image.fromarray(new.round().astype(np.uint8), "RGBA").save(os.path.join(OUT, name + ".png"))
         old_a, new_a = px[..., 3] / 255.0, new[..., 3] / 255.0
         sh = np.asarray(Image.open(src + "_shadow.png").convert("RGBA")).astype(np.float32)

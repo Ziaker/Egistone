@@ -24,14 +24,15 @@ const RELEASE := 0.30
 const FLIGHT := 0.40
 const ENTER := 0.95
 const ENTER_HIT := 0.62
-# HUD of the fight, placed where the creator marked it on a print (2026-12-22): both portraits lower than in a normal run
-# and far from each other, centred on the two thirds of the screen (x 240 and 480, y 174)
+# HUD of the fight (creator, 2026-12-22): both portraits lower than in a normal run and apart from each other, but no wider
+# than the space between the score and goal cards, so that no icon covers them (centres at x 258 and 428, y 174)
 const SMALL := 0.84
-const PLAYER_OFF := Vector2(-120, 30)
-const BOSS_POS := Vector2(404, 64)
-const TIMER_AT := Vector2(553, 205)      # on the boss's outer side: beside the player's xN stamp it read as its clock
-const CARD_NUDGE := Vector2(6, -6)       # the goal card gives way to the boss's ears, or they cover its bar
-const GAIN_X := 314.0                    # the "+points" rise beside the portrait of who made them
+const PLAYER_OFF := Vector2(-102, 30)
+const BOSS_POS := Vector2(352, 64)
+const TIMER_AT := Vector2(501, 205)      # on the boss's outer side: beside the player's xN stamp it read as its clock
+const VICTORY_NUDGE := Vector2(-24, 0)   # the head thrown back of the victory icon carries the ears towards the goal card
+const CARD_NUDGE := Vector2(6, -6)       # the goal card gives way to the boss's ears
+const GAIN_AT := Vector2(290, 78)        # the "+points" rise beside the player's portrait, over the gap between the two
 const URGENT := 3.0                      # s: gold digits and a shaking stamp, the warning of the threat cards
 
 var game
@@ -324,6 +325,7 @@ func clear_curses() -> void:
 func leave() -> void:
 	game.hudb_phase.position -= CARD_NUDGE
 	game.gain_lbl.position.x = 150.0
+	game.gain_y = game.GAIN_Y
 	game.hud_top.move_child(game.gain_lbl, _gain_at)
 	for n in [slot, veil, timer, fx]:
 		n.queue_free()
@@ -384,7 +386,8 @@ void fragment() {
 	timer = game.DrawBox.new(_draw_timer, Vector2(720, 270))
 	timer.visible = false
 	game.hud_top.add_child(timer)
-	game.gain_lbl.position.x = GAIN_X
+	game.gain_lbl.position.x = GAIN_AT.x
+	game.gain_y = GAIN_AT.y
 	_gain_at = game.gain_lbl.get_index()
 	game.hud_top.move_child(game.gain_lbl, -1)   # a six-digit gain reaches the portraits: over them, never cut
 
@@ -446,6 +449,8 @@ func _pose_portrait() -> void:
 	var t: float = game.time / maxf(0.05, Engine.time_scale)
 	var calm := 0.0 if Settings.reduce_motion() else 1.0
 	var off := Vector2(_knock, 1.5 - 1.5 * cos(TAU * fmod(t, 2.9) / 2.9))
+	if _icon == "victory":
+		off += VICTORY_NUDGE
 	var rot := _knock * 0.006
 	var sc := SMALL
 	if progress() >= LAST_STAND and not defeated:
