@@ -151,17 +151,10 @@ func _fade(v: float, c: CanvasItem) -> void:
 	c.modulate.a = v
 
 
+## The results have their own kit, "Harpa do Nilo" (creator, 2026-12-22; tools/audio/results_sfx.py).
 func _snd(n: String, pitch := 1.0, db := 0.0) -> void:
 	if not _still and not _mute:
 		game._sfx(n, pitch, db)
-
-
-## A sound of the results' own kit (tools/audio/results_sfx.py). Until the creator picks one, the sound used so far.
-func _res(part: String, before := "", pitch := 1.0, db := 0.0) -> void:
-	if game.sfx.has("res_" + part):
-		_snd("res_" + part)
-	elif before != "":
-		_snd(before, pitch, db)
 
 
 ## The points going up, `u` 0..1 of this stretch in `steps` ticks: they climb an octave, and past the record (`gold`) they
@@ -296,7 +289,7 @@ func _enter_portrait(box: Control, delay: float, from := Vector2.ZERO) -> void:
 		box.scale = Vector2.ONE * lerpf(1.5, 1.0, v)
 		box.position = at + from * (1.0 - v), 0.0, 1.0, delay, 0.20, Tween.TRANS_QUART, Tween.EASE_IN)
 	_at(delay + 0.20, func() -> void:
-		_res("slam", "slam", 1.1, -2.0)
+		_snd("res_slam")
 		_hit(0.55)
 		_scraps(Rect2(at + box.size * Vector2(0.05, 0.75), box.size * Vector2(0.9, 0.2)), 18, [PAPER_COL, game.HUDB_GODS.get(d.god, game.HUDB_GODS.ra).acc, Color("c0573a")]))
 
@@ -313,7 +306,7 @@ func _title(y: float, delay: float) -> void:
 	var l := _shadow(_label(d.title, 56, "serif", CREAM, rb.size * 0.5 + Vector2(0, -3), 520, rb, 62))
 	_go(_put.bind(rb.material, "open"), 0.0, 1.0, delay, 0.26)
 	_go(_fade.bind(l), 0.0, 1.0, delay + 0.10, 0.14)
-	_at(delay, func() -> void: _res("title", "raise", 1.3, -8.0))
+	_at(delay, func() -> void: _snd("res_title"))
 
 
 func _goal(y: float, delay: float) -> void:
@@ -363,7 +356,7 @@ func _win_star(i: int, delay: float) -> void:
 	_go(func(v: float) -> void: m.set_shader_parameter("flash", v if v < 1.0 else 0.0), 1.0, 0.0, delay, 0.34, Tween.TRANS_QUAD)
 	_go(_put.bind(m, "glint"), -0.2, 1.2, delay + 0.45, 0.55, Tween.TRANS_SINE, Tween.EASE_IN_OUT)
 	_at(delay, func() -> void:
-		_res("star_%d" % (i + 1), "sun_ding", 1.0 + 0.17 * i, -3.0)
+		_snd("res_star_%d" % (i + 1))
 		_hit(0.28 + 0.14 * i)
 		_burst(STARS_AT[i], 16 + 8 * i, 330.0 + 60.0 * i))
 
@@ -385,7 +378,7 @@ func _free(me: Control, her: Control, delay: float) -> void:
 	_label(String(d.freed_text).to_upper(), 27, "num", SEPIA, rb.size * 0.5, 258, rb, 34)
 	_pop(rb, delay + 0.34)
 	_at(delay + 0.36, func() -> void:
-		_res("freed", "grade_perfect", 1.0, -5.0)
+		_snd("res_freed")
 		_burst(cap, 26, 420.0))
 
 
@@ -420,10 +413,7 @@ func _stats(y: float, delay: float) -> void:
 			ic.mouse_filter = MOUSE_FILTER_IGNORE
 			bg.add_child(ic)
 			_pop(ic, tv)
-			_at(tv, _res.bind("coin"))
-			_at(tv + 0.5, func() -> void:
-				if not game.sfx.has("res_coin"):
-					_snd("coin_ching", 1.0, -7.0))
+			_at(tv, _snd.bind("res_coin"))
 		var amount: int = rows[i][3]
 		if amount > 0:
 			_go(func(v: float) -> void: val.text = ("+" if coin else "") + StoneUi.group(int(round(v))), 0.0, float(amount), tv, 0.65)
@@ -468,7 +458,7 @@ func _bar(c: Vector2, delay: float) -> void:
 ## The sands won: they heap up at the foot of the poster, behind the buttons.
 func _bury(delay: float) -> void:
 	_go(_put.bind(_back, "crest"), 1400.0, 966.0, delay, 1.7, Tween.TRANS_SINE)
-	_at(delay, func() -> void: _res("sand", "sand_crumble", 0.8, -6.0))
+	_at(delay, func() -> void: _snd("res_sand"))
 	for i in 46:
 		_at(delay + 0.03 * i, func() -> void:
 			for k in 3:
@@ -510,7 +500,7 @@ func _over() -> void:
 					_tick(v, 16, false), 0.0, 1.0, tn, DUR * 0.62)
 			_at(th - rise, func() -> void:
 				num.add_theme_color_override("font_color", GOLD)
-				_res("pass"))
+				_snd("res_pass"))
 			_go(func(v: float) -> void:
 				if v > 0.0:
 					roll.call(lerpf(best, target, v))
@@ -557,9 +547,7 @@ func _celebrate(th: float, sad: Control, c: Vector2, num: Label, nc: Vector2, ol
 				sad.visible = false
 		old.visible = false
 		num.add_theme_color_override("font_color", GOLD)
-		_res("record", "grade_perfect")
-		if not game.sfx.has("res_record"):
-			_snd("impact", 1.0, -6.0)
+		_snd("res_record")
 		_hit(0.85)
 		_burst(nc, 46, 640.0), true)
 	var rb := _paper(line, Vector2(400, 60), -2.0, Color("f5bf64"), {"notch": 20.0})

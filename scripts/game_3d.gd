@@ -360,6 +360,7 @@ var hud: CanvasLayer
 var score_lbl: Label
 var score_cap: Label
 var gain_lbl: Label
+var gain_y := GAIN_Y                  # where the "+points" start to rise (a boss fight moves it)
 var gain_sum := 0
 var gain_t := 0.0
 var phase_lbl: Label
@@ -3130,6 +3131,21 @@ func _end_intro_option() -> void:
 		intro_blocker = null
 	intro = 0.0
 	intro_ctrl = null
+	var args := OS.get_cmdline_user_args()
+	var run_countdown := DisplayServer.get_name() != "headless" and not ("--no-countdown" in args) and not paused and not choosing_upgrade and not game_over
+	if run_countdown:
+		var cd = load("res://scripts/ui/start_countdown.gd").new()
+		add_child(cd)
+		cd.finished.connect(func():
+			board.rise_pause = 0.35
+			board.running = not paused and not choosing_upgrade and not game_over
+			if relic_offers_pending > 0:
+				_try_open_choices()
+			if pause_after_intro:
+				pause_after_intro = false
+				if not paused and not choosing_upgrade and not game_over:
+					_toggle_pause())
+		return
 	board.rise_pause = 0.35          # a short beat, then the stack starts its usual slow rise
 	board.running = not paused and not choosing_upgrade and not game_over
 	if relic_offers_pending > 0:
@@ -6674,7 +6690,7 @@ void fragment() {
 	gain_lbl.add_theme_color_override("font_shadow_color", Color(0.23, 0.11, 0.09, 0.35))
 	gain_lbl.add_theme_constant_override("shadow_offset_x", 2)
 	gain_lbl.add_theme_constant_override("shadow_offset_y", 3)
-	gain_lbl.position = Vector2(150, 104)
+	gain_lbl.position = Vector2(150, GAIN_Y)
 	gain_lbl.size = Vector2(220, 44)
 	gain_lbl.pivot_offset = Vector2(0, 22)
 	hud_top.add_child(gain_lbl)
@@ -6895,7 +6911,9 @@ const HUDB_PAPER := Color("f4dcc0")
 const HUDB_BAND_H := 230.0
 const CALLOUT_Y := 260.0        # the CHAIN / SEQUENCE / COMBO and grade slabs: under the top cards,
 const CALLOUT_UNDER_Y := 392.0  # below the lowest bandage of a banner that is open there,
+const CALLOUT_INK_Y := 478.0    # or below the drips of the ink banner,
 const CALLOUT_LOW_Y := 760.0    # or on the lower half of the board
+const GAIN_Y := 104.0
 const HUDB_DROP := 30.0   # the portrait hangs lower than in the study (creator, 2026-12-22)
 const HUDB_PORTRAIT_POS := Vector2(284, 4.0 + HUDB_DROP)
 const HUDB_SEPIA := Color("3a1c18")
@@ -7591,7 +7609,7 @@ func _draw_metal_banner(ci: Control) -> void:
 ## Redone from scratch; creator's pick A "Enxurrada" (2026-12-21), scripts/fx/ink_banner.gd.
 func _ink_banner(text: String) -> void:
 	var b := InkBanner.new()
-	b.set_meta("banner", true)
+	b.set_meta("banner", CALLOUT_INK_Y)
 	callouts.add_child(b)
 	b.position = Vector2(0, 236.0)
 	b.setup(text)
@@ -8837,16 +8855,24 @@ func _popup_text(text: String, at: Vector2, font_size := 38, col := Color("ffd67
 func _callout_y(at: Vector2) -> float:
 	if at.y <= 640.0:
 		return CALLOUT_LOW_Y
-	var under: bool = callouts.get_children().any(func(ch: Node) -> bool: return ch.has_meta("banner") and not ch.is_queued_for_deletion())
-	return CALLOUT_UNDER_Y if under else CALLOUT_Y
-
-
-## A banner opens where a callout already is: the callout gives way to the place below it.
-func _callouts_give_way() -> void:
+	var y := CALLOUT_Y
 	for ch in callouts.get_children():
-		if ch.has_meta("callout") and is_equal_approx(float(ch.get_meta("callout")), CALLOUT_Y):
-			ch.set_meta("callout", CALLOUT_UNDER_Y)
-			ch.create_tween().set_ignore_time_scale(true).tween_property(ch, "position:y", CALLOUT_UNDER_Y - CALLOUT_Y, 0.12) 				.as_relative().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		if ch.has_meta("banner") and not ch.is_queued_for_deletion():
+			y = maxf(y, float(ch.get_meta("banner")))
+	return y
+
+
+## A banner opens where a callout already is: the callout gives way to the place `y` below it.
+func _callouts_give_way(y: float) -> void:
+	for ch in callouts.get_children():
+		var from := float(ch.get_meta("callout", CALLOUT_LOW_Y))
+		if from >= y:
+			continue
+		ch.set_meta("callout", y)
+		if Settings.reduce_motion():
+			ch.position.y += y - from
+			continue
+		ch.create_tween().set_ignore_time_scale(true).tween_property(ch, "position:y", y - from, 0.12) 			.as_relative().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 func _callout(word: String, n: int, at: Vector2) -> void:
@@ -8917,13 +8943,13 @@ func _gain(pts: int) -> void:
 ## Coloured by announcement kind: "mummy" = red mummy wraps (crimson slab), "apep" = Apep's rock (granite slab),
 ## default = sandstone. Positioned above the stack, just under the top HUD, so it no longer covers the middle.
 func _banner(text: String, kind := "sand") -> void:
-	_callouts_give_way()
+	_callouts_give_way(CALLOUT_INK_Y if kind == "inkwave" else CALLOUT_UNDER_Y)
 	if kind == "inkwave":
 		_ink_banner(text)
 		return
 	var root := Control.new()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.set_meta("banner", true)
+	root.set_meta("banner", CALLOUT_UNDER_Y)
 	root.size = Vector2(720, 130)
 	root.position = Vector2(300, 228.0)
 	root.pivot_offset = Vector2(360, 65)
@@ -9307,7 +9333,7 @@ func _process(delta: float) -> void:
 		# study .gain: rises from below and fades (0 -> 15%: pops in at 1.15, then drifts up 34 px)
 		var gp := 1.0 - gain_t / 1.1
 		gain_lbl.modulate.a = clampf(gp / 0.15, 0.0, 1.0) * clampf(gain_t / 0.5, 0.0, 1.0)
-		gain_lbl.position.y = 104.0 + (10.0 * (1.0 - gp / 0.15) if gp < 0.15 else -34.0 * (gp - 0.15) / 0.85)
+		gain_lbl.position.y = gain_y + (10.0 * (1.0 - gp / 0.15) if gp < 0.15 else -34.0 * (gp - 0.15) / 0.85)
 		var gs := lerpf(0.6, 1.15, gp / 0.15) if gp < 0.15 else (lerpf(1.15, 1.0, (gp - 0.15) / 0.15) if gp < 0.3 else 1.0)
 		gain_lbl.scale = Vector2(gs, gs)
 	seq_pop = maxf(0.0, seq_pop - real_delta * 2.4)

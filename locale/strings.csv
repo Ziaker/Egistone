@@ -519,3 +519,26 @@ RUNBOX_CONTINUE,Continue it,Continuar a guardada
 RUNBOX_NEW,Start another,Começar outra
 "RUNBOX_NOTE","Starting another ends this one: its gold and record are counted now.","Começar outra encerra esta: o ouro e o recorde dela entram agora."
 "RUNBOX_NOTE_STAGE","Starting another ends this one with no prize.","Começar outra encerra esta, sem prêmio."
+MENU_CURIOSITIES,Curiosities,Curiosidades
+MENU_BACK,Back,Voltar
+CUR_TITLE,Curiosities,Curiosidades
+CUR_EMPTY,Curiosities you see during loading will appear here.,As curiosidades que você vir no loading aparecerão aqui.
+CUR_SOURCES,Sources,Fontes
+CUR_SEEN_COUNT,%d / %d discovered,%d / %d descobertas
+CUR_VIEW_LOCKED,Locked transition,Transição bloqueada
+LOAD_NEXT,Next,Outra
+LOAD_SKIP,Skip,Pular
+SET_INFINITE_LOADING,Infinite loading (reading mode),Loading infinito (modo leitura)
+TRANS_TITLE,Screen transitions,Transições de tela
+TRANS_DESERT,Crossing,Travessia
+TRANS_DESERT_DESC,Hand-inked dunes and monuments.,Dunas e monumentos riscados a pena.
+TRANS_GRAINS,Song of Sand,Canto da areia
+TRANS_GRAINS_DESC,Grains drawn on vibrating plates.,Grãos desenhados em placas vibrantes.
+TRANS_MARBLE,Ink Comb,Pente de tinta
+TRANS_MARBLE_DESC,Marbled ink floating on water.,Tinta marmorizada boiando na água.
+TRANS_SUNS,Thousand Suns,Mil sóis
+TRANS_SUNS_DESC,Vogel spiral of carved suns.,Espiral de Vogel com sóis gravados.
+TRANS_EQUIPPED,Equipped,Equipada
+TRANS_EQUIP,Equip,Equipar
+TRANS_BUY,Unlock · %s,Liberar · %s
+TRANS_UNLOCKED_MSG,%s unlocked and equipped!,%s liberada e equipada!

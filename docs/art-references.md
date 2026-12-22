@@ -737,7 +737,7 @@ itself comes apart into marks and the marks become the next panel; no curtain co
   [Heidelberg](https://digi.ub.uni-heidelberg.de/diglit/petrie1895/0098/text_ocr)).
 - **No new painted art:** the creator's reaction portraits and the torn paper, hatching and halftone of HUD B.
 - In-game result: `scripts/ui/results_board.gd`; page `docs/art-previews/resultados-cartaz-2026-12-22/index.html`. Approved by the
-  creator on 2026-12-22, except the sounds: three kits in `docs/art-previews/resultados-sons-2026-12-22/index.html`.
+  creator on 2026-12-22, and the sounds, kit C of `docs/art-previews/resultados-sons-2026-12-22/index.html`.
 
 ## 33. The clock of the sequence - 2026-12-22
 

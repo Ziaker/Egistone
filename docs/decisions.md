@@ -731,6 +731,11 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   **é o evento inteiro**; **1 vez por semana**; estrelas **por tempo**; pontos **4.000 + 2.000 por modificador**. A lista de
   modificadores bloqueados sai da simulação (`tools/sim_boss_modifiers.py`, `tests/sim_boss_modifiers.gd`) e espera o
   criador.
+  - **Simulação com magia a cada 8 s (2026-12-22, `tools/sim_boss_modifiers.py`; o robô joga pior que uma pessoa, serve para
+    comparar):** 6.000 pontos: 20 % sem modificador, 6 % com "matches criam múmia vermelha", 10 % com "matches criam múmia de
+    Anúbis", 16 a 22 % com os outros, 35 % e 54 % com mover para cima e na diagonal. 8.000: 16 % sem nada e nos pares sem
+    múmias, 0 a 12 % nos pares com elas. 10.000: 4 % sem nada, 0 a 8 % com qualquer trio, também com movimento extra.
+    Continua aguardando o criador, item por item.
 - **Boss fights (GDD §8.4):** nas **Provações da Jornada** e no Infinito **a cada 10 fases, depois da loja** (entrando ou
   pulando); a loja abre **a cada 5 fases**. Provação de Ra = boss Anúbis; Provação de Anúbis = boss Ra (espera as
   maldições de Ra). Pontos: **4.000 + 2.000 por ordem do boss na Jornada**; no Infinito, os 15.000 da própria fase. Só se
@@ -745,6 +750,9 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   - **Partida normal:** retrato 30 px abaixo (`HUDB_DROP`).
   - **Luta:** cada retrato andou o comprimento da sua seta (uns 45 e 65 px para fora, uns 60 px para baixo), igualado dos
     dois lados: centros em x 240 e 480, y 174 (`PLAYER_OFF`, `BOSS_POS`). A distância entre eles foi de 127 para 240 px.
+  - **Mais perto (criador, 2026-12-22):** "pode aproximar os icones um pouco, a ideia qé que n fiquem encima das outras huds".
+    Centros em x 258 e 428, só o que falta para nenhum ícone cobrir os cartões de pontos, moedas e meta: a distância foi de 240
+    para 170 px. O timer anda junto, e o "+pontos" sobe um pouco mais alto, no vão entre os dois. **Visual aguardando o criador.**
   - **Tabuleiro mais baixo (criador, 2026-12-22):** "tem uma alternativa melhor, puxar o tabuleiro mais pra baixo e reduzir a
     areia mais embaixo, a ideia é que de espaço pros 2 icones". Em 16:9 o tabuleiro desce 60 px (`BOARD_DROP`), o que falta
     para o ícone mais alto da luta terminar acima da 1ª fileira, e a areia visível diminui o mesmo tanto. Paredões, cartas de
@@ -783,9 +791,11 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   `run_state.gd`.
 - **Provisório, aguardando o criador:** visual da múmia azul e das 4 maldições; texto "MÚMIAS AZUIS!"; sons (reaproveitados
   dos já aprovados); a fileira enfaixada é sorteada entre as completas; o metal da queima mantém o símbolo do bloco.
-- **Teste:** `tests/test_boss_fight.gd` (106 ok). **Páginas:** `docs/art-previews/boss-fight-anubis-2026-12-21/index.html`
+- **Teste:** `tests/test_boss_fight.gd` (119 ok). **Páginas:** `docs/art-previews/boss-fight-anubis-2026-12-21/index.html`
   (`tests/probe_boss.gd`, `tools/art/make_boss_fight_review.py`); retratos e timer em
-  `docs/art-previews/boss-fight-vs-2026-12-22/index.html` (`tests/probe_vs_hud.gd`, `tools/art/make_vs_hud_review.py`).
+  `docs/art-previews/boss-fight-vs-2026-12-22/index.html` (`tests/probe_vs_hud.gd`, `tools/art/make_vs_hud_review.py`); orelhas, uivo e
+  avisos em `docs/art-previews/boss-orelhas-uivo-2026-12-22/index.html` (`tools/art/make_boss_voice_review.py`); ícones mais perto em
+  `docs/art-previews/boss-icones-mais-perto-2026-12-22/index.html` (`tools/art/make_boss_closer_review.py`).
 
 ## 22. Consertos de regra (criador, 2026-12-22: "sim" aos cinco)
 
@@ -835,10 +845,16 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   - **Pente de tinta:** **C** (*Gotas em Flor*)
   - **Mil sóis:** **C** (*Pulso Solar*)
   - **Largada `3 · 2 · 1`:** **C** (*Sino de Pedra*)
+- **Integrado no jogo (2026-12-22):**
+  - **Transições e dados:** `scripts/transitions/{trans_data,facts_data,loading_controls,curiosity_overlay,transition_host}.gd` + shaders portados de `prototypes/transicoes/`.
+  - **Áudio escolhido (`assets/audio/transitions/`):** `travessia.wav` (`B`), `areia.wav` (`B`), `tinta.wav` (`C`), `sois.wav` (`C`), `largada.wav` (`C`).
+  - **Curiosidades e fotos (`assets/art/curiosidades/`):** **57** entradas (**23** com foto exata em domínio público: 12 do protótipo + 11 novas verificadas; **34** só texto + fontes).
+  - **Save e Settings:** `Save.unlocked_transitions` (`["desert"]`), `Save.active_transition` (`"desert"`), `Save.seen_curiosities`, `Save.buy_transition(id, 20000)` em `scripts/save.gd`; `Settings.infinite_loading = false`, `snd_transition`, `snd_countdown` em `scripts/settings.gd`.
+  - **UI e fluxo:** loading mínimo de 8 s com aquecimento silencioso de shaders em `scripts/main.gd` (sem texto técnico, controles aprovados `∞`, `Outra →`, `Pular »`); compras/troca por `20.000` `Save.coins` no Altar, chave nos Ajustes, botão **"Curiosidades"** na tela de título e tela com links clicáveis (`OS.shell_open`) em `scripts/menu.gd`; largada **`3 · 2 · 1`** com `largada.wav` só ao iniciar partida em `scripts/ui/start_countdown.gd` e `scripts/game_3d.gd`.
+  - **Testes:** `tests/test_transitions_spec.gd` (**41 ok, 0 falhas**) e `tests/test_meta.gd` (**45 ok, 0 falhas**).
+  - **Em aberto (perguntar):** se a paleta `#43` (Met `16.10.298a–c`) fica junto com a paleta do protótipo (Met `544518`).
 - **Refilmagem encerrada (criador, 2026-12-22):** "BASTA de refilmagens". A página de revisão foi montada com o conjunto completo já gravado (`film_f`), sem novas gravações.
-- **Nada disso está no jogo ainda.** Código e fotos em `prototypes/transicoes/` (fora da importação e do pacote por `.gdignore`). Pesquisa em `docs/art-references.md` §31.
-- **Página:** `docs/art-previews/transicoes-2026-12-22/index.html` (`tools/art/make_transitions_review.py`).
-- **Próximas entregas antes de integrar ao jogo:** (1) caçar fotos reais de domínio público para os 45 itens de `docs/curiosidades-egito.md` (sem alternativas quando não houver); (2) gerar 3 opções de som para cada transição e para a largada de 3 s, em página de audição para escolha do criador; (3) integrar transições, Altar, Ajustes, loading infinito, tela "Curiosidades" e largada `3 · 2 · 1` (após escolha dos sons).
+- **Páginas:** `docs/art-previews/transicoes-2026-12-22/index.html` e `docs/art-previews/transicoes-sons-2026-12-22/index.html`.
 
 ## 24. Telas de resultado: o cartaz (criador, 2026-12-22)
 
@@ -863,11 +879,11 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   tempo da subida acima do recorde **depende da diferença**, até 2 s.
 - **Já no jogo:** o número fica dourado no instante em que passa do recorde, e a subida leva de 0,36 s (batido por pouco) a 2 s
   (recorde dobrado ou mais). `ResultsBoard.rise_time`.
-- **Três kits de som, aguardando a escolha do criador:** A "Ouro e Papel", B "Tambor e Sistro", C "Harpa do Nilo", 16 sons cada, em
-  lá menor pentatônico como os matches. Até a escolha, o jogo toca os sons de antes e a contagem fica muda. O kit escolhido vai para
-  `assets/audio/duat/res_*.wav` (volume no canal "Fim de jogo" do Som avançado). Gerador `tools/audio/results_sfx.py`; página
-  `docs/art-previews/resultados-sons-2026-12-22/index.html` (`tools/art/make_results_sfx_review.py`).
-- **Em aberto (perguntar):** qual kit; na primeira partida de todas, sem recorde anterior, o número só fica dourado no fim.
+- **Som APROVADO: kit C "Harpa do Nilo" (criador, 2026-12-22).** A "Ouro e Papel" e B "Tambor e Sistro" ficam só na página
+  `docs/art-previews/resultados-sons-2026-12-22/index.html` (`tools/art/make_results_sfx_review.py`). No jogo: 16 sons em
+  `assets/audio/duat/res_*.wav`, em lá menor pentatônico como os matches, volume no canal "Fim de jogo" do Som avançado. Os sons
+  reaproveitados saíram dessas telas. Gerador `tools/audio/results_sfx.py`.
+- **Primeira partida, sem recorde anterior (criador, 2026-12-22: "sim" a "fica assim"):** o número só fica dourado no fim.
 - **Em aberto (perguntar):** a luta de boss na Jornada ainda não tem tempos para 2 e 3 estrelas, então só a primeira estrela traz texto.
 - **Código:** `scripts/ui/results_board.gd`, `scripts/fx/results_back.gdshader`, `results_star.gdshader`, `torn_paper.gdshader`,
   `Journey.star_texts`. **Teste:** `tests/test_results.gd` (67 ok). **Página:**
