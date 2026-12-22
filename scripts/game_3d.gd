@@ -16,6 +16,8 @@ const DrawBox = preload("res://scripts/draw_box.gd")
 const SpellFx = preload("res://scripts/fx/spell_fx.gd")
 const MummyBandFx = preload("res://scripts/fx/mummy_band_fx.gd")
 const InkBanner = preload("res://scripts/fx/ink_banner.gd")
+const BurnBanner = preload("res://scripts/fx/burn_banner.gd")
+const ResultsBoard = preload("res://scripts/ui/results_board.gd")
 const WallCarving = preload("res://scripts/ui/wall_carving.gd")
 const MetalFx = preload("res://scripts/fx/metal_fx.gd")
 const CardChoiceFx = preload("res://scripts/ui/card_choice_fx.gd")
@@ -39,8 +41,11 @@ const INK_FILTER_SHADER = preload("res://assets/shaders/ink_papyrus_filter.gdsha
 
 const BOARD_POS := Vector2(120, 210)
 ## Tall phones: the 720x1280 composition is kept; `layout_y` moves the board, pillars and spell cards down as one
-## block and `safe_top` moves the score / portrait / phase cards clear of the camera cutout.
+## block and `safe_top` moves the score / portrait / phase cards clear of the camera cutout. On every screen the block
+## starts at least BOARD_DROP lower than in the study (creator, 2026-12-22): room for the two portraits of a fight, taken
+## from the sand at the foot.
 const DESIGN_H := 1280.0
+const BOARD_DROP := 60.0
 const ScreenFit = preload("res://scripts/ui/screen_fit.gd")
 var layout_y := 0.0
 var safe_top := 0.0
@@ -129,6 +134,7 @@ const GOD_VOICE_DB := 0.0        # unattenuated; relative level vs. stone notes 
 ## Base match note level: creator, 2026-12-19: 30% quieter than the old -3.0 dB (x0.70 amplitude = -3.1 dB).
 const MATCH_NOTE_DB := -6.1
 const SEQ_WINDOW := 2.0          # seconds to make the next matching move and keep the sequence (creator, 2026-12-16)
+const AIM_SLOW := 0.25           # speed of the game while a spell is being aimed
 const RISE_SPR_P1 := 14.0        # seconds per row to rise at phase 1
 const RISE_SPR_P8 := 2.5         # seconds per row to rise at phase 8 and after
 const RISE_FAST_PHASE := 8
@@ -435,6 +441,7 @@ var _wrap_was_active := false
 var flames: MeshInstance3D       # Duat Flames: low-opacity flame field at the foot of the well (in front of blocks, behind the sand)
 var flames_mat: ShaderMaterial
 var flame_amt := 0.0
+var banner_fire := 0.0           # 0..1: the blue mummies' banner is burning (scripts/fx/burn_banner.gd), heard as the Duat flames
 var soot_fx: GPUParticles3D      # Duat Flames: black soot particles rising from the foot of the well
 var ankh_dim_layer: CanvasLayer  # Ankh of Return: dark halftone overlay over the environment during the 3 s choice
 var ankh_dim_rect: ColorRect
@@ -2166,7 +2173,8 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 	var state: int = b.s
 	if state != P.state:
 		if state == Board.S.SWAP:
-			last_move = time
+			if board.move_pending():
+				last_move = time   # only the player's swap: a mummy moving by itself never delays the hint
 			hint_cells.clear()
 		if state == Board.S.SWAP and (b.sx0 < 0.0 or b.sy0 < 0.0):
 			_sfx("swap", randf_range(0.95, 1.08), -4.0, 0.03)
@@ -3136,7 +3144,7 @@ func _compute_layout() -> void:
 	var vis := get_viewport().get_visible_rect().size
 	var extra := maxf(0.0, vis.y - DESIGN_H)
 	safe_top = ScreenFit.insets(vis).x
-	layout_y = safe_top + (extra - safe_top) * 0.5
+	layout_y = safe_top + maxf(BOARD_DROP, (extra - safe_top) * 0.5)
 
 
 ## Safe to run again: the run keeps its layout right when the screen changes size.
@@ -3262,7 +3270,9 @@ func _extend_rocks() -> void:
 		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		c.transform = r.transform
 		c.position.y += 8.0
+		c.visible = r.visible
 		r.get_parent().add_child(c)
+		well_rocks.append(c)   # it leaves with the wall when another pillar is chosen
 
 
 func _place_camera() -> void:
@@ -3284,7 +3294,7 @@ func _place_camera() -> void:
 # Rules, Spells & Upgrades
 # =====================================================================================================
 
-func _on_cleared(count: int, chain_level: int, from_power: bool, center: Vector2, symbol: int = 0) -> void:
+func _on_cleared(count: int, chain_level: int, from_power: bool, center: Vector2, _symbol: int = 0) -> void:
 	var duat_blast: bool = board.last_duat_blast
 	# Sequence: only a match made by the player's own swap advances it; cascades and powers never do.
 	var seq_hit: bool = board.last_clear_from_move and not from_power
@@ -3333,10 +3343,6 @@ func _on_cleared(count: int, chain_level: int, from_power: bool, center: Vector2
 	if not from_power:
 		Save.stat_max("chain_best_" + god_id, chain_level)
 		Save.stat_max("combo_best_" + god_id, count)
-	if symbol >= 0 and symbol < Data.SYMBOLS.size():
-		Save.stat_add("cleared_" + Data.SYMBOLS[symbol], count)
-		if not stage.is_empty() and stage.goal.type == "symbol" and int(stage.goal.symbol) == symbol:
-			stage_symbols += count
 	if Save.check_chain_unlocks(chain_level):
 		_banner(tr("TOAST_FILTER_UNLOCKED"))
 	var at := BOARD_POS + center
@@ -3373,6 +3379,12 @@ func _on_cleared(count: int, chain_level: int, from_power: bool, center: Vector2
 
 
 func _on_cells_destroyed(_count: int, symbol_counts: Dictionary, radiant_counts: Dictionary, source_spell: String, is_true_match: bool, center: Vector2) -> void:
+	# one clear can hold several symbols: each stone counts for its own
+	for sym in symbol_counts:
+		if sym >= 0 and sym < Data.SYMBOLS.size():
+			Save.stat_add("cleared_" + Data.SYMBOLS[sym], int(symbol_counts[sym]))
+			if not stage.is_empty() and stage.goal.type == "symbol" and int(stage.goal.symbol) == sym:
+				stage_symbols += int(symbol_counts[sym])
 	var gained := spells.add_charge_from_clear(symbol_counts, radiant_counts, source_spell, is_true_match)
 	for sid in gained:
 		if float(gained[sid]) <= 0.0:
@@ -3621,6 +3633,7 @@ func _pick_upgrade(layer: Control, fx: CardChoiceFx, chosen_i: int, sid: String)
 			upgrade_layer = null
 		choosing_upgrade = false
 		board.running = not paused and not game_over
+		_resume_aim()
 		_try_open_choices()
 	fx.closed.connect(finish, CONNECT_ONE_SHOT)
 	if not fx.pick(chosen_i, 1.40):
@@ -3693,6 +3706,11 @@ func _relic_usable(id: String) -> bool:
 	# per-relic copy cap (Djed Pillar: +15% spell charge per copy, at most 3 copies; creator, 2026-12-21)
 	var cap := int(Data.relic(id).get("max_copies", 0))
 	if cap > 0 and relics.count(id) >= cap:
+		return false
+	# Ink Pot / Sun Lens only change Ra's spells: not offered to a god without them
+	if float(m.get("ink_bonus", 0.0)) > 0.0 and not ("line_cut" in spells.order):
+		return false
+	if int(m.get("sun_cols", 0)) > 0 and not ("sun_beam" in spells.order):
 		return false
 	# Nub Purse: three copies reach the fastest coin rate (1 in 5 rows); a fourth would do nothing
 	if m.has("coin_rate") and int(relic_mods.get("coin_rate", 0)) >= COIN_EVERY.size() - 1:
@@ -3872,6 +3890,7 @@ func _pick_relic(layer: Control, fx: CardChoiceFx, chosen_i: int, id: String) ->
 			layer.queue_free()
 		choosing_upgrade = false
 		board.running = not paused and not game_over
+		_resume_aim()
 		_try_open_choices()
 	fx.closed.connect(finish, CONNECT_ONE_SHOT)
 	if not fx.pick(chosen_i, 1.15):
@@ -3896,7 +3915,7 @@ func _begin_spell_aim(spell_id: String) -> void:
 		return
 	if not spells.begin_aim(spell_id):
 		return
-	Engine.time_scale = 0.25
+	Engine.time_scale = AIM_SLOW
 	aim_points.clear()
 	aim_strokes.clear()
 	aim_drawing = false
@@ -3938,6 +3957,19 @@ func _end_aim_ui() -> void:
 	sun_dragging = false
 	if spell_fx != null:
 		spell_fx.sun_aim_hide()
+
+
+## An aim still open when the game runs again (after a pause or a choice) goes on in slow motion.
+func _resume_aim() -> void:
+	if board.running and spells.aiming_spell != "":
+		Engine.time_scale = AIM_SLOW
+
+
+## Ends an aim without casting it: the charge stays and there is no cooldown.
+func _drop_aim() -> void:
+	spells.aiming_spell = ""
+	spells.aim_time_left = 0.0
+	_end_aim_ui()
 
 
 func _on_aim_input(ev: InputEvent) -> void:
@@ -4104,7 +4136,7 @@ func _cast_drawing_spell(sid: String) -> void:
 		_wrap_was_active = true
 		if wrap_overlay != null:
 			wrap_overlay.visible = true
-		_impact(2, 0.26, Vector2(360, 118.0 + safe_top - layout_y))
+		_impact(2, 0.26, HUDB_PORTRAIT_POS + Vector2(76, 114.0 + safe_top - layout_y))
 		# Creator's pick 2026-12-19 (kit B "Tranca do Sarcofago"): own cast sound; the grade sound plays on top.
 		_sfx("anubis_linen_cast", 1.0, -3.0)
 	elif sid == "duat_flames":
@@ -4322,7 +4354,7 @@ func _update_ankh_warn() -> void:
 ## follows the flame field (`flame_amt`: −11 dB, same 0.625 s rise/fall as the shader) and the dying-flame `out`
 ## when the last burned block leaves the board.
 func _update_duat_audio() -> void:
-	var amt: float = flame_amt
+	var amt: float = maxf(flame_amt, banner_fire)
 	var frozen: bool = paused or game_over or choosing_upgrade
 	if duat_loop_player != null:
 		if amt > 0.001:
@@ -6448,71 +6480,55 @@ func _collapse_step(delta: float) -> void:
 ## Results in carved stone (option B): the big sandstone slab drops and the score rolls up on it, the three stat
 ## tiles flip in, then the two slab buttons thud down.
 func _show_results() -> void:
-	results = Control.new()
-	results.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	hud.add_child(results)
-	var shade := ColorRect.new()
-	shade.color = Color(0.05, 0.03, 0.02, 0.0)
-	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	results.add_child(shade)
-	results.create_tween().tween_property(shade, "color:a", 0.8, 0.35)
-	var big := StoneUi.panel("sand", Vector2(56, 140), Vector2(608, 440))
-	results.add_child(big)
-	var title := StoneUi.engraved(StoneUi.sentence(tr("OVER_DEFEAT_TITLE")), 40, "head")
-	title.position = Vector2(16, 24)
-	title.size = Vector2(576, 60)
-	big.add_child(title)
-	var num := StoneUi.engraved("0", 150, "num")
-	num.position = Vector2(16, 84)
-	num.size = Vector2(576, 200)
-	big.add_child(num)
-	var best_txt := tr("OVER_RECORD") if score > prev_best else tr("OVER_POINTS_BEST") % StoneUi.group(maxi(prev_best, score))
-	var sub := StoneUi.engraved(best_txt, 30, "head")
-	sub.position = Vector2(16, 340)
-	sub.size = Vector2(576, 48)
-	big.add_child(sub)
+	_open_results()
 	# achievements earned in this run: gold ribbons right below the record line (first one + bouncing arrow
 	# that opens the scrollable list of all of them); any toast still in flight is cleared from the summary
 	_clear_ach_toasts()
-	if not run_achievements.is_empty():
-		sub.position.y = 286.0
+	var shelf := not run_achievements.is_empty()
+	var poster := _poster("over", {"title": tr("OVER_DEFEAT_TITLE"), "score": score, "best": prev_best,
+		"best_text": tr("OVER_BEST") % StoneUi.group(prev_best), "record_text": tr("OVER_RECORD"), "shelf": shelf,
+		"stats": [[tr("OVER_STAT_CHAIN"), "×%d" % chain_peak, false, -1], [tr("OVER_STAT_PHASE"), _roman(phase), false, -1],
+			[tr("OVER_STAT_GOLD"), "+%s" % StoneUi.group(run_gold), true, run_gold]]})
+	if shelf:
 		var ach_shelf: ResultsAchievementsScript = ResultsAchievementsScript.new()
-		ach_shelf.position = Vector2.ZERO
+		ach_shelf.position = Vector2(56, ResultsBoard.SHELF_Y - 343.0)
 		ach_shelf.size = Vector2(608, 440)
-		big.add_child(ach_shelf)
+		ach_shelf.panel_at = Vector2(56, ResultsBoard.SHELF_Y - 318.0)
+		results.add_child(ach_shelf)
 		ach_shelf.setup(run_achievements, results)
-		ach_shelf.appear(1.35)
-	StoneUi.drop(big, 0.1)
-	StoneUi.roll(num, score, 0.6, 1.4)
-	StoneUi.sheen(big, 2.0)
-	StoneUi.tilt(big, 1.2, 1.2)
-	var stats := [[tr("OVER_STAT_CHAIN"), "×%d" % chain_peak, "emerald"], [tr("OVER_STAT_PHASE"), _roman(phase), "turquoise"],
-		[tr("OVER_STAT_GOLD"), "+%d" % run_gold, "gold"]]
-	for i in stats.size():
-		var tile := StoneUi.panel(stats[i][2], Vector2(56 + i * 208, 612), Vector2(192, 192))
-		results.add_child(tile)
-		var lab := StoneUi.engraved(stats[i][0], 24, "body")
-		lab.add_theme_color_override("font_color", StoneUi.ink_for(stats[i][2]))
-		lab.position = Vector2(0, 20)
-		lab.size = Vector2(192, 36)
-		tile.add_child(lab)
-		var val := StoneUi.engraved(stats[i][1], 76, "num", stats[i][2] != "gold")
-		val.position = Vector2(12, 60)
-		val.size = Vector2(168, 100)
-		tile.add_child(val)
-		StoneUi.flip(tile, 1.6 + i * 0.15)
-	var again := StoneUi.button(tr("OVER_AGAIN"), "lapis", 40)
-	again.position = Vector2(96, 900)
-	again.size = Vector2(528, 124)
-	again.pressed.connect(func(): play_again.emit(god_id, daily))
-	results.add_child(again)
-	StoneUi.drop(again, 2.2)
-	var menu_btn := StoneUi.button(tr("OVER_MENU"), "sand", 34)
-	menu_btn.position = Vector2(192, 1072)
-	menu_btn.size = Vector2(336, 100)
-	menu_btn.pressed.connect(func(): back_to_menu.emit())
-	results.add_child(menu_btn)
-	StoneUi.drop(menu_btn, 2.3)
+		ach_shelf.appear(poster.shelf_time())
+	_result_button(poster, tr("OVER_AGAIN"), "lapis", 40, Rect2(96, 990, 528, 124), func(): play_again.emit(god_id, daily))
+	_result_button(poster, tr("OVER_MENU"), "sand", 34, Rect2(192, 1140, 336, 100), func(): back_to_menu.emit())
+
+
+func _open_results() -> void:
+	_close_results()
+	results = Control.new()
+	results.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	hud.add_child(results)
+
+
+## The poster of a result (scripts/ui/results_board.gd); the buttons go over it.
+func _poster(kind: String, data: Dictionary) -> ResultsBoard:
+	data.god = god_id
+	data.title = StoneUi.sentence(data.title)
+	var poster := ResultsBoard.new()
+	results.add_child(poster)
+	poster.setup(self, kind, data)
+	return poster
+
+
+func _result_button(poster: ResultsBoard, text: String, kind: String, font_size: int, r: Rect2, act: Callable) -> void:
+	var b := StoneUi.button(text, kind, font_size)
+	b.position = r.position
+	b.size = r.size
+	_fit_button(b, r.size.x - 46.0)
+	b.pressed.connect(act)
+	results.add_child(b)
+	b.visible = false
+	poster.when(0.9, func():   # after the picture, or at once when the show is skipped; all together, or one falls over another
+		b.visible = true
+		StoneUi.drop(b))
 
 
 # =====================================================================================================
@@ -6715,7 +6731,7 @@ void fragment() {
 	# the portrait: shadow, inset art, boiling ghost contour; flash and danger wash as separate layers
 	# (hudb_portrait_slot holds the intro transform; hudb_portrait keeps the idle bob / pop owned by _process)
 	hudb_portrait_slot = Control.new()
-	hudb_portrait_slot.position = Vector2(284, 4)
+	hudb_portrait_slot.position = HUDB_PORTRAIT_POS
 	hudb_portrait_slot.size = Vector2(152, 196)
 	hudb_portrait_slot.pivot_offset = Vector2(76, 110)
 	hudb_portrait_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -6750,7 +6766,7 @@ void fragment() {
 	hudb_portrait.add_child(dz)
 
 	# sequence: a sepia line under the portrait drains with the window; a round stamp shows x N
-	seq_widget = DrawBox.new(_draw_hudb_sequence, Vector2(720, 240))
+	seq_widget = DrawBox.new(_draw_hudb_sequence, Vector2(720, 270))
 	seq_widget.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	seq_widget.visible = false
 	hud_top.add_child(seq_widget)
@@ -6877,6 +6893,8 @@ void fragment() {
 ## ---- HUD B top helpers ------------------------------------------------------------------------------------
 const HUDB_PAPER := Color("f4dcc0")
 const HUDB_BAND_H := 230.0
+const HUDB_DROP := 30.0   # the portrait hangs lower than in the study (creator, 2026-12-22)
+const HUDB_PORTRAIT_POS := Vector2(284, 4.0 + HUDB_DROP)
 const HUDB_SEPIA := Color("3a1c18")
 const HUDB_CREAM := Color("fbe9d2")
 const HUDB_GODS := {
@@ -7097,21 +7115,21 @@ func _draw_hudb_sequence(ci: Control) -> void:
 	if seq_level <= 0:
 		return
 	var frac := _seq_fraction()
-	# the line under the portrait (study data-sline: 296..426 at y 208), drawn as a slightly wobbling pencil stroke
+	# the line under the portrait (study data-sline: 130 px wide, 8 px below it), drawn as a slightly wobbling pencil stroke
 	var pts := PackedVector2Array()
 	var n := 24
 	for k in n + 1:
 		var u := float(k) / float(n)
 		if u > frac:
 			break
-		pts.append(Vector2(296.0 + 130.0 * u, 208.0 + 0.8 * sin(u * 17.0 + float(_hudb_boil()) * 2.1)))
+		pts.append(HUDB_PORTRAIT_POS + Vector2(12.0 + 130.0 * u, 204.0 + 0.8 * sin(u * 17.0 + float(_hudb_boil()) * 2.1)))
 	if pts.size() >= 2:
 		var lc := HUDB_SEPIA if frac >= 0.3 else HUDB_SEPIA.lerp(Color("b8331f"), 0.5 + 0.5 * sin(time * 18.0))
 		ci.draw_polyline(pts, lc, 4.0, true)
 		ci.draw_circle(pts[0], 2.0, lc, true, -1.0, true)
 		ci.draw_circle(pts[pts.size() - 1], 2.0, lc, true, -1.0, true)
 	# the stamp: pops in rotated -8 deg, in the god's accent, x N in cream
-	var c := Vector2(433, 179)
+	var c := HUDB_PORTRAIT_POS + Vector2(149, 175)
 	var sc := 1.0 + 0.14 * seq_pop
 	ci.draw_set_transform(c, deg_to_rad(-8.0), Vector2(sc, sc))
 	_hudb_paper(ci, "stamp", Rect2(-29, -29, 58, 58), _hudb_god_cols().acc, false, true)
@@ -7343,28 +7361,27 @@ func _threat_tag(ci: Control, name: String, count: int, bg: Color, glyph: int, u
 ## single red bar but several overlapping, uneven bandage strips (carnelian, crimson, wine, brick red) of different
 ## lengths, widths and tilts, each with torn V-notched ends, ribbed weave, creases and frayed threads. Drawn in a
 ## 900 x 200 box placed at (-90, -10) in the banner root; the words sit at (450, 75), above all strips.
-func _draw_mummy_banner(ci: Control, blue := false) -> void:
-	# [p0, p1, width, colour, seed]
-	# The first three are backing strips drawn behind everything: they close the open gaps between the upper tails and
-	# the two wide central wraps (creator, 2026-12-20: "preenche essa parte aberta") so no sky shows through the wrap.
-	var strips := [
-		[Vector2(40, 52), Vector2(380, 68), 44.0, Color("7d241e"), 0.7],
-		[Vector2(230, 58), Vector2(700, 40), 54.0, Color("a23a2c"), 0.9],
-		[Vector2(520, 46), Vector2(950, 60), 48.0, Color("8e2a22"), 0.4],
-		[Vector2(-70, 66), Vector2(520, 98), 78.0, Color("8e2a22"), 1.1],
-		[Vector2(350, 108), Vector2(980, 74), 74.0, Color("b23a2a"), 2.3],
-		[Vector2(90, 38), Vector2(470, 22), 26.0, Color("6e1f1b"), 3.4],
-		[Vector2(560, 34), Vector2(870, 44), 22.0, Color("d0583a"), 4.2],
-		[Vector2(20, 122), Vector2(360, 142), 32.0, Color("a23a2c"), 5.1],
-		[Vector2(560, 128), Vector2(910, 112), 30.0, Color("7d241e"), 6.3],
-		[Vector2(66, 16), Vector2(164, 170), 24.0, Color("c4472f"), 7.5],
-		[Vector2(756, 14), Vector2(884, 30), 16.0, Color("8e2a22"), 8.2],
-	]
-	for s in strips:
-		var col: Color = s[3]
-		if blue:
-			col = Color.from_hsv(0.605 + (col.h if col.h < 0.5 else col.h - 1.0) * 0.6, col.s * 0.86, col.v * 0.98)
-		_mummy_strip(ci, s[0], s[1], float(s[2]), col, float(s[4]))
+func _draw_mummy_banner(ci: Control) -> void:
+	for s in MUMMY_STRIPS:
+		_mummy_strip(ci, s[0], s[1], float(s[2]), s[3], float(s[4]))
+
+
+## [p0, p1, width, colour, seed]. The blue mummies' banner (scripts/fx/burn_banner.gd) burns these same strips, dyed blue.
+## The first three are backing strips drawn behind everything: they close the open gaps between the upper tails and
+## the two wide central wraps (creator, 2026-12-20: "preenche essa parte aberta") so no sky shows through the wrap.
+const MUMMY_STRIPS := [
+	[Vector2(40, 52), Vector2(380, 68), 44.0, Color("7d241e"), 0.7],
+	[Vector2(230, 58), Vector2(700, 40), 54.0, Color("a23a2c"), 0.9],
+	[Vector2(520, 46), Vector2(950, 60), 48.0, Color("8e2a22"), 0.4],
+	[Vector2(-70, 66), Vector2(520, 98), 78.0, Color("8e2a22"), 1.1],
+	[Vector2(350, 108), Vector2(980, 74), 74.0, Color("b23a2a"), 2.3],
+	[Vector2(90, 38), Vector2(470, 22), 26.0, Color("6e1f1b"), 3.4],
+	[Vector2(560, 34), Vector2(870, 44), 22.0, Color("d0583a"), 4.2],
+	[Vector2(20, 122), Vector2(360, 142), 32.0, Color("a23a2c"), 5.1],
+	[Vector2(560, 128), Vector2(910, 112), 30.0, Color("7d241e"), 6.3],
+	[Vector2(66, 16), Vector2(164, 170), 24.0, Color("c4472f"), 7.5],
+	[Vector2(756, 14), Vector2(884, 30), 16.0, Color("8e2a22"), 8.2],
+]
 
 
 ## A point inside a mummy bandage strip: t along p0 -> d, s across the width (0 bottom edge, 1 top edge).
@@ -7375,7 +7392,8 @@ func _mummy_pt(p0: Vector2, d: Vector2, nrm: Vector2, width: float, t: float, s:
 
 ## One hand-torn bandage strip between p0 and p1: wavy uneven edges, V-notched ends, offset drop shadow, ribbed weave
 ## lines, lengthwise creases, a darker stain near one end and frayed threads on the corners.
-func _mummy_strip(ci: Control, p0: Vector2, p1: Vector2, width: float, col: Color, seed_v: float) -> void:
+## `part`: 0 all of it, 1 only the shadow, 2 only the cloth (a burning strip glows, its shadow does not).
+func _mummy_strip(ci: Control, p0: Vector2, p1: Vector2, width: float, col: Color, seed_v: float, part := 0) -> void:
 	var d := p1 - p0
 	var L := maxf(1.0, d.length())
 	var dir := d / L
@@ -7404,12 +7422,15 @@ func _mummy_strip(ci: Control, p0: Vector2, p1: Vector2, width: float, col: Colo
 	var sh_off := Vector2(6.0, 9.0)
 	var sh_col := Color(0.07, 0.02, 0.015, 0.40)
 	# offset drop shadow of the whole strip (same diagonal cast as the paper cards)
-	for i in segs:
-		ci.draw_colored_polygon(PackedVector2Array([top[i] + sh_off, top[i + 1] + sh_off, bot[i + 1] + sh_off, bot[i] + sh_off]), sh_col)
-	ci.draw_colored_polygon(PackedVector2Array([top[segs] + sh_off, ou1 + sh_off, nt1 + sh_off]), sh_col)
-	ci.draw_colored_polygon(PackedVector2Array([nt1 + sh_off, ol1 + sh_off, bot[segs] + sh_off]), sh_col)
-	ci.draw_colored_polygon(PackedVector2Array([bot[0] + sh_off, ol0 + sh_off, nt0 + sh_off]), sh_col)
-	ci.draw_colored_polygon(PackedVector2Array([nt0 + sh_off, ou0 + sh_off, top[0] + sh_off]), sh_col)
+	if part != 2:
+		for i in segs:
+			ci.draw_colored_polygon(PackedVector2Array([top[i] + sh_off, top[i + 1] + sh_off, bot[i + 1] + sh_off, bot[i] + sh_off]), sh_col)
+		ci.draw_colored_polygon(PackedVector2Array([top[segs] + sh_off, ou1 + sh_off, nt1 + sh_off]), sh_col)
+		ci.draw_colored_polygon(PackedVector2Array([nt1 + sh_off, ol1 + sh_off, bot[segs] + sh_off]), sh_col)
+		ci.draw_colored_polygon(PackedVector2Array([bot[0] + sh_off, ol0 + sh_off, nt0 + sh_off]), sh_col)
+		ci.draw_colored_polygon(PackedVector2Array([nt0 + sh_off, ou0 + sh_off, top[0] + sh_off]), sh_col)
+	if part == 1:
+		return
 	# body fill: one convex quad per segment plus the two flap triangles of each torn end
 	for i in segs:
 		ci.draw_colored_polygon(PackedVector2Array([top[i], top[i + 1], bot[i + 1], bot[i]]), col)
@@ -7600,7 +7621,7 @@ func _draw_metal_banner(ci: Control) -> void:
 func _ink_banner(text: String) -> void:
 	var b := InkBanner.new()
 	callouts.add_child(b)
-	b.position = Vector2(0, 236)
+	b.position = Vector2(0, 236.0)
 	b.setup(text)
 	var life: float = InkBanner.LIFE
 	var tw := b.create_tween().set_ignore_time_scale(true)
@@ -8265,7 +8286,8 @@ func _draw_aim_overlay(ci: Control) -> void:
 			ci.draw_arc(rc.get_center(), 25.0 + 3.0 * sin(time * 6.0 + float(i)), 0.0, TAU, 24, Color(1.0, 0.9, 0.62, 0.85), 3.0, true)
 		for i in need:
 			var px := BOARD_POS.x + float(Board.COLS) * Board.CELL * 0.5 - float(need - 1) * 14.0 + float(i) * 28.0
-			ci.draw_circle(Vector2(px, BOARD_POS.y - 18.0), 8.0,
+			var py := BOARD_POS.y - 18.0
+			ci.draw_circle(Vector2(px, py), 8.0,
 				Color(1.0, 0.86, 0.5) if i < mummy_pick.size() else Color(0.25, 0.16, 0.12, 0.85))
 	else:
 		# Stencil hint for the drawing spells (Ra: triangle / X; Anubis: 3 loops / ankh / scales): the same
@@ -8663,6 +8685,7 @@ func _toggle_pause() -> void:
 		hud.add_child(pause_layer)
 	else:
 		UiSfx.play("resume")   # only here: pause submenus never pass through _toggle_pause
+		_resume_aim()
 		if spells.aiming_spell == "sun_beam":
 			spell_fx.sun_charge_resume()
 		if pause_layer != null:
@@ -8911,7 +8934,7 @@ func _banner(text: String, kind := "sand") -> void:
 	var root := Control.new()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.size = Vector2(720, 130)
-	root.position = Vector2(300, 228)
+	root.position = Vector2(300, 228.0)
 	root.pivot_offset = Vector2(360, 65)
 	root.rotation = -0.075
 	callouts.add_child(root)
@@ -8936,10 +8959,15 @@ func _banner(text: String, kind := "sand") -> void:
 		text_col = Color8(248, 246, 240)
 	text = text.to_upper()
 	var slab: Panel = null
-	if kind in ["mummy", "mummyblue"]:
+	var fire: BurnBanner = null
+	if kind == "mummyblue":
+		fire = BurnBanner.new()
+		root.add_child(fire)
+		fire.setup(self)
+	elif kind == "mummy":
 		# mummy banner (creator, 2026-12-20): its own visual — no single red slab, but several non-symmetric bandage
 		# strips wrapped across the top, drawn over a 900 x 200 box centred on the words
-		var wraps := DrawBox.new(_draw_mummy_banner.bind(kind == "mummyblue"), Vector2(900, 200))
+		var wraps := DrawBox.new(_draw_mummy_banner, Vector2(900, 200))
 		wraps.position = Vector2(-90, -10)
 		wraps.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(wraps)
@@ -8996,6 +9024,8 @@ func _banner(text: String, kind := "sand") -> void:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	root.add_child(l)
+	if fire != null:
+		fire.light(l)
 	if not Settings.reduce_motion():
 		# overlapping action: the words arrive a beat after the ribbon and settle on their own
 		l.position.x = 34.0
@@ -9015,8 +9045,11 @@ func _banner(text: String, kind := "sand") -> void:
 	tw.set_parallel(true)
 	tw.tween_property(root, "position:x", 0.0, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(root, "modulate:a", 1.0, 0.1)
-	tw.chain().tween_interval(1.0)
-	tw.chain().tween_property(root, "position:x", -800.0, 0.25).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	if fire != null:
+		tw.tween_method(fire.step, 0.0, BurnBanner.LIFE, BurnBanner.LIFE)   # it does not slide away: it burns up
+	else:
+		tw.chain().tween_interval(1.0)
+		tw.chain().tween_property(root, "position:x", -800.0, 0.25).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(root.queue_free)
 
 
@@ -9050,6 +9083,8 @@ func _process(delta: float) -> void:
 			_draw_cast_t -= real_delta
 			if _draw_cast_t <= 0.0:
 				_cast_drawing_spell(spells.aiming_spell)
+		if spells.aiming_spell == "line_cut" and spells.aim_time_left <= real_delta and not aim_strokes.is_empty():
+			_finish_line_cut()   # level 2+: the time ended with one stroke drawn, and it cuts (creator, 2026-12-22)
 		var tick_res := spells.tick(real_delta, 0.0 if ankh_freeze else delta)
 		_spell_audio_watch()
 		if tick_res == "aim_failed":
@@ -9072,7 +9107,9 @@ func _process(delta: float) -> void:
 		# interval/count, and stages without `apep` have no Apep attacks.
 		if not ankh_freeze:
 			_update_boss(delta)
-		var waves_on := boss == null
+		# the waves run on the board clock, which is stopped during the entrance: a resumed run would get one without its card,
+		# and a resumed fight before its boss is back
+		var waves_on := boss == null and not intro_active
 		var apep_active: bool = waves_on and (stage.has("apep") if not stage.is_empty() else phase >= Data.APEP_FIRST_LEVEL)
 		if apep_active and not ankh_freeze:
 			if not apep_armed:
@@ -9148,9 +9185,7 @@ func _process(delta: float) -> void:
 					_banner(tr("BANNER_SEAL_ATTACK"), "sealwave")
 					_portrait_trigger_emotion("danger", 2.0)
 					if spells.aiming_spell != "":
-						spells.aiming_spell = ""
-						spells.aim_time_left = 0.0
-						_end_aim_ui()
+						_drop_aim()
 				seal_next_count = Data.seal_count_for_phase(phase)
 
 		# Special ink block waves (creator, 2026-12-21): own wave from phase 8; the card announces the exact count and the
@@ -9205,7 +9240,8 @@ func _process(delta: float) -> void:
 		_collapse_step(delta)
 	else:
 		_sync_pieces(delta)
-		if not game_over and not paused and spells.ankh_phase == "":
+		# the clock of the survive goal and of the stars: it stops with the board (pause, relic / upgrade choice, Ankh)
+		if not game_over and not paused and not choosing_upgrade and spells.ankh_phase == "":
 			run_time += delta
 	_ankh_hud_tick(real_delta)
 	drag_marks.queue_redraw()
@@ -11319,6 +11355,8 @@ func _start_boss(id: String, from_score: int, target: int) -> void:
 
 func _update_boss(delta: float) -> void:
 	if boss == null:
+		if intro_active or relic_offers_pending > 0:
+			return   # a resumed run first shows the choice it was closed on
 		# Endless: every BossFight.ENDLESS_EVERY phases, once the choices of the phase-up are closed
 		if Journey.boss_trials and stage.is_empty() and not daily and phase % BossFight.ENDLESS_EVERY == 0 and boss_beaten != phase:
 			var id: String = Journey.BOSSES[god_id]
@@ -11355,7 +11393,7 @@ func _goal_value() -> int:
 		"chains":
 			return chains_made
 		"survive":
-			return int(time)
+			return int(run_time)
 	return 0
 
 
@@ -11396,7 +11434,7 @@ func _stage_won() -> void:
 	if not probe_lock:
 		Save.clear_run(true)
 	Settings.set_playing(false)
-	var stars := Journey.stars_for(stage, time if boss == null else boss.win_time, scales_run)
+	var stars := Journey.stars_for(stage, run_time if boss == null else boss.win_time, scales_run)
 	var first := int(Save.journey.get(String(stage.id), 0)) == 0
 	Save.journey_record(String(stage.id), stars)
 	var reward := 10 * stars + 10 * int(stage.index) + (40 if first else 0) + run_coins   # + coin blocks' coins
@@ -11416,7 +11454,7 @@ func _stage_lost() -> void:
 	Engine.time_scale = 1.0
 	_portrait_trigger_emotion("defeat", 0.0, true)
 	_end_sequence()
-	_end_aim_ui()
+	_drop_aim()   # the continue may bring the stage back
 	board.running = false
 	finalized = true
 	if not probe_lock:
@@ -11443,165 +11481,40 @@ func _stage_continue() -> void:
 
 
 func _show_stage_won(stars: int, reward: int, first: bool) -> void:
-	_close_results()
-	results = Control.new()
-	results.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	hud.add_child(results)
-	var shade := ColorRect.new()
-	shade.color = Color(0.05, 0.03, 0.02, 0.0)
-	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	results.add_child(shade)
-	results.create_tween().tween_property(shade, "color:a", 0.8, 0.35)
-	var big := StoneUi.panel("sand", Vector2(56, 110), Vector2(608, 500))
-	results.add_child(big)
-	var title := StoneUi.engraved(StoneUi.sentence(tr("STAGE_CLEARED")), 40, "head")
-	title.position = Vector2(20, 18)
-	title.size = Vector2(568, 68)
-	StoneUi.fit(title, 560)
-	big.add_child(title)
-	var goal := StoneUi.engraved(Journey.goal_text(stage), 24, "body")
-	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	goal.position = Vector2(24, 86)
-	goal.size = Vector2(560, 96)
-	big.add_child(goal)
-	# the three stars, each its own label: earned ones stamp in one after another (2.3 → 0.92 → 1) with a rising ding
-	for s_idx in 3:
-		var earned_star: bool = s_idx < stars
-		var st := StoneUi.engraved("★" if earned_star else "☆", 54, "num")   # the old row's size: 62 hit the gold line at 130% text
-		st.position = Vector2(124 + s_idx * 124, 186)
-		st.size = Vector2(112, 82)
-		st.pivot_offset = st.size * 0.5
-		if earned_star:
-			st.add_theme_color_override("font_color", Color("d88414"))
-			st.add_theme_color_override("font_outline_color", StoneUi.ENGRAVE)
-			st.add_theme_constant_override("outline_size", 5)
-		else:
-			st.modulate.a = 0.45
-		big.add_child(st)
-		if earned_star and not Settings.reduce_motion():
-			st.scale = Vector2(2.3, 2.3)
-			st.rotation = deg_to_rad(-18.0 + float(s_idx) * 10.0)
-			st.modulate.a = 0.0
-			var stw := st.create_tween().set_ignore_time_scale(true)
-			stw.tween_interval(0.42 + float(s_idx) * 0.22)   # (set_parallel here would run the stamp alongside the wait)
-			stw.tween_property(st, "modulate:a", 1.0, 0.08)
-			stw.parallel().tween_property(st, "scale", Vector2(0.92, 0.92), 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-			stw.parallel().tween_property(st, "rotation", 0.0, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			stw.chain().tween_callback(func():
-				_sfx("sun_ding", 1.0 + float(s_idx) * 0.16, -4.0)
-				Settings.haptic(14, 0.35))
-			stw.chain().tween_property(st, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	# the gold counts up (the font is fitted to the final amount, so the rolling text never spills)
-	var gold_lbl := StoneUi.engraved(tr("OVER_GOLD") % reward, 26, "head")
-	gold_lbl.position = Vector2(20, 276)
-	gold_lbl.size = Vector2(568, 44)
-	StoneUi.fit(gold_lbl, 560)
-	big.add_child(gold_lbl)
-	if not Settings.reduce_motion() and reward > 0:
-		gold_lbl.text = tr("OVER_GOLD") % 0
-		var gtw := gold_lbl.create_tween().set_ignore_time_scale(true)
-		gtw.tween_interval(0.55)
-		gtw.tween_method(func(k: float):
-			gold_lbl.text = tr("OVER_GOLD") % int(round(float(reward) * k)),
-			0.0, 1.0, 0.85).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	if int(stage.index) == 4 and first and Journey.next_god(String(stage.region)) != "":
-		var freed := StoneUi.engraved(tr("STAGE_GOD_FREED") % Data.god_name(Journey.next_god(String(stage.region))), 22, "body")
-		freed.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		freed.position = Vector2(24, 330)
-		freed.size = Vector2(560, 112)
-		big.add_child(freed)
-	StoneUi.drop(big, 0.1)
-	StoneUi.sheen(big, 2.0)
-	StoneUi.tilt(big, 1.2, 1.2)
+	_open_results()
+	var secs := run_time if boss == null else boss.win_time
+	var rocks: bool = stage.goal.type == "survive"
+	var freed := Journey.next_god(String(stage.region)) if int(stage.index) == 4 and first else ""
+	var poster := _poster("won", {"title": tr("STAGE_CLEARED"), "goal": Journey.goal_text(stage), "stars": stars, "conds": Journey.star_texts(stage),
+		"freed": freed, "freed_text": tr("STAGE_FREED") % Data.god_name(freed) if freed != "" else "",
+		"stats": [[tr("OVER_STAT_ROCKS"), StoneUi.group(scales_run), false, scales_run] if rocks else [tr("OVER_STAT_TIME"), Journey.clock(secs), false, -1],
+			[tr("OVER_STAT_POINTS"), StoneUi.group(score), false, score], [tr("OVER_STAT_GOLD"), "+%s" % StoneUi.group(reward), true, reward]]})
 	var all := Journey.stages()
 	var i := all.find(stage)
 	var nxt: Dictionary = all[i + 1] if i >= 0 and i + 1 < all.size() else {}
-	if not nxt.is_empty():
-		var next_btn := StoneUi.button(tr("STAGE_NEXT"), "lapis", 40)
-		next_btn.position = Vector2(96, 672)
-		next_btn.size = Vector2(528, 116)
-		_fit_button(next_btn, 480)
-		next_btn.pressed.connect(func(): play_stage.emit(String(nxt.id), String(nxt.god) if String(nxt.god) != "" else god_id))
-		results.add_child(next_btn)
-		StoneUi.drop(next_btn, 0.35)
-	var retry := StoneUi.button(tr("STAGE_RETRY"), "sand" if not nxt.is_empty() else "lapis", 34 if not nxt.is_empty() else 40)
+	var retry := func(): play_stage.emit(String(stage.id), god_id)
 	if nxt.is_empty():
-		retry.position = Vector2(96, 780)
-		retry.size = Vector2(528, 116)
-	else:
-		retry.position = Vector2(192, 812)
-		retry.size = Vector2(336, 100)
-	_fit_button(retry, retry.size.x - 44.0)
-	retry.pressed.connect(func(): play_stage.emit(String(stage.id), god_id))
-	results.add_child(retry)
-	StoneUi.drop(retry, 0.45)
-	var menu_btn := StoneUi.button(tr("OVER_MENU"), "sand", 34)
-	menu_btn.position = Vector2(192, 944)
-	menu_btn.size = Vector2(336, 100)
-	_fit_button(menu_btn, 292)
-	menu_btn.pressed.connect(func(): back_to_menu.emit())
-	results.add_child(menu_btn)
-	StoneUi.drop(menu_btn, 0.55)
+		_result_button(poster, tr("STAGE_RETRY"), "lapis", 40, Rect2(96, 1002, 528, 116), retry)
+		_result_button(poster, tr("OVER_MENU"), "sand", 34, Rect2(192, 1140, 336, 100), func(): back_to_menu.emit())
+		return
+	_result_button(poster, tr("STAGE_NEXT"), "lapis", 40, Rect2(96, 1002, 528, 116),
+		func(): play_stage.emit(String(nxt.id), String(nxt.god) if String(nxt.god) != "" else god_id))
+	_result_button(poster, tr("STAGE_RETRY"), "sand", 34, Rect2(18, 1140, 336, 100), retry)
+	_result_button(poster, tr("OVER_MENU"), "sand", 34, Rect2(366, 1140, 336, 100), func(): back_to_menu.emit())
 
 
 func _show_stage_lost() -> void:
-	_close_results()
-	results = Control.new()
-	results.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	hud.add_child(results)
-	var shade := ColorRect.new()
-	shade.color = Color(0.05, 0.03, 0.02, 0.0)
-	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	results.add_child(shade)
-	results.create_tween().tween_property(shade, "color:a", 0.8, 0.35)
-	var big := StoneUi.panel("sand", Vector2(56, 150), Vector2(608, 420))
-	results.add_child(big)
-	var title := StoneUi.engraved(StoneUi.sentence(tr("STAGE_LOST")), 40, "head")
-	title.position = Vector2(20, 18)
-	title.size = Vector2(568, 68)
-	StoneUi.fit(title, 560)
-	big.add_child(title)
-	var goal := StoneUi.engraved(Journey.goal_text(stage), 24, "body")
-	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	goal.position = Vector2(24, 86)
-	goal.size = Vector2(560, 96)
-	big.add_child(goal)
-	var prog := StoneUi.engraved(tr("STAGE_PROGRESS") % _goal_progress_text(), 28, "head")
-	prog.position = Vector2(20, 310)
-	prog.size = Vector2(568, 48)
-	StoneUi.fit(prog, 560)
-	big.add_child(prog)
-	StoneUi.drop(big, 0.1)
-	StoneUi.sheen(big, 2.0)
-	StoneUi.tilt(big, 1.2, 1.2)
-	var has_ad := not ad_continue_used
-	if has_ad:
-		var cont := StoneUi.button(tr("OVER_CONTINUE_AD"), "gold", 30)
-		cont.position = Vector2(96, 660)
-		cont.size = Vector2(528, 112)
-		_fit_button(cont, 480)
-		cont.pressed.connect(func():
-			Ads.show_rewarded(func(): _stage_continue()))
-		results.add_child(cont)
-		StoneUi.drop(cont, 0.35)
-	var retry := StoneUi.button(tr("STAGE_RETRY"), "lapis", 40 if not has_ad else 34)
-	if has_ad:
-		retry.position = Vector2(96, 792)
-		retry.size = Vector2(528, 112)
-	else:
-		retry.position = Vector2(96, 720)
-		retry.size = Vector2(528, 116)
-	_fit_button(retry, 480)
-	retry.pressed.connect(func(): play_stage.emit(String(stage.id), god_id))
-	results.add_child(retry)
-	StoneUi.drop(retry, 0.45)
-	var menu_btn := StoneUi.button(tr("OVER_MENU"), "sand", 34)
-	menu_btn.position = Vector2(192, 944)
-	menu_btn.size = Vector2(336, 100)
-	_fit_button(menu_btn, 292)
-	menu_btn.pressed.connect(func(): back_to_menu.emit())
-	results.add_child(menu_btn)
-	StoneUi.drop(menu_btn, 0.55)
+	_open_results()
+	var poster := _poster("lost", {"title": tr("STAGE_LOST"), "goal": Journey.goal_text(stage), "progress": float(_goal_value()) / float(maxi(1, _goal_target())),
+		"progress_text": tr("STAGE_PROGRESS") % _goal_progress_text()})
+	var retry := func(): play_stage.emit(String(stage.id), god_id)
+	if ad_continue_used:
+		_result_button(poster, tr("STAGE_RETRY"), "lapis", 40, Rect2(96, 1002, 528, 116), retry)
+		_result_button(poster, tr("OVER_MENU"), "sand", 34, Rect2(192, 1140, 336, 100), func(): back_to_menu.emit())
+		return
+	_result_button(poster, tr("OVER_CONTINUE_AD"), "gold", 30, Rect2(96, 1004, 528, 112), func(): Ads.show_rewarded(func(): _stage_continue()))
+	_result_button(poster, tr("STAGE_RETRY"), "lapis", 34, Rect2(18, 1140, 336, 100), retry)
+	_result_button(poster, tr("OVER_MENU"), "sand", 34, Rect2(366, 1140, 336, 100), func(): back_to_menu.emit())
 
 
 func _close_results() -> void:

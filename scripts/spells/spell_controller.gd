@@ -39,6 +39,7 @@ var order: Array = []
 var spells := {}
 var aiming_spell := ""
 var aim_time_left := 0.0
+var _paid := {}            # spells paid by commit_aim whose cast has not landed yet
 var ink_budget := 0.0
 var ink_used := 0.0
 var strokes_allowed := 1
@@ -222,6 +223,7 @@ func reset() -> void:
 		}
 	aiming_spell = ""
 	aim_time_left = 0.0
+	_paid.clear()
 	ink_budget = 0.0
 	ink_used = 0.0
 	strokes_allowed = 1
@@ -361,6 +363,7 @@ func fail_aim() -> String:
 ## anticipation; the cast_* call lands on the board at the FX's impact frame.
 func commit_aim(spell_id: String) -> void:
 	_consume(spell_id)
+	_paid[spell_id] = true
 
 
 func _consume(spell_id: String) -> void:
@@ -369,12 +372,18 @@ func _consume(spell_id: String) -> void:
 	aim_time_left = 0.0
 
 
+## A cast that lands after commit_aim is already paid: by then the player may be aiming another spell.
+func _pay(spell_id: String) -> void:
+	if not _paid.erase(spell_id):
+		_consume(spell_id)
+
+
 func cast_line_cut(board, cells: Array) -> Dictionary:
 	if cells.is_empty():
 		var failed := fail_aim()
 		return {"ok": false, "failed": failed}
 	var lvl := get_level("line_cut")
-	_consume("line_cut")
+	_pay("line_cut")
 	var destroyed: int = board.destroy_cells(cells, "line_cut", false)
 	return {"ok": true, "destroyed": destroyed, "level": lvl, "bonus_mult": 1.35 if lvl >= 3 else 1.0}
 
@@ -408,7 +417,7 @@ func cast_sun_beam(board, col: int, extra_cols: int = 0) -> Dictionary:
 			var p := Vector2i(c, Board.ROWS - 1)
 			if not (p in cells):
 				cells.append(p)
-	_consume("sun_beam")
+	_pay("sun_beam")
 	var destroyed: int = board.destroy_cells(cells, "sun_beam", false)
 	return {"ok": true, "destroyed": destroyed, "cols": hit_cols, "bottom_row": hit_bottom, "level": lvl}
 

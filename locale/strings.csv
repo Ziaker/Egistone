@@ -52,9 +52,9 @@ RELIC_KHEPRESH_CROWN_DESC,+35% score.,+35% de pontos.
 RELIC_ANKH_AMULET_NAME,Ankh Amulet,Amuleto Ankh
 RELIC_ANKH_AMULET_DESC,Your spells charge 40% faster.,Suas magias carregam 40% mais rápido.
 RELIC_INK_POT_NAME,Ink Pot,Tinteiro
-RELIC_INK_POT_DESC,Line Cut's ink bar is 25% longer.,A barra de tinta do Corte de Linha fica 25% maior.
+RELIC_INK_POT_DESC,Solar Slash's ink bar is 25% longer.,A barra de tinta do Corte Solar fica 25% maior.
 RELIC_SUN_LENS_NAME,Sun Lens,Lente Solar
-RELIC_SUN_LENS_DESC,Sun Beam burns 1 extra column.,O Sun Beam queima 1 coluna a mais.
+RELIC_SUN_LENS_DESC,Sun Beam burns 1 extra column.,O Raio Solar queima 1 coluna a mais.
 RELIC_HEAVY_HEART_NAME,Heavy Heart,Coração Pesado
 RELIC_HEAVY_HEART_DESC,"Once per run, saves you when the stack tops out.","Uma vez por partida, salva você quando a pilha estoura."
 RELIC_DOUBLE_CROWN_NAME,Double Crown,Coroa Dupla
@@ -176,6 +176,14 @@ OVER_CHAIN_COMBO,Best chain: x%d   Best combo: %d tiles,Maior chain: x%d   Maior
 OVER_ITEMS_RELICS,Sky items: %d   Relics: %d,Itens do céu: %d   Relíquias: %d
 OVER_TIME_SEED,Time: %.0f s   Seed: %d,Tempo: %.0f s   Seed: %d
 OVER_RECORD,New record!,Novo recorde!
+OVER_BEST,Best: %s,Recorde: %s
+OVER_STAT_TIME,Time,Tempo
+OVER_STAT_ROCKS,Rocks broken,Rochas quebradas
+OVER_STAT_POINTS,Points,Pontos
+STAR_WIN,Win,Vencer
+STAR_TIME,Within %s,Até %s
+STAR_ROCKS,%d rocks,%d rochas
+STAGE_FREED,%s is free!,%s está livre!
 OVER_CONTINUE_AD,Continue (watch an ad),Continuar (assistir anúncio)
 OVER_AGAIN,Play again,Jogar de novo
 OVER_MENU,Menu,Menu

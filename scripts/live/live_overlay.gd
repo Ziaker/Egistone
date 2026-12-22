@@ -258,8 +258,8 @@ func _build_ui() -> void:
 	_banner.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_banner.offset_left = 16
 	_banner.offset_right = -16
-	_banner.offset_top = 190
-	_banner.offset_bottom = 260
+	_banner.offset_top = 220     # under the god's portrait and its sequence stamp
+	_banner.offset_bottom = 290
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_banner.add_theme_font_size_override("font_size", 32)
 	_banner.add_theme_color_override("font_color", CREAM)
@@ -368,8 +368,8 @@ func _build_phase3_ui() -> void:
 	_donors_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_donors_panel.offset_left = -244
 	_donors_panel.offset_right = -14
-	_donors_panel.offset_top = 270
-	_donors_panel.offset_bottom = 402
+	_donors_panel.offset_top = 300
+	_donors_panel.offset_bottom = 432
 	_donors_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_donors_panel.add_theme_stylebox_override("panel", _phase3_style())
 	_root.add_child(_donors_panel)

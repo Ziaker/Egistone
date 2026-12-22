@@ -68,6 +68,7 @@ func _run() -> void:
 	G = load("res://scripts/game_3d.gd")
 	_test_files()
 	await _test_focus()
+	await _test_aim()
 	await _test_quit()
 	await _test_stage()
 	await _test_choice()
@@ -140,6 +141,54 @@ func _test_focus() -> void:
 	g.skip_intro()
 	await _wait(0.1)
 	check(g.paused, "the pause menu opens when the entrance ends")
+	g.free()
+
+
+## A pause, a relic, an upgrade or the landing of the last spell in the middle of an aim: it goes on, still in slow motion.
+func _test_aim() -> void:
+	save.clear_all_runs()
+	var g = _game()
+	await _wait(0.1)
+	var sid: String = g.spells.order[0]
+	g.spells.spells[sid].charge = 100.0
+	g._begin_spell_aim(sid)
+	var slow := Engine.time_scale
+	g._toggle_pause()
+	check(slow < 1.0 and is_equal_approx(Engine.time_scale, 1.0), "the pause menu runs at normal speed")
+	g._toggle_pause()
+	check(g.spells.aiming_spell == sid and is_equal_approx(Engine.time_scale, slow), "back from the pause the aim is still slow")
+	for choice in ["relic", "upgrade"]:
+		if choice == "relic":
+			g._open_relic_modal(["ink_pot", "feather_of_maat"])
+		else:
+			g._open_upgrade_modal([sid])
+		var fx = g.hud.find_children("*", "", true, false).filter(func(c) -> bool: return c.has_method("can_pick"))[-1]
+		var open: bool = g.choosing_upgrade and is_equal_approx(Engine.time_scale, 1.0)
+		if choice == "relic":   # a pick before the cards are lit closes the choice at once
+			g._pick_relic(fx.get_parent(), fx, 0, "ink_pot")
+		else:
+			g._pick_upgrade(fx.get_parent(), fx, 0, sid)
+		check(open and not g.choosing_upgrade and g.spells.aiming_spell == sid and is_equal_approx(Engine.time_scale, slow),
+			"back from the %s choice too" % choice)
+		await _wait(0.1)
+	g._drop_aim()
+	check(is_equal_approx(Engine.time_scale, 1.0), "full speed again when the aim ends")
+	# a spell lands a moment after its cast: the one that is being aimed by then goes on
+	for pair in [["sun_beam", "line_cut"], ["line_cut", "sun_beam"]]:
+		for s in pair:
+			g.spells.spells[s].charge = 100.0
+		g._begin_spell_aim(pair[0])
+		if pair[0] == "sun_beam":
+			g._fire_sun_beam(1)
+		else:
+			g.aim_strokes = [[Vector2(140, 1100), Vector2(560, 1100)]]
+			g._finish_line_cut()
+		var spent: bool = g.spells.get_charge(pair[0]) == 0.0 and not g.spells._paid.is_empty()
+		g._begin_spell_aim(pair[1])
+		await _wait(0.6)
+		check(spent and g.spells._paid.is_empty() and g.spells.aiming_spell == pair[1] and g.spells.get_charge(pair[1]) == 100.0
+			and g.aim_overlay.visible and is_equal_approx(Engine.time_scale, slow), "%s lands and the aim of %s goes on" % pair)
+		g._drop_aim()
 	g.free()
 
 

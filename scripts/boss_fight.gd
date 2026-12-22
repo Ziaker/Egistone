@@ -8,7 +8,7 @@ extends Node
 const BossFx = preload("res://scripts/fx/boss_fx.gd")
 const BossDefeat = preload("res://scripts/ui/boss_defeat.gd")
 
-const CURSE_EVERY := 10.0
+const CURSE_EVERY := 8.0
 const CAST_ICON := 1.5           # s the boss stays on the magic icon
 const LAST_STAND := 0.9          # share of the points from which the boss is in danger and shakes
 const SCARE_SEQUENCE := 4        # "more than 3" consecutive matches put the boss in danger
@@ -24,9 +24,15 @@ const RELEASE := 0.30
 const FLIGHT := 0.40
 const ENTER := 0.95
 const ENTER_HIT := 0.62
-const SMALL := 0.84              # both portraits share the space of one
-const PLAYER_OFF := Vector2(-77, 0)
-const BOSS_POS := Vector2(334, 4)
+# HUD of the fight, placed where the creator marked it on a print (2026-12-22): both portraits lower than in a normal run
+# and far from each other, centred on the two thirds of the screen (x 240 and 480, y 174)
+const SMALL := 0.84
+const PLAYER_OFF := Vector2(-120, 30)
+const BOSS_POS := Vector2(404, 64)
+const TIMER_AT := Vector2(553, 205)      # on the boss's outer side: beside the player's xN stamp it read as its clock
+const CARD_NUDGE := Vector2(6, -6)       # the goal card gives way to the boss's ears, or they cover its bar
+const GAIN_X := 314.0                    # the "+points" rise beside the portrait of who made them
+const URGENT := 3.0                      # s: gold digits and a shaking stamp, the warning of the threat cards
 
 var game
 var id := ""
@@ -45,7 +51,7 @@ var scared_left := 0.0
 var defeated := false
 var slot: Control
 var veil: ColorRect
-var line: Control
+var timer: Control
 var _tex := {}                   # icon -> {tex, shadow, halos}
 var _icon := ""
 var _pop := 0.0
@@ -54,6 +60,8 @@ var _knock := 0.0                # px, spring pushed by the player's hits
 var _knock_v := 0.0
 var _veil := 0.0
 var _hit_done := false
+var _timer_pop := 0.0            # 1 -> 0 when the timer arrives, and when it starts over with a curse
+var _gain_at := 0                # place of the "+points" label among the cards, before the fight
 
 
 static func can_fight(god: String) -> bool:
@@ -92,7 +100,7 @@ func update(delta: float) -> bool:
 	if game.score - from_score >= target:
 		if game.board.chain > 1 or game.board.any_clearing():
 			return false
-		win_time = game.time
+		win_time = game.run_time
 		return true
 	cast_left = maxf(0.0, cast_left - delta)
 	if game.seq_level >= SCARE_SEQUENCE:
@@ -124,6 +132,7 @@ func cast(curse: String) -> void:
 	cast_left = CAST_ICON
 	release_t = RELEASE
 	_veil = 1.0
+	_timer_pop = 1.0
 	game._sfx("anubis_linen_cast" if curse == "bind" else "anubis_duat_cast", 1.0, -3.0)
 	game._shake(0.14)
 	Settings.haptic(18, 0.35)
@@ -271,10 +280,11 @@ func defeat(done: Callable) -> void:
 	game.choosing_upgrade = true   # no input, no pause, no save while the scene plays
 	game.board.running = false
 	game._end_sequence()
-	game._end_aim_ui()
-	Engine.time_scale = 1.0
+	game._drop_aim()
 	fx.clear()
 	clear_curses()
+	for ch in game.callouts.get_children():   # a banner still open would be read behind the scene; it frees itself
+		ch.create_tween().set_ignore_time_scale(true).tween_property(ch, "modulate:a", 0.0, 0.12)
 	slot.visible = false
 	var scene = BossDefeat.new()
 	scene.finished.connect(func() -> void:
@@ -296,8 +306,10 @@ func clear_curses() -> void:
 ## Endless: the run goes on without the boss.
 func leave() -> void:
 	game.seq_widget.position = Vector2.ZERO
-	game.hudb_phase.position.x -= 6.0
-	for n in [slot, veil, line, fx]:
+	game.hudb_phase.position -= CARD_NUDGE
+	game.gain_lbl.position.x = 150.0
+	game.hud_top.move_child(game.gain_lbl, _gain_at)
+	for n in [slot, veil, timer, fx]:
 		n.queue_free()
 	queue_free()
 
@@ -330,8 +342,9 @@ func _build_hud() -> void:
 	vm.shader.code = """shader_type canvas_item;
 uniform float k = 0.0;
 uniform vec3 col : source_color = vec3(0.02, 0.06, 0.30);
+uniform vec2 at = vec2(0.67, 0.13);   // the boss's portrait
 void fragment() {
-	float d = length((UV - vec2(0.57, 0.08)) * vec2(0.75, 1.0));
+	float d = length((UV - at) * vec2(0.75, 1.0));
 	COLOR = vec4(col, k * mix(0.62, 0.30, smoothstep(0.0, 0.9, d)));
 }"""
 	veil.material = vm
@@ -352,9 +365,12 @@ void fragment() {
 	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	hot.material = add
 	slot.add_child(hot)
-	line = game.DrawBox.new(_draw_line, Vector2(720, 240))
-	line.visible = false
-	game.hud_top.add_child(line)
+	timer = game.DrawBox.new(_draw_timer, Vector2(720, 270))
+	timer.visible = false
+	game.hud_top.add_child(timer)
+	game.gain_lbl.position.x = GAIN_X
+	_gain_at = game.gain_lbl.get_index()
+	game.hud_top.move_child(game.gain_lbl, -1)   # a six-digit gain reaches the portraits: over them, never cut
 
 
 func _portrait_px() -> Vector2:
@@ -380,7 +396,7 @@ func icon() -> String:
 func _process(delta: float) -> void:
 	if game == null or game.paused:
 		return
-	var real := delta / maxf(0.05, Engine.time_scale)
+	var real := minf(delta / maxf(0.05, Engine.time_scale), 0.05)   # a hit-stop that starts in this frame has its old delta
 	if not game.intro_active and enter_t < ENTER:
 		_enter(real)
 	var want := icon()
@@ -390,6 +406,11 @@ func _process(delta: float) -> void:
 	_pop = maxf(0.0, _pop - real / 0.42)
 	_flash = maxf(0.0, _flash - real * 5.0)
 	_veil = maxf(0.0, _veil - real / 0.75)
+	_timer_pop = maxf(0.0, _timer_pop - real / 0.5)
+	if _veil > 0.0:
+		var vis: Vector2 = game.get_viewport().get_visible_rect().size
+		veil.position.y = -game.layout_y   # tall screens: the HUD layer starts below the top edge
+		(veil.material as ShaderMaterial).set_shader_parameter("at", _portrait_px() / vis)
 	(veil.material as ShaderMaterial).set_shader_parameter("k", _veil * _veil * (0.4 + 0.6 * Settings.flash_scale()))
 	# damped spring: the hits push the portrait away and it comes back
 	_knock_v += (-620.0 * _knock - 22.0 * _knock_v) * minf(real, 0.033)
@@ -398,8 +419,11 @@ func _process(delta: float) -> void:
 		_pose_portrait()
 	for ch in slot.get_children():
 		ch.queue_redraw()
-	line.visible = enter_t >= ENTER and not defeated and not game.game_over
-	line.queue_redraw()
+	var clock_on: bool = enter_t >= ENTER and not defeated and not game.game_over
+	if clock_on and not timer.visible:
+		_timer_pop = 1.0   # it winds up on arrival, as after a curse
+	timer.visible = clock_on
+	timer.queue_redraw()
 
 
 func _pose_portrait() -> void:
@@ -442,7 +466,7 @@ func _enter(real: float) -> void:
 	slot.scale = Vector2.ONE * lerpf(1.7, SMALL, fall)
 	if enter_t >= ENTER_HIT and not _hit_done:
 		_hit_done = true
-		game.hudb_phase.position.x += 6.0
+		game.hudb_phase.position += CARD_NUDGE
 		game.board.rise_pause = maxf(game.board.rise_pause, 1.0)
 		game._impact(2, 0.42, _portrait_px() - Vector2(0, game.layout_y))
 		game._sfx("slam", 0.95, -1.0)
@@ -471,20 +495,47 @@ func _draw_portrait(ci: Control) -> void:
 	_portrait_quad(ci, s.halos[game._hudb_boil()], Color.WHITE)
 
 
-## The time to the next curse: a pencil line under the boss, the twin of the sequence line under the player. It drains
-## towards the boss's outer side and blinks in the last 3 s.
-func _draw_line(ci: Control) -> void:
-	var frac := clampf(game.boss_curse_t / CURSE_EVERY, 0.0, 1.0)
-	var pts := PackedVector2Array()
-	for k in 25:
-		var u := float(k) / 24.0
-		if u > frac:
-			break
-		pts.append(Vector2(464.0 - 108.0 * u, 203.0 + 0.8 * sin(u * 17.0 + float(game._hudb_boil()) * 2.1)))
-	if pts.size() < 2:
-		return
-	var col: Color = game.HUDB_CREAM
-	if game.boss_curse_t <= 3.0:
-		col = col.lerp(Color("4f8dff"), 0.5 + 0.5 * sin(game.time * 14.0))
-	ci.draw_polyline(pts, Color(game.HUDB_SEPIA, 0.85), 8.0, true)
-	ci.draw_polyline(pts, col, 4.0, true)
+## The number on the timer: 8 right after a curse, 1 in the last second.
+func timer_secs() -> int:
+	return clampi(int(ceil(game.boss_curse_t)), 1, int(CURSE_EVERY))
+
+
+## The time to the next curse (creator, 2026-12-22): a stamp on the outer side of the boss, the twin of the player's
+## sequence stamp. The seconds count down inside a ring that empties with them. In the last URGENT s the digits turn gold
+## and the stamp beats and shakes; when the boss casts, a ring opens from it and the count starts over.
+func _draw_timer(ci: Control) -> void:
+	var left := clampf(game.boss_curse_t, 0.0, CURSE_EVERY)
+	var secs := timer_secs()
+	var urgent := left <= URGENT
+	var calm := 0.0 if Settings.reduce_motion() else 1.0
+	var t: float = game.time / maxf(0.05, Engine.time_scale)
+	var at := TIMER_AT
+	var sc := 1.0 + 0.20 * sin(PI * _timer_pop) * calm
+	if urgent:
+		at += Vector2([-1.5, 1.0, -1.0, 0.0][int(t * 8.0) % 4], [1.0, -1.0, 0.0, 0.0][int(t * 8.0) % 4]) * calm
+		sc += 0.13 * pow(1.0 - (float(secs) - left), 3.0) * calm   # one beat per second
+	ci.draw_set_transform(at, deg_to_rad(8.0), Vector2(sc, sc))
+	if urgent:
+		ci.draw_texture_rect(game._hudb("stamp_paper"), Rect2(-34, -34, 68, 68).grow(21.0), false,
+			Color(1.0, 0.8, 0.32, 0.55 + 0.45 * sin(t * 10.0)))
+	game._hudb_paper(ci, "stamp", Rect2(-34, -34, 68, 68), (game.HUDB_GODS[id].bg as Color).darkened(0.42), false, true)
+	var ink: Color = Color("ffd678") if urgent else game.HUDB_CREAM
+	# it empties clockwise, up to 12 o'clock at zero; after a cast it winds up again before it goes on emptying
+	var frac := lerpf(left / CURSE_EVERY, 0.0, _timer_pop)
+	ci.draw_arc(Vector2.ZERO, 27.0, 0.0, TAU, 40, Color(0.0, 0.0, 0.0, 0.34), 5.0, true)
+	if frac > 0.01:
+		ci.draw_arc(Vector2.ZERO, 27.0, PI * 1.5 - TAU * frac, PI * 1.5, maxi(6, int(40.0 * frac)), ink, 5.0, true)
+	if game.hudb_serif == null:
+		game.hudb_serif = game.hudb_font()
+	var f: Font = game.hudb_serif
+	var num := str(secs)
+	var nw := f.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+	var uw := f.get_string_size("s", HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+	var x := -(nw + uw) * 0.5
+	ci.draw_string(f, Vector2(x, 10.0), num, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, ink)
+	ci.draw_string(f, Vector2(x + nw, 10.0), "s", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, ink)
+	if _timer_pop > 0.0:
+		var k := 1.0 - _timer_pop
+		ci.draw_arc(Vector2.ZERO, 35.0 + 30.0 * k, 0.0, TAU, 32,
+			Color(game.HUDB_CREAM, _timer_pop * 0.85 * maxf(0.4, Settings.flash_scale())), 3.5 * _timer_pop, true)
+	ci.draw_set_transform(Vector2.ZERO)

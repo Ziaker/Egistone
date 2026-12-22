@@ -204,7 +204,7 @@ static func _prep(c: Control) -> void:
 
 
 static func _reduce(c: Node) -> bool:
-	return c.get_tree() != null and c.get_tree().root.has_node("Settings") and c.get_tree().root.get_node("Settings").reduce_motion()
+	return c.is_inside_tree() and c.get_tree().root.has_node("Settings") and c.get_tree().root.get_node("Settings").reduce_motion()
 
 
 ## A slab drops a short way onto the page and thuds (a squash on landing), fading in as it starts to fall.
