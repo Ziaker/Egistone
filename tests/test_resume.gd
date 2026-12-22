@@ -116,6 +116,22 @@ func _run() -> void:
 	check(grid_ok, "board grid and every block field restored")
 	second.queue_free()
 	await _wait(0.05)
+
+	# the entrance stops the waves with the board: none falls while the warning cards are hidden
+	saved.counters.mummy_timer = 0.5
+	saved.counters.time = 60.0
+	var third = game_script.new("ra", false, saved)
+	third.probe_lock = true
+	root.add_child(third)
+	for i in 600:
+		if not third.intro_active:
+			break
+		await process_frame
+	check(not third.intro_active and third.board.mummy_count() == 1 and absf(third.mummy_timer - 0.5) < 0.1, "no wave falls during the entrance")
+	await _wait(0.8)
+	check(third.board.mummy_count() > 1, "it falls when its time comes")
+	third.queue_free()
+	await _wait(0.05)
 	save.clear_run()
 	print("RESULT: %d ok, %d failures" % [passes, fails])
 	quit(1 if fails > 0 else 0)

@@ -64,6 +64,10 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
 - **HUD B (Nilo) in the run:** painted top cards (god portrait + phase bar, score, gold/coins, pause), the four
   spell cards on the left pillar (symbol, charge, level, seal overlay when sealed), the raise pillar on the
   right, sequence timeline, callouts, threat announcement cards, banner, toasts, pause and results panels.
+  The portrait hangs 30 px lower than in the first study (creator, 2026-12-22). In a boss fight the portraits have their own place (§8.4).
+- **Board on the screen:** on 16:9 the board, the side walls, the spell cards and the banners sit 60 px lower than in the
+  first study and the sand at the foot is that much shorter (creator, 2026-12-22), so the portraits never cover the first
+  row. On 20:9 the board stays in the middle.
 - **Block colour identity:** every negative block has its own colour, HUD glyph, banner text and banner art
   (table in §4.3 and in [decisions.md](decisions.md) §2).
 
@@ -155,9 +159,9 @@ Every negative block has its own HUD glyph, banner in the block colour, particle
 
 ## 5. Negative-block waves
 
-All waves run on the board clock in free runs (Endless and Daily) and stop during a boss fight (§8.4). In **Journey** stages sand, mummy and
-seal waves still follow the stage's phase/time, while **Apep rocks only attack in stages that define `apep`**
-(the Trials and the Duat finale), with the stage's own interval.
+All waves run on the board clock in free runs (Endless and Daily) and stop during the entrance of the run and during a boss
+fight (§8.4). In **Journey** stages sand, mummy and seal waves still follow the stage's phase/time, while **Apep rocks only
+attack in stages that define `apep`** (the Trials and the Duat finale), with the stage's own interval.
 
 ### 5.1 Wave table
 
@@ -213,7 +217,7 @@ for any unknown god id.
   NICE ≥ 25 %, TRY AGAIN below) with bonus points 1000 / 500 / 100 / 0. Any attempted drawing still casts the
   spell (TRY AGAIN earns no bonus).
 - Run relics that modify spells: Djed Pillar, Ankh Amulet, Double Crown (+charge), Lapis Collar (+50 % charge
-  once), Ink Pot (Line Cut ink +25 %), Sun Lens (Sun Beam +1 column), Echo Sistrum (chain keeps the sequence
+  once), Ink Pot (Solar Slash ink +25 %; Ra only), Sun Lens (Sun Beam +1 column; Ra only), Echo Sistrum (chain keeps the sequence
   window open).
 
 **Ra — 4 spells:**
@@ -411,7 +415,7 @@ the boss curses the board.
 - **Losing:** only by the stack reaching the top, as in the rest of the game. No time limit.
 - **Stars (Journey):** by time (§8.3).
 - **No waves:** the normal negative-block waves do not fall during a fight, only the boss's curses.
-- **Curses:** once every **10 s** the boss casts one of its curses: a random one, **never the same twice in a row**.
+- **Curses:** once every **8 s** (it was 10; creator, 2026-12-22) the boss casts one of its curses: a random one, **never the same twice in a row**.
 
 **Curses of Anubis:**
 
@@ -424,7 +428,9 @@ the boss curses the board.
 
 **Curses of Ra:** not defined yet by the creator. A fight against Ra cannot be played until then.
 
-**Icons (HUD).** The two portraits face each other, player against boss, and react to the fight:
+**Icons (HUD).** The two portraits face each other, player against boss, **lower than in a normal run and far from each
+other** (creator, 2026-12-22, with arrows on a print): each one moved by the length of its arrow, evened out to centres at
+x 240 and 480, y 174, on the 720-wide layout. They react to the fight:
 
 | Moment | Player's icon | Boss's icon |
 |---|---|---|
@@ -433,13 +439,16 @@ the boss curses the board.
 | The boss casts a curse | — | **magic, for 1.5 s** |
 | The score reaches **90 %** of the points of the fight | — | **danger, and it starts to shake** |
 
+**Timer of the next curse (creator, 2026-12-22):** a stamp on the boss's outer side counts the seconds, 8 to 1, inside a
+ring that empties clockwise with them. In the last 3 s the digits turn gold and the stamp beats once per second.
+When the boss casts, the ring winds up and the count starts over. The look awaits the creator's judgment.
+
 **Defeat scene:** in the middle of the screen the player's portrait, on its magic icon, collides with the boss's
 portrait on its defeat icon and blows it into many pieces; then the victory of the fight is given.
 
 **Feel:** the boss slams into the HUD at the start; each curse flies from its portrait to the board and lands with
-hit-stop, shake and haptics; each match of the player flies back and knocks the boss's portrait, harder with more points;
-a line under the boss drains with the time to the next curse. Everything is scaled by the Settings (screen shake, flash
-mode, reduce motion).
+hit-stop, shake and haptics; each match of the player flies back and knocks the boss's portrait, harder with more points.
+Everything is scaled by the Settings (screen shake, flash mode, reduce motion).
 
 **State (2026-12-22):** the fight against Anubis is built (`scripts/boss_fight.gd`, `scripts/fx/boss_fx.gd`,
 `scripts/ui/boss_defeat.gd`, curse rules in `scripts/board.gd`; test `tests/test_boss_fight.gd`) and **switched off**
@@ -564,8 +573,9 @@ here so nothing is ambiguous:
    - Boss: par times of the two Trials (without them every win gives 1 star); the curses of Ra; the look of the blue mummy
      and its announcement ("BLUE MUMMIES!" / "MÚMIAS AZUIS!", provisional); whether a boss also comes at phase 10 of the
      daily challenge on normal days (today it does not).
-   - Boss day: the list of blocked modifiers and combinations (simulation running); the day of the week; the times for 2 and 3
-     stars; the speed of the rise. Modifier 7 has no effect there, because the waves are off during a fight.
+   - Boss day: the list of blocked modifiers and combinations (simulated on 2026-12-22; the proposal waits for the creator);
+     the points of a fight with 3 modifiers (the bot never won at 10,000, even with none); the day of the week; the times for
+     2 and 3 stars; the speed of the rise. Modifier 7 has no effect there, because the waves are off during a fight.
    - Shop: its cards still do not change the board (item 4), so the shop before the Endless boss waits for that.
 
 ## 14. Out of scope for this version

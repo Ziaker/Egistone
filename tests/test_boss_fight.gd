@@ -1,7 +1,7 @@
 extends SceneTree
 ## Boss fight tests (GDD §8.4, creator 2026-12-21): the four curses of Anubis on the board, the clock and the draw of the
 ## curses, the reactions of the boss's icon, no waves during the fight, the 90 % mark, the victory after the defeat scene,
-## save / load, and the Endless boss phase.
+## save / load, the HUD (place of the two portraits, timer of the next curse), and the Endless boss phase.
 ## Run: godot --headless --path . -s res://tests/test_boss_fight.gd -- --fresh
 
 const BoardScript = preload("res://scripts/board.gd")
@@ -59,6 +59,8 @@ func _run() -> void:
 	_test_doom()
 	_test_blue()
 	await _test_fight()
+	await _test_hud()
+	await _test_burn()
 	await _test_endless()
 	print("RESULT: %d ok, %d failures" % [passes, fails])
 	quit(1 if fails > 0 else 0)
@@ -223,11 +225,11 @@ func _test_fight() -> void:
 		seen[c] = true
 	check(ok and seen.size() == 4, "curses: random, never the same twice in a row, all four")
 	# clock
-	game.boss_curse_t = 10.0
-	f.update(9.9)
-	check(f.cast_left == 0.0, "curses: none before 10 s")
+	game.boss_curse_t = 8.0
+	f.update(7.9)
+	check(f.cast_left == 0.0, "curses: none before 8 s")
 	f.update(0.2)
-	check(absf(f.cast_left - 1.5) < 0.001 and f.icon() == "spell" and absf(game.boss_curse_t - 10.0) < 0.001, "curses: cast at 10 s, magic icon for 1.5 s")
+	check(absf(f.cast_left - 1.5) < 0.001 and f.icon() == "spell" and absf(game.boss_curse_t - 8.0) < 0.001, "curses: cast at 8 s, magic icon for 1.5 s")
 	f.release_t = -1.0
 	f.update(1.4)
 	check(f.icon() == "spell", "icon: still magic at 1.4 s")
@@ -273,7 +275,7 @@ func _test_fight() -> void:
 	game.board.doom_armed = false
 	f.clear_curses()
 	for c in ["scorch", "bind", "doom", "blue"]:
-		game.boss_curse_t = 10.0
+		game.boss_curse_t = 8.0
 		f.cast(c)
 		f._release()
 		f.release_t = -1.0
@@ -296,6 +298,178 @@ func _test_fight() -> void:
 	await _frames(3)
 
 
+## Centre of a portrait on the screen (the idle bob moves it up to 3 px).
+func _centre(portrait: Control) -> Vector2:
+	return portrait.get_global_transform_with_canvas() * Vector2(76, 110)
+
+
+func _near(a: Vector2, b: Vector2) -> bool:
+	return absf(a.x - b.x) <= 3.0 and absf(a.y - b.y) <= 4.5
+
+
+## Where the first row starts on the screen.
+func _board_top() -> float:
+	return game.board.get_global_transform_with_canvas().origin.y
+
+
+## Opens a banner, a sequence callout and the widest grade, one at a time, and says whether the slanted top edge of each one
+## rests under every mark [right edge, foot].
+func _open_under(marks: Array) -> bool:
+	var ok := true
+	for notice in [func() -> void: game._banner("X"),
+			func() -> void: game._callout("X", 4, Vector2(360, 900)),
+			func() -> void: game._grade_callout(game.SpellCtrl.GRADE_TRY_AGAIN, Vector2(360, 900))]:
+		var box = null
+		for i in 8:   # a long frame of a busy computer can carry a notice from its opening to its end: then it opens again
+			notice.call()
+			box = game.callouts.get_child(-1)
+			await create_timer(0.4, true, false, true).timeout   # past the slam-in
+			await process_frame
+			if is_instance_valid(box):
+				break
+		var slab: Control = box.find_children("*", "Panel", true, false)[0]
+		var a := slab.get_global_transform_with_canvas() * Vector2.ZERO
+		var b := slab.get_global_transform_with_canvas() * Vector2(slab.size.x, 0)
+		for m in marks:
+			ok = ok and lerpf(a.y, b.y, (m[0] - a.x) / (b.x - a.x)) >= m[1]
+		box.queue_free()
+	game._banner("X", "mummy")   # the bandages have no panel: they hang from the height of the ribbon
+	return ok and is_equal_approx(game.callouts.get_child(-1).position.y, 228.0)
+
+
+func _test_hud() -> void:
+	game = await _open("ra", "")
+	check(_near(_centre(game.hudb_portrait), Vector2(360, 144)), "hud: normal run, the portrait 30 px lower %s" % _centre(game.hudb_portrait))
+	# the lowest art of an icon ends 217 px below the top of its box (the magic of Ra), the xN stamp 204
+	var top: float = game.HUDB_PORTRAIT_POS.y
+	check(await _open_under([[436.0, top + 217.0], [462.0, top + 204.0]]), "hud: normal run, the banners and callouts open under the portrait")
+	game._banner("X", "inkwave")
+	check((game.callouts.get_child(-1).get_global_transform_with_canvas() * Vector2.ZERO).y >= top + 222.0, "hud: normal run, the ink banner opens under it too")
+	check(top + 222.0 < _board_top(), "hud: normal run, the tallest icon ends above the board (%.0f)" % _board_top())
+	var gain_at: int = game.gain_lbl.get_index()
+	game.queue_free()
+	await _frames(3)
+	game = await _open("ra", "ra_trial")
+	var f = game.boss
+	game.board.rise_speed = 0.0
+	check(not f.timer.visible, "hud: no timer before the boss arrives")
+	var n := 0
+	while f.enter_t < f.ENTER and n < 600:
+		n += 1
+		await process_frame
+	for i in 40:   # the portraits come to rest
+		await process_frame
+	var me := _centre(game.hudb_portrait)
+	var foe := _centre(f.slot)
+	check(f.slot.is_visible_in_tree() and game.hudb_portrait.is_visible_in_tree() and _near(me, Vector2(240, 174)) and _near(foe, Vector2(480, 174)), "hud: both portraits where the creator marked them %s %s" % [me, foe])
+	check(f.timer.visible, "hud: the timer of the next curse is on")
+	var want := {8.0: 8, 7.01: 8, 7.0: 7, 3.2: 4, 0.4: 1, 0.0: 1}
+	var ok := true
+	for left in want:
+		game.boss_curse_t = left
+		ok = ok and f.timer_secs() == want[left]
+	check(ok, "timer: counts 8 to 1")
+	game.boss_curse_t = 0.01
+	f.update(0.02)
+	check(f.timer_secs() == 8 and f.cast_left > 0.0, "timer: starts over when the boss casts")
+	# a hit-stop starts with the delta of the frame before it: the HUD must not jump
+	f._timer_pop = 1.0
+	Engine.time_scale = 0.05
+	f._process(0.016)
+	Engine.time_scale = 1.0
+	check(f._timer_pop > 0.85, "hud: no jump when a hit-stop starts")
+	# nothing opens over the portraits (the art and the magic of the boss) or the timer
+	check(await _open_under([[342.0, 268.0], [544.0, 255.0], [515.0, 268.0], [f.TIMER_AT.x + 34.0, f.TIMER_AT.y + 38.0]]),
+		"hud: in a fight, the banners and callouts open under the portraits and the timer")
+	check(268.0 < _board_top() and f.TIMER_AT.y + 38.0 < _board_top(), "hud: in a fight, the icons and the timer end above the board")
+	# the last points come while a spell is being aimed and a banner is open: both leave, and the spell keeps its charge
+	var sid: String = game.spells.order[0]
+	game.spells.spells[sid].charge = 100.0
+	game._begin_spell_aim(sid)
+	var aimed: bool = game.spells.aiming_spell == sid
+	game._banner("X")
+	var last = game.callouts.get_child(-1)
+	f.defeat(func() -> void: pass)
+	check(aimed and game.spells.aiming_spell == "" and is_equal_approx(Engine.time_scale, 1.0) and float(game.spells.get_cooldown(sid)) == 0.0
+		and float(game.spells.get_charge(sid)) == 100.0, "defeat: the aim ends without a cast, the charge stays")
+	await create_timer(0.3, true, false, true).timeout
+	await _frames(2)   # timers fire before the tweens of their frame
+	check(not is_instance_valid(last) or last.modulate.a < 0.05, "defeat: an open banner leaves before the scene")
+	check(not f.timer.visible and not f.slot.visible, "hud: the timer leaves with the boss")
+	# the magic the player gathers for the last blow is heard until the blow, not over the victory
+	var scene = game.find_children("*", "Control", true, false).filter(func(c) -> bool: return c.get_script() == f.BossDefeat)[0]
+	n = 0
+	while (scene.charge == null or scene.t < scene.T_HIT - 0.1) and n < 2000:
+		n += 1
+		await process_frame
+	check(not scene.hit and scene.charge.stream != null and scene.charge.playing, "defeat: the magic is heard until the blow")
+	while not scene.hit and n < 2000:
+		n += 1
+		await process_frame
+	await create_timer(0.15, true, false, true).timeout
+	check(scene.hit and not scene.charge.playing and not game.sfx_players.any(func(p) -> bool: return p.playing and p.stream == game.sfx.sun_beam_charge),
+		"defeat: its sound ends with the blow")
+	n = 0
+	while game.choosing_upgrade and n < 2000:
+		n += 1
+		await process_frame
+	# back to a normal run (Endless): everything returns to its place
+	var parts := [f.slot, f.veil, f.timer, f.fx]
+	f.leave()
+	game.boss = null
+	await _frames(3)
+	check(not parts.any(func(p) -> bool: return is_instance_valid(p)), "hud: nothing of the fight stays on the screen")
+	check(game.hudb_portrait.is_visible_in_tree() and _near(_centre(game.hudb_portrait), Vector2(360, 144)) and game.hudb_portrait.scale.is_equal_approx(Vector2.ONE), "hud: after the fight the portrait is back")
+	check(game.hudb_phase.position.is_equal_approx(Vector2(470, 14)) and game.seq_widget.position == Vector2.ZERO
+		and is_equal_approx(game.gain_lbl.position.x, 150.0) and game.gain_lbl.get_index() == gain_at, "hud: and the cards too")
+	# a stage lost while aiming: its continue brings the board back without the old aim
+	game._begin_spell_aim(sid)
+	aimed = game.spells.aiming_spell == sid
+	game._stage_lost()
+	check(aimed and game.spells.aiming_spell == "", "stage lost: the aim ends with it")
+	game.queue_free()
+	await _frames(3)
+
+
+## The banner of the blue mummies: the words stay whole for 1.5 s, then strips and words burn up where they are, then it is gone.
+func _test_burn() -> void:
+	game = await _open("ra", "ra_trial")
+	game.board.rise_speed = 0.0
+	for still in [false, true]:
+		var how := "reduced motion" if still else "normal"
+		root.get_node("Settings").values["reduce_motion"] = "on" if still else "off"
+		game._banner("BLUE MUMMIES!", "mummyblue")
+		var box: Control = game.callouts.get_child(-1)
+		var fire = box.get_child(0)
+		var words: Label = box.find_children("*", "Label", true, false)[0]
+		var half: float = fire.BOX.size.x * 0.5
+		var w: float = words.get_theme_font("font").get_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x
+		await _frames(2)
+		check(words.material == fire._mat, "burn banner, %s: the words burn with the strips" % how)
+		while is_instance_valid(fire) and fire.t < 1.2:
+			await process_frame
+		check(fire._front > 0.0 and fire._front < half - w * 0.5 - 60.0 and is_equal_approx(box.modulate.a, 1.0),
+			"burn banner, %s: the fire is on the strips and has not reached the words (%.0f px)" % [how, fire._front])
+		check(game.banner_fire > 0.9, "burn banner, %s: the flames are heard" % how)
+		while is_instance_valid(fire) and fire.t < fire.READ + fire.BURN:
+			await process_frame
+		check(is_zero_approx(box.modulate.a) if still else (fire._front > half and absf(box.position.x) < 1.0),
+			"burn banner, %s: nothing left at the end, and it did not slide away" % how)
+		check(game.banner_fire == 0.0, "burn banner, %s: the flames are silent at the end" % how)
+		await create_timer(0.7, true, false, true).timeout
+		check(not is_instance_valid(box), "burn banner, %s: it is gone" % how)
+	root.get_node("Settings").values["reduce_motion"] = "off"
+	game._banner("BLUE MUMMIES!", "mummyblue")
+	await create_timer(0.8, true, false, true).timeout
+	game.callouts.get_child(-1).queue_free()
+	await _frames(2)
+	check(game.banner_fire == 0.0, "burn banner: cut short, the flames stop too")
+	game._banner("RED MUMMIES!", "mummy")
+	check(game.callouts.get_child(-1).find_children("*", "Label", true, false)[0].material == null, "burn banner: the red one does not burn")
+	game.queue_free()
+	await _frames(3)
+
+
 func _test_endless() -> void:
 	game = await _open("ra", "")
 	game.score = 85000
@@ -307,10 +481,27 @@ func _test_endless() -> void:
 	if game.upgrade_layer != null and is_instance_valid(game.upgrade_layer):
 		game.upgrade_layer.queue_free()
 	game.choosing_upgrade = false
-	game.relic_offers_pending = 0
+	game.relic_offers_pending = 1
 	game.board.running = true
 	await _frames(4)
+	check(game.boss == null, "endless: a choice still owed keeps the boss waiting")
+	game.relic_offers_pending = 0
+	await _frames(4)
 	check(game.boss != null and game.boss.target == 15000 and game.boss.from_score == 85000, "endless: then the boss comes, 15,000 points")
+	# the run is closed in the fight and resumed: the boss is only back after the entrance, and no wave may fall before it
+	game.mummy_timer = 0.5
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(game.RunState.serialize(game)))
+	game.queue_free()
+	await _frames(3)
+	game = load("res://scripts/game_3d.gd").new("ra", false, saved, "")
+	game.probe_lock = true
+	root.add_child(game)
+	for i in 600:
+		if not game.intro_active:
+			break
+		await process_frame
+	await _frames(3)
+	check(game.boss != null and game.board.mummy_count() == 0 and is_equal_approx(game.mummy_timer, 0.5), "endless: a resumed fight gets no wave")
 	game.boss.enter_t = game.boss.ENTER
 	game.score = 100000
 	game._check_phase()

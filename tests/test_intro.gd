@@ -57,7 +57,7 @@ func _hud_home(g) -> bool:
 	ok = ok and g.hudb_score_slot.scale.is_equal_approx(Vector2.ONE) and is_equal_approx(g.hudb_score_slot.modulate.a, 1.0)
 	ok = ok and g.hudb_phase.position.is_equal_approx(Vector2(470, 14)) and is_equal_approx(g.hudb_phase.rotation, deg_to_rad(2.0))
 	ok = ok and g.hudb_phase.scale.is_equal_approx(Vector2.ONE) and is_equal_approx(g.hudb_phase.modulate.a, 1.0)
-	ok = ok and g.hudb_portrait_slot.position.is_equal_approx(Vector2(284, 4)) and absf(g.hudb_portrait_slot.rotation) < 0.0001
+	ok = ok and g.hudb_portrait_slot.position.is_equal_approx(Vector2(284, 34)) and absf(g.hudb_portrait_slot.rotation) < 0.0001
 	ok = ok and g.hudb_portrait_slot.scale.is_equal_approx(Vector2.ONE) and is_equal_approx(g.hudb_portrait_slot.modulate.a, 1.0)
 	# the threat cards are not parked on the HUD: hidden outside the last 10 s before their wave (creator, 2026-12-20)
 	ok = ok and not g.sand_widget.visible and not g.apep_widget.visible and not g.mummy_widget.visible and not g.seal_widget.visible
@@ -119,6 +119,8 @@ func _run() -> void:
 	var rx0 = (g.hudb_band.material as ShaderMaterial).get_shader_parameter("reveal_x")
 	check(rx0 != null and float(rx0) <= 0.0, "halftone band starts hidden through the shader reveal (reveal_x %.1f)" % float(rx0))
 	check(g.hudb_left_cards.size() == 4, "left pillar cards are 4 separate draw controls")
+	var foot: float = g.HUDB_PORTRAIT_POS.y + 200.0   # the art ends there; the dust shows just below it
+	check(g.intro_ctrl.puffs.any(func(p) -> bool: return absf(p[0] - 318.0) < 1.0 and absf(p[1] - foot) <= 12.0), "the portrait lands on its dust")
 	g._toggle_pause()
 	check(not g.paused and g.pause_layer == null, "pause is ignored while the entrance plays")
 

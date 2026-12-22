@@ -31,6 +31,7 @@ var ended := false
 var shards: Array = []           # {pts, uv, c, p, v, r, w, z}
 var sparks: Array = []           # {p, v, life, max, s, c}
 var layer: CanvasLayer
+var charge: AudioStreamPlayer
 var vis := Vector2(720, 1280)
 var cy := 600.0
 var edge := PackedFloat32Array()
@@ -75,7 +76,7 @@ func _process(delta: float) -> void:
 	var before := t
 	t += dt
 	if before < T_IN and t >= T_IN:
-		game._sfx("sun_beam_charge", 1.0, -3.0)
+		_charge_sound()
 	if t > T_IN and not hit:
 		_gather(dt)
 	if not hit and t >= T_HIT:
@@ -130,8 +131,23 @@ func _gather(dt: float) -> void:
 			"s": _rng.randf_range(4.0, 9.0), "c": _accent().lightened(0.45)})
 
 
+## The gathering magic has its own player: its sound lasts 3.7 s and has to end with the blow.
+func _charge_sound() -> void:
+	charge = AudioStreamPlayer.new()
+	charge.stream = game.sfx.get("sun_beam_charge")
+	if AudioServer.get_bus_index("SFX") >= 0:
+		charge.bus = "SFX"
+	charge.volume_db = -3.0 + game.SoundMix.db("sun_beam_charge")
+	layer.add_child(charge)
+	charge.play()
+
+
 func _strike() -> void:
 	hit = true
+	if charge != null:
+		var tw := charge.create_tween().set_ignore_time_scale(true)   # a short fade, so it never clicks
+		tw.tween_property(charge, "volume_db", -60.0, 0.05)
+		tw.tween_callback(charge.stop)
 	frozen = FREEZE if not Settings.reduce_motion() else 0.0
 	_break_boss()
 	var at := _contact()

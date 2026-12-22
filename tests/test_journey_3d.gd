@@ -118,6 +118,7 @@ func _reset_game(st: Dictionary) -> void:
 	game.score = 0
 	game.shown_score = 0.0
 	game.time = 0.0
+	game.run_time = 0.0
 	game.stage_symbols = 0
 	game.chains_made = 0
 	game.scales_run = 0
@@ -138,7 +139,7 @@ func _set_progress(st: Dictionary, value: int) -> void:
 		"chains":
 			game.chains_made = value
 		"survive":
-			game.time = float(value)
+			game.run_time = float(value)
 
 
 func _test_stage(st: Dictionary) -> void:
@@ -163,7 +164,8 @@ func _test_stage(st: Dictionary) -> void:
 			game.score = target
 			game._check_stage()
 		"symbol":
-			game.board.blocks_cleared.emit(target, 1, false, Vector2(360, 640), int(goal.symbol))
+			game.board.cells_destroyed.emit(target, {int(goal.symbol): target}, {}, "", true, Vector2(360, 640))
+			game._check_stage()
 		"chains":
 			for i in target:
 				game.board.chain_finished.emit(2)
@@ -171,17 +173,16 @@ func _test_stage(st: Dictionary) -> void:
 		"survive":
 			game.board.scales_cracked.emit(1, 1)
 			check(game.scales_run == 1, "%s: cracked scales are tracked" % sid)
-			game.time = float(target)
+			game.run_time = float(target)
 			game._process(0.0)
-	var stars: int = Journey.stars_for(st, game.time, game.scales_run)
+	var stars: int = Journey.stars_for(st, game.run_time, game.scales_run)
 	check(game.game_over, "%s: winning ends the run" % sid)
 	check(game.results != null, "%s: win panel is shown" % sid)
 	check(int(save.journey.get(sid, 0)) == stars, "%s: progress and %d star(s) recorded" % [sid, stars])
 	if game.results != null:
 		check(_has_label(game.results, StoneUi.sentence(TranslationServer.translate("STAGE_CLEARED"))), "%s: win panel title" % sid)
 		check(_has_label(game.results, Journey.goal_text(st)), "%s: win panel shows the goal" % sid)
-		check(_count_labels(game.results, "★") == stars and _count_labels(game.results, "☆") == 3 - stars,
-			"%s: win panel shows the stars" % sid)
+		check(game.results.get_child(0).stars_shown() == Vector2i(stars, 3), "%s: win panel shows the stars" % sid)
 		check(_find_button(game.results, TranslationServer.translate("STAGE_RETRY")) != null, "%s: win panel has retry" % sid)
 		check(_find_button(game.results, TranslationServer.translate("OVER_MENU")) != null, "%s: win panel has menu" % sid)
 		var all: Array = Journey.stages()

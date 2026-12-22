@@ -63,7 +63,7 @@ func _mouse_move(canvas_pos: Vector2, rel := Vector2.ZERO) -> void:
 
 
 func _local(b: Button, pos: Vector2) -> Vector2:
-	return b.get_global_transform() * pos
+	return b.get_global_transform_with_canvas() * pos
 
 
 func _elastic(root_node: Node, part := "") -> Array:

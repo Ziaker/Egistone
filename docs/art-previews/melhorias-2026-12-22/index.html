@@ -1,0 +1,128 @@
+<!doctype html><html lang="pt-br"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Egistone: melhorias de 22/12</title><style>
+@font-face{font-family:Bar;src:url(../auditoria-comercial-2026-12-21/fonts/BarlowCondensed_700Bold.ttf)}
+:root{--c-ink:#33222b;--c-ink2:#75564a;--c-grid:#d8c7b0;--c-bg:#f1e7d6;--c-now:#b0441f;--c-alt:#00789a;--c-font:Georgia,serif}
+*{box-sizing:border-box}body{margin:0;background:var(--c-bg);color:var(--c-ink);font:17px/1.5 Georgia,serif}
+main{max-width:1240px;margin:auto;padding:44px 28px 70px}h1{font-size:clamp(30px,4vw,46px);line-height:1.1;margin:0 0 12px;font-weight:600}
+h2{font-size:30px;line-height:1.15;margin:64px 0 8px;padding-top:20px;border-top:3px solid #8f3f24}h3{font:700 24px/1.15 Bar,sans-serif;margin:14px 0 6px}
+h2+p,h1+p{margin-top:0}p{margin:0 0 12px;max-width:70ch}a{color:#7a3216}figure{margin:0}figcaption{font-size:14px;margin-top:7px;color:var(--c-ink2)}
+video,img{display:block;width:100%;background:#1c1420}
+.four,.three{display:grid;gap:30px 24px;margin-top:22px}.four{grid-template-columns:repeat(4,1fr)}.three{grid-template-columns:repeat(3,1fr)}
+.four p,.texto p{font-size:16px;line-height:1.45}
+.sem,.per{padding-left:12px;border-left:4px solid var(--c-alt)}.per{border-color:var(--c-now);font-style:italic}
+.linha{gap:14px}.faixa{margin-top:40px}
+table.dec{border-collapse:collapse;width:100%;margin-top:18px}table.dec th,table.dec td{text-align:left;vertical-align:top;padding:12px 18px 12px 0;border-bottom:1px solid var(--c-grid)}
+table.dec th{width:24%;font-weight:600}table.dec td:last-child{width:30%;font-style:italic}
+ul{max-width:74ch;padding-left:20px}li{margin-bottom:12px}
+@media(max-width:1040px){.four{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:720px){main{padding:30px 16px 50px}.three{grid-template-columns:1fr}.linha{grid-template-columns:repeat(3,1fr);gap:8px}
+table.dec,table.dec tbody,table.dec tr,table.dec th,table.dec td{display:block;width:auto!important;border:0;padding:0}table.dec thead{display:none}table.dec tr{border-bottom:1px solid var(--c-grid);padding:14px 0}table.dec td{margin-top:4px}}
+@media(max-width:520px){.four{grid-template-columns:1fr}}
+
+.chart{position:relative;margin:18px 0 6px}
+.chart svg{display:block;width:100%;overflow:visible;font-family:var(--c-font);font-size:15px}
+.chart .lab{fill:var(--c-ink);font-weight:600}.chart .tick,.chart .head{fill:var(--c-ink2);font-size:13px}
+.chart .grid{stroke:var(--c-grid);stroke-width:1}.chart .span{stroke:var(--c-grid);stroke-width:4;stroke-linecap:round}
+.chart .med{stroke:var(--c-ink);stroke-width:2}
+.chart circle{stroke:var(--c-bg);stroke-width:2}.chart .now{fill:var(--c-now)}.chart .alt{fill:var(--c-alt)}
+.chart .hit{fill:transparent;stroke:none;cursor:default}
+.tip{position:absolute;pointer-events:none;background:var(--c-ink);color:var(--c-bg);padding:6px 10px;border-radius:6px;font:14px/1.35 var(--c-font);white-space:nowrap;opacity:0;transition:opacity .1s;z-index:2}
+.chart details{margin-top:8px;font-family:var(--c-font);font-size:14px;color:var(--c-ink2)}.chart summary{cursor:pointer}
+.chart .tw{overflow-x:auto}.chart table{border-collapse:collapse;margin-top:8px;font-variant-numeric:tabular-nums;color:var(--c-ink)}
+.chart td,.chart th{padding:4px 12px 4px 0;text-align:right;border-bottom:1px solid var(--c-grid);white-space:nowrap;font-weight:400}
+.chart th:first-child,.chart td:first-child{text-align:left}
+
+</style></head><body><main>
+<h1>O que eu melhoraria agora</h1>
+<p>Medi e filmei uma cópia do jogo de hoje, com um robô jogando e com toques simulados. Nada foi alterado no projeto.</p>
+<p>Ficou de fora o que você já mandou fazer em outras conversas: transições, itens T7 a T9, M2, M3, M5 e G2 a G7 da auditoria, desafios e bosses, e a faixa das múmias azuis.</p>
+
+<h2>1. Onde o jogo engana o jogador</h2>
+<p>São defeitos pequenos de regra e de texto. O círculo branco é o dedo. Alguns tabuleiros foram montados para a cena, mas tudo o que acontece é do jogo. Para ver sem parar: <a href="video/oito-casos.mp4">os oito casos em um vídeo de 1min16</a>.</p>
+<div class="four"><section><video src="video/pausa.mp4" poster="img/pausa.jpg" controls playsinline preload="metadata" aria-label="Pausar vence a fase"></video><h3>Pausar vence a fase</h3><p>Na Provação de Rá, 60 s de pausa contam como 60 s sobrevividos: a fase termina ganha e liberta o Anúbis. No Duat acontece o mesmo com 150 s. Nas fases com tempo, pausar tira estrelas.</p><p class="sem">Conserto que não depende de escolha sua.</p></section>
+<section><video src="video/meta.mp4" poster="img/meta.jpg" controls playsinline preload="metadata" aria-label="A meta não diz o que é, e conta errado"></video><h3>A meta não diz o que é, e conta errado</h3><p>Antes e durante a fase só aparece “Meta 0 / 15”; o objetivo só é escrito quando o jogador ganha, perde ou retoma a fase. Quando dois símbolos quebram juntos, tudo vai para o primeiro. As conquistas por símbolo erram igual.</p><p class="sem">A conta: conserto que não depende de escolha sua.</p><p class="per">Mostrar o objetivo: faço um protótipo em vídeo para você julgar?</p></section>
+<section><video src="video/corte.mp4" poster="img/corte.jpg" controls playsinline preload="metadata" aria-label="Corte Solar piora ao subir de nível"></video><h3>Corte Solar piora ao subir de nível</h3><p>No nível 1, um traço corta. No 2 e no 3, o mesmo traço não dispara, a não ser que gaste quase toda a tinta, e a magia descansa 10 s. Nada avisa que o segundo traço é obrigatório.</p><p class="per">Um traço só já deve cortar?</p></section>
+<section><video src="video/raio.mp4" poster="img/raio.jpg" controls playsinline preload="metadata" aria-label="Raio Solar: o texto ensina o gesto errado"></video><h3>Raio Solar: o texto ensina o gesto errado</h3><p>A tela Poderes e o GDD mandam tocar numa coluna. Tocar não faz nada; só deslizar para baixo dispara, como as setas da mira mostram.</p><p class="per">Corrijo o texto, ou tocar também deve disparar?</p></section>
+<section><video src="video/arrasto.mp4" poster="img/arrasto.jpg" controls playsinline preload="metadata" aria-label="Arrastar com calma zera a sequência"></video><h3>Arrastar com calma zera a sequência</h3><p>Levar uma pedra por duas colunas ou mais zera a sequência se ela ficar mais de 0,08 s na do meio. O mesmo arrasto, rápido, não zera.</p><p class="per">Um arrasto inteiro conta como uma jogada só?</p></section>
+<section><video src="video/mumia.mp4" poster="img/mumia.jpg" controls playsinline preload="metadata" aria-label="Areias Inquietas paralisa a múmia do Anúbis"></video><h3>Areias Inquietas paralisa a múmia do Anúbis</h3><p>Com essa relíquia a Múmia Viajante nunca anda, e a carta não avisa. Você pediu que ela andasse em qualquer combinação.</p><p class="per">Ela deve andar mesmo com a relíquia?</p></section>
+<section><video src="video/dalton.mp4" poster="img/dalton.jpg" controls playsinline preload="metadata" aria-label="“Peças para daltonismo” não muda as peças"></video><h3>“Peças para daltonismo” não muda as peças</h3><p>Mudam as cartas de magia, os brilhos e as múmias. A carta fica de uma cor e a pedra dela, de outra. Os símbolos diferentes ajudam, mas o ajuste promete o que não faz.</p><p class="per">Faço um protótipo das pedras com a paleta segura?</p></section>
+<section><video src="video/fase.mp4" poster="img/fase.jpg" controls playsinline preload="metadata" aria-label="A faixa “FASE II” some em 0,3 s"></video><h3>A faixa “FASE II” some em 0,3 s</h3><p>A escolha de relíquia abre por cima dela no mesmo instante. O número da fase continua escrito na escolha; o que se perde é a comemoração.</p><p class="per">A faixa deve aparecer inteira antes da escolha?</p></section></div>
+<div class="three texto">
+<section><h3>A dica some com uma múmia vermelha</h3><p>Parado, o jogador recebe uma dica em 5,5 s. Com uma múmia na tela ela nunca vem: o jogo confunde o passo da múmia, a cada 4 s, com uma jogada.</p><p class="sem">Conserto que não depende de escolha sua.</p></section>
+<section><h3>O Anúbis recebe relíquias que não fazem nada</h3><p>Tinteiro e Lente Solar só servem às magias do Rá. O GDD manda tirar relíquia inútil da oferta, mas o jogo não olha o deus.</p><p class="sem">Conserto que não depende de escolha sua.</p></section>
+<section><h3>Duas relíquias usam nomes antigos</h3><p>Os textos dizem “Corte de Linha” e “Sun Beam”. No jogo as magias se chamam Corte Solar e Raio Solar.</p><p class="sem">Conserto que não depende de escolha sua.</p></section>
+</div>
+
+<h2>2. A sequência</h2>
+<p>Dobrar sem fim é a regra que você escreveu, e a pergunta do limite está aberta desde a auditoria de 21/12. O que trago de novo é a medida: o mesmo robô jogou os mesmos 8 tabuleiros, uma jogada a cada 1,2 s, com cada regra. Na melhor partida de hoje, ele chegou à fase 8.585 em 4 minutos.</p>
+<div class="chart" id="seq"><div class="plot"></div><div class="tip"></div>
+<details><summary>Ver os números</summary><div class="tw"><table></table></div></details></div>
+<p><small>Cada ponto é uma partida e o traço é a mediana. A escala é logarítmica: cada linha vertical vale 10 vezes a anterior. A partida de 128,7 milhões foi interrompida pelo medidor e poderia ir além. Oito partidas mostram o tamanho da diferença, mas não bastam para dizer qual limite é melhor.</small></p>
+<p class="per">A sequência deve ter um limite?</p>
+<div class="three faixa"><figure><img src="img/seq_512.jpg" alt="Décima combinação seguida, mais 15.360 pontos" loading="lazy"><figcaption>10ª combinação seguida: +15.360</figcaption></figure>
+<figure><img src="img/seq_8192.jpg" alt="Décima quarta combinação seguida, mais 245.760 pontos" loading="lazy"><figcaption>14ª: +245.760</figcaption></figure>
+<figure><img src="img/seq_262144.jpg" alt="Décima nona combinação seguida, mais 7.864.320 pontos" loading="lazy"><figcaption>19ª: +7.864.320, com o número cortado pelo retrato</figcaption></figure></div>
+<p><small>Telas montadas para a foto, com a sequência já nesse ponto. As contas são do jogo.</small></p>
+
+<h3 class="faixa">A linha que marca o tempo some à noite</h3>
+<p>Em 19/12 você disse que ela era “imperceptível” e pediu três opções. Elas estão prontas, mas a escolha não aconteceu. Com o retrato mais baixo, a linha ficou boa de manhã; ela enfraquece à tarde e some na fase VII.</p>
+<div class="three linha"><figure><img src="img/linha_1.jpg" alt="Linha visível na fase I" loading="lazy"><figcaption>Fase I</figcaption></figure><figure><img src="img/linha_5.jpg" alt="Linha fraca na fase V" loading="lazy"><figcaption>Fase V</figcaption></figure><figure><img src="img/linha_7.jpg" alt="Linha invisível na fase VII" loading="lazy"><figcaption>Fase VII</figcaption></figure></div>
+<div class="three linha"><figure><img src="img/opcao_1.jpg" alt="Opção 1" loading="lazy"><figcaption>Opção 1</figcaption></figure><figure><img src="img/opcao_2.jpg" alt="Opção 2" loading="lazy"><figcaption>Opção 2</figcaption></figure><figure><img src="img/opcao_3.jpg" alt="Opção 3" loading="lazy"><figcaption>Opção 3</figcaption></figure></div>
+<p style="margin-top:14px">Os vídeos estão na <a href="../linha-combo-3-opcoes-2026-12-19/index.html">página de 19/12</a>, feita antes de o retrato descer.</p>
+<p class="per">Regravo as três com o retrato no lugar novo, para você escolher?</p>
+
+<h3 class="faixa">Mirar uma magia custa a sequência</h3>
+<p>Durante a mira o jogo fica lento, mas os 2 s da sequência correm na velocidade normal. No ritmo do robô, ela se perde em 71% das magias, contra cerca de 38% sem magia. Na escolha do Ankh do Retorno o relógio já para.</p>
+<p class="per">O relógio da sequência deve parar durante a mira?</p>
+
+<h2>3. Antes de publicar</h2>
+<ul>
+<li><b>Há consertos prontos fora do jogo.</b> O ramo <code>claude/auditoria-melhorias</code>, de 21/12, nunca entrou na <code>main</code>. Sem ele, quem baixa o projeto do GitHub e exporta recebe um jogo sem textos: aparece <code>PAUSE_RESUME</code> no lugar de “Continuar”. No seu PC funciona. Ele também traz um comando que roda todos os testes de uma vez.</li>
+<li><b>A primeira exportação levaria 4 GB.</b> O jogo tem 92 MB; o resto são capturas e documentos. Basta deixar essas pastas fora do pacote.</li>
+<li><b>Faltam dois créditos que a licença exige:</b> o uivo do Anúbis (CC BY 4.0) e o falcão do Rá (KOGL). É o item T6, ainda aberto. O texto da licença das fontes também não vai no pacote.</li>
+</ul>
+
+<h2>4. Decisões suas que ficaram paradas</h2>
+<table class="dec"><thead><tr><th>Assunto</th><td>Hoje</td><td>Pergunta</td></tr></thead><tbody><tr><th scope="row">Céu das fases altas</th><td><a href="../ceu-ciclo-fases-2026-12-21/index.html">Ligado sem o seu julgamento.</a> Da fase VII para a VIII o dia passa ao contrário em 2,5 s.</td><td>Pode ficar assim?</td></tr><tr><th scope="row">Pilares papiro, pilone e djed</th><td>Só aparecem em Ajustes, como “Pilares (teste)”. Tirar a opção esconde três dos quatro anúncios de conquista que você aprovou.</td><td>Ficam no jogo como opção do jogador?</td></tr><tr><th scope="row">Continuar com anúncio no Infinito</th><td>Está no GDD, mas só existe na Jornada.</td><td>Deve existir no Infinito?</td></tr><tr><th scope="row">Chamas do Duat</th><td>Só o som foi aprovado; o fogo entrou sem veredito.</td><td>Aprova o fogo atual?</td></tr><tr><th scope="row">Quatro visuais de 20/12</th><td><a href="../hud-anuncios-10s-2026-12-20/index.html">Avisos de 10 s</a>, <a href="../banner-mumias-faixas-2026-12-20/index.html">faixa das múmias vermelhas</a>, <a href="../bloco-dourado-todos-os-blocos-2026-12-20/index.html">bloco dourado</a> e <a href="../anubis-ankh-hud-b-completo-2026-12-20/index.html">seletor do Ankh</a>: no jogo, sem veredito.</td><td>Quer uma página só com os quatro?</td></tr><tr><th scope="row">Fundo distorcido</th><td><a href="../halftone-topo-vulto-2026-12-21/index.html">Parou no protótipo</a>, desligado no jogo.</td><td>Ainda é para entrar?</td></tr><tr><th scope="row">Conquistas impossíveis</th><td>158 de 488: 144 de deuses que ainda não se joga, 12 da Ascensão e 2 das Provações.</td><td>Escondo até o conteúdo chegar?</td></tr><tr><th scope="row">Relíquia amaldiçoada</th><td>A oferecida é sempre a Coroa Vermelha, até o jogador pegá-la.</td><td>Sorteio entre as duas que existem?</td></tr><tr><th scope="row">Evolução das magias</th><td>Mostra sempre as mesmas três, até uma chegar ao nível máximo. A quarta só aparece depois.</td><td>Sorteio quais três aparecem?</td></tr><tr><th scope="row">Bloco camaleão</th><td>É o único da sua fila que não começou.</td><td>É o próximo a ganhar três opções?</td></tr></tbody></table>
+</main><script>
+(function(){
+const rows=[["Hoje, sem limite", [[1, 36520532, 2439], [2, 159516, 14], [3, 13592791, 910], [4, 1033394, 73], [5, 106691, 11], [6, 128722530, 8585], [7, 458656, 34], [8, 77935, 9]], true], ["Limite ×32", [[1, 185647, 16], [2, 339470, 26], [3, 256954, 21], [4, 198304, 17], [5, 97755, 10], [6, 82229, 9], [7, 116789, 12], [8, 63416, 8]], false], ["Limite ×16", [[1, 128386, 12], [2, 77970, 9], [3, 136424, 13], [4, 75183, 9], [5, 149974, 14], [6, 156539, 14], [7, 96495, 10], [8, 90831, 10]], false], ["Limite ×8", [[1, 95624, 10], [2, 90079, 10], [3, 52148, 7], [4, 89059, 10], [5, 185229, 16], [6, 62279, 8], [7, 212769, 18], [8, 97038, 10]], false], ["+1 por passo, até ×10", [[1, 87008, 10], [2, 95905, 10], [3, 175297, 16], [4, 124863, 12], [5, 64198, 8], [6, 161440, 15], [7, 118600, 12], [8, 105669, 11]], false]];
+const box=document.getElementById('seq'),tip=box.querySelector('.tip'),host=box.querySelector('.plot');
+const X0=4e4,X1=2.2e8,ticks=[[1e5,'100 mil'],[1e6,'1 milhão'],[1e7,'10 milhões'],[1e8,'100 milhões']];
+const nf=n=>n.toLocaleString('pt-BR');
+const med=a=>{const s=a.map(d=>d[1]).sort((x,y)=>x-y),n=s.length;return n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2};
+const ratio=a=>{const s=a.map(d=>d[1]),r=Math.max(...s)/Math.min(...s);return (r>=100?nf(Math.round(r)):r.toFixed(1).replace('.',','))+' vezes'};
+function draw(){
+  const W=Math.max(280,host.clientWidth),nar=W<640,L=nar?10:190,R=nar?10:104,rh=nar?92:66,top=nar?26:40,H=top+rh*rows.length+30;
+  const lx=Math.log10,x=v=>L+(lx(v)-lx(X0))/(lx(X1)-lx(X0))*(W-L-R);
+  let s='<svg viewBox="0 0 '+W+' '+H+'" height="'+H+'" role="img" aria-label="Pontos de 8 partidas do robô em cada regra da sequência, em escala logarítmica">';
+  ticks.forEach(t=>{const X=x(t[0]);s+='<line class="grid" x1="'+X+'" x2="'+X+'" y1="'+top+'" y2="'+(H-26)+'"/><text class="tick" text-anchor="middle" x="'+X+'" y="'+(H-8)+'">'+t[1]+'</text>'});
+  if(!nar)s+='<text class="head" x="'+W+'" text-anchor="end" y="16">Melhor partida</text><text class="head" x="'+W+'" text-anchor="end" y="32">contra a pior</text>';
+  rows.forEach((r,i)=>{
+    const y=top+rh*i+(nar?60:rh/2),v=r[1].map(d=>d[1]),c=r[2]?'now':'alt';
+    if(nar){s+='<text class="lab" x="'+L+'" y="'+(y-40)+'">'+r[0]+'</text><text class="lab" text-anchor="end" x="'+(W-R)+'" y="'+(y-40)+'">'+ratio(r[1])+'</text>'}
+    else{s+='<text class="lab" x="0" y="'+(y+5)+'">'+r[0]+'</text><text class="lab" text-anchor="end" x="'+W+'" y="'+(y+5)+'">'+ratio(r[1])+'</text>'}
+    s+='<line class="span" x1="'+x(Math.min(...v))+'" x2="'+x(Math.max(...v))+'" y1="'+y+'" y2="'+y+'"/>';
+    const put=[],pos=r[1].map((d,k)=>({k:k,x:x(d[1])})).sort((p,q)=>p.x-q.x);
+    pos.forEach(p=>{p.y=[0,-13,13,-26,26].find(o=>put.every(q=>Math.hypot(q.x-p.x,q.y-o)>=12.5))||0;put.push(p)});
+    pos.sort((p,q)=>p.k-q.k).forEach(p=>{s+='<circle class="'+c+'" cx="'+p.x+'" cy="'+(y+p.y)+'" r="6"/>'});
+    const m=x(med(r[1]));s+='<line class="med" x1="'+m+'" x2="'+m+'" y1="'+(y-19)+'" y2="'+(y+19)+'"/>';
+    r[1].forEach((d,k)=>{s+='<circle class="hit" data-i="'+i+'" data-k="'+k+'" cx="'+pos[k].x+'" cy="'+(y+pos[k].y)+'" r="10"/>'});
+  });
+  host.innerHTML=s+'</svg>';
+}
+host.addEventListener('pointermove',e=>{
+  const t=e.target;if(!t.classList||!t.classList.contains('hit')){tip.style.opacity=0;return}
+  const r=rows[+t.dataset.i],d=r[1][+t.dataset.k];
+  tip.innerHTML=r[0]+'<br><b>'+nf(d[1])+' pontos</b>, fase '+nf(d[2])+'<br>Tabuleiro '+d[0];
+  const b=box.getBoundingClientRect(),c=t.getBoundingClientRect(),X=c.left+c.width/2-b.left;
+  tip.style.opacity=1;const w=tip.offsetWidth;tip.style.left=Math.min(Math.max(0,X-w/2),b.width-w)+'px';tip.style.top=(c.top-b.top-tip.offsetHeight-6)+'px';
+});
+host.addEventListener('pointerleave',()=>tip.style.opacity=0);
+let t='<tr><th>Tabuleiro</th>'+rows.map(r=>'<th>'+r[0]+'</th>').join('')+'</tr>';
+for(let s=1;s<=8;s++)t+='<tr><td>'+s+'</td>'+rows.map(r=>{const d=r[1].find(q=>q[0]===s);return '<td>'+(d?nf(d[1]):'')+'</td>'}).join('')+'</tr>';
+t+='<tr><td>Mediana</td>'+rows.map(r=>'<td>'+nf(Math.round(med(r[1])))+'</td>').join('')+'</tr>';
+box.querySelector('table').innerHTML=t;
+draw();new ResizeObserver(draw).observe(host);
+})();
+</script></body></html>

@@ -658,6 +658,10 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **"Sair para o menu" na pausa:** **guarda** a partida (Infinito, Diário e Jornada). Ouro, recorde e contagem só entram quando ela termina de verdade (antes, sair e retomar pagava ouro repetido).
 - **Começar outra partida com uma guardada:** o jogo **pergunta antes** ("Continuar a guardada" / "Começar outra"). Tela e textos aprovados no protótipo em 2026-12-21. "Começar outra" encerra a guardada e paga uma única vez; fase da Jornada encerra sem prêmio.
 - **Implementado:** som no jogo exportado (`ResourceLoader.list_directory`), pausa ao perder o foco, reinício na Jornada recomeça a própria fase, cópia `.bak` dos saves e leitura dela quando o arquivo está corrompido. Teste: `tests/test_interruption.gd`.
+- **Consertado (2026-12-22):** as ondas esperam a entrada da partida (numa partida retomada, blocos negativos caíam antes de a
+  carta de aviso aparecer); a mira continua em câmera lenta depois de uma pausa ou de uma escolha de relíquia ou magia; mirar
+  outra magia até 0,3 s depois de lançar o Raio Solar ou o Corte Solar não trava mais o jogo (a primeira, ao cair, apagava
+  a mira nova e deixava a tela sem responder). Testes: `tests/test_resume.gd`, `tests/test_interruption.gd`.
 
 ## 18. Tela 20:9 e área segura (criador, 2026-12-21)
 
@@ -731,15 +735,75 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   pulando); a loja abre **a cada 5 fases**. Provação de Ra = boss Anúbis; Provação de Anúbis = boss Ra (espera as
   maldições de Ra). Pontos: **4.000 + 2.000 por ordem do boss na Jornada**; no Infinito, os 15.000 da própria fase. Só se
   perde com a pilha no topo. Estrelas por tempo (tempos a definir). Sem ondas normais durante a luta.
-- **Maldições:** uma a cada 10 s, sorteio **sem repetir a anterior**. Queimar: match antes dos 2 s **salva** o bloco.
+- **Maldições:** uma a cada **8 s** (eram 10; criador, 2026-12-22), sorteio **sem repetir a anterior**. Queimar: match antes dos 2 s **salva** o bloco.
   Fileira enfaixada: não move nem toca, mas **combina normalmente**. Múmia azul: destruída **igual à vermelha**.
 - **Ícones:** boss no ícone de magia por **1,5 s** ao conjurar; perigo com mais de 3 matches seguidos do jogador e a partir
   de 90 % dos pontos (treme); vantagem quando o jogador está em perigo.
+- **Lugar dos retratos e timer (criador, 2026-12-22):** "deixa o icone/arte dos personagens uns 30px mais pra baixo, em
+  batalha, ainda mais uns 20px pra baixo, deixe eles distantes um do outro, além de mostrar o timer da próxima magia que o
+  inimigo vai conjurar"; depois "distancia eles mais no VS", com uma seta por retrato num print e a ponta em vermelho.
+  - **Partida normal:** retrato 30 px abaixo (`HUDB_DROP`).
+  - **Luta:** cada retrato andou o comprimento da sua seta (uns 45 e 65 px para fora, uns 60 px para baixo), igualado dos
+    dois lados: centros em x 240 e 480, y 174 (`PLAYER_OFF`, `BOSS_POS`). A distância entre eles foi de 127 para 240 px.
+  - **Tabuleiro mais baixo (criador, 2026-12-22):** "tem uma alternativa melhor, puxar o tabuleiro mais pra baixo e reduzir a
+    areia mais embaixo, a ideia é que de espaço pros 2 icones". Em 16:9 o tabuleiro desce 60 px (`BOARD_DROP`), o que falta
+    para o ícone mais alto da luta terminar acima da 1ª fileira, e a areia visível diminui o mesmo tanto. Paredões, cartas de
+    magia, medidor, faixas e avisos descem junto. Vale na luta e na partida normal, para o tabuleiro não pular quando o boss
+    chega no Infinito. Em 20:9 nada muda (§18). **Visual aguardando o criador.**
+  - **Consertado junto:** com papiro, pilone ou djed, um pedaço do paredão de rocha cobria o capitel dos pilares em tela alta (e
+    cobriria em 16:9 com o tabuleiro mais baixo). Teste: `tests/test_tall_screen.gd`.
+  - **Timer:** carimbo do lado de fora do boss, com os segundos e um anel que esvazia no sentido do relógio, dourado nos 3
+    últimos. Troca a linha que ficava embaixo dele. No lado de dentro, junto do carimbo "×N" do jogador, uma IA que só viu
+    o quadro leu "×1 por 10 segundos". **Desenho aguardando o criador.**
+- **Banner das múmias azuis em chamas (criador, 2026-12-22):** "quero que trabalhe no banner das mumias azuis pra ter o efeito
+  de fogo do titulo do personagem anubis também, além de queimar as faixas por completo no fim do tempo do banner".
+  Escolhas: o fogo entra **pelos dois lados** enquanto se lê; na queima final as palavras **queimam junto**; dura **1,5 s + a
+  queima final**; som **já aprovado** (Chamas do Duat).
+  - **Feito:** `scripts/fx/burn_banner.gd` e `.gdshader`; o fogo do título virou `scripts/fx/title_burn.gdshaderinc`, usado
+    pelos dois, e o título não mudou. As faixas são as mesmas da vermelha (`MUMMY_STRIPS`), que não queima. 1,5 s de leitura,
+    1 s de queima, 0,4 s de fagulhas. Com movimento reduzido o fogo fica parado e o banner some sem a queima.
+  - **Aguardando o criador:** o visual, a duração da queima (1 s) e a versão de movimento reduzido. Página:
+    `docs/art-previews/banner-mumias-azuis-fogo-2026-12-22/index.html` (`tests/probe_burn_banner.gd`,
+    `tools/art/make_burn_banner_review.py`).
+- **Som do golpe final (criador, 2026-12-22):** o som da magia que o jogador junta na cena da derrota acaba no golpe. Antes
+  tocava o arquivo inteiro (3,7 s), por cima da vitória.
 - **Implementado (2026-12-22), desligado até o julgamento** (`Journey.boss_trials`; `-- --boss` abre a luta): regras em
   `scripts/board.gd` ("Boss curses"), `scripts/boss_fight.gd`, `scripts/fx/boss_fx.gd`, `boss_flame.gdshader`,
   `boss_linen.gdshader`, `scripts/ui/boss_defeat.gd`, ramo -3 e `blaze` em `stone_common.gdshaderinc`, save em
   `run_state.gd`.
 - **Provisório, aguardando o criador:** visual da múmia azul e das 4 maldições; texto "MÚMIAS AZUIS!"; sons (reaproveitados
   dos já aprovados); a fileira enfaixada é sorteada entre as completas; o metal da queima mantém o símbolo do bloco.
-- **Teste:** `tests/test_boss_fight.gd` (55 ok). **Página:** `docs/art-previews/boss-fight-anubis-2026-12-21/index.html`
-  (`tests/probe_boss.gd`, `tools/art/make_boss_fight_review.py`).
+- **Teste:** `tests/test_boss_fight.gd` (92 ok). **Páginas:** `docs/art-previews/boss-fight-anubis-2026-12-21/index.html`
+  (`tests/probe_boss.gd`, `tools/art/make_boss_fight_review.py`); retratos e timer em
+  `docs/art-previews/boss-fight-vs-2026-12-22/index.html` (`tests/probe_vs_hud.gd`, `tools/art/make_vs_hud_review.py`).
+
+## 22. Consertos de regra (criador, 2026-12-22: "sim" aos cinco)
+
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
+
+- **Relógio da fase:** sobreviver e as estrelas por tempo contam `run_time`, que para na pausa, na escolha de relíquia/magia e
+  no Ankh. Antes, pausar vencia a Provação e tirava estrelas. O tempo da luta contra o boss usa o mesmo relógio.
+- **Meta de símbolo:** quando dois símbolos quebram juntos, cada pedra conta para o seu (vale também para as conquistas).
+- **Dica:** só a troca do jogador reinicia a espera de 5,5 s; a múmia vermelha andando sozinha não a esconde mais.
+- **Tinteiro e Lente Solar:** só são oferecidos ao deus que tem a magia (hoje, Rá).
+- **Textos:** as duas relíquias usam os nomes atuais, "Corte Solar" e "Raio Solar".
+- **Corte Solar com um traço só** (criador, 2026-12-22: "sim, deve cortar com um traço só"): nos níveis 2 e 3, se o tempo da
+  mira acaba com um traço feito, ele corta. Antes a magia falhava e descansava 10 s. O segundo traço continua possível.
+- **Teste:** `tests/test_fair_play.gd`. `tests/test_journey_3d.gd` atualizado para o relógio novo.
+
+## 23. Transições entre painéis e carregamento (criador, 2026-12-22)
+
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
+
+- **Pedido:** refazer do zero o loading e a transição entre painéis, com pesquisa antes, na estética de "rashuras, psicodelia, areia, particulas, halftone". Vale para o T7 da auditoria (a abertura da partida não pode travar).
+- **Quantas opções:** quatro. "É o bastante já, não precisa de mais outros."
+- **Fotos reais e curiosidades:** durante as transições aparecem fotos de objetos ou cenários egípcios reais em domínio público junto de curiosidades com fontes conferidas, trazidas por cada transição do seu próprio jeito.
+- **Quatro protótipos, aguardando a escolha do criador:** 1 "Canto da areia" (partículas), 2 "Travessia" (rashura), 3 "Pente de tinta" (psicodelia), 4 "Mil sóis" (halftone). Cada um tem troca curta entre painéis (0,8 a 1,2 s, sem foto) e espera longa na abertura do app e na entrada da partida, com 12 curiosidades com foto no protótipo. A entrada aprovada "Vento do Nilo" continua igual e é ela que varre a espera e mostra o tabuleiro.
+- **Novo requisito de tempo mínimo (criador, 2026-12-22, via conversa lateral de curiosidades):**
+  - Exibição das curiosidades/histórias no loading: **no mínimo 5 segundos**.
+  - Loading de compilação de shaders: **no mínimo uns 6 a 10 segundos** para dar tempo de ler tudo (confirmar número exato e em quais transições vale).
+  - Base textual em `docs/curiosidades-egito.md` atualizada na conversa lateral: **45 itens** (30 originais + 15 novos, com rótulos *Curiosidade* e *Cotidiano*, EN + PT, leitura em até 10 s, 130 links HTTP 200 verificados).
+- **Refilmagem encerrada (criador, 2026-12-22):** "BASTA de refilmagens". A página de revisão foi montada com o conjunto completo já gravado (`film_f`), sem novas gravações.
+- **Nada disso está no jogo.** Código e fotos em `prototypes/transicoes/` (fora da importação e do pacote por `.gdignore`). Pesquisa em `docs/art-references.md` §31.
+- **Página:** `docs/art-previews/transicoes-2026-12-22/index.html` (`tools/art/make_transitions_review.py`).
+- **Em aberto (perguntar):** qual das quatro (ou qual em cada lugar); duração exata da trava mínima do loading de compilação de shaders (6 s, 8 s ou 10 s) e em quais transições vale; se as curiosidades ficam no mínimo 5 s fixos ou seguram mais com o dedo na tela/aguardam toque; se os 45 itens de `docs/curiosidades-egito.md` substituem/se juntam às 12 fotos do protótipo; se as já vistas ficam guardadas para reler; som das transições.

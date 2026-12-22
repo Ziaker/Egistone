@@ -135,7 +135,7 @@ func _start() -> void:
 		var i := 3 - j
 		puffs.append([132.0, 422.0 + 168.0 * i + game.layout_y, 0.632 + j * 0.055])
 	puffs.append([60.0, 132.0 + game.safe_top, 0.824])
-	puffs.append([318.0, 212.0 + game.safe_top, 0.926])
+	puffs.append([318.0, 212.0 + game.HUDB_DROP + game.safe_top, 0.926])
 	puffs.append([520.0, 128.0 + game.safe_top, 1.002])
 	puffs.append([700.0, 92.0 + game.safe_top, 1.008])
 	puffs.append([582.0, 834.0 + game.layout_y, 0.944])

@@ -1,0 +1,247 @@
+extends SceneTree
+## Results poster (scripts/ui/results_board.gd, creator 2026-12-22): what each star asks and the rule agree, the three screens
+## show their content at rest, a tap skips the show, the record is celebrated only when it falls, nothing covers a line of text.
+## Run: godot --headless --path . -s res://tests/test_results.gd -- --fresh
+
+var Poster                                 # by path: both need the autoloads
+var J
+var fails := 0
+var passes := 0
+var game
+
+
+func check(cond: bool, msg: String) -> void:
+	if cond:
+		passes += 1
+		print("ok   ", msg)
+	else:
+		fails += 1
+		print("FAIL ", msg)
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _wait(s: float) -> void:
+	await create_timer(s, true, false, true).timeout
+
+
+func _open(god: String, stage: String) -> void:
+	if game != null:
+		game.queue_free()
+	game = load("res://scripts/game_3d.gd").new(god, false, {}, stage)
+	game.probe_lock = true
+	root.add_child(game)
+	for i in 3:
+		await process_frame
+	game.skip_intro()
+	for i in 3:
+		await process_frame
+	game.board.running = false
+	game.game_over = true
+
+
+func _poster():
+	for n in game.results.get_children():
+		if n.get_script() == Poster:
+			return n
+	return null
+
+
+func _seen(l: Label) -> bool:
+	return l.is_visible_in_tree() and l.text != "" and l.modulate.a * l.get_parent().modulate.a > 0.5
+
+
+func _texts() -> Array:
+	return game.results.find_children("*", "Label", true, false).filter(_seen).map(func(l): return l.text)
+
+
+func _label(text: String) -> Label:
+	for l in game.results.find_children("*", "Label", true, false):
+		if l.text == text:
+			return l
+	return null
+
+
+## The line of letters of a label, in the results' own space (the sheets lean a few degrees).
+func _line(l: Label) -> Rect2:
+	var w: float = l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+	var xf: Transform2D = game.results.get_global_transform().affine_inverse() * l.get_global_transform()
+	var r := Rect2(l.size.x * 0.5 - w * 0.5, l.size.y * 0.24, w, l.size.y * 0.52)
+	var b := Rect2(xf * r.position, Vector2.ZERO)
+	for c in [Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
+		b = b.expand(xf * c)
+	return b
+
+
+func _no_overlap(what: String) -> void:
+	var ls := []
+	for l in game.results.find_children("*", "Label", true, false):
+		if _seen(l):
+			ls.append(l)
+	var bad := ""
+	for i in ls.size():
+		var a := _line(ls[i])
+		if a.position.x < 0.0 or a.end.x > 720.0:
+			bad += " %s leaves the screen" % ls[i].text
+		for k in range(i + 1, ls.size()):
+			if a.intersects(_line(ls[k])):
+				bad += " %s / %s" % [ls[i].text, ls[k].text]
+	check(bad == "", "%s: no line covers another%s" % [what, bad])
+
+
+func _run() -> void:
+	await process_frame
+	J = load("res://scripts/journey.gd")
+	Poster = load("res://scripts/ui/results_board.gd")
+	var settings = root.get_node("Settings")
+	settings.values["reduce_motion"] = "off"
+	root.get_node("Locale").apply("pt_BR")
+	_rules()
+	await _won()
+	await _lost()
+	await _over()
+	for size in [0, 2]:
+		settings.values["text_size"] = size
+		for lang in ["pt_BR", "en"]:
+			root.get_node("Locale").apply(lang)
+			await _fits("%s, text size %d" % [lang, size])
+	settings.values["text_size"] = 0
+	root.get_node("Locale").apply("pt_BR")
+	await _still()
+	game.queue_free()
+	await process_frame
+	print("RESULT: %d ok, %d failures" % [passes, fails])
+	quit(1 if fails > 0 else 0)
+
+
+func _rules() -> void:
+	check(J.clock(72.0) == "1:12" and J.clock(90.0) == "1:30" and J.clock(90.4) == "1:31" and J.clock(5.0) == "0:05", "clock: whole seconds, never under a limit that was missed")
+	var ok := true
+	for st in J.stages():
+		var t: Array = J.star_texts(st)
+		ok = ok and t.size() == 3 and t[0] == "Vencer"
+		if st.goal.type == "survive":
+			var n := int(st.goal.scales)
+			ok = ok and t[1] == "%d rochas" % n and t[2] == "%d rochas" % (2 * n)
+			ok = ok and J.stars_for(st, 0.0, n - 1) == 1 and J.stars_for(st, 0.0, n) == 2 and J.stars_for(st, 0.0, 2 * n) == 3
+		else:
+			ok = ok and t[1] == "Até " + J.clock(float(st.par) * 1.5) and t[2] == "Até " + J.clock(float(st.par))
+			ok = ok and J.stars_for(st, float(st.par), 0) == 3 and J.stars_for(st, float(st.par) + 0.1, 0) == 2 and J.stars_for(st, float(st.par) * 1.5 + 0.1, 0) == 1
+	check(ok, "stars: every stage says exactly what its rule asks")
+	J.boss_trials = true
+	var boss: Array = J.star_texts(J.stage("ra_trial"))
+	check(boss == ["Vencer", "", ""], "stars: a boss without times names only the first one %s" % [boss])
+	J.boss_trials = false
+
+
+func _won() -> void:
+	await _open("ra", "ra_trial")
+	game.score = 6480
+	game.scales_run = 5
+	game._show_stage_won(2, 100, true)
+	var p = _poster()
+	check(p.stars_shown() == Vector2i(2, 3), "won: 2 of 3 stars")
+	await process_frame
+	check(p._stars[0].node.scale.x < 0.5 and p._stars[2].node.scale.x < 0.5, "won: no star before its entrance")
+	var next: Button = null
+	for b in game.results.find_children("*", "Button", true, false):
+		if b.text == "Próxima fase":
+			next = b
+	check(next != null and not next.visible, "won: the buttons wait for the picture")
+	var tap := InputEventMouseButton.new()
+	tap.button_index = MOUSE_BUTTON_LEFT
+	tap.pressed = true
+	p._gui_input(tap)
+	check(p.landed, "won: a tap lands everything")
+	var t := _texts()
+	for s in ["Fase concluída", "Sobreviva 60 s aos ataques de Apep", "Vencer", "4 rochas", "8 rochas", "Rochas quebradas", "5", "Pontos", "6.480", "Ouro", "+100", "ANÚBIS ESTÁ LIVRE!"]:
+		check(s in t, "won: shows %s" % s)
+	check(p._stars[1].mat.get_shader_parameter("won") == 1.0 and p._stars[2].mat.get_shader_parameter("won") == 0.0
+		and is_equal_approx(p._stars[0].node.scale.x, 1.0) and p._stars[0].mat.get_shader_parameter("flash") == 0.0, "won: 2 stars of gold, the third empty, all at rest")
+	_no_overlap("won")
+	var mid: Rect2 = Rect2(Poster.STARS_AT[1] - Vector2(20, Poster.STARS_R[1] + 16.0), Vector2(40, 40))
+	check(_line(_label("Sobreviva 60 s aos ataques de Apep")).end.y <= mid.position.y, "won: the middle star does not cover the goal")
+	check(next.visible, "won: the buttons come at once with the tap")
+	# a god without reaction art: the poster stands without a portrait
+	await _open("ra", "ra_1")
+	game.god_id = "isis"
+	game._show_stage_won(1, 20, false)
+	_poster().finish()
+	check("Fase concluída" in _texts(), "won: a god without that art does not break it")
+
+
+func _lost() -> void:
+	await _open("ra", "ra_2")
+	game.stage_symbols = 10
+	game._show_stage_lost()
+	_poster().finish()
+	var t := _texts()
+	for s in ["As areias venceram", "Destrua 15 blocos de Sol de Rá", "Progresso: 10 / 15"]:
+		check(s in t, "lost: shows %s" % s)
+	_no_overlap("lost")
+
+
+func _over() -> void:
+	for c in [[12840, 9950, true], [7420, 9950, false], [300, 0, true], [9950, 9950, false]]:
+		await _open("anubis", "")
+		game.score = c[0]
+		game.prev_best = c[1]
+		game.chain_peak = 4
+		game.phase = 6
+		game.run_gold = 87
+		game._show_results()
+		var p = _poster()
+		await process_frame
+		check(not ("NOVO RECORDE!" in _texts()), "over %d / %d: no spoiler while it counts" % [c[0], c[1]])
+		p.finish()
+		var t := _texts()
+		check(StoneUi_group(c[0]) in t and "×4" in t and "VI" in t and "+87" in t, "over %d / %d: score, chain, phase and gold" % [c[0], c[1]])
+		check(("NOVO RECORDE!" in t) == c[2] and ("Recorde: %s" % StoneUi_group(c[1]) in t) != c[2], "over %d / %d: the record %s" % [c[0], c[1], "falls" if c[2] else "stands"])
+		_no_overlap("over %d" % c[0])
+	# the same, left to run on its own
+	await _open("ra", "")
+	game.score = 12840
+	game.prev_best = 9950
+	game._show_results()
+	await _wait(5.2)
+	var u := _texts()
+	check("12.840" in u and "NOVO RECORDE!" in u and _poster().landed, "over: it ends the same without a tap")
+
+
+func StoneUi_group(n: int) -> String:
+	return load("res://scripts/ui/stone_ui.gd").group(n)
+
+
+## Every screen in this language and text size.
+func _fits(how: String) -> void:
+	await _open("ra", "ra_trial")
+	game.score = 123456
+	game.scales_run = 12
+	game._show_stage_won(3, 1240, true)
+	_poster().finish()
+	_no_overlap("won, " + how)
+	await _open("anubis", "anubis_3")
+	game._show_stage_lost()
+	_poster().finish()
+	_no_overlap("lost, " + how)
+	await _open("ra", "")
+	game.score = 1234567
+	game.prev_best = 1000000
+	game.run_gold = 12345
+	var defs: Array = root.get_node("Achievements").defs
+	game.run_achievements = [defs[0], defs[40], defs[90]]
+	game._show_results()
+	_poster().finish()
+	_no_overlap("record with achievements, " + how)
+
+
+func _still() -> void:
+	root.get_node("Settings").values["reduce_motion"] = "on"
+	await _open("ra", "ra_1")
+	game.score = 1620
+	game.run_time = 72.0
+	game._show_stage_won(3, 80, false)
+	check(_poster().landed and "1:12" in _texts() and "1.620" in _texts(), "reduced motion: at rest from the start")
+	root.get_node("Settings").values["reduce_motion"] = "off"

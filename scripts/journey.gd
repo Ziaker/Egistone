@@ -74,6 +74,24 @@ static func stars_for(st: Dictionary, seconds: float, scales: int) -> int:
 	return 2 if seconds <= float(st.par) * 1.5 else 1
 
 
+## What each star asks, as the results show it. A boss has no times yet (creator, pending): only the first star is named.
+static func star_texts(st: Dictionary) -> Array:
+	var win := String(TranslationServer.translate("STAR_WIN"))
+	if st.goal.type == "survive":
+		var rocks := String(TranslationServer.translate("STAR_ROCKS"))
+		return [win, rocks % int(st.goal.scales), rocks % (2 * int(st.goal.scales))]
+	if float(st.par) <= 0.0:
+		return [win, "", ""]
+	var within := String(TranslationServer.translate("STAR_TIME"))
+	return [win, within % clock(float(st.par) * 1.5), within % clock(float(st.par))]
+
+
+## Seconds as minutes and seconds. A time is only under a limit when it is whole: 90.4 s is 1:31.
+static func clock(seconds: float) -> String:
+	var s := ceili(seconds - 0.001)
+	return "%d:%02d" % [s / 60, s % 60]
+
+
 ## Text of a stage goal, already translated.
 static func goal_text(st: Dictionary) -> String:
 	var goal: Dictionary = st.goal

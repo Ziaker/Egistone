@@ -122,7 +122,7 @@ func _run() -> void:
 	await _shot("01_entrada_b")
 	await _wait(0.9)
 	await _shot("02_frente_a_frente")
-	game.boss_curse_t = 9.0
+	game.boss_curse_t = 7.0
 	if _does("scorch"):
 		await _curse("scorch")
 		await _wait(0.12)
@@ -182,7 +182,7 @@ func _run() -> void:
 	if _does("scare"):
 		game.boss.clear_curses()
 		game.board.setup(23, 8)
-		game.boss_curse_t = 10.0
+		game.boss_curse_t = 8.0
 		await _wait(0.4)
 		_mark("scare")
 		bot_gap = 0.25
@@ -199,7 +199,7 @@ func _run() -> void:
 		_mark("last")
 		game.boss.clear_curses()
 		game.board.setup(41, 8)
-		game.boss_curse_t = 10.0
+		game.boss_curse_t = 8.0
 		game.score = 3650
 		await _wait(1.3)
 		await _shot("19_ultimos_10")

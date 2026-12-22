@@ -666,3 +666,59 @@ colour, HUD glyph and spell-icon seal effect are presented in docs/art-previews/
   its bandage cloth (recoloured blue), the VFX masks of §11 and the torn-paper language of HUD B.
 - In-game result: `scripts/fx/boss_fx.gd`, `scripts/ui/boss_defeat.gd`; page
   `docs/art-previews/boss-fight-anubis-2026-12-21/index.html`. Awaiting the creator's judgment.
+- **Timer of the next curse:** a counter on each enemy drops, at zero it attacks and the counter starts again, from
+  [Puzzle & Dragons](https://en.wikipedia.org/wiki/Puzzle_%26_Dragons). The ring that empties clockwise comes from the
+  [Time Timer](https://timetimer.com/pages/time-timer-in-the-classroom), a clock whose coloured disk disappears as time
+  passes: "Time is up when the disk is gone!". Drawn on the torn stamp of HUD B, the twin of the sequence stamp
+  (`_draw_timer` in `scripts/boss_fight.gd`); page `docs/art-previews/boss-fight-vs-2026-12-22/index.html`. Awaiting the
+  creator's judgment.
+- **Burning banner of the blue mummies:** no new source; it reuses the fire of Anubis's title ribbons, approved by the
+  creator (`scripts/fx/title_burn.gdshaderinc`). In-game result: `scripts/fx/burn_banner.gd`; page
+  `docs/art-previews/banner-mumias-azuis-fogo-2026-12-22/index.html`. Awaiting the creator's judgment.
+
+## 31. Screen transitions and loading: four prototypes - 2026-12-22 (`prototypes/transicoes/`)
+
+Creator: redo the loading and the change of panels from scratch, in hatching, psychedelia, sand, particles and halftone; then real
+photographs of Egyptian objects and places with sourced curiosities, brought in by each transition in its own way. The panel
+itself comes apart into marks and the marks become the next panel; no curtain covers it. Awaiting the creator's choice.
+
+- **1 "Canto da areia" (particles):** sand settles on the still lines of a vibrating plate:
+  [Chladni figures, 1787](https://publicdomainreview.org/collection/chladni-figures-1787/). Sand moved by hand into pictures:
+  [Kseniya Simonova](https://www.shortoftheweek.com/2010/06/01/kseniya-simonova/). Sand that sounds:
+  [booming sand](https://www.scientificamerican.com/article/what-are-quotbooming-sand/).
+- **2 "Travessia" (hatching):** strokes that hang from the crests and follow the slope:
+  [Real-Time Hatching](https://gfx.cs.princeton.edu/proj/hatching). One line that swells in the shadow:
+  [Mellan, 1649](https://publicdomainreview.org/collection/mellan-sudarium-of-saint-veronica). Rows that hide what is behind them:
+  [Craft's pulsar plot](https://www.scientificamerican.com/blog/sa-visual/pop-culture-pulsar-origin-story-of-joy-division-s-unknown-pleasures-album-cover-video/).
+  Flat inks and pen line of a Moebius desert: [study of the style in a shader](https://blog.maximeheckel.com/posts/moebius-style-post-processing).
+- **3 "Pente de tinta" (psychedelia):** ink floating on water: [Ebru, UNESCO](https://ich.unesco.org/en/RL/ebru-turkish-art-of-marbling-00644).
+  The comb (taraklı ebru), and drops let fall one inside the other and drawn into petals with a needle (hatip ebru, 18th century):
+  [Ebru in Istanbul](https://istanbultarihi.ist/631-ebru-in-istanbul). Strokes that can be undone without
+  losing a pixel: [Mathematical Marbling](https://people.csail.mit.edu/jaffer/Marbling/Mathematics). Words on a pasted title label, as on
+  old marbled bindings. Vibrating inks: [Victor Moscoso](https://www.cooperhewitt.org/2013/01/29/good-vibrations/). Backgrounds that bend by a
+  wave: [EarthBound](https://github.com/pk-hack/CoilSnake/wiki/Battle-Backgrounds).
+- **4 "Mil sóis" (halftone):** dots on the golden angle: [Vogel's spiral](https://mathworld.wolfram.com/VogelSpiral.html). Each dot is the
+  [sun sign](https://en.wikipedia.org/wiki/Sun_(hieroglyph)). The words are in a cartouche that starts as a ring and stretches: on the
+  pectoral 16.1.3 the ring sign, "elongated to form a cartouche", holds the king's name
+  ([The Met](https://www.metmuseum.org/art/collection/search/544232)). Behind the suns the old panel is engraved with a single spiral
+  line, as in Mellan's print above. Light in dots, shadow in lines, as in the early shader of Hi-Fi Rush:
+  [CGWORLD interview](https://cgworld.jp/article/202306-hifirush02.html), [GDC talk](https://gdcvault.com/play/1034330/3D-Toon-Rendering-in-Hi).
+- **How a wait feels:** pauses near the end are disliked and progress that speeds up feels shorter ([Harrison
+  2007](https://chrisharrison.net/index.php/Research/ProgressBars)); movement inside the bar made it feel 11% shorter
+  ([2010](https://chrisharrison.net/index.php/Research/ProgressBars2)); limits of 0.1, 1 and 10 s
+  ([Nielsen](https://www.nngroup.com/articles/website-response-times/)).
+- **Light:** no more than three flashes a second over a quarter of the screen
+  ([ITU-R BT.1702-3](https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.1702-3-202311-I!!PDF-E.pdf)). WCAG 2.3.1 is stricter about the
+  area (a quarter of any 10 degrees of the visual field) and was not used as the limit.
+- **Photographs** (public domain; only cropped, cut out and levelled; the one from orbit also had the haze of the air removed). The Met Open
+  Access, CC0: Maxime Du Camp 1849-50 [287139](https://www.metmuseum.org/art/collection/search/287139) Colossus of Memnon,
+  [287084](https://www.metmuseum.org/art/collection/search/287084) Sphinx, [283143](https://www.metmuseum.org/art/collection/search/283143)
+  and [287207](https://www.metmuseum.org/art/collection/search/287207) Abu Simbel; objects
+  [543867](https://www.metmuseum.org/art/collection/search/543867) Hounds and Jackals,
+  [544075](https://www.metmuseum.org/art/collection/search/544075) Anubis, [544227](https://www.metmuseum.org/art/collection/search/544227)
+  hippopotamus, [544518](https://www.metmuseum.org/art/collection/search/544518) palette,
+  [548344](https://www.metmuseum.org/art/collection/search/548344) Book of the Dead of Nauny,
+  [544232](https://www.metmuseum.org/art/collection/search/544232) pectoral, [547647](https://www.metmuseum.org/art/collection/search/547647)
+  sandals. NASA: [Great Sand Sea, ISS031-E-30783](https://science.nasa.gov/earth/earth-observatory/linear-dunes-great-sand-sea-egypt-78151/).
+  Text, credit and source of each curiosity, in Portuguese and English: `prototypes/transicoes/facts.gd`.
+- Page: `docs/art-previews/transicoes-2026-12-22/index.html` (`tools/art/make_transitions_review.py`).

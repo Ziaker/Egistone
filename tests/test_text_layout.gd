@@ -229,12 +229,12 @@ func _run_journey(ctx: Dictionary) -> void:
 	game.board.running = false
 	game._show_stage_won(3, 80, true)
 	await _frames(2)
-	await _check("game/journey_win", game, ctx, Callable(), 1.2)
+	await _check("game/journey_win", game, ctx, _settle_results.bind(game), 1.2)
 	game.score = half
 	game._process(0.0)
 	game._show_stage_lost()
 	await _frames(2)
-	await _check("game/journey_lose", game, ctx, Callable(), 1.2)
+	await _check("game/journey_lose", game, ctx, _settle_results.bind(game), 1.2)
 	game.queue_free()
 	await _frames(2)
 
@@ -311,11 +311,7 @@ func _settle_banners(game: Node, before: int) -> void:
 func _settle_results(game: Node) -> void:
 	if game.results == null or not is_instance_valid(game.results):
 		return
-	var children: Array = game.results.get_children()
-	if children.size() > 1 and children[1] is Panel:
-		var big: Node = children[1]
-		if big.get_child_count() > 1 and big.get_child(1) is Label:
-			(big.get_child(1) as Label).text = StoneUi.group(int(game.score))
+	game.results.get_child(0).finish()
 
 
 func _free_new_children(parent: Node, before: int) -> void:

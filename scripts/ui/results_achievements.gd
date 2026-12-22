@@ -55,6 +55,7 @@ static func ach_title(def: Dictionary) -> String:
 
 
 var defs: Array = []
+var panel_at := PANEL_POS       # where the list opens, on the results root
 var _results_root: Control
 var _front: Ribbon
 var _back: Ribbon
@@ -352,6 +353,7 @@ func setup(p_defs: Array, results_root: Control) -> void:
 		_count_lbl.position = Vector2(34.0, 397.0)
 		_count_lbl.size = Vector2(200.0, 22.0)
 		_count_lbl.modulate.a = 0.0
+		_count_lbl.add_theme_color_override("font_color", CREAM)   # it lies on the night of the poster
 		add_child(_count_lbl)
 		_build_panel()
 
@@ -397,7 +399,7 @@ func _appear_now() -> void:
 func _build_panel() -> void:
 	_panel = Panel.new()
 	_panel.add_theme_stylebox_override("panel", StoneUi.style("sand"))
-	_panel.position = PANEL_POS
+	_panel.position = panel_at
 	_panel.size = PANEL_SIZE
 	_panel.z_index = 30          # above the stat tiles / buttons added later to `results`
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP

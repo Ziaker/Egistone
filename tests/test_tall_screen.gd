@@ -71,6 +71,7 @@ func _run() -> void:
 	root.get_node("Locale").apply("en")
 	_test_insets()
 	await _test_game()
+	await _test_fight()
 	await _test_menu()
 	await _test_question()
 	print("RESULT: %d ok, %d failures" % [passes, fails])
@@ -101,6 +102,19 @@ func _test_game() -> void:
 		var c: Control = g.get(n)
 		check((c.get_global_transform_with_canvas() * Vector2.ZERO).y >= 60.0, "%s is below the cutout" % n)
 	check(is_equal_approx(_center(g.left_pillar).y - 220.0 - g.left_pillar.size.y * 0.5, 190.0), "the spell cards move with the board")
+
+	# the piece of wall stacked on top of the pillars belongs to the rock ones
+	var st := root.get_node("Settings")
+	var style = st.get_value("pillar_style")
+	var walls := func() -> Array: return g.world.find_children("*", "MeshInstance3D", true, false).filter(func(m) -> bool:
+		return m.visible and m.mesh != null and m.material_override is ShaderMaterial and m.material_override.shader == g.ROCK_SHADER)
+	var rock_n: int = walls.call().size()
+	st.set_value("pillar_style", "papiro")
+	g._build_pillars()
+	check(rock_n > 0 and walls.call().is_empty(), "another pillar: no piece of the rock wall stays over it (%d, %d)" % [rock_n, walls.call().size()])
+	st.set_value("pillar_style", style)
+	g._build_pillars()
+	check(walls.call().size() == rock_n, "and the rock wall comes back whole")
 
 	# a real touch lands on the block that is drawn under the finger
 	g.board.running = true
@@ -159,8 +173,12 @@ func _test_game() -> void:
 	check(plate_y.call() == 200 and g.layout_y > 0.0, "the achievement stays on its place of the pillar (%d)" % plate_y.call())
 	await _screen(1280)
 	check(plate_y.call() == 200, "and follows a change of screen size (%d)" % plate_y.call())
-	check(g.layout_y == 0.0 and g.safe_top == 0.0 and g.board.position == Vector2(120, 210) and g.hud.offset.y == 0.0,
-		"back on 16:9 the layout is the original one")
+	check(g.layout_y == 60.0 and g.safe_top == 0.0 and g.board.position == Vector2(120, 270) and g.hud.offset.y == 60.0,
+		"back on 16:9 the board leaves room for the portraits")
+	check((g.hudb_score_slot.get_global_transform_with_canvas() * Vector2.ZERO).y < 60.0, "and the cards stay at the top")
+	await _screen(1340, 60.0, 0.0)
+	check(g.safe_top > 50.0 and is_equal_approx(g.layout_y, g.safe_top + 60.0), "a slightly taller screen with a cutout keeps the same room (%.0f)" % g.layout_y)
+	await _screen(1280)
 	check(is_equal_approx((g.pause_layer.get_global_transform_with_canvas() * Vector2(0, 640)).y, 640.0), "an open sheet follows the new size")
 	await _screen(1600, 60.0, 40.0)
 	check(is_equal_approx(g.layout_y, 190.0) and is_equal_approx((g.pause_layer.get_global_transform_with_canvas() * Vector2(0, 640)).y, 800.0),
@@ -168,6 +186,38 @@ func _test_game() -> void:
 	g._toggle_pause()
 	g.free()
 	save.clear_all_runs()
+
+
+## The boss fight on a tall screen: the portraits stay with the top cards and never touch the board, the banners keep their
+## place, and the dark veil of a curse covers the screen up to its top edge.
+func _test_fight() -> void:
+	await _screen(1600, 60.0, 40.0)
+	load("res://scripts/journey.gd").boss_trials = true
+	var g = load("res://scripts/game_3d.gd").new("ra", false, {}, "ra_trial")
+	g.probe_lock = true
+	root.add_child(g)
+	await _wait(0.1)
+	g.skip_intro()
+	var f = g.boss
+	for i in 900:
+		if f.enter_t >= f.ENTER:
+			break
+		await process_frame
+	await _wait(0.6)
+	var foot := 0.0
+	for p in [g.hudb_portrait, f.slot]:
+		foot = maxf(foot, (p.get_global_transform_with_canvas() * Vector2(76, 222)).y)
+	check(foot < g.board.get_global_transform_with_canvas().origin.y, "fight: the portraits end above the board (%.0f)" % foot)
+	f.cast("scorch")
+	await process_frame
+	await process_frame
+	var t: Transform2D = f.veil.get_global_transform_with_canvas()
+	check((t * Vector2.ZERO).y <= 0.0 and (t * f.veil.size).y >= 1600.0, "fight: the veil of a curse covers the whole screen")
+	var at = (f.veil.material as ShaderMaterial).get_shader_parameter("at")   # null while nothing sets it
+	check(at != null and (at * Vector2(720, 1600)).distance_to(f._portrait_px()) < 1.0, "fight: and it is centred on the boss")
+	g.queue_free()
+	await _wait(0.1)
+	load("res://scripts/journey.gd").boss_trials = false
 
 
 func _test_menu() -> void:

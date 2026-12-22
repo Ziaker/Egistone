@@ -188,10 +188,11 @@ func _run() -> void:
 	if shelf2 != null:
 		check(shelf2.defs.size() == 3 and shelf2.arrow_node() != null, "shelf carries the 3 run achievements and the arrow")
 		var sub_ok := false
-		for l in shelf2.get_parent().find_children("*", "Label", false, false):
-			if (l as Label).text == game.tr("OVER_RECORD") and (l as Label).position.y < 300.0:
-				sub_ok = true
-		check(sub_ok, "record line is lifted so the ribbon deck sits below it")
+		for l in game.results.get_child(0).find_children("*", "Label", true, false):
+			if l.text == game.tr("OVER_RECORD").to_upper():
+				var sheet: Control = l.get_parent()
+				sub_ok = sheet.position.y + sheet.size.y - 28.0 <= shelf2.position.y + 343.0
+		check(sub_ok, "the ribbon deck sits below the record ribbon")
 		shelf2.arrow_node().pressed.emit()
 		await _wait(0.4)
 		check(shelf2.is_panel_open() and shelf2.panel_node().visible and shelf2._list.get_child_count() == 3, "arrow opens the panel with the 3 ribbons")
