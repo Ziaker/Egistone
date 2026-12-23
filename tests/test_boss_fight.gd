@@ -58,7 +58,10 @@ func _run() -> void:
 	_test_bind()
 	_test_doom()
 	_test_blue()
+	_test_ra_curses()
+	_test_marked_columns()
 	await _test_fight()
+	await _test_ra_fight()
 	await _test_hud()
 	await _test_burn()
 	await _test_endless()
@@ -154,6 +157,73 @@ func _test_doom() -> void:
 	b.free()
 
 
+## The columns are drawn when the comets leave, and each mummy comes out of its burst.
+func _test_marked_columns() -> void:
+	var b = make()
+	fill(b, ["1.....", "2.....", "3....."])
+	var cols: Array = b.pick_mummy_cols(2)
+	check(cols.size() == 2 and cols[0] != cols[1], "comets: two different columns %s" % [cols])
+	check(b.drop_mummies(2, true, cols) == 2, "comets: 2 fall")
+	var ok := true
+	for c in cols:
+		var r: int = b.column_top(c)
+		var m = b.grid[r][c]
+		ok = ok and m.sp == "mummy" and m.fire and m.fy < 0.0 and is_equal_approx(m.fy + 80.0 * (r + 0.5), BoardScript.MUMMY_BURST_Y)
+	check(ok, "comets: each mummy is in its column and starts at the burst")
+	b.free()
+	b = make()
+	for c in 6:
+		for r in range(0 if c < 4 else 2, 12):
+			b.grid[r][c] = b.new_block((r + c) % 5)
+	cols = b.pick_mummy_cols(2)
+	cols.sort()
+	check(cols == [4, 5], "comets: a full column is never drawn")
+	check(b._mummy_burst_start(4) == 40.0, "comets: over a high pile the mummy starts right above it")
+	for r in 2:
+		b.grid[r][4] = b.new_block(r)
+	check(b.drop_mummies(2, true, cols) == 1 and b.grid[1][5].sp == "mummy" and b.grid[1][5].fy < 0.0, "comets: a column that filled up meanwhile gets no mummy")
+	b.free()
+
+
+## The comets in the game: over the cards and under the notices, still in the pause, the banner after them, gone with the boss.
+func _test_comets(f) -> void:
+	game.board.setup(5, 5)
+	game.boss_curse_t = 8.0
+	for ch in game.callouts.get_children():
+		ch.free()
+	f._throw_comets()
+	var c = f.comets
+	check(game.sfx.get("anubis_comet_throw") is AudioStreamWAV and game.SoundMix.sfx_channel("anubis_comet_throw") == "anubis_duat_cast"
+		and game.sfx_players.any(func(p) -> bool: return p.playing and p.stream == game.sfx.anubis_comet_throw), "comets: the shot is heard as they leave")
+	check(c.get_parent() == game.hud and c.get_index() > game.hud_top.get_index() and c.get_index() < game.callouts.get_index(),
+		"comets: over the cards, under the notices")
+	while c.t < 0.2:
+		await process_frame
+	game.paused = true
+	var at: float = c.t
+	await _frames(5)
+	check(is_equal_approx(c.t, at), "comets: they wait in the pause")
+	game.paused = false
+	var banner := func() -> bool: return game.callouts.get_children().any(func(ch) -> bool: return ch.has_meta("banner"))
+	var before: int = game.board.mummy_count()
+	var early := false
+	while c.flying():
+		early = early or banner.call()
+		early = early or game.board.mummy_count() != before
+		await process_frame
+	check(not early and game.board.mummy_count() == before + 2, "comets: the mummies fall at the bursts, not before")
+	check(banner.call() and game.callouts.get_child(0).has_meta("banner") and c.get_index() == 1, "comets: the banner opens with the bursts, behind their fire")
+	game._callout("X", 4, Vector2(360, 900))
+	check(game.callouts.get_child(-1).has_meta("callout") and is_equal_approx(float(game.callouts.get_child(-1).get_meta("callout")), 392.0), "comets: a callout still opens below the banner")
+	await create_timer(1.0).timeout
+	check(not is_instance_valid(c), "comets: nothing left behind")
+	f._throw_comets()
+	c = f.comets
+	f._drop_comets()
+	await _frames(2)
+	check(not is_instance_valid(c), "comets: they leave with the boss")
+
+
 func _test_blue() -> void:
 	var b = make()
 	fill(b, ["120120", "012012"])
@@ -207,8 +277,13 @@ func _test_fight() -> void:
 	check(J.stage("ra_trial").goal.type == "survive", "journey: the Trials stay as they are until the fight is approved")
 	J.boss_trials = true
 	var st: Dictionary = J.stage("ra_trial")
-	check(st.goal.type == "boss" and st.goal.boss == "anubis" and int(st.goal.target) == 4000, "journey: Ra's Trial is Anubis, 4,000 points")
-	check(J.stage("anubis_trial").goal.type == "survive", "journey: Anubis's Trial waits for the curses of Ra")
+	check(st.goal.type == "boss" and st.goal.boss == "anubis" and int(st.goal.target) == 4000 and is_equal_approx(float(st.par), 150.0), "journey: Ra's Trial is Anubis, 4,000 points, par 150 s")
+	var st_a: Dictionary = J.stage("anubis_trial")
+	check(st_a.goal.type == "boss" and st_a.goal.boss == "ra" and int(st_a.goal.target) == 6000 and is_equal_approx(float(st_a.par), 225.0), "journey: Anubis's Trial is Ra, 6,000 points, par 225 s")
+	var st_txt: Array = J.star_texts(st)
+	var st_a_txt: Array = J.star_texts(st_a)
+	check(String(st_txt[2]).contains("2:30") and String(st_txt[1]).contains("3:45"), "journey: Ra's Trial star texts show par times %s" % [st_txt])
+	check(String(st_a_txt[2]).contains("3:45") and String(st_a_txt[1]).contains("5:38"), "journey: Anubis's Trial star texts show par times %s" % [st_a_txt])
 	check(not st.has("apep"), "journey: no Apep in the fight")
 	game = await _open("ra", "ra_trial")
 	var f = game.boss
@@ -296,6 +371,233 @@ func _test_fight() -> void:
 	check(int(root.get_node("Save").journey.get("ra_trial", 0)) >= 1, "victory: the stars are recorded")
 	game.queue_free()
 	await _frames(3)
+
+
+func _test_ra_curses() -> void:
+	# zenith: marks up to 3 highest plain stones in a column, turns them to sand after 2 s, keeps symbol
+	var b = make()
+	fill(b, ["012345", "123450", "234501", "345012"])
+	var col: int = b.pick_zenith_col()
+	var marked: Array = b.zenith(col)
+	check(marked.size() == 3 and b.zenith_col == col, "zenith: marks 3 highest plain stones")
+	var syms := []
+	for p in marked:
+		syms.append(int(b.grid[p.y][p.x].t))
+	var fell := []
+	b.zenith_fell.connect(func(c, cells): fell.append([c, cells]))
+	run_for(b, 1.9)
+	check(b.zenith_col == col and b.grid[marked[0].y][marked[0].x].sp == "", "zenith: still plain before 2 s")
+	run_for(b, 0.2)
+	var ok_sand: bool = fell.size() == 1 and int(fell[0][0]) == col and (fell[0][1] as Array).size() == 3
+	for i in marked.size():
+		var blk = b.grid[marked[i].y][marked[i].x]
+		ok_sand = ok_sand and blk.sp == "sand" and int(blk.t) == int(syms[i])
+	check(ok_sand, "zenith: turns marked stones to sand after 2 s keeping symbols")
+	b.free()
+	# zenith way out: moving a marked stone to another column clears lit
+	b = make()
+	fill(b, ["012345", "123450", "234501"])
+	b.zenith(0)
+	var moved_blk = b.grid[11][0]
+	b.grid[11][0] = b.grid[11][1]
+	b.grid[11][1] = moved_blk
+	run_for(b, 0.05)
+	check(not bool(moved_blk.lit), "zenith: moving a stone out of the column saves it")
+	# zenith way out: special blocks are not marked
+	b.zenith_col = -1
+	b.grid[9][2].sp = "gold"
+	var m2: Array = b.zenith(2)
+	check(m2.size() == 2 and not bool(b.grid[9][2].lit), "zenith: special stones are skipped")
+	b.free()
+	# sunrise: lifts stack by 1 row after 1.5 s, keeping rise_pause
+	b = make()
+	fill(b, ["012345", "123450"])
+	var rose := []
+	b.sunrise_ended.connect(func(r): rose.append(r))
+	b.rise_pause = 5.0
+	b.sunrise()
+	run_for(b, 1.4)
+	check(b.grid[9][0] == null, "sunrise: waits during the 1.5 s light")
+	run_for(b, 0.5)
+	check(rose == [true] and b.grid[9][0] != null and b.rise_pause > 2.5, "sunrise: lifts one row and keeps rise_pause (rose=%s r9=%s pause=%.2f)" % [rose, b.grid[9][0] != null, b.rise_pause])
+	b.free()
+	# sunrise never kills: top row 1 taken -> waits 3 s and gives up without topping out
+	b = make()
+	for r in range(1, 12):
+		for c in 6:
+			b.grid[r][c] = b.new_block((r + c) % 5)
+	var ended := []
+	b.sunrise_ended.connect(func(r): ended.append(r))
+	b.sunrise()
+	run_for(b, 1.6)
+	check(not b.over and ended.is_empty() and b.sunrise_wait > 0.0, "sunrise: waits when top rows are taken")
+	run_for(b, 3.2)
+	check(not b.over and ended == [false], "sunrise: never kills, gives up after 3 s (over=%s ended=%s wait=%.2f)" % [b.over, ended, b.sunrise_wait])
+	b.free()
+	# eye: non-matching move adds a rock, at most 3 per opening
+	b = make()
+	fill(b, ["012345", "123450", "234501", "345012"])
+	var struck := []
+	b.eye_struck.connect(func(c): struck.append(c))
+	b.open_eye()
+	for i in 5:
+		b._eye_judges()
+	check(b.eye_rocks == 3 and struck.size() == 3, "eye: caps at 3 rocks per opening")
+	var rock_count := 0
+	for p in struck:
+		if b.grid[p.y][p.x] != null and b.grid[p.y][p.x].sp == "scale":
+			rock_count += 1
+	check(rock_count == 3, "eye: struck stones become Apep rocks")
+	run_for(b, 4.1)
+	check(b.eye_left == 0.0, "eye: closes after 4 s")
+	b.free()
+	# eye way out: a long drag is one move, judged when the finger lets go; the cells on the way to a match are free
+	for lands in [true, false]:
+		b = make()
+		fill(b, ["412443" if lands else "412303", "301203"])
+		b.open_eye()
+		b.press(b.cell_center(Vector2i(0, 10)))
+		b.drag(b.cell_center(Vector2i(1, 10)))
+		run_for(b, 0.4)
+		check(b.eye_rocks == 0 and b.drag_active, "eye: the finger still carries the stone, nothing is judged yet")
+		if lands:
+			b.drag(b.cell_center(Vector2i(2, 10)))
+			run_for(b, 0.2)
+		b.release()
+		run_for(b, 0.4)
+		check(b.eye_rocks == (0 if lands else 1), "eye: %s (%d rocks)" % ["a drag that ends in a match costs nothing" if lands else "let go without a match, one rock", b.eye_rocks])
+		b.free()
+	# the rock never takes the last match of the board: here only the first two stones can make one
+	var kept := true
+	for i in 30:
+		b = make()
+		b.rng.seed = 100 + i
+		fill(b, ["010023"])
+		b.open_eye()
+		for k in 4:
+			b._eye_judges()
+		kept = kept and b.has_productive_swap() and b.grid[11][0].sp == "" and b.grid[11][1].sp == "" and b.eye_rocks == 2
+		b.free()
+	check(kept, "eye: its rocks never leave the board without a match")
+
+
+## The falcon as it really flies (nothing is called by hand past the cast), and what the curses leave on the screen.
+func _test_ra_flights(f) -> void:
+	var sid: String = game.spells.order[2]
+	for how in ["robbed", "spent"]:
+		for s in game.spells.order:
+			game.spells.spells[s].charge = 0.0
+		game.spells.spells[sid].charge = 80.0
+		game.boss_curse_t = 99.0
+		f.cast("falcon")
+		if how == "spent":
+			game.spells.spells[sid].charge = 0.0
+		var flew := false
+		var n := 0
+		while n < 900 and (f.release_t >= 0.0 or (is_instance_valid(f.ra.flyer) and not f.ra.flyer._landed)):
+			n += 1
+			flew = flew or (is_instance_valid(f.ra.flyer) and f.ra.flyer.has_method("over_board"))
+			await process_frame
+		var left := float(game.spells.spells[sid].charge)
+		check(flew and n < 900, "falcon: the bird crosses the board (%s)" % how)
+		check(absf(left - 48.0) < 2.0 if how == "robbed" else left < 2.0, "falcon: %s, charge %.1f" % [how, left])
+	await create_timer(1.2).timeout
+	# the Eye leaves the xN of the river readable
+	game.seq_level = 2
+	game.seq_timer = 5.0
+	game.board.open_eye()
+	await _frames(20)
+	var eye: Control = f.ra.eye
+	var word: Control = game.seq_widget
+	var lid: float = (eye._face.get_global_transform_with_canvas() * Vector2(0, 0.55 * eye.SIZE)).y
+	var top: float = (word.get_global_transform_with_canvas() * Vector2(0, 45)).y
+	check(lid <= top + 4.0 or eye._face.modulate.a < 0.5, "eye: over the xN of the river, not on it (%.0f, %.0f)" % [lid, top])
+	check(eye._marks < 0.05, "eye: the marks under it are not drawn over the xN (%.2f)" % eye._marks)
+	game._end_sequence()
+	# the fight ends in the middle of a sunrise: no light stays behind the defeat scene
+	f.ra._wave = 0.1
+	f.ra._light = 0.8
+	f.ra._draw_dawn(0.0)
+	check(not f.ra._dawn.is_empty(), "sunrise: the sun is there")
+	f.ra.clear()
+	check(f.ra._dawn.is_empty(), "sunrise: the end of the fight puts the dawn out")
+	f.clear_curses()
+
+
+func _test_ra_fight() -> void:
+	var J = load("res://scripts/journey.gd")
+	J.boss_trials = true
+	game = await _open("anubis", "anubis_trial")
+	var f = game.boss
+	check(f != null and f.id == "ra" and f.ra != null, "ra fight: Ra is the boss with ra_curses")
+	f.enter_t = f.ENTER
+	game.board.rise_speed = 0.0
+	# falcon: can_cast requires a spell with charge > STEAL_MIN
+	for sid in game.spells.order:
+		game.spells.spells[sid].charge = 0.0
+	check(not f.ra.can_cast("falcon"), "falcon: skipped when no spell is charged enough")
+	var rich_sid: String = game.spells.order[0]
+	game.spells.spells[rich_sid].charge = 80.0
+	check(f.ra.can_cast("falcon") and f.ra.richest_spell() == rich_sid, "falcon: picks richest spell")
+	var bird := Control.new()
+	bird.set_script(load("res://scripts/fx/ra_falcon.gd"))
+	f.ra._land_falcon(rich_sid, bird)
+	check(is_equal_approx(float(game.spells.spells[rich_sid].charge), 48.0), "falcon: steals 40%% of richest spell charge (got %.1f)" % float(game.spells.spells[rich_sid].charge))
+	bird.free()
+	# curses cycle, never twice in a row
+	var seen := {}
+	var ok := true
+	for i in 200:
+		var c: String = f.next_curse()
+		ok = ok and c != game.boss_last_curse
+		game.boss_last_curse = c
+		seen[c] = true
+	check(ok and seen.size() == 4, "ra curses: random, never twice in a row, all four %s" % [seen.keys()])
+	# save / restore of Ra curse state
+	game.board.zenith(1)
+	game.board.sunrise_t = 0.8
+	game.board.eye_left = 2.5
+	game.board.eye_rocks = 1
+	var snap: Dictionary = JSON.parse_string(JSON.stringify(game.RunState.serialize(game)))
+	game.board.zenith_col = -1
+	game.board.sunrise_t = 0.0
+	game.board.eye_left = 0.0
+	game.board.eye_rocks = 0
+	game.RunState.restore(game, snap)
+	check(game.board.zenith_col == 1 and game.board.eye_rocks == 1 and absf(game.board.eye_left - 2.5) < 0.01 and absf(game.board.sunrise_t - 0.8) < 0.01,
+		"ra save: Ra curse state survives save/load")
+	f.clear_curses()
+	await _test_ra_flights(f)
+	# score card bump is reduced while boss is present
+	game.hudb_score_pop = 0.65
+	game._process(0.0)
+	check(game.hudb_score.scale.x < 1.07, "hud: score card bump is reduced during boss fight (%.3f)" % game.hudb_score.scale.x)
+	# stats on defeat
+	var wins_before: int = root.get_node("Save").stat("boss_wins")
+	var ra_before: int = root.get_node("Save").stat("boss_wins_ra")
+	game.score = 6000
+	game.board.setup(5, 5)
+	var n := 0
+	while not f.defeated and n < 200:
+		n += 1
+		await process_frame
+	await create_timer(3.4).timeout
+	check(root.get_node("Save").stat("boss_wins") == wins_before + 1 and root.get_node("Save").stat("boss_wins_ra") == ra_before + 1,
+		"stats: boss_wins and boss_wins_ra increment")
+	game.queue_free()
+	await _frames(3)
+	# daily event boss hook
+	game = load("res://scripts/game_3d.gd").new("ra", true, {}, "")
+	game.probe_lock = true
+	root.add_child(game)
+	await _frames(3)
+	game.skip_intro()
+	await _frames(2)
+	game._start_event_boss(7000, 262.5)
+	check(game.boss != null and game.boss.id == "anubis" and game.boss.target == 7000 and is_equal_approx(float(game.stage.par), 262.5),
+		"event boss: _start_event_boss sets target, par and other god")
+	game.queue_free()
+	await _frames(2)
 
 
 ## The boss casts with its own voice, the one its god has on a sequence of 4, and never cuts the voice of the player's god.
@@ -509,6 +811,7 @@ func _test_hud() -> void:
 	f.update(0.02)
 	check(f.timer_secs() == 8 and f.cast_left > 0.0, "timer: starts over when the boss casts")
 	await _test_voice(f)
+	await _test_comets(f)
 	# a hit-stop starts with the delta of the frame before it: the HUD must not jump
 	f._timer_pop = 1.0
 	Engine.time_scale = 0.05
@@ -611,6 +914,7 @@ func _test_burn() -> void:
 
 func _test_endless() -> void:
 	game = await _open("ra", "")
+	game.spells.next_upgrade_score = 1000000   # no spell upgrade is due: it would open before the boss, also after a resume
 	game.score = 85000
 	game.phase = 9
 	game._check_phase()
@@ -625,7 +929,25 @@ func _test_endless() -> void:
 	await _frames(4)
 	check(game.boss == null, "endless: a choice still owed keeps the boss waiting")
 	game.relic_offers_pending = 0
+	var had_shop: bool = game.shop_pending
+	game.shop_pending = true
 	await _frames(4)
+	check(game.boss == null, "endless: the Feira do Nilo still to open keeps the boss waiting")
+	game.shop_pending = had_shop
+	await _frames(2)
+	check(game.phase_held() and game.boss == null, "endless: and so does the phase banner while it is read")
+	var stops := 0
+	for i in 80:   # by the clock: headless frames are much shorter than the reading time
+		if game.boss != null:
+			break
+		if game.choosing_upgrade:   # the spell upgrade of 85,000 points (and the shop of phase 10): closed at once
+			stops += 1
+			if game.upgrade_layer != null and is_instance_valid(game.upgrade_layer):
+				game.upgrade_layer.queue_free()
+			game.choosing_upgrade = false
+			game.board.running = true
+		await create_timer(0.05, true, false, true).timeout
+	check(stops > 0 and not game.shop_pending, "endless: every stop of the phase opened before the boss (%d)" % stops)
 	check(game.boss != null and game.boss.target == 15000 and game.boss.from_score == 85000, "endless: then the boss comes, 15,000 points")
 	# the run is closed in the fight and resumed: the boss is only back after the entrance, and no wave may fall before it
 	game.mummy_timer = 0.5
@@ -635,11 +957,15 @@ func _test_endless() -> void:
 	game = load("res://scripts/game_3d.gd").new("ra", false, saved, "")
 	game.probe_lock = true
 	root.add_child(game)
-	for i in 600:
-		if not game.intro_active:
+	for i in 80:   # its choices were thrown away above, never taken: the resumed run offers them again before the boss
+		if game.boss != null:
 			break
-		await process_frame
-	await _frames(3)
+		if game.choosing_upgrade:
+			if game.upgrade_layer != null and is_instance_valid(game.upgrade_layer):
+				game.upgrade_layer.queue_free()
+			game.choosing_upgrade = false
+			game.board.running = true
+		await create_timer(0.05, true, false, true).timeout
 	check(game.boss != null and game.board.mummy_count() == 0 and is_equal_approx(game.mummy_timer, 0.5), "endless: a resumed fight gets no wave")
 	game.boss.enter_t = game.boss.ENTER
 	game.score = 100000
@@ -658,6 +984,6 @@ func _test_endless() -> void:
 	game.phase = 10
 	game.score = 85000
 	await _frames(6)
-	check(game.boss == null, "endless: no fight against Ra while its curses are not defined")
+	check(game.boss != null and game.boss.id == "ra" and game.boss.target == 15000, "endless: Anubis fights Ra on phase 10")
 	game.queue_free()
 	await _frames(2)

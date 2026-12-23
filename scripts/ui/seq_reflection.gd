@@ -53,7 +53,7 @@ func _process(delta: float) -> void:
 	if on and game.seq_level != level:
 		level = game.seq_level
 		pop = 0.0 if calm else 1.0
-		_write("×%d" % (1 << mini(level - 1, 29)))
+		_write("×%d" % Data.seq_mult(level))
 	if vis <= 0.0:
 		_place(1.0)
 	frac = minf(real, frac + delta / REFILL) if real > frac else real

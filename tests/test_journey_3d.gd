@@ -95,7 +95,7 @@ func _find_button(root_node: Node, text: String) -> Button:
 
 func _goal_target_of(goal: Dictionary) -> int:
 	match String(goal.type):
-		"score":
+		"score", "boss":
 			return int(goal.target)
 		"symbol", "chains":
 			return int(goal.count)
@@ -132,7 +132,7 @@ func _reset_game(st: Dictionary) -> void:
 
 func _set_progress(st: Dictionary, value: int) -> void:
 	match String(st.goal.type):
-		"score":
+		"score", "boss":
 			game.score = value
 		"symbol":
 			game.stage_symbols = value
@@ -154,15 +154,20 @@ func _test_stage(st: Dictionary) -> void:
 	game._process(0.0)
 	var stone_ui = load("res://scripts/ui/stone_ui.gd")
 	var progress := "%s / %s" % [stone_ui.group(mini(half, target)), stone_ui.group(target)]
+	if String(goal.type) == "survive":
+		progress = "%s / %s" % [Journey.clock(mini(half, target)), Journey.clock(target)]   # the time reads as a clock
 	check(game._goal_value() == half, "%s: goal value tracks progress (%d)" % [sid, half])
 	check(game._goal_progress_text() == progress, "%s: progress text %s" % [sid, progress])
 	check(game.phase_lbl.text == progress, "%s: HUD shows progress" % sid)
 
 	_reset_game(st)
 	match String(goal.type):
-		"score":
+		"score", "boss":
 			game.score = target
-			game._check_stage()
+			if String(goal.type) == "boss":
+				game._stage_won()
+			else:
+				game._check_stage()
 		"symbol":
 			game.board.cells_destroyed.emit(target, {int(goal.symbol): target}, {}, "", true, Vector2(360, 640))
 			game._check_stage()
@@ -205,7 +210,7 @@ func _test_stage(st: Dictionary) -> void:
 	if game.results != null:
 		check(_has_label(game.results, StoneUi.sentence(TranslationServer.translate("STAGE_LOST"))), "%s: lose panel title" % sid)
 		check(_has_label(game.results, Journey.goal_text(st)), "%s: lose panel shows the goal" % sid)
-		var lost_progress: String = TranslationServer.translate("STAGE_PROGRESS") % ("%s / %s" % [StoneUi.group(mini(half, target)), StoneUi.group(target)])
+		var lost_progress: String = TranslationServer.translate("STAGE_PROGRESS") % progress
 		check(_has_label(game.results, lost_progress), "%s: lose panel shows progress" % sid)
 		check(_find_button(game.results, TranslationServer.translate("STAGE_RETRY")) != null, "%s: lose panel has retry" % sid)
 		check(_find_button(game.results, TranslationServer.translate("OVER_MENU")) != null, "%s: lose panel has menu" % sid)

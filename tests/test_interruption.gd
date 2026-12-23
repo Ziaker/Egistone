@@ -162,12 +162,12 @@ func _test_aim() -> void:
 			g._open_relic_modal(["ink_pot", "feather_of_maat"])
 		else:
 			g._open_upgrade_modal([sid])
-		var fx = g.hud.find_children("*", "", true, false).filter(func(c) -> bool: return c.has_method("can_pick"))[-1]
+		var cards = g.relic_layer if choice == "relic" else g.upgrade_layer
 		var open: bool = g.choosing_upgrade and is_equal_approx(Engine.time_scale, 1.0)
-		if choice == "relic":   # a pick before the cards are lit closes the choice at once
-			g._pick_relic(fx.get_parent(), fx, 0, "ink_pot")
-		else:
-			g._pick_upgrade(fx.get_parent(), fx, 0, sid)
+		while not cards.can_pick():
+			await process_frame
+		cards.choose(0)
+		cards.finish()
 		check(open and not g.choosing_upgrade and g.spells.aiming_spell == sid and is_equal_approx(Engine.time_scale, slow),
 			"back from the %s choice too" % choice)
 		await _wait(0.1)
@@ -209,6 +209,8 @@ func _test_quit() -> void:
 		g.free()
 	var g2 = _game(data)
 	g2._on_topped_out()
+	check(save.runs == 0 and save.has_run(), "the continue on offer pays nothing yet")
+	g2.RunRewards._give_up(g2)
 	check(save.coins > coins0 and save.runs == 1 and save.best == 15000, "the real end pays once")
 	check(not save.has_run(), "a finished run cannot be resumed")
 	g2.free()
@@ -288,6 +290,11 @@ func _test_choice() -> void:
 	var g = _game()
 	g.score = 2600
 	g._check_phase()
+	check(not g.choosing_upgrade, "the banner of the phase is read before the relic choice")
+	var n := 0
+	while not g.choosing_upgrade and n < 80:
+		n += 1
+		await _wait(0.05)
 	check(g.choosing_upgrade, "a relic choice is open")
 	g.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	var d: Dictionary = save.load_run()

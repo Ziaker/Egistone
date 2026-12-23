@@ -95,7 +95,7 @@ func _test_catalog() -> void:
 	check(miss_pt.is_empty(), "every advanced sound label has Portuguese text %s" % str(miss_pt.slice(0, 4)))
 	check(absf(SoundMix.db("match_notes")) < 0.001, "default gain is 100% (0 dB)")
 	settings.set_value("snd_match_notes", 0.5)
-	check(absf(SoundMix.db("match_notes") - linear_to_db(0.5)) < 0.01, "50% gain adds %.2f dB" % SoundMix.db("match_notes"))
+	check(absf(SoundMix.db("match_notes") - linear_to_db(0.5)) < 0.01, "50%% gain adds %.2f dB" % SoundMix.db("match_notes"))
 	settings.set_value("snd_match_notes", 0.0)
 	check(SoundMix.db("match_notes") <= -79.9, "0% gain reaches -80 dB")
 	settings.set_value("snd_match_notes", 1.0)

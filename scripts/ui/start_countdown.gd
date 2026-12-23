@@ -1,5 +1,5 @@
 extends CanvasLayer
-## 3-second start countdown (3 · 2 · 1) played ONLY when starting a run, with the creator-chosen
+## 3-second countdown (3 · 2 · 1) at the start of a run and when the board comes back after a choice (creator, 2026-12-23), with the creator-chosen
 ## stone-bell audio (assets/audio/transitions/largada.wav, docs/decisions.md §23).
 
 signal finished
@@ -7,6 +7,9 @@ signal finished
 const AUDIO_PATH := "res://assets/audio/transitions/largada.wav"
 const TOTAL_S := 3.0
 
+var gain_db := 0.0                 # over the "snd_countdown" slider; set before it enters the tree
+var disc := true                   # the dark disc under the number; off after a choice, so that it covers no stone (creator, 2026-12-23)
+var _held := false
 var _elapsed := 0.0
 var _last_num := 0
 var _lbl: Label
@@ -52,14 +55,30 @@ func _ready() -> void:
 			_player.stream = s
 			_player.bus = "SFX"
 			var gain := float(Settings.get_value("snd_countdown")) if get_node_or_null("/root/Settings") != null else 1.0
-			_player.volume_db = linear_to_db(maxf(gain, 0.001))
+			_player.volume_db = linear_to_db(maxf(gain, 0.001)) + gain_db
 			add_child(_player)
 			_player.play()
 	_pulse_num(3)
 
 
+## Under the pause menu it waits out of sight, and starts again from 3 when the player is back.
+func hold(on: bool) -> void:
+	if _done or on == _held:
+		return
+	_held = on
+	visible = not on
+	if on:
+		if _player != null:
+			_player.stop()
+		return
+	_elapsed = 0.0
+	if _player != null:
+		_player.play()
+	_pulse_num(3)
+
+
 func _process(delta: float) -> void:
-	if _done:
+	if _done or _held:
 		return
 	_elapsed += delta
 	var left := TOTAL_S - _elapsed
@@ -94,7 +113,8 @@ func _pulse_num(num: int) -> void:
 func _draw_ring() -> void:
 	var c := _ring.size * 0.5
 	var r := 92.0
-	_ring.draw_circle(c, r, Color(0.16, 0.09, 0.11, 0.62))
+	if disc:
+		_ring.draw_circle(c, r, Color(0.16, 0.09, 0.11, 0.62))
 	_ring.draw_arc(c, r, 0.0, TAU, 48, Color(0.95, 0.78, 0.45, 0.35), 4.0, true)
 	var frac := fmod(_elapsed, 1.0)
 	_ring.draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - frac), 48, Color("e64b24"), 7.0, true)

@@ -213,18 +213,18 @@ func _init() -> void:
 	fill_no_match(b, 7)
 	place_ink(b, 9, 2)
 	place_sp(b, 8, 2, 4, "gold")
-	place_sp(b, 9, 1, 2, "wild")
+	place_sp(b, 8, 3, 2, "wild")   # out of reach of the ink: a wildcard now pairs with it too
 	place_sp(b, 9, 3, 2, "mummy")
 	place_sp(b, 10, 2, 3, "sand")
 	place_sp(b, 8, 1, 3, "seal")
-	place_sp(b, 8, 3, 3, "scale")
+	place_sp(b, 10, 3, 3, "scale")
 	place_ink(b, 10, 1)
-	place_sp(b, 10, 3, 2, "light_burst")
+	place_sp(b, 9, 1, 2, "light_burst")
 	var froms := {}
 	b.ink_painted.connect(func(c: Vector2i, _ft: int, fsp: String, _tt: int): froms[c] = fsp)
 	run_for(b, 8.16)
-	check(String(b.grid[8][2].sp) == "" and String(b.grid[9][1].sp) == "" and froms.get(Vector2i(2, 8)) == "gold" and froms.get(Vector2i(1, 9)) == "wild", "gold and wild neighbours become plain blocks")
-	check(String(b.grid[10][3].sp) == "" and froms.get(Vector2i(3, 10)) == "light_burst", "light burst neighbour becomes a plain block")
+	check(String(b.grid[8][2].sp) == "" and String(b.grid[8][3].sp) == "" and froms.get(Vector2i(2, 8)) == "gold" and froms.get(Vector2i(3, 8)) == "wild", "gold and wild neighbours become plain blocks")
+	check(String(b.grid[9][1].sp) == "" and froms.get(Vector2i(1, 9)) == "light_burst", "light burst neighbour becomes a plain block")
 	var sp_count := {}
 	for rr_ in b.ROWS:
 		for cc_ in b.COLS:

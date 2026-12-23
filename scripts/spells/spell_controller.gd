@@ -1,5 +1,9 @@
 class_name SpellController
 extends RefCounted
+
+## A spell was really cast (its charge is spent now).
+signal spent(spell_id: String)
+
 ## Core state machine for the gods' 4 spells: symbol-driven charging, radiant bonuses, 4s slow-mo aiming,
 ## 10s fail cooldown (preserving 100% charge), levels 1-3, and 5,000-point guaranteed upgrades.
 ## Ra (default) and Anubis share this state machine; each god has its own spell list in data.gd.
@@ -46,6 +50,7 @@ var strokes_allowed := 1
 var ink_bonus := 0.0
 var beam_extra_cols := 0   # run relic (Sun Lens): +1 column on the Sun Beam
 var divine_light_left := 0.0
+var divine_light_level := 1  # of the cast that is shining: the card may leave the hand meanwhile (daily modifier 3)
 var next_upgrade_score := DataScript.SPELL_UPGRADE_SCORE_STEP
 var charge_mult := 1.0   # run relics (Djed Pillar, Ankh Amulet, Double Crown)
 var radiant_heart_stacks := 0   # shop card "Coração Radiante": 0..3 extra +1x on the radiant multiplier
@@ -229,6 +234,7 @@ func reset() -> void:
 	strokes_allowed = 1
 	ink_bonus = 0.0
 	divine_light_left = 0.0
+	divine_light_level = 1
 	next_upgrade_score = DataScript.SPELL_UPGRADE_SCORE_STEP
 	radiant_heart_stacks = 0
 	wrap_left = 0.0
@@ -237,6 +243,20 @@ func reset() -> void:
 	ankh_choose_left = 0.0
 	ankh_choices = []
 	ankh_pick = -1
+
+
+## Daily modifier 3: the four slots get other spells. Each slot keeps its charge, level and cooldown.
+func set_order(ids: Array) -> void:
+	var slots := {}
+	var new_defs := []
+	for i in ids.size():
+		var def := _spell_def(String(ids[i]))
+		var st: Dictionary = spells[order[i]]
+		slots[def.id] = {"id": def.id, "symbol": int(def.symbol), "charge": st.charge, "level": st.level, "cooldown": st.cooldown}
+		new_defs.append(def)
+	defs = new_defs
+	order = ids.duplicate()
+	spells = slots
 
 
 func spell_for_symbol(symbol: int) -> String:
@@ -273,16 +293,21 @@ func get_cooldown(spell_id: String) -> float:
 
 
 func is_divine_gilded() -> bool:
-	return divine_light_left > 0.0 and get_level("divine_light") >= 3
+	return divine_light_left > 0.0 and _light_level() >= 3
+
+
+## Level of the light that is shining; a level won meanwhile counts at once.
+func _light_level() -> int:
+	return maxi(divine_light_level, get_level("divine_light"))
 
 
 ## Routes cleared symbols & radiant tiles to matching spells.
 ## Unit destructions (is_true_match == false) grant reduced charge and never recharge `source_spell`.
 func add_charge_from_clear(symbol_counts: Dictionary, radiant_counts: Dictionary, source_spell: String, is_true_match: bool) -> Dictionary:
 	var gained := {}
-	if divine_light_left > 0.0 and is_true_match and get_level("divine_light") >= 2:
+	if divine_light_left > 0.0 and is_true_match and _light_level() >= 2:
 		var dl_def: Dictionary = _spell_def("divine_light")
-		var reset_sym := int(dl_def.reset_symbol[get_level("divine_light") - 1])
+		var reset_sym := int(dl_def.reset_symbol[_light_level() - 1])
 		if reset_sym >= 0 and int(symbol_counts.get(reset_sym, 0)) > 0:
 			divine_light_left = float(dl_def.duration)
 	var mult := 1.0 if is_true_match else DataScript.UNIT_DESTROY_CHARGE_MULT
@@ -367,6 +392,7 @@ func commit_aim(spell_id: String) -> void:
 
 
 func _consume(spell_id: String) -> void:
+	spent.emit(spell_id)
 	spells[spell_id].charge = 0.0
 	aiming_spell = ""
 	aim_time_left = 0.0
@@ -427,6 +453,7 @@ func cast_divine_light(board) -> Dictionary:
 	var lvl := get_level("divine_light")
 	_consume("divine_light")
 	divine_light_left = float(def.duration)
+	divine_light_level = lvl
 	var matchable: Array = board.find_matchable_cells()
 	return {"ok": true, "duration": divine_light_left, "level": lvl, "matchable": matchable}
 
@@ -576,8 +603,10 @@ func upgrade_spell(spell_id: String) -> int:
 func to_dict() -> Dictionary:
 	return {
 		"god_id": god_id,
+		"order": order.duplicate(),
 		"spells": spells.duplicate(true),
 		"divine_light_left": divine_light_left,
+		"divine_light_level": divine_light_level,
 		"next_upgrade_score": next_upgrade_score,
 		"ink_bonus": ink_bonus,
 		"radiant_heart_stacks": radiant_heart_stacks,
@@ -590,6 +619,9 @@ func from_dict(d: Dictionary) -> void:
 	if d.is_empty():
 		return
 	var sp = d.get("spells", {})
+	var ids = d.get("order", [])
+	if ids is Array and ids.size() == order.size() and ids != order and ids.all(func(id): return not _spell_def(String(id)).is_empty()):
+		set_order(ids)
 	if sp is Dictionary:
 		for sid in order:
 			if sp.has(sid):
@@ -597,6 +629,7 @@ func from_dict(d: Dictionary) -> void:
 				spells[sid].level = int(sp[sid].get("level", 1))
 				spells[sid].cooldown = float(sp[sid].get("cooldown", 0.0))
 	divine_light_left = float(d.get("divine_light_left", 0.0))
+	divine_light_level = clampi(int(d.get("divine_light_level", 1)), 1, int(_spell_def("divine_light").max_level))
 	next_upgrade_score = int(d.get("next_upgrade_score", DataScript.SPELL_UPGRADE_SCORE_STEP))
 	ink_bonus = float(d.get("ink_bonus", 0.0))
 	set_radiant_heart_stacks(int(d.get("radiant_heart_stacks", 0)))

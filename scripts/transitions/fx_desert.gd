@@ -68,7 +68,7 @@ func _place(half: Vector2, words_half: Vector2) -> void:
 	put("page_y", crest)
 	_foot = area.y * (0.37 + 0.97 * pow(float(SPLIT) / ROWS, 1.55))
 	_half = half
-	_sink = float(Facts.ALL[fact].get("sink", 30.0))
+	_sink = float(Facts.ALL[fact].get("sink", 30.0)) if Facts.ALL.has(fact) else _entry_sink
 	out_len = 1.42
 	statue.visible = true
 	page.visible = true

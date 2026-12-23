@@ -127,6 +127,8 @@ const SFX_CHANNELS := {
 	"anubis_duat_aim": "anubis_duat_aim", "anubis_duat_cast": "anubis_duat_cast",
 	"anubis_duat_loop": "anubis_duat_loop", "anubis_duat_detonate": "anubis_duat_detonate",
 	"anubis_duat_out": "anubis_duat_out",
+	# the boss throws the comets of the blue mummies: creator's pick A "Labareda" (2026-12-22), same slider as the Duat cast
+	"anubis_comet_throw": "anubis_duat_cast",
 }
 
 
@@ -166,6 +168,10 @@ static func sfx_channel(n: String) -> String:
 		return "grade_" + g if g in ["perfect", "good", "nice", "miss"] else ""
 	if n.begins_with("metal_") or n.begins_with("ink_"):
 		return "shatter"   # metal block (wave / crush) and ink block (wave / charge / paint / clear), same slider as sand and seal
+	if n.begins_with("chameleon_"):
+		return "shatter"   # chameleon block (wave / change / tap / end), same slider as the other block waves
+	if n.begins_with("choice_"):
+		return "ui_cards"  # the choice of a spell upgrade or a relic
 	if n.begins_with("res_"):
 		return "gameover"  # the results posters, same slider as the end of a run
 	return String(SFX_CHANNELS.get(n, ""))

@@ -10,6 +10,7 @@ const LiveGiftMapScript = preload("res://scripts/live/live_gift_map.gd")
 const LiveBossScript = preload("res://scripts/live/live_boss.gd")
 const LiveDonorsScript = preload("res://scripts/live/live_donors.gd")
 const LiveTelemetryScript = preload("res://scripts/live/live_telemetry.gd")
+const Cli = preload("res://scripts/util/cli.gd")
 
 const SIM_GIFT_PROGRESS := 5
 const BOT_ACTION_PROGRESS := 1
@@ -53,8 +54,8 @@ func setup(p_game: Node, p_board: Board, keyboard_enabled: bool = false, bot_int
 	bot.bot_action.connect(_on_bot_action)
 	boss.boss_completed.connect(_on_boss_completed)
 	gift_map = LiveGiftMapScript.new()
-	var live_args: PackedStringArray = OS.get_cmdline_args()
-	live_args.append_array(OS.get_cmdline_user_args())
+	var live_args: PackedStringArray = Cli.args()
+	live_args.append_array(Cli.user_args())
 	var ws_url := ""
 	var ws_token := ""
 	for arg in live_args:

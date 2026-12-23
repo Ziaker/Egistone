@@ -27,7 +27,14 @@ const LOOKS := {
 }
 ## achievement family -> glyph of game_3d._hudb_glyph (0 sun, 1 pyramid, 2 scarab, 4 eye, 10 snake, 14 ankh, 15 scales)
 const FAMILY_GLYPH := {"score_total": 2, "stages": 1, "scales": 10, "relics_distinct": 4, "relics_picked": 4, "streak": 0,
-	"daily_played": 0, "runs": 1, "gold": 2, "altar": 15, "ascension": 1}
+	"daily_played": 0, "runs": 1, "gold": 2, "altar": 15, "ascension": 1,
+	"drawings": 5, "sequence": 14, "matches": 12, "chain_mode": 14, "boss": 15, "boss_god": 15, "boss_endless": 15, "boss_clean": 15,
+	"daily_star": 0, "daily_stars": 0, "daily_perfect": 0, "daily_boss": 15, "modifier": 0, "shop_visits": 2, "shop_bought": 2,
+	"shop_card": 2, "curiosities": 4, "transitions": 1, "bases": 1, "synergy": 14, "synergies": 14, "cursed": 10, "deep": 10,
+	"known": 4, "hours": 0, "ascension_deep": 1}
+const BLOCK_GLYPH := {"sand": 16, "mummy": 11, "mummyblue": 11, "radiant": 0, "coin": 2, "scale": 12, "chameleon": 4, "seal": 17,
+	"ink": 22, "metal": 23, "wild": 2}
+const MAX_WAITING := 3        # carvings that may wait for the pillar; past them the run's ribbons and the list tell
 const SYMBOL_GLYPH := {"sun": 0, "pyramid": 1, "scarab": 2, "ankh": 14, "eye": 4, "lotus": 5}
 const OWNER_GLYPH := {"ra": 0, "anubis": 14, "duat": 10}
 
@@ -63,12 +70,19 @@ static func look_of(style: String) -> Dictionary:
 static func glyph_of(d: Dictionary) -> int:
 	if String(d.family) == "cleared":
 		return int(SYMBOL_GLYPH.get(String(d.stat).trim_prefix("cleared_"), 2))
+	if String(d.family) == "blocks":
+		return int(BLOCK_GLYPH.get(String(d.id).get_slice("_", 1), 2))
+	if String(d.family) == "spell":               # the stone that charges it
+		return int(Data.spell_def(String(d.stat).trim_prefix("spell_cast_")).symbol) if String(d.god) == "ra" \
+			else int({"mummy_path": 11, "linen_wrap": 13, "ankh_return": 14}.get(String(d.stat).trim_prefix("spell_cast_"), 15))
 	if FAMILY_GLYPH.has(d.family):
 		return int(FAMILY_GLYPH[d.family])
 	return int(OWNER_GLYPH.get(String(d.get("region", "")) if String(d.get("region", "")) != "" else String(d.get("god", "")), 4))
 
 
 func announce(d: Dictionary) -> void:
+	if queue.size() >= MAX_WAITING:
+		return
 	queue.append(d)
 	if plate == null:
 		_next()

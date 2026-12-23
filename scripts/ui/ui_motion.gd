@@ -36,6 +36,7 @@ const SCRATCHBOARD = preload("res://assets/shaders/ui/scratchboard.gdshader")
 const BENDAY_BAND = preload("res://assets/shaders/ui/benday_band.gdshader")
 const BENDAY_PANELS = preload("res://assets/shaders/ui/benday_panels.gdshader")
 const DrawBox = preload("res://scripts/draw_box.gd")
+const Cli = preload("res://scripts/util/cli.gd")
 
 static var _mode := "__unset__"
 static var _boil_cycle := [0.0, 0.17, -0.13, 0.21, -0.08, 0.12, -0.19, 0.06, 0.15, -0.11, 0.2, -0.02]
@@ -60,7 +61,7 @@ static func parse_mode(args: PackedStringArray) -> String:
 
 static func mode() -> String:
 	if _mode == "__unset__":
-		_mode = parse_mode(OS.get_cmdline_user_args())
+		_mode = parse_mode(Cli.user_args())
 	return _mode
 
 

@@ -2,6 +2,7 @@ extends Node
 ## Player settings (docs/settings-and-app-basics.md §3). Stored apart from the profile in user://settings.cfg,
 ## written atomically. Every change is applied at once and announced with `changed`.
 
+const Cli = preload("res://scripts/util/cli.gd")
 signal changed(key: String)
 
 const DEFAULTS := {
@@ -37,7 +38,7 @@ const DEFAULTS := {
 	"fps": 60, "battery_saver": false, "keep_awake": true,
 	# graphics (creator: options that lower the game's load). The preset sets the individual switches below.
 	"gfx_quality": "high", "render_scale": 1.0, "gfx_shadows": true, "gfx_aa": true, "gfx_glow": true, "gfx_ambient": true,
-	# model detail (level of detail of the 3D pillars) and the pillar option under test (creator, 2026-12-18)
+	# model detail (level of detail of the 3D pillars) and the pillar the player picked (creator, 2026-12-18; kept, 2026-12-22)
 	"gfx_detail": "high", "pillar_style": "rock", "map_style": "deserto",
 	# animated relic badges (creator: the relic icons are GIF loops, with an option to turn them off)
 	"relic_anim": true,
@@ -64,7 +65,7 @@ var _playing := false
 
 func _ready() -> void:
 	values = DEFAULTS.duplicate(true)
-	if "--fresh" in OS.get_cmdline_user_args():
+	if "--fresh" in Cli.user_args():
 		path = "user://test_settings.cfg"
 		Save.remove_file(path)
 	else:
@@ -201,7 +202,7 @@ func reduce_motion() -> bool:
 		return true
 	if String(v) == "off":
 		return false
-	return DisplayServer.accessibility_should_reduce_animation()
+	return DisplayServer.accessibility_should_reduce_animation() == 1   # -1 = the system does not say: full motion
 
 
 func flash_mode() -> String:

@@ -2,6 +2,7 @@ class_name Art
 extends RefCounted
 ## Relic badges (animated atlas or creator-supplied PNG) and the code-drawn placeholder for relics still missing art.
 
+const Cli = preload("res://scripts/util/cli.gd")
 const GOLD := Color("e6b84a")
 const CREAM := Color("f6ead0")
 
@@ -46,7 +47,7 @@ static func _relic_anim_on() -> bool:
 static func _anim_seconds() -> float:
 	if _movie_fps < 0.0:
 		_movie_fps = 0.0
-		var args := OS.get_cmdline_args()
+		var args := Cli.args()
 		if "--write-movie" in args:
 			_movie_fps = 30.0
 			var i := args.find("--fixed-fps")
@@ -146,3 +147,25 @@ static func draw_relic_icon(ci: CanvasItem, c: Vector2, s: float, id: String) ->
 			for k in 5:
 				var sx := -0.6 + 0.3 * k
 				ci.draw_line(c + Vector2(sx, 0.75) * s, c + Vector2(sx, 0.95) * s, CREAM, w * 0.7, true)
+		"restless_sands":   # the sign of the desert, three hills (Gardiner N25), with the wind over them
+			ci.draw_colored_polygon(_pts(c, s, [[-1.0, 0.7], [-0.86, 0.12], [-0.62, 0.0], [-0.42, 0.34], [-0.2, -0.12], [0.0, -0.22],
+				[0.2, -0.12], [0.42, 0.34], [0.62, 0.0], [0.86, 0.12], [1.0, 0.7]]), Color("e0b56a"))
+			for k in 2:
+				ci.draw_polyline(_pts(c, s, [[-0.7, -0.5 - 0.3 * k], [-0.35, -0.64 - 0.3 * k], [0.05, -0.48 - 0.3 * k], [0.4, -0.62 - 0.3 * k], [0.7, -0.5 - 0.3 * k]]),
+					CREAM, w * 0.8, true)
+		"still_water":   # the sign of water, three ripples (Gardiner N35A)
+			for k in 3:
+				var ripple := []
+				for q in 9:
+					ripple.append([-0.88 + 0.22 * q, -0.55 + 0.55 * k + (0.11 if q % 2 == 0 else -0.11)])
+				ci.draw_polyline(_pts(c, s, ripple), Color("6cc4dc"), w * 1.1, true)
+		"echo_sistrum":   # a hooped sistrum (Gardiner Y8)
+			ci.draw_arc(c + Vector2(0, -0.3) * s, s * 0.5, PI * 0.82, PI * 2.18, 24, GOLD, w * 1.1, true)
+			ci.draw_polyline(_pts(c, s, [[-0.42, -0.02], [-0.16, 0.24], [0.16, 0.24], [0.42, -0.02]]), GOLD, w * 1.1, true)
+			ci.draw_line(c + Vector2(0, 0.24) * s, c + Vector2(0, 0.98) * s, GOLD, w * 1.8, true)
+			for k in 3:
+				ci.draw_line(c + Vector2(-0.72, -0.52 + 0.22 * k) * s, c + Vector2(0.72, -0.52 + 0.22 * k) * s, CREAM, w * 0.6, true)
+		"masons_chisel":   # a chisel (Gardiner U23)
+			ci.draw_colored_polygon(_pts(c, s, [[-0.2, 0.0], [0.2, 0.0], [0.3, 0.95], [-0.3, 0.95]]), Color("d08a52"))
+			ci.draw_colored_polygon(_pts(c, s, [[-0.28, -0.95], [0.28, -0.95], [0.2, 0.0], [-0.2, 0.0]]), Color("8a5a30"))
+			ci.draw_line(c + Vector2(-0.26, 0.0) * s, c + Vector2(0.26, 0.0) * s, GOLD, w, true)

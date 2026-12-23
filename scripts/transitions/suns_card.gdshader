@@ -8,6 +8,7 @@ uniform float win = 0.0;         // radius of the window
 uniform float shown = 0.0;       // photograph: 0 dots .. 1 whole
 uniform float gone = 0.0;        // photograph giving way to the next panel, 0..1
 uniform vec2 loop_half = vec2(0.0);      // half size of the cartouche
+uniform float loop_dy = 8.0;             // how far its middle is below the middle of the words
 uniform float loop_r = 0.0;              // its corner radius
 uniform float written = 0.0;     // words, 0..1 from the middle outwards
 uniform vec3 deep : source_color = vec3(0.055, 0.105, 0.180);
@@ -99,7 +100,7 @@ void fragment() {
 		}
 	}
 	if (loop_half.y > 0.5) {
-		vec2 at = px - words_box.xy - vec2(0.0, 8.0);
+		vec2 at = px - words_box.xy - vec2(0.0, loop_dy);
 		float sd = sd_box(at, loop_half, loop_r);
 		// the bar that closes the rope, under it; it fills with the loading
 		float bw = min(loop_half.x, loop_half.y * 1.35) * smoothstep(loop_half.y * 1.05, loop_half.y * 1.6, loop_half.x);

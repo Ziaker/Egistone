@@ -325,6 +325,7 @@ ter mt mais blocos negativos posteriormente" + "inclusive coloca um contador que
 - **Escolha de carta — `_pick_upgrade`:** o criador confirmou ("sim", 2026-12-20) aplicar também a opção B "Pedra Rachando"
   na melhoria de magia; `_pick_upgrade()` agora toca `_sfx("card_pick", 1.0, 0.0)` (antes `sun_full` 1,15× −4 dB), no
   mesmo canal `sun_full`; probes `probe_card_select_sfx.gd`/`probe_relic_pick_sfx.gd` silenciam `card_pick` nas audições.
+  Desde 2026-12-23 as escolhas tocam os sons próprios do cartaz (§28), que o criador ainda não ouviu.
 
 
 ## 8. Banner das Múmias Vermelhas: múltiplas faixas não-simétricas (regra do criador, 2026-12-20)
@@ -725,7 +726,7 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Desafio do dia (GDD §8.2):** abre ao meio-dia e fecha ao **meio-dia seguinte**, na **hora local do jogador**; igual para
   todos; fase 4 / 8 / 12 = 1 / 2 / 3 estrelas; **uma conquista por estrela**; **3 tentativas, +1 por anúncio assistido**;
   sorteio diário de 1 a 3 modificadores, 1 o mais comum; nunca repete o modificador do dia anterior. 15 modificadores do
-  criador na tabela do GDD. Ainda sem código.
+  criador na tabela do GDD. No jogo desde 2026-12-22 (§29).
 - **Dia de boss no desafio do dia (criador, 2026-12-22):** "boss fights também podem estar em eventos do dia com os
   modificadores, fazendo questão de que não sejam selecionados modificadores que deixem a luta impossível". Escolhas: a luta
   **é o evento inteiro**; **1 vez por semana**; estrelas **por tempo**; pontos **4.000 + 2.000 por modificador**. A lista de
@@ -783,6 +784,16 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Voz do boss (criador, 2026-12-22):** "quando o inimigo lança uma magia, ele toca o som de sequencia 4x". A cada maldição
   Anúbis solta o uivo que é dele a partir de 4 matches seguidos (um dos dois, 50 % cada), junto com o som da magia, num
   tocador próprio: não corta a voz do deus do jogador (`BossFight._call_out`).
+- **Magia das múmias azuis (criador, 2026-12-22):** "quase imperceptível": os dois cometas voavam atrás do HUD. Das três propostas,
+  escolheu **"Cometas"** ("opção A, aprovada, coloque no jogo e oblitere as outras"): dois cometas de fogo azul saem das mãos do
+  boss na frente do HUD e explodem no poço, cada um na coluna em que a múmia vai cair; ela sai da explosão. A tela fica
+  escurecida até lá e o banner abre **junto com a explosão**, atrás das chamas (criador, 2026-12-22). A coluna é sorteada na saída do cometa (se encher no caminho, sorteia outra).
+  Código: `scripts/fx/blue_comets.gd`, `blue_comet.gdshader`, `blue_burst.gdshader`, `ink_fire.gdshaderinc`,
+  `Board.pick_mummy_cols`. Página: `docs/art-previews/magia-mumias-azuis-2026-12-22/index.html`
+  (`tools/art/make_blue_magic_review.py`). As propostas "Céu rasgado" e "Cortina de fogo" foram apagadas.
+- **Som do disparo dos cometas (criador, 2026-12-22):** escolhida a **A "Labareda"** ("opção A, coloque no jogo e apague as
+  outras"). Toca quando os cometas saem das mãos (`anubis_comet_throw.wav`, 0 dB, mesmo controle de volume da magia das Chamas do
+  Duat). Gerador: `tools/audio/blue_comet_sfx.py`. Vídeo na página dos cometas.
 - **Som do golpe final (criador, 2026-12-22):** o som da magia que o jogador junta na cena da derrota acaba no golpe. Antes
   tocava o arquivo inteiro (3,7 s), por cima da vitória.
 - **Implementado (2026-12-22), desligado até o julgamento** (`Journey.boss_trials`; `-- --boss` abre a luta): regras em
@@ -791,7 +802,7 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   `run_state.gd`.
 - **Provisório, aguardando o criador:** visual da múmia azul e das 4 maldições; texto "MÚMIAS AZUIS!"; sons (reaproveitados
   dos já aprovados); a fileira enfaixada é sorteada entre as completas; o metal da queima mantém o símbolo do bloco.
-- **Teste:** `tests/test_boss_fight.gd` (119 ok). **Páginas:** `docs/art-previews/boss-fight-anubis-2026-12-21/index.html`
+- **Teste:** `tests/test_boss_fight.gd` (133 ok). **Páginas:** `docs/art-previews/boss-fight-anubis-2026-12-21/index.html`
   (`tests/probe_boss.gd`, `tools/art/make_boss_fight_review.py`); retratos e timer em
   `docs/art-previews/boss-fight-vs-2026-12-22/index.html` (`tests/probe_vs_hud.gd`, `tools/art/make_vs_hud_review.py`); orelhas, uivo e
   avisos em `docs/art-previews/boss-orelhas-uivo-2026-12-22/index.html` (`tools/art/make_boss_voice_review.py`); ícones mais perto em
@@ -830,9 +841,10 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
     - **Onde comprar e trocar (criador, 2026-12-22):** no **Altar** (`scripts/menu.gd`, `_build_altar()`).
   - **Duração do loading:** **mínimo de 8 segundos** (pode passar de 8 s se a compilação de shaders ainda estiver rodando, para não travar nada in-game).
   - **Largada de 3 segundos (criador, 2026-12-22):** acontece **só ao iniciar a partida** (depois do loading), com contagem visual **`3 · 2 · 1`** na tela e um **som característico**, para a partida não começar de imediato sem o jogador perceber.
-  - **Onde vale a trava mínima de shaders (criador, 2026-12-22: "sigo sua melhor recomendação para melhor desempenho"):**
-    - **Em toda abertura do app:** aquece/compila todos os shaders e pré-carrega os recursos pesados atrás da transição (mínimo 8 s, estendendo só se ainda estiver compilando), evitando travamento mesmo após troca/atualização de driver, SO ou build.
-    - **Na entrada da partida:** não trava outros 8 s à toa quando os shaders já foram aquecidos na abertura — só faz a montagem fatiada (um pedaço por quadro), estendendo se faltar algum shader ou se o jogador estiver com o modo infinito ligado.
+  - **Onde vale o loading de 8 s, as curiosidades e a pré-compilação silenciosa (criador, 2026-12-22 — corrigido):**
+    - **SÓ na transição que entra no tabuleiro** (`start_game`, `start_stage`, `continue_game` em `scripts/main.gd`): usa as animações reais (`fx_desert`, `fx_grains`, `fx_marble`, `fx_suns` ou `fx_calm` com movimento reduzido), traz as curiosidades e os controles aprovados (`∞`, `Outra →`, `Pular »`), segura no mínimo **8 s** (e aquece os shaders silenciosamente em segundo plano na primeira entrada da sessão, estendendo só se ainda estiver compilando).
+    - **Abertura do app:** vai **direto para o menu**, sem espera mínima, sem curiosidade e sem controles de loading.
+    - **Volta do tabuleiro para o menu:** usa a **troca curta animada** da transição equipada, sem espera mínima e sem curiosidade.
   - **Sem texto técnico no loading (criador, 2026-12-22):** o jogador **nunca** deve saber que está compilando shaders; o loading existe para distrair disso. Sem contador "shaders · X/8 s", sem barra/faixa moderna colada fora da estética.
   - **Modo "loading infinito" + controles no próprio loading (criador, 2026-12-22):** começa **desligado** por padrão. A chave aparece **no próprio loading (`∞`) e também nos Ajustes**. Com ele desligado, **sai sozinho** após os 8 s mínimos e tudo carregado. Com ele ligado, fica parado esperando o jogador escolher entre **prosseguir para a próxima** (`Outra →`) ou **pular** (`Pular »`). Visual e rótulos integrados na linha da duna **aprovados** pelo criador (`∞`, `Outra →`, `Pular »`). Cada uma das quatro transições adapta essa mesma linha ao seu próprio traço (areia na 1, pena na 2, etiqueta de livro na 3, cartucho na 4).
 - **Base de curiosidades (criador, 2026-12-22: "mantem estas e adicione as novas"):**
@@ -846,13 +858,36 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   - **Mil sóis:** **C** (*Pulso Solar*)
   - **Largada `3 · 2 · 1`:** **C** (*Sino de Pedra*)
 - **Integrado no jogo (2026-12-22):**
-  - **Transições e dados:** `scripts/transitions/{trans_data,facts_data,loading_controls,curiosity_overlay,transition_host}.gd` + shaders portados de `prototypes/transicoes/`.
+  - **Transições e dados:** `scripts/transitions/{trans_data,facts,facts_data,fx_base,fx_calm,fx_desert,fx_grains,fx_marble,fx_suns,inks,loading_controls,curiosity_overlay,transition_host}.gd` + shaders portados de `prototypes/transicoes/`.
   - **Áudio escolhido (`assets/audio/transitions/`):** `travessia.wav` (`B`), `areia.wav` (`B`), `tinta.wav` (`C`), `sois.wav` (`C`), `largada.wav` (`C`).
   - **Curiosidades e fotos (`assets/art/curiosidades/`):** **57** entradas (**23** com foto exata em domínio público: 12 do protótipo + 11 novas verificadas; **34** só texto + fontes).
   - **Save e Settings:** `Save.unlocked_transitions` (`["desert"]`), `Save.active_transition` (`"desert"`), `Save.seen_curiosities`, `Save.buy_transition(id, 20000)` em `scripts/save.gd`; `Settings.infinite_loading = false`, `snd_transition`, `snd_countdown` em `scripts/settings.gd`.
-  - **UI e fluxo:** loading mínimo de 8 s com aquecimento silencioso de shaders em `scripts/main.gd` (sem texto técnico, controles aprovados `∞`, `Outra →`, `Pular »`); compras/troca por `20.000` `Save.coins` no Altar, chave nos Ajustes, botão **"Curiosidades"** na tela de título e tela com links clicáveis (`OS.shell_open`) em `scripts/menu.gd`; largada **`3 · 2 · 1`** com `largada.wav` só ao iniciar partida em `scripts/ui/start_countdown.gd` e `scripts/game_3d.gd`.
+  - **UI e fluxo:** abertura do app vai direto ao menu; entrada no tabuleiro roda a transição real animada (`fx_desert` / `fx_grains` / `fx_marble` / `fx_suns` / `fx_calm`) com curiosidades, loading mínimo de 8 s, aquecimento silencioso de shaders (1ª entrada da sessão) e controles aprovados (`∞`, `Outra →`, `Pular »`); volta ao menu roda a troca curta animada (sem curiosidade); compras/troca por `20.000` `Save.coins` no Altar, chave nos Ajustes, botão **"Curiosidades"** mantido na tela de título e tela com links clicáveis (`OS.shell_open`) em `scripts/menu.gd`; largada **`3 · 2 · 1`** com `largada.wav` ao iniciar partida em `scripts/ui/start_countdown.gd` e `scripts/game_3d.gd` (desde 2026-12-23 também na volta das escolhas, §28).
   - **Testes:** `tests/test_transitions_spec.gd` (**41 ok, 0 falhas**) e `tests/test_meta.gd` (**45 ok, 0 falhas**).
   - **Em aberto (perguntar):** se a paleta `#43` (Met `16.10.298a–c`) fica junto com a paleta do protótipo (Met `544518`).
+- **Fim do loading → tabuleiro (criador, 2026-12-23):** "veja um problema inaceitável que acontece durante o fim do loading pro gameplay, basicamente não tem nenhuma transição, parece um snap bugado".
+  - **Causa:** a partida inteira era montada num quadro só, na saída (a imagem congelava cerca de 3,5 s no PC); o painel que surgia era o menu antigo; e a entrada "Vento do Nilo" tocava escondida atrás do loading.
+  - **Conserto, como já decidido acima ("é ela que varre a espera e mostra o tabuleiro"):** a partida é montada aos poucos atrás do loading, parada e sem música; na saída a imagem do loading dá lugar ao tabuleiro sem corte (hoje pela passagem própria de cada loading, abaixo; antes, pelas dunas do "Vento do Nilo"), e só então vem o `3 · 2 · 1`. O loading passa dos 8 s se a partida ainda não estiver montada.
+  - **Movimento reduzido:** a imagem do loading some em fade sobre o tabuleiro já no lugar. **Partida fechada na oferta de continuar** (não tem entrada): surge como o próximo painel da transição equipada.
+  - **Código:** `scripts/transitions/transition_host.gd`, `scripts/game_3d.gd` (`staged`, `_breathe`, `_fetch`, `enter_play`). **Teste:** `tests/test_loading_exit.gd`. **Quadros da saída sem esperar o loading:** `tests/probe_loading_exit.gd`.
+  - **Visual:** aprovado pelo criador em 2026-12-23 ("tudo aprovado"). Página: `docs/art-previews/fim-do-loading-2026-12-23/index.html`.
+  - **Em aberto (perguntar):** a volta do tabuleiro ao menu tem a mesma falha (a duna passa e mostra o mesmo tabuleiro, depois o menu entra num corte).
+- **Paleta de loading por personagem (criador, 2026-12-23):** "cada personagem tem suas próprias paletas e cores de loading". Todo deus jogável novo precisa ganhar a sua. Hoje, em `scripts/transitions/inks.gd`: Rá = sol (padrão dos shaders); Anúbis = noite e luar (azuis, lilases, roxos), com cores extras na Travessia e no Canto da areia. Deus sem paleta própria cai na de Rá.
+- **Paletas de Set, Ísis e Sobek (criador, 2026-12-23):** "baseado nas cores das artes deles, não invente coisa". Cores lidas em `assets/ui/nilo/full_{set,isis,sobek}.webp` (mediana de um trecho de cada peça):
+  - **Set:** pele `#f1946b`, calção `#6f6795`, faixa `#6fa698`, zigue-zague do tambor `#d35b3b`, cinto `#c8795a`, couro do tambor `#fadab0`, baqueta `#fde3be`, lateral do tambor `#723d33`, sandália `#845551`, ponta da orelha `#593d37`.
+  - **Ísis:** disco solar `#f35330`, faixa `#ed7459`, túnica `#84728c`, manto `#fdecd6`, asa `#fae9d3`, chifres `#ffd392`, bracelete `#fad8a2`, pele `#ac5c37`, cabelo `#775557`.
+  - **Sobek:** capa `#956a64`, escamas `#8b8880`, focinho `#86877e`, barriga `#c6b593`, túnica `#cabf9f`, barra da túnica `#b9925c`, broche `#c4a66f`, faixa da cabeça `#bf886d`, jarro `#b78b69`, listra do jarro `#9caa95`, sapato `#8e7460`. **Filtro verde baixo por cima (criador, 2026-12-23):** "não mude todas pra verde só adicione um filtro baixo verde encima"; depois "Verde mais forte" (era 18%); são 35% de `#6c9379`, o verde do fundo do retrato em `head_sobek.webp`, que também entra na paleta. Força aprovada pelo criador em 2026-12-23: "Fica com 35%".
+  - **Em aberto (perguntar):** qual cor vai para céu, areia, traço e astro de cada loading. Ainda não está em `scripts/transitions/inks.gd`.
+- **Passagem própria de cada loading (criador, 2026-12-23):** "eu acho que cada um podia ter uma transição diferente baseado no tipo e nas cores". Cada um dos quatro loadings passa para o tabuleiro no seu tipo de traço e nas cores do personagem, em vez das mesmas dunas em todos. **Substitui**, na saída do loading, a regra acima de que o "Vento do Nilo" varre a espera: ele não aparece mais ali.
+  - **Travessia (1,4 s):** a areia engole o texto e o tabuleiro é desenterrado das dunas riscadas. **Pente de tinta (1,4 s):** o tabuleiro sai penteado das tintas. **Mil sóis (0,85 s):** o sol vira uma janela para o tabuleiro e cresce até sair da tela. **Canto da areia (1,05 s):** os grãos voam e assentam no tabuleiro. São as saídas dos protótipos já existentes, com os mesmos tempos. **Movimento reduzido:** fade.
+  - **Código:** `scripts/transitions/transition_host.gd` (`_step_wake`, `_step_panel`). **Teste:** `tests/test_loading_exit.gd`.
+  - **Visual:** aprovado pelo criador em 2026-12-23 ("tudo aprovado"). Página, só com imagens ("não precisa de vídeos"): `docs/art-previews/fim-do-loading-2026-12-23/index.html`.
+  - **Consertado junto (2026-12-23):** em tela 16:9, textos longos passavam por cima dos controles (Mil sóis, Pente de tinta e Canto da areia), e a corda do Mil sóis cortava `∞` e `Outra →`. O bloco de texto sobe só o necessário, sem diminuir a letra, e o cartucho do Mil sóis contorna a linha dos controles. O teste confere os 57 textos em português e inglês.
+  - **Em aberto (perguntar):** na Travessia, no Pente de tinta e no Canto da areia aparecem duas fileiras de pontos de progresso, a do desenho e a da linha dos controles. O criador aprovou o conjunto sem escolher uma; as duas continuam.
+- **A compilação de shaders do loading funciona? (pergunta do criador, 2026-12-23):** funcionava pela metade. Ela traduzia os shaders, mas não preparava o desenho deles: em 2D os quadradinhos ficavam fora da tela e o motor os ignorava; em 3D a malha de teste não era a dos efeitos; e as pastas dos poderes e da interface nem entravam na lista. O primeiro uso de um efeito na partida ainda travava.
+  - **Medido no PC (RTX 2050, cache do jogo apagado, todos os efeitos em sequência):** quadros acima de 25 ms no primeiro uso, com Rá: 16 sem aquecimento nenhum, 9 com o antigo (pior: 99 ms, a quebra de pedra). Com o novo, nenhum efeito compila mais desenho durante a partida, e quebra de pedra e Raio Solar ficam em 9 a 18 ms. Sobra, em parte das medições, um pico isolado (48 a 644 ms), cada vez num efeito diferente (metal, tinta, falcão, resultados), que não voltou ao repetir a medição do mesmo efeito; a causa não foi identificada. O cache do driver da placa não foi apagado, então num aparelho novo a diferença tende a ser maior. **Não medido em celular.**
+  - **Conserto:** `scripts/transitions/warmup.gd` desenha, escondido atrás da imagem, cada shader na forma em que a partida o usa, com a câmera, as luzes e o antisserrilhado da própria partida. O primeiro loading da sessão no PC leva de 11 a 13 s (cerca de 11 s antes; uma das medições deu 18 s e não se repetiu) e segue sem nenhum texto técnico.
+  - **Efeito novo:** shader em `scripts/fx` ou `assets/shaders/fx` entra sozinho; em outra pasta, ou desenhado numa malha ou forma nova, precisa ser acrescentado em `warmup.gd`.
 - **Refilmagem encerrada (criador, 2026-12-22):** "BASTA de refilmagens". A página de revisão foi montada com o conjunto completo já gravado (`film_f`), sem novas gravações.
 - **Páginas:** `docs/art-previews/transicoes-2026-12-22/index.html` e `docs/art-previews/transicoes-sons-2026-12-22/index.html`.
 
@@ -902,3 +937,111 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Aguardando o criador:** o visual no jogo.
 - **Código:** `scripts/ui/seq_reflection.gd`, `scripts/fx/seq_reflection.gdshader`. **Teste:** `tests/test_sequence.gd`. Protótipos em
   `prototypes/linha-tempo/`. **Página:** `docs/art-previews/linha-tempo-2026-12-22/index.html` (`tools/art/make_sequence_clock_review.py`).
+
+## 26. Bases 3D abaixo dos pilares (criador, 2026-12-22)
+
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
+
+- **Aprovadas para implementação:** **01 Nilo espelhado**, **02 Lótus e juncos**, **03 Areia basáltica**, **04 Terra Vermelha**,
+  **05 Cais de pedra** e **06 Obsidiana do Duat**. Para 04 e 06, o criador aprovou as [versões revisadas](art-previews/base-pilares-3d-2026-12-22/revisao-04-06/index.html)
+  de `revisao-04-06/revisao.blend`, com os dois funis de formiga-leão e as dobras orgânicas em ritmos desencontrados.
+  A implementação dessas duas bases no Godot está pendente.
+- **Desbloqueio e ativação (criador, 2026-12-22):**
+  - Base original gratuita: **`sand_front.glb` atual** (areia do deserto, id `"desert"`).
+  - Moeda: **`Save.coins`** (o mesmo ouro das telas e do Altar).
+  - Onde comprar e configurar: **no Altar** (`scripts/menu.gd`, `_build_altar()`).
+  - Por ora é **aleatório** (`base_mode = "all_random"`), sorteando entre todas as 5 bases (inclusive as ainda bloqueadas).
+  - O jogador pode **desbloquear a que quiser** (exceto a original gratuita) por **`5.000` `Save.coins` cada**.
+  - Após desbloquear, o jogador escolhe entre 3 modos: **ela ativa sempre** (`fixed`), **aleatória entre as ligadas** (`enabled_random`) ou **aleatória no geral** (`all_random`).
+  - **Eventos com modificadores (criador, 2026-12-22):** as bases também aparecem normalmente nos eventos diários/com modificadores (`daily = true`).
+- **Partículas equivalentes por base (criador, 2026-12-22):** em vez de desligar `spindrifts` sobre as bases novas, cada uma
+  ganha partículas equivalentes ao seu material (névoa/respingos no Nilo e no Cais, pólen/gotículas em Lótus e juncos, pó
+  prateado/mica na Areia basáltica).
+- **Conferência visual das Chamas do Duat (criador, 2026-12-22: "sim"):** capturas com chamas azuis e fuligem acesas nas
+  quatro bases (`nilo`, `lotus`, `basalto`, `cais`) atrás da borda opaca (`Z = −11,50`, `z_g = 0,78`).
+- **Efeitos dinâmicos secundários (Blender 5.2.2 LTS MCP + Motion Lens 1.0.0, 2026-12-22):** criados e salvos em
+  `docs/art-previews/base-pilares-fx-dinamicos-2026-12-22/bases-fx.blend` (preservando `pilares.blend` e `base-pilares.blend`)
+  e exportados isoladamente em `assets/art/well/bases/{nilo,lotus,basalto,cais}_fx.glb` (`scripts/fx/base_fx_soft.gdshader`,
+  sincronizados em 4,0 s com `base_surface_clock` e marcados com `no_extend = true`):
+  - `nilo_fx.glb` (76 verts, 68 tris; total 1.810 tris): colares de espuma e faixas de névoa com bordas difusas (`feather_mode = 1`).
+  - `lotus_fx.glb` (114 verts, 112 tris; total 2.106 tris): flores de lótus e anéis em expansão nas laterais.
+  - `basalto_fx.glb` (60 verts, 56 tris; total 1.798 tris): duas rajadas de pó prateado com pontas afiladas (`feather_mode = 2`).
+  - `cais_fx.glb` (132 verts, 120 tris; total 1.834 tris): espumas suaves contidas nos canais de água entre as lajes (`Z_g = 1,34 / 2,02 / 2,58`).
+
+## 27. Pilares novos precisam nascer em volta do HUD (criador, 2026-12-22)
+
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
+
+- **Rejeitados:** Hator, Assuã e Uadjet (`docs/art-previews/pilares-3d-2026-12-22/`). Criador: "nenhum dos 3 leva em conta as huds do
+  jogo como o slider de fila, as conquistas e as magias, refaça os 3 do zero".
+- **Regra para todo pilar novo:** a peça da esquerda é modelada para as 4 cartas de magia e os pontos de nível; a da direita, para a
+  conquista, a placa e o trilho do slider, a alça e a legenda SUBIR. As medidas estão em
+  `docs/art-previews/pilares-hud-2026-12-22/src/kit.py` (contrato do HUD).
+- **Aprovados para implementação (criador, 2026-12-23: "aprovo"):** **01 Nilômetro** (com a rã Heqet refeita à mão),
+  **02 Naos** (com o chacal Anúbis) e **03 Canopos** (com o leão deitado refeito à mão).
+  - Páginas: [geral dos 3 pares](art-previews/pilares-hud-2026-12-22/index.html) ·
+    [esculturas refeitas (leão e sapo)](art-previews/pilares-hud-2026-12-22/esculturas/index.html).
+  - Arquivos: `docs/art-previews/pilares-hud-2026-12-22/pilares-hud.blend`, `esculturas/bichos.blend` e protótipo isolado em
+    `prototypes/pilares-hud/` (`nilometro.glb` e `canopos.glb` com 9.894 tris/pilar; `naos.glb` ≤ 9.900 tris/pilar).
+  - Integração no jogo em produção pendente. Prompt de implementação:
+    `docs/art-previews/pilares-hud-2026-12-22/prompt-implementacao.md`.
+  - **Pendências a perguntar ao criador antes de ligar em produção (não presumir):** custo/regra de desbloqueio e
+    seletor no Altar para cada novo par de pilares, se aparecem no sorteio aleatório e qual é o comportamento das
+    Amarras de Linho e das entradas de `LOOKS` em `scripts/ui/wall_carving.gd` para cada um.
+
+## 28. Escolha de carta: o cartaz (criador, 2026-12-22 e 23)
+
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
+
+- **Pedido:** "quero um rework completo dessa parte da hud de escolher opções de carta, no mesmo molde da de resultados (...) animadas e
+  com audio criado específico para elas".
+- **APROVADO (criador, 2026-12-22, sobre a imagem da tela parada da escolha de magia do Anúbis): "é o bastante, aprovo esta".** As três
+  opções pedidas no começo foram encerradas por essa escolha.
+- **Regra (criador, 2026-12-23): a escolha não pode cortar nem assustar no meio da partida.** "o jogo não devia dar um snap direto pras
+  escolhas, antes não tinha esse problema"; "não devia assustar o jogador durante o jogo". Vale para tudo que interrompe a partida.
+- **Como ficou no jogo:** a pilha escurece à vista (0,45 s), a folha desce devagar (0,75 s), o deus aparece e as cartas são postas uma a
+  uma. Antes da escolha nada treme, pisca ou vibra. Toque de quem ainda está jogando não faz nada; depois que a folha desceu, um toque
+  só apressa. A carta pode ser pega quando a tinta dos emblemas termina, e o dedo pode sair dela para desistir. Na volta, a folha sobe
+  e mostra a partida antes de ela continuar. Com movimento reduzido, a tela inteira aparece e some em 0,3 s.
+- **3 segundos na volta (criador, 2026-12-23): "faz ter um timer de 3 segundos após a escolha pro jogador se situar com o tabuleiro
+  novamente".** Quando a última escolha fecha, o tabuleiro aparece parado com o `3 · 2 · 1` da largada (§23) e só depois a partida segue.
+  Nesses 3 s nada anda: pilha, ondas, sequência, magias, mira e relógio. Com escolhas seguidas, ou relíquia e Feira, conta só no fim.
+  Pausa, botão voltar e ligação funcionam no meio, e ao voltar a contagem recomeça do 3; a carta escolhida já fica salva. Fase da
+  Jornada já vencida não conta. O Sino de Pedra toca 6 dB mais baixo que na largada, para não passar do som da carta escolhida.
+  **Sem o disco escuro (criador, 2026-12-23: "Tirar o disco"):** na volta da escolha ficam só o número e o aro, sem escurecer as pedras;
+  a largada da partida continua com o disco. Código: `_back_to_board` e `_count_in` em
+  `scripts/game_3d.gd`. Teste: `tests/test_count_back.gd`.
+- **A mesma tela serve** para melhoria de magia, relíquia, relíquia amaldiçoada e a carta "Nível de magia" da Feira (4 cartas).
+- **Aguardando o criador:** o movimento; os 13 sons próprios; o desenho da relíquia, da amaldiçoada e das 4 cartas; o texto
+  "Relíquia adquirida". Os sons ficam no canal "Cartas" do Som avançado e substituem nessas telas o "Pedra Rachando" (§7), e a entrada
+  substitui a "Revelação Solar"; os arquivos antigos continuam no projeto até o criador julgar.
+- **Sem arte final do criador:** os ícones de Areias Inquietas, Água Parada, Sistrum do Eco e Cinzel do Pedreiro são desenhados por código.
+- **Código:** `scripts/ui/choice_board.gd`, `scripts/ui/poster.gd` (base comum com os resultados), `scripts/fx/choice_back.gdshader`,
+  `choice_medal.gdshader`; sons `assets/audio/duat/choice_*.wav` (`tools/audio/card_choice_sfx.py`). **Teste:**
+  `tests/test_choice_board.gd`. **Página:** `docs/art-previews/escolha-carta-2026-12-22/index.html` (`tests/probe_card_choice.gd`,
+  `tools/art/make_card_choice_review.py`).
+- **Sem vídeos novos (criador, 2026-12-23: "finalize, nao precisa mais de videos").** Os vídeos da página são de antes do último ajuste: os
+  picotes de papel agora saem para longe da faixa dourada e não passam mais por cima de "Relíquia adquirida". As imagens já mostram o ajuste.
+- **Tremor dos resultados:** as telas de resultado passaram a obedecer ao ajuste "Tremor da tela", porque a base é a mesma.
+
+## 29. Evento diário no jogo (2026-12-22 e 23)
+
+> Regra (criador, 2026-12-20): **toda ambiguidade → PERGUNTE ao criador (uma pergunta por decisão); nada é presumido.**
+
+- **Pedido (criador, 2026-12-23):** "quero que continue o trabalho de implementação do modo de eventos diarios".
+- **Decidido por delegação (criador, 2026-12-22: "corrige tudo, de resto sigo suas recomendações"):** 1 / 2 / 3 modificadores em
+  60 / 30 / 10 % dos dias; a luta da semana é no **sábado**; ela pede **6.000 / 7.000 / 8.000** pontos com 1 / 2 / 3 modificadores.
+- **Regras:** GDD §8.2, agora com os pontos que a tabela deixava em aberto (aviso de 0,6 s, material, última jogada, pares que não
+  caem juntos).
+- **Regras ditas antes de jogar:** na tela do evento, em papéis rasgados por cima do 3-2-1 da largada, e na pausa.
+- **Matéria trocada (12):** a fileira inteira vira um material só, também os blocos especiais, como no texto do criador ("todos os
+  blocos de uma fileira"). Antes só os comuns viravam.
+- **Igual para todos:** as fileiras que sobem, as ondas, o valor das moedas, as maldições e a sorte de cada modificador saem da data. O que
+  o jogador faz não muda a sorte de ninguém.
+- **Meio-dia:** a partida é do evento em que começou, mesmo que o meio-dia passe no carregamento. Depois dele ela pode terminar, mas não
+  recomeçar. Um anúncio assistido sempre paga a tentativa, no evento que estiver aberto.
+- **Nenhuma luta impossível:** simulado em 2026-12-23 com uma jogada a cada 1,2 s. Os pares mais pesados vencem 100 % com 7.000
+  pontos; dos dez trios mais pesados, nove vencem 100 % com 8.000 e o pior (4 + 5 + 12) vence 66 %.
+- **O evento não libera o deus gratuito** (fase 3 do Infinito) e a luta não conta como fase.
+- **Aguardando o criador:** o visual inteiro (tela do evento, papéis da largada, os 15 efeitos, dia de boss). Página:
+  `docs/art-previews/evento-diario-2026-12-23/index.html` (`tests/probe_daily_event.gd`, `tests/probe_modifiers.gd`).

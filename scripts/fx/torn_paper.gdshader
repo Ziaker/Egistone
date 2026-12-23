@@ -13,6 +13,7 @@ uniform float ghost = 0.7;
 uniform float hatch = 0.0;
 uniform float notch = 0.0;     // px: how deep the ribbon ends are cut
 uniform float cast = 0.42;
+uniform float lift = 0.0;      // 0..1: held above the sheet, its shadow falls further and softer
 uniform float boil = 0.0;
 uniform float open = 1.0;      // 0..1: unrolled from the left
 
@@ -35,8 +36,9 @@ void fragment() {
 	vec4 ha = texture(hatch_tex, at / 64.0);
 	float diag = clamp((UV.x + UV.y) * 0.5 / 0.45 - 1.10, 0.0, 1.0);
 	c = mix(c, ha.rgb, ha.a * hatch * diag);
-	float sd = shape(p - vec2(7.0, 9.0) + w);
-	float sh = smoothstep(7.0, -7.0, sd) * cast;
+	float sd = shape(p - vec2(7.0, 9.0) - vec2(6.0, 8.0) * lift + w);
+	float soft = 7.0 + 2.0 * lift;
+	float sh = smoothstep(soft, -soft, sd) * cast;
 	vec2 at2 = at + boil * 61.0;
 	vec2 w2 = (texture(noise_tex, at2 / 120.0 + 0.2).rg - 0.5) * 15.0;
 	float gd = abs(shape(p + w2) - 6.5);

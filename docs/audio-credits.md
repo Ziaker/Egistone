@@ -52,7 +52,7 @@ Control-A-Repeat.wav was an audition preview and is not shipped.
 | Drawing gesture | Stroke-D (x0.6) | `_on_aim_input` (finger movement) / `_end_aim_ui` (stop); body looped at samples 5085-21184, tail on release |
 | Cooldown complete | Ready-B | `_spell_audio_watch()`: once when the failure cooldown ends |
 | Chain finished | ChainEnd-D | `_on_chain_finished()`: chain >= 2 (`CHAIN_END_MIN_CHAIN`), waits for Ra's falcon call |
-| Upgrade cards | Cards-A | `_open_upgrade_modal()`: one WAV; timing is still the old flip's (knocks at 0.5 / 0.68 / 0.86 s), pending re-time for the Option C light sweep; faded before a knock with no card |
+| Upgrade cards | Cards-A | Not played by the game since 2026-12-23: the choices have their own sounds, `assets/audio/duat/choice_*.wav`, synthesized by `tools/audio/card_choice_sfx.py` (no recording) |
 | Pause opens | Pause-C | `_toggle_pause()` (paused) |
 | Resume | Resume-C | `_toggle_pause()` (unpaused); not on pause submenus |
 | Settings opens | Settings-C | `menu._build_settings()` (not on rebuild) and `game_3d._open_quick_settings()` |

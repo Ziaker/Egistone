@@ -41,8 +41,6 @@ RELIC_GOLDEN_SCARAB_NAME,Golden Scarab,Escaravelho de Ouro
 RELIC_GOLDEN_SCARAB_DESC,+50% gold at the end of the run.,+50% de ouro no fim da partida.
 RELIC_NUB_PURSE_NAME,Nub Purse,Bolsa de Ouro (Nub)
 RELIC_NUB_PURSE_DESC,"Coin blocks rise more often: 1 in 15 rows becomes 12, then 8, then 5. Up to 3 copies.","Blocos de moeda sobem com mais frequência: 1 a cada 15 fileiras vira 12, depois 8, depois 5. Até 3 cópias."
-OVER_STAT_SHOP_COINS,Shop coins,Moedas da loja
-OVER_STAT_COIN_BLOCKS,Coins,Moedas
 RELIC_WAS_SCEPTER_NAME,Was Scepter,Cetro Was
 RELIC_WAS_SCEPTER_DESC,+60% chain bonus.,+60% no bônus de chain.
 RELIC_LAPIS_COLLAR_NAME,Lapis Lazuli Collar,Colar de Lápis-lazúli
@@ -114,13 +112,7 @@ ACH_ALTAR_DESC,Spin the Altar of Thoth %d times.,Gire o Altar de Thoth %d vezes.
 ACH_ASCENSION_NAME,Ascension %d · %s,Ascensão %d · %s
 ACH_ASCENSION_DESC,Reach phase %d at Ascension %d.,Chegue à fase %d na Ascensão %d.
 REGION_RA,the Horizon of Ra,o Horizonte de Rá
-REGION_ISIS,the Delta of Isis,o Delta de Ísis
 REGION_ANUBIS,the Necropolis of Anubis,a Necrópole de Anúbis
-REGION_HORUS,the Heights of Horus,as Alturas de Hórus
-REGION_THOTH,the Moon Library of Thoth,a Biblioteca Lunar de Thoth
-REGION_SEKHMET,the Burning Fields of Sekhmet,os Campos Ardentes de Sekhmet
-REGION_SET,the Red Land of Set,a Terra Vermelha de Seth
-REGION_BASTET,the Dawn Gardens of Bastet,os Jardins da Aurora de Bastet
 REGION_DUAT,the Duat,o Duat
 ACH_STARS_DESC_ONE,Earn a star in %s.,Ganhe uma estrela em %s.
 ACH_STAGES_DESC_ONE,Clear a Journey stage.,Complete uma fase da Jornada.
@@ -134,47 +126,13 @@ HUD_SCORE,SCORE,PONTOS
 HUD_PHASE,PHASE %d,FASE %d
 HUD_GOAL,GOAL,META
 HUD_RAISE,PUSH UP,SUBIR
-HUD_GOLD_RUN,Run gold: %d,Ouro da partida: %d
-HUD_NO_RELICS,Relics: none yet,Relíquias: nenhuma ainda
-HUD_POWER_READY,%s — TAP TO USE,%s — TOQUE PARA USAR
-HUD_TAP,TAP,TOQUE
-HUD_STACK_FROZEN,STACK FROZEN  %.1f s,PILHA PARADA  %.1f s
 HUD_SYNERGY,SYNERGY: ,SINERGIA: 
-POPUP_CHAIN,CHAIN x%d  +%d,CHAIN x%d  +%d
 POPUP_GOLD,+%d gold,+%d de ouro
-POPUP_APEP,APEP STIRS!,APEP SE MEXE!
-POPUP_SCALES,%d scale(s) cracked,%d escama(s) rachada(s)
-MOD_SCORE_MULT,score,pontos
-MOD_COMBO_MULT,combo,combo
-MOD_CHAIN_MULT,chain,chain
-MOD_POWER_MULT,power,poder
-MOD_COIN_MULT,gold,ouro
-MOD_RISE_MULT,rise,subida
-MOD_COIN_CHAIN,gold/chain,ouro/chain
-MOD_POWER_NOW,power now,poder agora
-MOD_DOUBLE_POWER,power x2,poder x2
-MOD_FREE_RETRY,save,salvamento
-MOD_SEQ_BONUS,sequence window,janela da sequência
-MOD_TOTAL,Total: %s,Total: %s
-CHOICE_HEADER,PHASE %d  ·  %s,FASE %d  ·  %s
-CHOICE_PICK,Choose a relic,Escolha uma relíquia
-CHOICE_REROLL_FREE,Reroll (free),Trocar (grátis)
-CHOICE_REROLL_TOKEN,Reroll (token: %d),Trocar (ficha: %d)
-CHOICE_REROLL_AD,Reroll (ad: %d),Trocar (anúncio: %d)
-CHOICE_REROLL_NONE,No rerolls this phase,Sem trocas nesta fase
-RELIC_ACQUIRED,RELIC ACQUIRED,RELÍQUIA ADQUIRIDA
 PAUSE_TITLE,PAUSED,PAUSA
 PAUSE_RESUME,Resume,Continuar
 PAUSE_QUIT,Quit to menu,Sair para o menu
 REVIVE_HEART,The Heavy Heart saved you!,O Coração Pesado salvou você!
 REVIVE_AD,Back in the game!,De volta ao jogo!
-OVER_TITLE,THE STACK FELL,A PILHA DESABOU
-OVER_SCORE,Score: %d,Pontos: %d
-OVER_PHASE,Phase reached: %d,Fase alcançada: %d
-OVER_GOLD,Gold earned: %d,Ouro ganho: %d
-OVER_CHAIN_COMBO,Best chain: x%d   Best combo: %d tiles,Maior chain: x%d   Maior combo: %d blocos
-OVER_ITEMS_RELICS,Sky items: %d   Relics: %d,Itens do céu: %d   Relíquias: %d
-OVER_TIME_SEED,Time: %.0f s   Seed: %d,Tempo: %.0f s   Seed: %d
 OVER_RECORD,New record!,Novo recorde!
 OVER_BEST,Best: %s,Recorde: %s
 OVER_STAT_TIME,Time,Tempo
@@ -195,12 +153,11 @@ Reward in %d...","ANÚNCIO SIMULADO
 Recompensa em %d..."
 GOAL_SCORE,Score %d points,Faça %d pontos
 GOAL_SYMBOL,Clear %d tiles of the %s,Destrua %d blocos de %s
-GOAL_CHAINS,Make %d chains (x2 or more),Faça %d chains (x2 ou mais)
+GOAL_CHAINS,Make %d chains (x2 or more),Faça %d correntes (CHAIN ×2 ou mais)
 GOAL_BOSS,Defeat %s: score %d points,Derrote %s: faça %d pontos
 GOAL_SURVIVE,Survive %d s while Apep attacks,Sobreviva %d s aos ataques de Apep
 STAGE_CLEARED,STAGE CLEARED,FASE CONCLUÍDA
 STAGE_LOST,THE SANDS WON,AS AREIAS VENCERAM
-STAGE_GOD_FREED,%s is free! A new god joins you.,%s está livre! Um novo deus se junta a você.
 STAGE_NEXT,Next stage,Próxima fase
 STAGE_RETRY,Try again,Tentar de novo
 STAGE_PROGRESS,Progress: %s,Progresso: %s
@@ -209,26 +166,16 @@ MENU_JOURNEY,JOURNEY,JORNADA
 MENU_ENDLESS,ENDLESS,INFINITO
 MENU_DAILY,DAILY RUN,DESAFIO DIÁRIO
 MENU_RESUME,RESUME RUN,RETOMAR PARTIDA
-MENU_DAILY_HINT,Today's god: %s,Deus de hoje: %s
+MENU_DAILY_HINT,Event god: %s · closes in %s,Deus do evento: %s · fecha em %s
 MENU_GODS,GODS,DEUSES
 MENU_ACHIEVEMENTS,ACHIEVEMENTS,CONQUISTAS
 MENU_ALTAR,ALTAR,ALTAR
 MENU_SETTINGS,SETTINGS,AJUSTES
-MENU_ACH_COUNT,Achievements %d / %d,Conquistas %d / %d
 GODS_SELECT,Choose,Escolher
-GODS_SELECTED,Chosen,Escolhido
 GODS_LOCKED,"Locked. Clear the Trial of %s in the Journey, or reach phase %d in Endless.",Bloqueado. Vença o Desafio de %s na Jornada ou chegue à fase %d no Infinito.
 REGION_TITLE_RA,Horizon of Ra,Horizonte de Rá
-REGION_TITLE_ISIS,Delta of Isis,Delta de Ísis
 REGION_TITLE_ANUBIS,Necropolis of Anubis,Necrópole de Anúbis
-REGION_TITLE_HORUS,Heights of Horus,Alturas de Hórus
-REGION_TITLE_THOTH,Moon Library of Thoth,Biblioteca Lunar de Thoth
-REGION_TITLE_SEKHMET,Burning Fields of Sekhmet,Campos Ardentes de Sekhmet
-REGION_TITLE_SET,Red Land of Set,Terra Vermelha de Seth
-REGION_TITLE_BASTET,Dawn Gardens of Bastet,Jardins da Aurora de Bastet
 REGION_TITLE_DUAT,The Duat · Belly of Apep,O Duat · Ventre de Apep
-STAGE_TRIAL,Trial,Desafio
-STAGE_FINALE,Finale,Final
 JOURNEY_STARS,%d / %d stars,%d / %d estrelas
 ACH_PROGRESS,%d / %d unlocked,%d / %d desbloqueadas
 ACH_FILTER_ALL,All,Todas
@@ -236,11 +183,6 @@ ACH_FILTER_UNLOCKED,Unlocked,Feitas
 ACH_FILTER_LOCKED,Locked,A fazer
 ACH_FILTER_GOD,God,Deus
 ACH_MORE,Show more (%d left),Mostrar mais (faltam %d)
-ALTAR_INFO,"Spend gold earned in play to unlock relics.
-Odds: %s.
-If you own every relic of that rarity, %d gold comes back.","Gaste o ouro ganho jogando para desbloquear relíquias.
-Chances: %s.
-Se você já tem todas daquela raridade, %d de ouro volta."
 ALTAR_SPIN,Spin the altar (%d gold),Girar o altar (%d de ouro)
 ALTAR_REPEAT,%s: you own them all. %d gold returned.,%s: você já tem todas. %d de ouro devolvidos.
 ALTAR_WON,New relic: %s (%s),Nova relíquia: %s (%s)
@@ -254,7 +196,6 @@ SET_KEEP_OTHER_MUSIC,Keep music from other apps,Manter música de outros apps
 SET_GAMEPLAY,Gameplay & accessibility,Jogo e acessibilidade
 SET_SHAKE,Screen shake,Tremor da tela
 SET_REDUCE_MOTION,Reduce motion,Reduzir movimento
-SET_REDUCE_FLASHES,Reduce flashes,Reduzir flashes
 SET_HAPTICS,Vibration,Vibração
 SET_COLORBLIND,Colorblind-safe tiles,Peças para daltonismo
 SET_TEXT_SIZE,Text size,Tamanho do texto
@@ -272,7 +213,7 @@ SET_BATTERY,Battery saver,Economia de bateria
 SET_KEEP_AWAKE,Keep screen awake while playing,Manter a tela acesa jogando
 SET_LANGUAGE,Language,Idioma
 SET_NOTIFICATIONS,Notifications,Notificações
-SET_DAILY_REMINDER,Daily run reminder,Lembrete do desafio diário
+SET_DAILY_REMINDER,Daily event reminder (noon),Lembrete do desafio diário (meio-dia)
 SET_PLACEHOLDER_EXPORT,Arrives with the phone release.,Chega com a versão de celular.
 SET_PRIVACY,Privacy & data,Privacidade e dados
 SET_PERSONALIZED_ADS,Personalized ads,Anúncios personalizados
@@ -298,10 +239,10 @@ SET_NO_PURCHASES,There are no purchases in this version.,Não há compras nesta 
 SET_CREDITS,Credits & licenses,Créditos e licenças
 SET_VERSION,Version %s,Versão %s
 CREDITS_GAME,EGISTONE — an original game.,EGISTONE — um jogo original.
-CREDITS_FONTS,"Fonts: Cormorant Garamond, Barlow Condensed, Lato, Italiana, Young Serif, Jura and Big Shoulders, under the SIL Open Font License 1.1.","Fontes: Cormorant Garamond, Barlow Condensed, Lato, Italiana, Young Serif, Jura e Big Shoulders, sob a SIL Open Font License 1.1."
+CREDITS_FONTS,"Seven type families, all under the SIL Open Font License 1.1.","Sete famílias de letras, todas sob a SIL Open Font License 1.1."
 CREDITS_MUSEUMS,"Monument silhouettes and colors come from public-domain photos and paintings: The Metropolitan Museum of Art (Open Access), the Walters Art Museum, Museo Egizio (Turin) and the British Museum sphinx of Taharqo via Wikimedia Commons (CC0).","Silhuetas e cores dos monumentos vêm de fotos e pinturas em domínio público: The Metropolitan Museum of Art (Open Access), Walters Art Museum, Museo Egizio (Turim) e a esfinge de Taharqo do British Museum via Wikimedia Commons (CC0)."
-CREDITS_SOUNDS,"Title birds: Spur-winged Lapwing, recorded by A.R. Gregory, © The British Library Board, and Great Egret, by Stanislas Wroza, both via Wikimedia Commons, CC BY 4.0, edited. Other title sounds: nicotep, clement.bernardeau, craigsmith and nicoproson via Freesound (CC0).","Pássaros do título: abibe-esporado, gravado por A.R. Gregory, © The British Library Board, e garça-branca-grande, por Stanislas Wroza, ambos via Wikimedia Commons, CC BY 4.0, editados. Outros sons do título: nicotep, clement.bernardeau, craigsmith e nicoproson via Freesound (CC0)."
-CREDITS_SKILLS,Built with open-source development skills (MIT and Apache-2.0); full list in .claude/skills/SOURCES.md.,Feito com skills de desenvolvimento de código aberto (MIT e Apache-2.0); lista completa em .claude/skills/SOURCES.md.
+CREDITS_SOUNDS,"Water, wind, sand and crickets, edited: nicotep, clement.bernardeau, craigsmith, nicoproson, robotjay, cobratronik, unfa and Nakhas, via Freesound (CC0 1.0).","Água, vento, areia e grilos, editados: nicotep, clement.bernardeau, craigsmith, nicoproson, robotjay, cobratronik, unfa e Nakhas, via Freesound (CC0 1.0)."
+CREDITS_SKILLS,Built with open-source development skills (MIT and Apache-2.0).,Feito com skills de desenvolvimento de código aberto (MIT e Apache-2.0).
 CREDITS_ENGINE,Made with the Godot Engine (MIT license).,Feito com a Godot Engine (licença MIT).
 QUIT_ASK,Quit Egistone?,Sair do Egistone?
 QUIT_YES,Quit,Sair
@@ -314,17 +255,12 @@ BANNER_INK_ATTACK,INK FALLING!,TINTA CAINDO!
 BANNER_METAL_ATTACK,METAL FALLING!,METAL CAINDO!
 BANNER_BLUE_MUMMY_ATTACK,BLUE MUMMIES!,MÚMIAS AZUIS!
 BANNER_PHASE,PHASE %s,FASE %s
-HUD_INCOMING_APEP,APEP ×%d,APEP ×%d
-HUD_INCOMING_RED_MUMMY,MUMMY ×%d,MÚMIA ×%d
 HUD_SEQUENCE,SEQUENCE,SEQUÊNCIA
 GRADE_NICE,NICE,NICE
 GRADE_GOOD,GOOD,GOOD
 GRADE_PERFECT,PERFECT,PERFECT
 GRADE_TRY_AGAIN,"better drawings, more points!","better drawings, more points!"
-HUD_PAUSED,PAUSED,PAUSADO
-HUD_TAP_RESUME,TAP TO RESUME,TOQUE PARA CONTINUAR
 OVER_DEFEAT_TITLE,SWALLOWED BY THE SANDS,FIM DE JOGO
-OVER_RISE_AGAIN,PLAY AGAIN,JOGAR NOVAMENTE
 SPELL_LINE_CUT_NAME,Solar Slash,Corte Solar
 SPELL_SUN_BEAM_NAME,Sun Beam,Raio Solar
 SPELL_DIVINE_LIGHT_NAME,Divine Light,Luz Divina
@@ -348,8 +284,8 @@ SET_GFX_HIGH,High,Alta
 SET_GFX_CUSTOM,Custom,Personalizada
 SET_MODEL_DETAIL,Model detail,Detalhe dos modelos
 SET_DETAIL_LOW,Low,Baixo
-SET_PILLAR_STYLE,Pillars (test),Pilares (teste)
-SET_PILLAR_ROCK,Current rock,Rocha atual
+SET_PILLAR_STYLE,Pillars,Pilares
+SET_PILLAR_ROCK,Desert rock,Rocha do deserto
 SET_PILLAR_PAPIRO,Papyrus column,Coluna de papiro
 SET_PILLAR_PILONE,Temple pier,Pilar de templo
 SET_PILLAR_DJED,Djed pillar,Pilar Djed
@@ -372,7 +308,6 @@ SET_RELIC_ANIM,Animated relic icons,Ícones de relíquia animados
 PAUSE_RESTART,Restart,Recomeçar
 PAUSE_SETTINGS,Settings,Ajustes
 SET_BACK_TO_PAUSE,Back,Voltar
-OVER_POINTS_BEST,points · best %s,pontos · recorde %s
 OVER_STAT_CHAIN,Chain,Chain
 OVER_STAT_PHASE,Phase,Fase
 OVER_STAT_GOLD,Gold,Ouro
@@ -391,7 +326,6 @@ ACH_NEAR_NONE,Play a run to start your first achievements.,Jogue uma partida par
 ACH_RECORD,Record,Registro
 ACH_CAT_SCORE,Score,Pontos
 ACH_CAT_CHAIN,Chains,Chains
-ACH_CAT_COMBO,Combos,Combos
 ACH_CAT_JOURNEY,Journey,Jornada
 ACH_CAT_OTHER,Other,Outras
 ACH_REWARD,+%d gold,+%d ouro
@@ -408,6 +342,7 @@ SPELL_HOW_MAX,Maximum level.,Nível máximo.
 SPELL_HOW_RULES,"Each spell charges when you match its symbol (shown on the left). Ankh and lotus charge all spells a little. Radiant stones charge 1.5x. When a spell is full, tap it: time slows for %d seconds so you can aim. If you miss, it keeps its charge but rests for %d seconds. Every %s points you pick one spell to raise a level.","Cada magia carrega quando você combina o símbolo dela (mostrado à esquerda). Ankh e lótus carregam um pouco todas as magias. Pedras radiantes carregam 1,5x. Quando a magia estiver cheia, toque nela: o tempo desacelera por %d segundos para você mirar. Se errar, ela mantém a carga mas descansa por %d segundos. A cada %s pontos você escolhe uma magia para subir de nível."
 RELIC_PICK_TITLE,Phase %s: a relic,Fase %s: uma relíquia
 RELIC_PICK_SUB,Pick one for this run,Escolha uma para esta partida
+RELIC_ACQUIRED,Relic acquired,Relíquia adquirida
 GODS_PLAY_WITH,Play as %s,Jogar com %s
 GODS_LOCKED_SHORT,Locked,Bloqueado
 SET_ADVANCED_SOUND,Advanced sound options,Opções avançadas de som
@@ -508,7 +443,6 @@ SPELL_ANKH_PICK,Pick a destroyed block,Escolha um bloco destruído
 SPELL_ANKH_PLACE,Tap a block to replace it,Toque num bloco para substituí-lo
 SPELL_ANKH_NONE,No recent block,Nenhum bloco recente
 SPELL_ANKH_LOST,Charge lost!,Carga perdida!
-SPELL_MUMMY_PICK,Pick %d block(s),Escolha %d bloco(s)
 GOD_SOBEK_NAME,Sobek,Sobek
 GOD_SOBEK_TITLE,Lord of the Nile,Senhor do Nilo
 GODS_SOON,Coming in a future update.,Em breve.
@@ -525,7 +459,6 @@ CUR_TITLE,Curiosities,Curiosidades
 CUR_EMPTY,Curiosities you see during loading will appear here.,As curiosidades que você vir no loading aparecerão aqui.
 CUR_SOURCES,Sources,Fontes
 CUR_SEEN_COUNT,%d / %d discovered,%d / %d descobertas
-CUR_VIEW_LOCKED,Locked transition,Transição bloqueada
 LOAD_NEXT,Next,Outra
 LOAD_SKIP,Skip,Pular
 SET_INFINITE_LOADING,Infinite loading (reading mode),Loading infinito (modo leitura)
@@ -542,3 +475,516 @@ TRANS_EQUIPPED,Equipped,Equipada
 TRANS_EQUIP,Equip,Equipar
 TRANS_BUY,Unlock · %s,Liberar · %s
 TRANS_UNLOCKED_MSG,%s unlocked and equipped!,%s liberada e equipada!
+BASE_TITLE,3D ground bases,Bases 3D
+BASE_MODE_ALL,Random (owned),Aleatória (minhas)
+BASE_MODE_ENABLED,Random (selected),Aleatória (ligadas)
+BASE_MODE_FIXED,Always active,Sempre ativa
+BASE_DESERT,Desert Sand,Areia do deserto
+BASE_NILO,Mirrored Nile,Nilo espelhado
+BASE_LOTUS,Lotus & Reeds,Lótus e juncos
+BASE_BASALTO,Basalt Sand,Areia basáltica
+BASE_CAIS,Stone Quay,Cais de pedra
+BASE_BUY,Unlock · %s,Liberar · %s
+BASE_FIX,Use always,Usar sempre
+BASE_FIXED_ON,Always on,Ativa sempre
+BASE_POOL_ON,In random,No sorteio
+BASE_POOL_OFF,Add to random,Pôr no sorteio
+BASE_FREE,Original (free),Original (grátis)
+BASE_UNLOCKED_MSG,%s unlocked!,%s liberada!
+GOAL_CAP_SCORE,Points,Pontos
+GOAL_CAP_CHAINS,Chains,Correntes
+GOAL_CAP_SURVIVE,Survive,Sobreviva
+GOAL_CAP_BOSS,Beat %s,Vença %s
+GOAL_CAP_SUN,Suns,Sóis
+GOAL_CAP_PYRAMID,Pyramids,Pirâmides
+GOAL_CAP_SCARAB,Scarabs,Escaravelhos
+GOAL_CAP_ANKH,Ankhs,Ankhs
+GOAL_CAP_EYE,Eyes,Olhos
+GOAL_CAP_LOTUS,Lotuses,Lótus
+GOAL_RIBBON_SCORE,SCORE %s POINTS,FAÇA %s PONTOS
+GOAL_RIBBON_CHAINS,MAKE %s CHAINS,FAÇA %s CORRENTES
+GOAL_RIBBON_SURVIVE,SURVIVE %s,SOBREVIVA %s
+GOAL_RIBBON_BOSS,DEFEAT %s,VENÇA %s
+GOAL_RIBBON_SYMBOL,CLEAR %s %s,LIMPE %s %s
+CONTINUE_TITLE,The stack fell,A pilha desabou
+CONTINUE_WHERE,Phase %s · %s points,Fase %s · %s pontos
+CONTINUE_NEXT,%s to go for phase %s,Faltam %s para a fase %s
+CONTINUE_NOTE,The top %d rows vanish and the stack stops for %d s,As %d fileiras do topo somem e a pilha para por %d s
+CONTINUE_AD,Continue · ad,Continuar · anúncio
+CONTINUE_GIVE_UP,End run,Encerrar
+DOUBLE_GOLD_AD,Double gold · ad,Dobrar ouro · anúncio
+CREDITS_H_VOICES,Voices of the gods,Vozes dos deuses
+CREDITS_H_TITLE,Sounds of the opening,Sons da abertura
+CREDITS_H_PHOTOS,Photographs of the curiosities,Fotos das curiosidades
+CREDITS_H_ART,Monuments and colors,Monumentos e cores
+CREDITS_H_FONTS,Fonts,Fontes
+CREDITS_H_ENGINE,Engine and tools,Motor e ferramentas
+CREDITS_FALCON,The call of Ra,O chamado de Ra
+CREDITS_FALCON_BY,"Peregrine falcon recorded by the National Institute of Biological Resources (국립생물자원관), Republic of Korea: “매 (Falco peregrinus Tunstall)”, via Wikimedia Commons. Mixed with a deep resonance.","Falcão-peregrino gravado pelo National Institute of Biological Resources (국립생물자원관), Coreia do Sul: “매 (Falco peregrinus Tunstall)”, via Wikimedia Commons. Misturado a uma ressonância grave."
+CREDITS_KOGL,"KOGL Type 1 (Korea Open Government License, attribution)","KOGL Tipo 1 (Korea Open Government License, com atribuição)"
+CREDITS_WOLF,The howls of Anubis,Os uivos de Anúbis
+CREDITS_WOLF_BY,"“11wolf.wav”, by Data Clock, 2022, via Wikimedia Commons. Changed: trimmed, filtered and, in one of the two howls, pitched down with an echo.","“11wolf.wav”, por Data Clock, 2022, via Wikimedia Commons. Alterado: cortado, filtrado e, em um dos dois uivos, mais grave e com eco."
+CREDITS_LAPWING,River birds: Spur-winged Lapwing,Pássaros do rio: abibe-esporado
+CREDITS_LAPWING_BY,"“Spur-winged Lapwing (Vanellus spinosus)”, recorded by A.R. Gregory, Lake Turkana, 1970, © The British Library Board, via Wikimedia Commons. Changed: cut, filtered and set in the distance.","“Spur-winged Lapwing (Vanellus spinosus)”, gravado por A.R. Gregory, lago Turkana, 1970, © The British Library Board, via Wikimedia Commons. Alterado: cortado, filtrado e posto à distância."
+CREDITS_EGRET,River bird: Great Egret,Pássaro do rio: garça-branca-grande
+CREDITS_EGRET_BY,"“Great Egret (Ardea alba alba) call”, by Stanislas Wroza, via Wikimedia Commons. Changed: cut, filtered and set in the distance.","“Great Egret (Ardea alba alba) call”, por Stanislas Wroza, via Wikimedia Commons. Alterado: cortado, filtrado e posto à distância."
+CREDITS_CCBY,CC BY 4.0 (Creative Commons Attribution),CC BY 4.0 (Creative Commons Atribuição)
+CREDITS_OTHER_SOUNDS,Other sounds of the opening,Outros sons da abertura
+CREDITS_PHOTOS,"Public domain: The Met Open Access (CC0), NASA, Museo Egizio and Wikimedia Commons. Only cropped, cut out and levelled.","Domínio público: The Met Open Access (CC0), NASA, Museo Egizio e Wikimedia Commons. Apenas cortadas, recortadas do fundo e niveladas."
+CREDITS_SOURCE,Source,Fonte original
+CREDITS_LICENSE,License,Licença
+CREDITS_GODOT_LICENSE,Godot license,Licença da Godot
+CREDITS_GODOT_PARTS,Godot components,Componentes da Godot
+CREDITS_PARTS_NOTE,"The Godot Engine carries these components, each with its own license. The texts of the licenses come at the end.","A Godot Engine leva estes componentes, cada um com a sua licença. Os textos das licenças vêm no fim."
+BANNER_CHAMELEON_ATTACK,CHAMELEON FALLING!,CAMALEÃO CAINDO!
+BANNER_CHAMELEONS_ATTACK,CHAMELEONS FALLING!,CAMALEÕES CAINDO!
+BLOCK_CHAMELEON_NAME,Chameleon,Camaleão
+BLOCK_CHAMELEON_DESC,"Matches with its own symbol, stays on the board and turns into another one. It does that 3 times; the 4th match clears it. The bare stone shows how many are left. Tap it to turn it into a common block of another symbol.","Combina com o próprio símbolo, fica no tabuleiro e vira outro. Faz isso 3 vezes; na 4ª combinação, sai. A pedra nua mostra quantas faltam. Toque nele para virar um bloco comum de outro símbolo."
+LESSON_SKIP,Skip,Pular
+LESSON_MATCH,Drag the lit stone sideways: three alike break.,Arraste a pedra acesa para o lado: três iguais quebram.
+LESSON_CHAIN,Stones above fall. One move closes two trios.,As de cima caem. Um só movimento fecha dois trios.
+LESSON_RAISE,Need more stones? Slide up on the right pillar.,Faltam pedras? Deslize para cima no pilar direito.
+LESSON_SEQUENCE,Two trios in a row light the ×2 on the river.,Dois trios seguidos acendem o ×2 no rio.
+LESSON_SPELL,The spell is full: tap the lit card.,A magia está cheia: toque na carta acesa.
+LESSON_AIM_SUN_BEAM,"Take the sun to the column, then slide down.",Leve o sol até a coluna e deslize para baixo.
+LESSON_AIM_LINEN_WRAP,Draw the loop without lifting your finger.,Desenhe o laço sem levantar o dedo.
+LESSON_MUMMY,"Red mummy: tap it five times, or close a trio beside it.","Múmia vermelha: cinco toques nela, ou um trio ao lado."
+LESSON_DONE,READY,PRONTO
+LESSON_DONE_LINE,"Read, plan, chain.","Leia, planeje, encadeie."
+LESSON_PLAY,Play,Jogar
+CODEX_TITLE,Codex,Códice
+STATS_TITLE,Statistics,Estatísticas
+CODEX_FOUND,%d / %d found,%d / %d encontrados
+CODEX_GROUP_GODS,Gods,Deuses
+CODEX_GROUP_SPELLS,Spells,Magias
+CODEX_GROUP_RELICS,Relics,Relíquias
+CODEX_GROUP_BLOCKS,Blocks,Blocos
+CODEX_GROUP_ENEMIES,Enemies,Inimigos
+CODEX_CAT_NORMAL,Common stone,Pedra comum
+CODEX_CAT_SPECIAL,Special,Especial
+CODEX_CAT_NEGATIVE,Negative,Negativo
+CODEX_CAT_UNIVERSAL,Wildcard,Coringa
+CODEX_CAT_SHOP,From the market,Da feira
+CODEX_CAT_CURSED,Cursed,Amaldiçoada
+CODEX_CAT_BOSS,Rival god,Deus rival
+CODEX_CAT_SERPENT,Serpent of Chaos,Serpente do Caos
+CODEX_FROM_PHASE,from phase %d,a partir da fase %d
+CODEX_HINT_GOD_SOON,Has not arrived in this story yet.,Ainda não chegou a esta história.
+CODEX_HINT_SPELL,Learned with %s.,Vem com %s.
+CODEX_HINT_RELIC,Pick it when a new phase offers its relics.,Escolha-a quando uma fase nova oferecer relíquias.
+CODEX_HINT_RELIC_ALTAR,Still asleep in the Altar of Thoth.,Ainda dorme no Altar de Thoth.
+CODEX_HINT_RELIC_CURSED,"Pick the fourth card of a new phase, the one with a price.","Escolha a quarta carta de uma fase nova, a que cobra um preço."
+CODEX_HINT_BLOCK_PHASE,Falls in Endless from phase %d.,Cai no Infinito a partir da fase %d.
+CODEX_HINT_BLOCK_RISES,Rises from the sand with the stack.,Sobe da areia com a pilha.
+CODEX_HINT_BLOCK_EVENT,The effects of the daily event can create it.,Os efeitos do evento do dia podem criá-lo.
+CODEX_HINT_BLOCK_SPELL,Cast %s.,Lance %s.
+CODEX_HINT_BLOCK_BOSS,%s calls it during a fight.,%s o chama durante uma luta.
+CODEX_HINT_BLOCK_SHOP,Buy its card in the Nile market.,Compre a carta dele na Feira do Nilo.
+CODEX_HINT_APEP,Stirs in Endless from phase %d.,Desperta no Infinito a partir da fase %d.
+CODEX_HINT_BOSS,Waits at the end of a region of the Journey and every %d phases of Endless.,Espera no fim de uma região da Jornada e a cada %d fases do Infinito.
+CODEX_GOD_WHAT,Spells: %s.,Magias: %s.
+CODEX_LORE_GOD_RA,It was said that he crossed the sky by boat during the day and the Duat during the night.,Dizia-se que ele cruzava o céu de barca durante o dia e o Duat durante a noite.
+CODEX_LORE_GOD_ISIS,She gathered the body of Osiris and raised Horus hidden in the marshes of the Delta.,Reuniu o corpo de Osíris e criou Hórus escondida nos pântanos do Delta.
+CODEX_LORE_GOD_ANUBIS,"Lord of the embalmers. When the heart is weighed, he is the one who steadies the scales.","Senhor dos embalsamadores. Na pesagem do coração, é ele quem cuida da balança."
+CODEX_LORE_GOD_SET,"God of deserts and storms. At the bow of Ra's boat, he is the one who spears Apep.","Deus dos desertos e das tempestades. Na proa da barca de Rá, é ele quem fere Apep com a lança."
+CODEX_LORE_GOD_SOBEK,"The crocodile god of the Nile, worshipped in the Faiyum and at Kom Ombo.","O deus-crocodilo do Nilo, adorado no Faium e em Kom Ombo."
+CODEX_SPELL_LINE_CUT,"Draw a line of ink: every stone it touches breaks. At level %d, %d strokes and %d%% more ink.","Desenhe um traço de tinta: toda pedra que ele tocar se quebra. No nível %d, %d traços e %d%% mais tinta."
+CODEX_SPELL_SUN_BEAM,"Tap a column and the sun burns it whole. At level %d, %d columns and the bottom row too.","Toque numa coluna e o sol a queima inteira. No nível %d, %d colunas e também a fileira do fundo."
+CODEX_SPELL_DIVINE_LIGHT,"Draw a triangle: for %d s, the stones one swap away from a match light up and are worth more.","Desenhe um triângulo: por %d s, as pedras a uma troca de um match se acendem e valem mais."
+CODEX_SPELL_LIGHT_BURST,"Draw an X: marks %d stone, up to %d at level %d. When it breaks in a match, the %d around it go too.","Desenhe um X: marca %d pedra, até %d no nível %d. Ao quebrar num match, leva junto as %d em volta."
+CODEX_SPELL_MUMMY_PATH,"Pick %d block, up to %d at level %d: it becomes a mummy and walks by itself to a match.","Escolha %d bloco, até %d no nível %d: ele vira múmia e anda sozinho até um match."
+CODEX_SPELL_LINEN_WRAP,"Draw three loops: linen holds the top for %d s, %d s at level %d. Touching the top does not end the run.","Desenhe três laços: o linho segura o topo por %d s, %d s no nível %d. Encostar nele não encerra a partida."
+CODEX_SPELL_ANKH_RETURN,"Draw an ankh: within %d s, bring back one of the last %d broken blocks, or of the last %d at level %d.","Desenhe um ankh: em %d s, traga de volta um dos últimos %d blocos quebrados, ou dos últimos %d no nível %d."
+CODEX_SPELL_DUAT_FLAMES,"Draw a scale: burns %d block at the bottom, up to %d at level %d. Match it and its whole symbol blows up.","Desenhe uma balança: queima %d bloco do fundo, até %d no nível %d. Combine-o e o símbolo inteiro explode."
+CODEX_LORE_LINE_CUT,"Khepri was the rising sun. His name comes from the verb ""to come into being"".","Khepri era o sol que nasce. Seu nome vem do verbo ""vir a ser""."
+CODEX_LORE_SUN_BEAM,"At Abu Simbel, twice a year, the sun crosses the whole temple and lights the statues at the back.","Em Abu Simbel, duas vezes por ano, o sol atravessa o templo inteiro e ilumina as estátuas do fundo."
+CODEX_LORE_DIVINE_LIGHT,"The capstone of a pyramid was the benbenet, a name tied to the benben, the first mound of creation.","A pedra do topo da pirâmide era o benbenet, nome ligado ao benben, o primeiro monte da criação."
+CODEX_LORE_LIGHT_BURST,"The Eye of Ra was a goddess with a will of her own, sent by the sun against his enemies.","O Olho de Rá era uma deusa de vontade própria, enviada pelo sol contra os inimigos."
+CODEX_LORE_MUMMY_PATH,The dead carried spells to walk out of the tomb by day and come back at night.,Os mortos levavam fórmulas para sair da tumba de dia e voltar à noite.
+CODEX_LORE_LINEN_WRAP,A single mummy could take hundreds of square metres of linen.,Uma única múmia podia levar centenas de metros quadrados de linho.
+CODEX_LORE_ANKH_RETURN,"On temple walls, the gods hold the ankh to the king's nose to give him the breath of life.","Nas paredes dos templos, os deuses levam o ankh ao nariz do rei para lhe dar o sopro da vida."
+CODEX_LORE_DUAT_FLAMES,The books of the underworld describe serpents that spit fire at the enemies of the sun.,Os livros do além descrevem serpentes que cospem fogo contra os inimigos do sol.
+CODEX_LORE_FEATHER_OF_MAAT,"In the weighing, the heart lay on one pan of the scales and the feather of Maat on the other.","Na pesagem, o coração ia num prato da balança e a pena de Maat no outro."
+CODEX_LORE_HOURGLASS,"The Egyptians told time by shadow and water. The sand hourglass only came long after, in medieval Europe.","Os egípcios mediam o tempo com sombra e água. A ampulheta de areia só veio muito depois, na Europa medieval."
+CODEX_LORE_PAPYRUS_SANDALS,Plaited sandals were common footwear. Tutankhamun was buried with dozens of pairs.,Sandálias trançadas eram calçado comum. Tutancâmon foi enterrado com dezenas de pares.
+CODEX_LORE_DJED_PILLAR,"A sign of stability, seen as the backbone of Osiris.","Sinal de estabilidade, visto como a coluna vertebral de Osíris."
+CODEX_LORE_PAPYRUS_SCROLL,"One of the longest known, the Great Harris Papyrus, is over 40 metres long.","Um dos mais longos que se conhecem, o Grande Papiro Harris, passa de 40 metros."
+CODEX_LORE_OIL_LAMP,The builders of the royal tombs worked by lamps with wicks of twisted linen.,Os construtores das tumbas reais trabalhavam à luz de lamparinas com pavios de linho torcido.
+CODEX_LORE_COPPER_BRACELET,The pharaohs sent expeditions to the Sinai in search of copper and turquoise.,Os faraós mandavam expedições ao Sinai em busca de cobre e turquesa.
+CODEX_LORE_MENAT_NECKLACE,A heavy bead necklace sacred to Hathor. Priestesses shook it like a rattle.,"Colar pesado de contas, sagrado para Hátor. As sacerdotisas o sacudiam como um chocalho."
+CODEX_LORE_LOTUS_CUP,The lotus-shaped alabaster cup from Tutankhamun's tomb became known as the Wishing Cup.,A taça de alabastro em forma de lótus da tumba de Tutancâmon ficou conhecida como Taça dos Desejos.
+CODEX_LORE_CLEPSYDRA,One of the oldest known water clocks was found at Karnak and dates from Amenhotep III.,Um dos relógios de água mais antigos que se conhecem foi achado em Karnak e é do tempo de Amenhotep III.
+CODEX_LORE_STILL_WATER,"Before the world there was only Nun, the dark and still waters.","Antes do mundo só havia Nun, as águas escuras e paradas."
+CODEX_LORE_GOLDEN_SCARAB,Amenhotep III had news of his reign carved on large scarabs and sent across the kingdom.,Amenhotep III mandou gravar notícias do reinado em grandes escaravelhos e enviá-los pelo reino.
+CODEX_LORE_NUB_PURSE,Nub was the Egyptian word for gold.,Nub era a palavra egípcia para ouro.
+CODEX_LORE_WAS_SCEPTER,"A staff of gods and kings, with an animal's head and a forked foot. Was meant power.","Cajado de deuses e reis, com cabeça de animal e pé em forquilha. Was queria dizer poder."
+CODEX_LORE_LAPIS_COLLAR,"Lapis lazuli came from mines in today's Afghanistan, thousands of kilometres from the Nile.","O lápis-lazúli vinha de minas no atual Afeganistão, a milhares de quilômetros do Nilo."
+CODEX_LORE_KHEPRESH_CROWN,The kings of the New Kingdom often appear with it in scenes of war.,Os reis do Novo Império aparecem muito com ela em cenas de guerra.
+CODEX_LORE_ANKH_AMULET,"The ankh is the hieroglyph of the word ""life"".","O ankh é o hieróglifo da palavra ""vida""."
+CODEX_LORE_INK_POT,The scribe's palette had two cakes of ink: black from soot and red from ochre.,"A paleta do escriba levava duas tintas: a preta, de fuligem, e a vermelha, de ocre."
+CODEX_LORE_SUN_LENS,"Artisans already polished rock crystal: it makes the eyes of the Seated Scribe, in the Louvre.","Os artesãos já poliam cristal de rocha: dele são os olhos do Escriba Sentado, no Louvre."
+CODEX_LORE_HEAVY_HEART,A scarab placed over the mummy's heart asked it not to testify against its owner.,Um escaravelho sobre o coração da múmia pedia que ele não testemunhasse contra o dono.
+CODEX_LORE_DOUBLE_CROWN,The white crown of Upper Egypt and the red crown of Lower Egypt worn as one.,A coroa branca do Alto Egito e a vermelha do Baixo Egito usadas como uma só.
+CODEX_LORE_BOOK_OF_THE_DEAD,"For the Egyptians it was the ""Book of Coming Forth by Day"", and no two copies were the same.","Para os egípcios era o ""Livro de Sair à Luz do Dia"", e não havia duas cópias iguais."
+CODEX_LORE_MASONS_CHISEL,Copper chisels cut limestone. Granite was pounded with balls of dolerite.,Cinzéis de cobre cortavam o calcário. O granito era batido com bolas de dolerito.
+CODEX_LORE_ECHO_SISTRUM,"The rattle of Hathor. Its Egyptian name, sesheshet, imitates its sound.","O chocalho de Hátor. Seu nome egípcio, sesheshet, imita o som dele."
+CODEX_LORE_RED_CROWN_OF_SET,"The red crown was called deshret, and so was the desert, the red land of Set.","A coroa vermelha se chamava deshret, e o deserto também: a terra vermelha de Seth."
+CODEX_LORE_RESTLESS_SANDS,"The desert was the red land. The fertile valley was kemet, the black land.","O deserto era a terra vermelha. O vale fértil era kemet, a terra negra."
+CODEX_BLOCK_SYMBOL,Line up 3 or more to break them. %s,Alinhe 3 ou mais para quebrá-las. %s
+CODEX_CHARGE_ONE,"With %s, charges %s.","Com %s, carrega %s."
+CODEX_CHARGE_ALL,"With %s, charges every spell a little.","Com %s, carrega um pouco todas as magias."
+CODEX_LORE_BLOCK_SUN,The hieroglyph for the sun is a circle with a dot in the middle.,O hieróglifo do sol é um círculo com um ponto no meio.
+CODEX_LORE_BLOCK_PYRAMID,The Great Pyramid of Giza was the tallest building in the world for more than three thousand years.,A Grande Pirâmide de Gizé foi a construção mais alta do mundo por mais de três mil anos.
+CODEX_LORE_BLOCK_SCARAB,The beetle rolls balls of dung. The Egyptians saw in it the god who pushes the sun.,O besouro rola bolas de esterco. Os egípcios viram nele o deus que empurra o sol.
+CODEX_LORE_BLOCK_ANKH,"Nobody knows for sure what it draws: a knot, a mirror, a sandal strap.","Ninguém sabe ao certo o que ele desenha: um nó, um espelho, uma tira de sandália."
+CODEX_LORE_BLOCK_EYE,"Set wounded the eye of Horus, and it was healed. That is why it became an amulet of protection.","Seth feriu o olho de Hórus, e ele foi curado. Por isso virou amuleto de proteção."
+CODEX_LORE_BLOCK_LOTUS,"The blue lotus opens in the morning and closes around midday, as if it followed the sun.","O lótus azul abre de manhã e fecha perto do meio-dia, como se seguisse o sol."
+CODEX_BLOCK_WILD_NAME,Wildcard,Coringa
+CODEX_BLOCK_WILD,Stands for any symbol and completes any trio.,Vale por qualquer símbolo e completa qualquer trio.
+CODEX_LORE_BLOCK_WILD,"The shining blue faience of the amulets was called tjehenet, ""that which gleams"".","A faiança azul e brilhante dos amuletos se chamava tjehenet, ""a que cintila""."
+CODEX_BLOCK_GOLD_NAME,Gold stone,Pedra dourada
+CODEX_BLOCK_GOLD,Breaking it pays %d gold.,Quebrá-la paga %d de ouro.
+CODEX_LORE_BLOCK_GOLD,It was said that the flesh of the gods was gold and their bones were silver.,"Dizia-se que a carne dos deuses era de ouro, e os ossos, de prata."
+CODEX_BLOCK_COIN_NAME,Coin block,Bloco de moeda
+CODEX_BLOCK_COIN,Breaking it pays %d to %d coins. One rises about every %d rows.,"Quebrá-lo paga de %d a %d moedas. Sobe um a cada %d fileiras, mais ou menos."
+CODEX_LORE_BLOCK_COIN,"The Egypt of the pharaohs almost never used coins: prices were counted in deben, a weight of metal.","O Egito dos faraós quase não usou moedas: os preços eram contados em deben, um peso de metal."
+CODEX_BLOCK_RADIANT_NAME,Radiant stone,Pedra radiante
+CODEX_BLOCK_RADIANT,Charges the spells %s times as much as a common stone.,Carrega as magias %s vezes o que uma pedra comum carrega.
+CODEX_LORE_BLOCK_RADIANT,The tips of obelisks were covered in gold or electrum to catch the first light.,A ponta dos obeliscos era coberta de ouro ou electro para receber a primeira luz.
+CODEX_BLOCK_LIGHT_BURST_NAME,Stone of light,Pedra de luz
+CODEX_BLOCK_LIGHT_BURST,"Marked by Light Burst: when it breaks in a match, the %d stones around it break too.","Marcada pela Explosão de Luz: ao quebrar num match, leva junto as %d pedras em volta."
+CODEX_LORE_BLOCK_LIGHT_BURST,"In the art of Akhenaten, every ray of the sun ends in a hand.","Na arte de Akhenaton, cada raio do sol termina numa mão."
+CODEX_BLOCK_WALK_NAME,Walking mummy,Múmia andante
+CODEX_BLOCK_WALK,Walks by itself to a match of its own colour while a match holds the rise. The white one fits any colour.,Anda sozinha até um match da sua cor enquanto um match segura a subida. A branca serve para qualquer cor.
+CODEX_LORE_BLOCK_WALK,Amulets were tucked between the layers of linen.,Entre uma camada e outra de linho iam amuletos.
+CODEX_BLOCK_BURN_NAME,Burned block,Bloco queimado
+CODEX_BLOCK_BURN,Marked by the Duat Flames: match it and every block of its symbol blows up.,Marcado pelas Chamas do Duat: combine-o e todos os blocos do símbolo dele explodem.
+CODEX_LORE_BLOCK_BURN,"In the Duat, the enemies of the sun were thrown into pits of fire.","No Duat, os inimigos do sol eram lançados em covas de fogo."
+CODEX_BLOCK_INK_NAME,Ink block,Bloco de tinta
+CODEX_BLOCK_INK,Matches any symbol. Every %d s it paints the %d blocks around it with random symbols.,"Combina com qualquer símbolo. A cada %d s, pinta os %d blocos em volta com símbolos ao acaso."
+CODEX_LORE_BLOCK_INK,Scribes kept red ink for titles and for the start of a passage.,Os escribas guardavam a tinta vermelha para títulos e começos de trecho.
+CODEX_BLOCK_MUMMY_NAME,Red mummy,Múmia vermelha
+CODEX_BLOCK_MUMMY,It never matches: %d taps or a match beside it destroy it. Every %d s it trades places with a neighbour.,Não combina: %d toques ou um match ao lado a destroem. A cada %d s troca de lugar com um vizinho.
+CODEX_LORE_BLOCK_MUMMY,Red was the colour of danger: some texts write the name of Apep in red ink.,Vermelho era cor de perigo: alguns textos escrevem o nome de Apep em tinta vermelha.
+CODEX_BLOCK_MUMMYBLUE_NAME,Blue mummy,Múmia azul
+CODEX_BLOCK_MUMMYBLUE,Moves %d times faster than the red one. %d taps or a match beside it destroy it.,Move-se %d vezes mais rápido que a vermelha. %d toques ou um match ao lado a destroem.
+CODEX_LORE_BLOCK_MUMMYBLUE,"In the Late Period, many mummies wore a net of blue faience beads.","Na Época Baixa, muitas múmias levavam uma rede de contas azuis de faiança."
+CODEX_BLOCK_SCALE_NAME,Apep's rock,Rocha de Apep
+CODEX_BLOCK_SCALE,%d taps break it. A match beside it cracks it open and frees the stone it hides.,%d toques a quebram. Um match ao lado a racha e liberta a pedra escondida nela.
+CODEX_LORE_BLOCK_SCALE,The blocks of the Great Pyramid weigh more than two tonnes on average.,"Os blocos da Grande Pirâmide pesam, em média, mais de duas toneladas."
+CODEX_BLOCK_SAND_NAME,Sand block,Bloco de areia
+CODEX_BLOCK_SAND,"Matches like a common stone, but falls apart after you move it %d times.","Combina como uma pedra comum, mas se desfaz depois que você o move %d vezes."
+CODEX_LORE_BLOCK_SAND,The Sphinx spent much of its history buried in sand up to its shoulders.,A Esfinge passou boa parte da história enterrada na areia até os ombros.
+CODEX_BLOCK_SEAL_NAME,Seal block,Bloco de selo
+CODEX_BLOCK_SEAL,"While it is on the board, no spell can be cast. %d taps break it.","Enquanto estiver no tabuleiro, nenhuma magia sai. %d toques o quebram."
+CODEX_LORE_BLOCK_SEAL,The doors of Tutankhamun's tomb still bore their seals when it was found.,As portas da tumba de Tutancâmon ainda tinham os selos quando ela foi achada.
+CODEX_BLOCK_METAL_NAME,Metal block,Bloco de metal
+CODEX_BLOCK_METAL,"Crushes the block it falls on. Matches only its own symbol, and only moves when no neighbour holds it.",Esmaga o bloco em que cai. Só combina com o próprio símbolo e só se move sem vizinhos ao lado.
+CODEX_LORE_BLOCK_METAL,One of Tutankhamun's daggers was made of iron from a meteorite.,Um dos punhais de Tutancâmon foi feito com ferro de meteorito.
+CODEX_LORE_BLOCK_CHAMELEON,The common chameleon still lives in the north of Egypt.,O camaleão-comum vive até hoje no norte do Egito.
+CODEX_BLOCK_ECLIPSE_NAME,Eclipse stone,Pedra do eclipse
+CODEX_BLOCK_ECLIPSE,"Match it with its symbol and time stops, combos included.","Combine-a com o símbolo dela e o tempo para, combos inclusive."
+CODEX_LORE_BLOCK_ECLIPSE,Hardly any Egyptian text speaks clearly of an eclipse of the sun.,Quase nenhum texto egípcio fala claramente de um eclipse do sol.
+CODEX_BLOCK_VESSEL_NAME,Spell vessel,Vaso da magia
+CODEX_BLOCK_VESSEL,Bears the seal of one of your spells: break it and that spell is fully charged.,Traz o selo de uma das suas magias: quebre-o e ela fica toda carregada.
+CODEX_LORE_BLOCK_VESSEL,"Canopic jars kept the organs of the dead, each guarded by a son of Horus.","Os vasos canopos guardavam os órgãos do morto, cada um sob um filho de Hórus."
+CODEX_BLOCK_LIVINGINK_NAME,Living ink,Tinta viva
+CODEX_BLOCK_LIVINGINK,"When it breaks, it swaps the symbols below it with those of the column beside it.","Ao quebrar, troca os símbolos abaixo dela com os da coluna ao lado."
+CODEX_LORE_BLOCK_LIVINGINK,"The hieroglyphs were the ""words of the gods"", a gift of Thoth.","Os hieróglifos eram as ""palavras dos deuses"", um presente de Thoth."
+CODEX_APEP_NAME,Apep,Apep
+CODEX_APEP,"Drops rocks into the well: %d every %d s at first, more as the phases go by.","Derruba rochas no poço: %d a cada %d s no começo, mais com o passar das fases."
+CODEX_LORE_APEP,Every night he attacked the boat of Ra. The temples burned wax figures of him to help the sun win.,Toda noite ele atacava a barca de Rá. Os templos queimavam figuras dele em cera para ajudar o sol a vencer.
+CODEX_BOSS_WHAT,Casts a curse every %d s: %s.,Lança uma maldição a cada %d s: %s.
+CODEX_CURSE_SCORCH,"burns %d blocks, which become metal after %d s","queima %d blocos, que viram metal depois de %d s"
+CODEX_CURSE_BIND,wraps a row for %d s,enfaixa uma fileira por %d s
+CODEX_CURSE_DOOM,turns your next match into red mummies,transforma seu próximo match em múmias vermelhas
+CODEX_CURSE_BLUE,calls %d blue mummies,chama %d múmias azuis
+CODEX_CURSE_ZENITH,turns the top of a column into sand,transforma em areia o topo de uma coluna
+CODEX_CURSE_SUNRISE,raises the stack a whole row,faz a pilha subir uma fileira inteira
+CODEX_CURSE_EYE,punishes swaps without a match with rocks,castiga com rochas as trocas sem match
+CODEX_CURSE_FALCON,steals charge from your fullest spell,rouba carga da sua magia mais cheia
+CODEX_LORE_BOSS_ANUBIS,"One of his titles was ""he who is upon his mountain"", watching over the tombs.","Um de seus títulos era ""aquele que está sobre a sua montanha"", de vigia sobre as tumbas."
+CODEX_LORE_BOSS_RA,"In one myth, old and tired of the rebellion of men, he sends his own Eye against them.","Num mito, velho e cansado da revolta dos homens, ele manda contra eles o próprio Olho."
+CODEX_LORE_BOSS_SET,He fought Horus for the throne of Egypt in a long trial before the gods.,Disputou com Hórus o trono do Egito num longo processo diante dos deuses.
+CODEX_LORE_BOSS_ISIS,"To learn the secret name of Ra, she shaped a serpent out of clay.","Para saber o nome secreto de Rá, moldou uma serpente de barro."
+CODEX_LORE_BOSS_SOBEK,In his temple at Kom Ombo there are still mummies of crocodiles.,No templo dele em Kom Ombo ainda há múmias de crocodilos.
+STATS_RUNS,Runs,Partidas
+STATS_BEST,Best score,Melhor pontuação
+STATS_PHASE,Deepest phase,Fase mais funda
+STATS_TIME,Time in play,Tempo de jogo
+STATS_ACCOUNT,The scribe's account,Contas do escriba
+STATS_TOTAL,Points in all,Pontos somados
+STATS_CHAIN,Longest chain,Maior chain
+STATS_COMBO,Biggest combo,Maior combo
+STATS_SEQ,Longest sequence,Maior sequência
+STATS_MATCHES,Matches,Matches feitos
+STATS_SPELLS,Spells cast,Magias lançadas
+STATS_PERFECT,PERFECT drawings,Desenhos PERFECT
+STATS_GOLD,Gold earned,Ouro ganho
+STATS_SPENT,Gold spent,Ouro gasto
+STATS_ROCKS,Apep's rocks destroyed,Rochas de Apep destruídas
+STATS_DAILY,Daily event runs,Partidas do evento do dia
+STATS_DAILY_BEST,Best score in the daily event,Melhor pontuação no evento do dia
+STATS_BOSSES,Rival gods defeated,Deuses rivais derrotados
+STATS_STAGES,Journey stages cleared,Etapas da Jornada vencidas
+STATS_BY_SYMBOL,Stones broken,Pedras quebradas
+STATS_LAST,Last runs,Últimas partidas
+STATS_EMPTY,The papyrus is blank. Your first run writes the first line.,O papiro está em branco. Sua primeira partida escreve a primeira linha.
+STATS_MODE_ENDLESS,Endless,Infinito
+STATS_MODE_DAILY,Daily event,Evento do dia
+STATS_MODE_JOURNEY,Journey,Jornada
+STATS_ROW_PHASE,phase %s,fase %s
+STATS_HM,%d h %02d min,%d h %02d min
+STATS_MIN,%d min,%d min
+DUAT_ASK,Who enters the Duat?,Quem entra no Duat?
+DUAT_HINT,Tap a god to choose.,Toque em um deus para escolher.
+DUAT_PICK,Choose a god,Escolha um deus
+DUAT_ENTER,Enter with %s,Entrar com %s
+SHOP_TAG_ORANGE,FORGE,FORJA
+SHOP_TAG_GREEN,NILE,NILO
+SHOP_TAG_PURPLE,ARCANE,ARCANO
+SHOP_CHISEL_NAME,Obsidian Chisel,Cinzel de Obsidiana
+SHOP_CHISEL_DESC,Rocks and mummies need 2 fewer taps to break. Stacks up to 2 times.,Rochas e múmias precisam de 2 toques a menos para quebrar. Acumula até 2 vezes.
+SHOP_RAINBOW_NAME,Rainbow,Arco-Íris
+SHOP_RAINBOW_DESC,A rainbow block rises from time to time: a universal wildcard that closes any match.,Bloco de arco-íris que sobe de tempos em tempos: coringa universal que fecha qualquer match.
+SHOP_ECLIPSE_NAME,Eclipse,Eclipse
+SHOP_ECLIPSE_DESC,A black block rises from time to time: match it with its symbol and time stops for 3 s (combos included).,"Bloco preto que sobe de tempos em tempos: ao casar com o símbolo dele, o tempo para por 3 s (inclusive combos)."
+SHOP_VESSEL_NAME,Spell Vessel,Vaso da Magia
+SHOP_VESSEL_DESC,A block with the seal of a spell rises from time to time: detonate it to restore that spell completely.,Bloco com o selo de uma magia que sobe de tempos em tempos: detone-o para restaurá-la por completo.
+SHOP_INK_NAME,Living Ink,Tinta Viva
+SHOP_INK_DESC,"An ink block rises from time to time: when it detonates, it swaps the symbols below it with the next column (tap the side; automatic at the edge).","Bloco de tinta que sobe de tempos em tempos: ao detonar, troca os símbolos abaixo com a coluna vizinha (toque no lado; na borda é automático)."
+SHOP_OFFERING_NAME,Nile Offering,Oferenda do Nilo
+SHOP_OFFERING_DESC,Coin blocks pay +50% shop coins (rounded up).,Blocos de moeda pagam +50% de moedas da loja (arredonda para cima).
+SHOP_RA_BLESSING_NAME,Blessing of Ra,Bênção de Rá
+SHOP_RA_BLESSING_DESC,Radiant stones appear twice as often (16% per row).,Pedras radiantes aparecem com o dobro da frequência (16% por fileira).
+SHOP_RADIANT_HEART_NAME,Radiant Heart,Coração Radiante
+SHOP_RADIANT_HEART_DESC,Each copy adds +1× to the charge of radiant stones (game base: 1.5×; max. 3 copies).,"Cada cópia soma +1× à carga das pedras radiantes (base do jogo: 1,5×; máx. 3 cópias)."
+SHOP_ISIS_ECHO_NAME,Echo of Isis,Eco de Ísis
+SHOP_ISIS_ECHO_DESC,Drawing spells graded PERFECT give back 25% of the charge.,Magias de desenho com nota PERFEITO devolvem 25% da carga.
+SHOP_BLACKSMITH_NAME,Blacksmith's Blow,Golpe do Ferreiro
+SHOP_BLACKSMITH_DESC,Destroyed rocks and mummies give +10 gold and +250 points.,Rochas e múmias destruídas dão +10 de ouro e +250 pontos.
+SHOP_SPELL_LEVEL_NAME,Spell Level,Nível de Magia
+SHOP_SPELL_LEVEL_DESC,Raises 1 level of a spell that is not maxed yet.,Sobe 1 nível de uma magia ainda não maximizada.
+SHOP_TIER_TAPS,−%s taps,−%s toques
+SHOP_TIER_ROWS,1 every %s rows,1 a cada %s fileiras
+SHOP_TIER_CHARGE,charge %s,carga %s
+SHOP_TIER_GOLD,+%s gold,+%s ouro
+SHOP_TIER_LEVEL,+%s level,+%s nível
+SHOP_TITLE,NILE FAIR,FEIRA DO NILO
+SHOP_GATE_1,Every 5 phases the merchant unrolls the papyrus by the temple.,A cada 5 fases o mercador estende o papiro ao lado do templo.
+SHOP_GATE_2,"Exclusive cards in orange, green and purple.","Cartas exclusivas em laranja, verde e roxo."
+SHOP_GATE_3,"High price, rare effect.","Preço alto, efeito raro."
+SHOP_GATE_4,3 offers per visit  ·  a new draw costs %d coins,3 ofertas por visita  ·  re-sorteio custa %d moedas
+SHOP_PURSE,%d shop coins,%d moedas da loja
+SHOP_PURSE_UNIT,shop coins,moedas da loja
+SHOP_ENTER,ENTER THE FAIR,ENTRAR NA FEIRA
+SHOP_SKIP,Continue without entering,Continuar sem entrar
+SHOP_LEAVE,LEAVE,SAIR
+SHOP_REROLL,REDRAW,RE-SORTEAR
+SHOP_REROLL_SUB,3 new offers  ·  costs %d shop coins,3 ofertas novas  ·  custa %d moedas da loja
+SHOP_AD_REROLL,New cards,Novas cartas
+SHOP_AD_REROLL_SUB,ad,anúncio
+SHOP_SOLD,BOUGHT,COMPRADO
+SHOP_MISSING,%d coins short,Faltam %d moedas
+SHOP_MISSING_REROLL,%d coins short for a new draw,Faltam %d moedas para re-sortear
+SHOP_BOUGHT,%s  ·  −%d coins,%s  ·  −%d moedas
+SHOP_REROLLED,Offers changed  ·  −%d coins,Ofertas trocadas  ·  −%d moedas
+SHOP_REROLLED_AD,Offers changed,Ofertas trocadas
+SHOP_LEVEL_SUB,Pick the spell that goes up,Escolha a magia que sobe
+SHOP_INK_PICK,Tap a side,Toque no lado
+MOD_1_NAME,Iron Touch,Toque de ferro
+MOD_1_DESC,"Every 10 s, a random block turns to metal.","A cada 10 s, um bloco vira metal."
+MOD_2_NAME,Shifting Symbols,Símbolos inquietos
+MOD_2_DESC,"When your sequence ends, the plain blocks change symbol.","No fim da sequência, os blocos comuns trocam de símbolo."
+MOD_3_NAME,Borrowed Spells,Magias emprestadas
+MOD_3_DESC,Each phase draws your 4 spells among all the gods.,"A cada fase, 4 magias sorteadas entre todos os deuses."
+MOD_3_DESC_BOSS,Your 4 spells are drawn among all the gods.,Suas 4 magias são sorteadas entre todos os deuses.
+MOD_4_NAME,Spell Echo,Eco da magia
+MOD_4_DESC,Every spell turns 5 random blocks into others.,"Cada magia transforma 5 blocos em outros, ao acaso."
+MOD_5_NAME,Iron Row,Fileira de ferro
+MOD_5_DESC,"Every 20 s, a whole row turns to metal.","A cada 20 s, uma fileira inteira vira metal."
+MOD_6_NAME,Rising Flood,Cheia do Nilo
+MOD_6_DESC,Each match has a 30% chance to raise the stack.,Cada match tem 30% de chance de subir a pilha.
+MOD_7_NAME,Heavy Sky,Céu carregado
+MOD_7_DESC,"Negative blocks fall twice as often, twice as many.","Blocos negativos caem em dobro, e no dobro das vezes."
+MOD_8_NAME,Steps of Anubis,Passos de Anúbis
+MOD_8_DESC,Each match: 30% chance that a block becomes a walking mummy.,Cada match: 30% de chance de um bloco virar múmia andante.
+MOD_9_NAME,Red Wrappings,Faixas vermelhas
+MOD_9_DESC,Each match: 30% chance that a block becomes a red mummy.,Cada match: 30% de chance de um bloco virar múmia vermelha.
+MOD_10_NAME,Slanted Step,Passo em diagonal
+MOD_10_DESC,You can also swap blocks diagonally.,Você também pode trocar blocos na diagonal.
+MOD_11_NAME,Nile Ladder,Escada do Nilo
+MOD_11_DESC,You can also swap blocks up and down.,Você também pode trocar blocos para cima e para baixo.
+MOD_12_NAME,Changed Matter,Matéria trocada
+MOD_12_DESC,Every spell turns a row into metal or sand.,Cada magia transforma uma fileira em metal ou areia.
+MOD_13_NAME,Quick Mummies,Múmias ligeiras
+MOD_13_DESC,Red mummies act 2 times faster.,As múmias vermelhas agem 2 vezes mais rápido.
+MOD_14_NAME,Furious Mummies,Múmias em fúria
+MOD_14_DESC,Red mummies act 4 times faster.,As múmias vermelhas agem 4 vezes mais rápido.
+MOD_15_NAME,Gift of Magic,Dádiva da magia
+MOD_15_DESC,Every spell turns a random block into a wildcard.,Cada magia transforma um bloco em curinga.
+MENU_DAILY_HINT_BOSS,Fight of the week: %s · closes in %s,Luta da semana: %s · fecha em %s
+EVENT_KICKER,GOD OF THE DAY,DEUS DO DIA
+EVENT_KICKER_BOSS,FIGHT OF THE WEEK,LUTA DA SEMANA
+EVENT_CLOSES,Closes in %s,Fecha em %s
+EVENT_BEST,Your best: %s,Seu melhor: %s
+EVENT_BEST_NONE,No result yet,Ainda sem resultado
+EVENT_STREAK,Streak: %d days,Sequência: %d dias
+EVENT_STREAK_ONE,Streak: 1 day,Sequência: 1 dia
+EVENT_BOSS_POINTS,Score %s points to win,Faça %s pontos para vencer
+EVENT_BOSS_AS,You play as %s,Você joga com %s
+EVENT_RULES,Rules of the day,Regras do dia
+EVENT_STAR_PHASE,Phase %s,Fase %s
+EVENT_PLAY,Play,Jogar
+EVENT_RESUME,Resume,Continuar
+EVENT_RESTART,Start another (%d),Começar outra (%d)
+EVENT_AD,+1 attempt · ad,+1 tentativa · anúncio
+EVENT_LEFT,%d attempts left,Restam %d tentativas
+EVENT_LEFT_ONE,1 attempt left,Resta 1 tentativa
+EVENT_LEFT_NONE,No attempts left in this event,Sem tentativas neste evento
+EVENT_SAVED,Saved run: phase %s · %s points,Partida guardada: fase %s · %s pontos
+EVENT_CLOSED_TOAST,The event of your saved run has closed: its gold and record were counted now.,O evento da partida guardada fechou: o ouro e o recorde dela entraram agora.
+EVENT_STAR_1,FIRST STAR!,PRIMEIRA ESTRELA!
+EVENT_STAR_2,SECOND STAR!,SEGUNDA ESTRELA!
+EVENT_STAR_3,THIRD STAR!,TERCEIRA ESTRELA!
+EVENT_AGAIN,Try again (%d),Tentar de novo (%d)
+EVENT_NEW,See today's event,Ver o evento novo
+EVENT_PAUSE_RESTART,Restart (%d),Recomeçar (%d)
+EVENT_BOSS_WON,FIGHT WON,LUTA VENCIDA
+SPELL_HOW_RULES_MIX,"Each spell charges when you match its symbol (shown on the left). A symbol without a spell charges all of them a little. When a spell is full, tap it: time slows for %d seconds to aim or draw. If you fail, it keeps its charge but rests for %d seconds. Every %s points you pick one spell to raise a level. Today the four spells change at every phase; charge and level stay.","Cada magia carrega quando você combina o símbolo dela (mostrado à esquerda). Um símbolo sem magia carrega um pouco todas. Quando a magia estiver cheia, toque nela: o tempo desacelera por %d segundos para mirar ou desenhar. Se falhar, ela mantém a carga mas descansa por %d segundos. A cada %s pontos você escolhe uma magia para subir de nível. Hoje as quatro magias mudam a cada fase; carga e nível ficam."
+SPELL_HOW_RULES_MIX_BOSS,"Each spell charges when you match its symbol (shown on the left). A symbol without a spell charges all of them a little. When a spell is full, tap it: time slows for %d seconds to aim or draw. If you fail, it keeps its charge but rests for %d seconds. Every %s points you pick one spell to raise a level. Today the four spells are drawn among all the gods.","Cada magia carrega quando você combina o símbolo dela (mostrado à esquerda). Um símbolo sem magia carrega um pouco todas. Quando a magia estiver cheia, toque nela: o tempo desacelera por %d segundos para mirar ou desenhar. Se falhar, ela mantém a carga mas descansa por %d segundos. A cada %s pontos você escolhe uma magia para subir de nível. Hoje as quatro magias são sorteadas entre todos os deuses."
+ACH_CAT_PHASE,Phases,Fases
+ACH_CAT_BLOCKS,Blocks,Blocos
+ACH_CAT_SPELLS,Spells,Magias
+ACH_CAT_DAILY,Daily,Diário
+ACH_CAT_BOSS,Bosses,Chefes
+ACH_CAT_SHOP,Fair,Feira
+ACH_BLOCKS_NAME,%s %s,%s %s
+ACH_BLOCKS_DESC,Destroy %s %s.,Destrua %s %s.
+ACH_BLOCK_SAND,Khamsin,Khamsin
+ACH_BLOCK_MUMMY,Loose Linen,Linho Solto
+ACH_BLOCK_RADIANT,Akhet,Akhet
+ACH_BLOCK_COIN,Deben,Deben
+ACH_BLOCK_SCALE,Stones of Bakhu,Pedras de Bakhu
+ACH_BLOCK_CHAMELEON,A Thousand Skins,Mil Peles
+ACH_BLOCK_SEAL,Seal of the Necropolis,Selo da Necrópole
+ACH_BLOCK_INK,Scribe's Palette,Paleta do Escriba
+ACH_BLOCK_METAL,Iron of the Sky,Ferro do Céu
+ACH_BLOCK_WILD,Khepri,Khepri
+ACH_BLOCK_MUMMYBLUE,Fire of the Duat,Fogo do Duat
+ACH_BLOCKS_OF_SAND,sand blocks,blocos de areia
+ACH_BLOCKS_OF_MUMMY,red mummies,múmias vermelhas
+ACH_BLOCKS_OF_RADIANT,radiant stones,pedras radiantes
+ACH_BLOCKS_OF_COIN,coin blocks,blocos de moeda
+ACH_BLOCKS_OF_SCALE,rocks of Apep with your taps,rochas de Apep com toques
+ACH_BLOCKS_OF_CHAMELEON,chameleon blocks,blocos camaleão
+ACH_BLOCKS_OF_SEAL,seal blocks,blocos de selo
+ACH_BLOCKS_OF_INK,ink blocks,blocos de tinta
+ACH_BLOCKS_OF_METAL,metal blocks,blocos de metal
+ACH_BLOCKS_OF_WILD,wildcards,coringas
+ACH_BLOCKS_OF_MUMMYBLUE,blue mummies on fire,múmias azuis em chamas
+ACH_SPELL_NAME,Heka · %s %s,Heka · %s %s
+ACH_SPELL_DESC,Cast %s %s times.,Lance %s %s vezes.
+ACH_DRAWINGS_NAME,Steady Hand %s,Mão Firme %s
+ACH_DRAWINGS_DESC,Make %s PERFECT drawings.,Faça %s desenhos PERFECT.
+ACH_SEQUENCE_NAME,Breath of Shu %s,Sopro de Shu %s
+ACH_SEQUENCE_DESC,Make %d matches in a row in one sequence.,Faça %d matches seguidos em uma sequência.
+ACH_MATCHES_NAME,Builder of Giza %s,Obreiro de Gizé %s
+ACH_MATCHES_DESC,Make %s matches in total.,Faça %s matches no total.
+ACH_CHAIN_MODE_NAME,Links · %s %s,Elos · %s %s
+ACH_CHAIN_MODE_DESC,Make a x%d chain in %s.,Faça uma chain x%d %s.
+ACH_MODE_ENDLESS,Endless,Infinito
+ACH_MODE_JOURNEY,Journey,Jornada
+ACH_MODE_DAILY,Daily,Diário
+ACH_IN_ENDLESS,Endless,no Infinito
+ACH_IN_JOURNEY,the Journey,na Jornada
+ACH_IN_DAILY,a Daily event,em um evento Diário
+ACH_BOSS_NAME,Weighing of Hearts %s,Pesagem dos Corações %s
+ACH_BOSS_DESC,Defeat %d bosses.,Vença %d chefes.
+ACH_BOSS_DESC_ONE,Defeat a boss.,Vença um chefe.
+ACH_BOSS_GOD_NAME,Before %s %s,Diante de %s %s
+ACH_BOSS_GOD_DESC,Win %d boss fights against %s.,Vença %d lutas contra %s.
+ACH_BOSS_GOD_DESC_ONE,Win a boss fight against %s.,Vença uma luta contra %s.
+ACH_BOSS_ENDLESS_NAME,Twelfth Hour %s,Duodécima Hora %s
+ACH_BOSS_ENDLESS_DESC,Defeat %d bosses in Endless.,Vença %d chefes no Infinito.
+ACH_BOSS_ENDLESS_DESC_ONE,Defeat a boss in Endless.,Vença um chefe no Infinito.
+ACH_BOSS_CLEAN_NAME,Light Heart %s,Coração Leve %s
+ACH_BOSS_CLEAN_DESC,Defeat %d bosses without a continue.,Vença %d chefes sem usar continue.
+ACH_BOSS_CLEAN_DESC_ONE,Defeat a boss without a continue.,Vença um chefe sem usar continue.
+ACH_DAILY_STAR_NAME,Decan %s,Decano %s
+ACH_DAILY_STAR_DESC,Earn %s in one Daily event.,Ganhe %s em um evento Diário.
+ACH_N_STARS_1,1 star,1 estrela
+ACH_N_STARS_2,2 stars,2 estrelas
+ACH_N_STARS_3,3 stars,3 estrelas
+ACH_DAILY_STARS_NAME,Star Clock %s,Relógio Estelar %s
+ACH_DAILY_STARS_DESC,Earn %d stars in Daily events.,Ganhe %d estrelas em eventos Diários.
+ACH_DAILY_PERFECT_NAME,Rising of Sopdet %s,Nascer de Sopdet %s
+ACH_DAILY_PERFECT_DESC,Earn 3 stars in %d Daily events.,Ganhe 3 estrelas em %d eventos Diários.
+ACH_DAILY_BOSS_NAME,Hall of Maat %s,Salão de Maat %s
+ACH_DAILY_BOSS_DESC,Win %d boss days of the Daily event.,Vença %d dias de chefe do evento Diário.
+ACH_DAILY_BOSS_DESC_ONE,Win a boss day of the Daily event.,Vença um dia de chefe do evento Diário.
+ACH_MODIFIER_NAME,Isfet · %s,Isfet · %s
+ACH_MODIFIER_DESC,Win a Daily event with: %s.,Vença um evento Diário com: %s.
+ACH_MOD_1_NAME,Creeping Metal,Metal Rastejante
+ACH_MOD_2_NAME,Shifting Stones,Pedras Mutantes
+ACH_MOD_3_NAME,Borrowed Magic,Magia Emprestada
+ACH_MOD_4_NAME,Wild Magic,Magia Selvagem
+ACH_MOD_5_NAME,Metal Row,Fileira de Metal
+ACH_MOD_6_NAME,Restless Ground,Chão Inquieto
+ACH_MOD_7_NAME,Double Threat,Ameaça em Dobro
+ACH_MOD_8_NAME,Walking Dead,Mortos que Andam
+ACH_MOD_9_NAME,Red Linen,Linho Vermelho
+ACH_MOD_10_NAME,Crossed Paths,Caminhos Cruzados
+ACH_MOD_11_NAME,Up and Down,Sobe e Desce
+ACH_MOD_12_NAME,Petrifying Magic,Magia Petrificante
+ACH_MOD_13_NAME,Hurried Mummies,Múmias Apressadas
+ACH_MOD_14_NAME,Frenzied Mummies,Múmias Frenéticas
+ACH_MOD_15_NAME,Gift of Khepri,Dádiva de Khepri
+ACH_SHOP_VISITS_NAME,Market Day %s,Dia de Feira %s
+ACH_SHOP_VISITS_DESC,Enter the Nile Fair %d times.,Entre na Feira do Nilo %d vezes.
+ACH_SHOP_BOUGHT_NAME,Fair Barter %s,Troca Justa %s
+ACH_SHOP_BOUGHT_DESC,Buy %d cards at the Nile Fair.,Compre %d cartas na Feira do Nilo.
+ACH_SHOP_CARD_NAME,From the Fair · %s,Da Feira · %s
+ACH_SHOP_CARD_DESC,Buy the card %s at the Nile Fair.,Compre a carta %s na Feira do Nilo.
+ACH_CARD_CHISEL,Obsidian Chisel,Cinzel de Obsidiana
+ACH_CARD_RAINBOW,Rainbow,Arco-Íris
+ACH_CARD_ECLIPSE,Eclipse,Eclipse
+ACH_CARD_VESSEL,Spell Vessel,Vaso da Magia
+ACH_CARD_INK,Living Ink,Tinta Viva
+ACH_CARD_OFFERING,Nile Offering,Oferenda do Nilo
+ACH_CARD_RA_BLESSING,Blessing of Ra,Bênção de Rá
+ACH_CARD_RADIANT_HEART,Radiant Heart,Coração Radiante
+ACH_CARD_ISIS_ECHO,Echo of Isis,Eco de Ísis
+ACH_CARD_BLACKSMITH,Blacksmith's Blow,Golpe do Ferreiro
+ACH_CARD_SPELL_LEVEL,Spell Level,Nível de Magia
+ACH_CURIOSITIES_NAME,House of Life %s,Casa da Vida %s
+ACH_CURIOSITIES_DESC,Read %d curiosities.,Leia %d curiosidades.
+ACH_TRANSITIONS_NAME,Gates of the Horizon %s,Portais do Horizonte %s
+ACH_TRANSITIONS_DESC,Own %d screen transitions.,Tenha %d transições de tela.
+ACH_BASES_NAME,Stretching the Cord %s,Rito da Corda %s
+ACH_BASES_DESC,Own %d 3D ground bases.,Tenha %d bases 3D.
+ACH_SYNERGY_NAME,Sema · %s,Sema · %s
+ACH_SYNERGY_DESC,Unite the relics of %s.,Una as relíquias de %s.
+ACH_SYNERGIES_NAME,Sema Tawy %s,Sema Tawy %s
+ACH_SYNERGIES_DESC,Make %d relic synergies.,Forme %d sinergias de relíquias.
+ACH_CURSED_NAME,Bearer · %s %s,Portador · %s %s
+ACH_CURSED_DESC,Reach phase %d in Endless with %s.,Chegue à fase %d no Infinito com %s.
+ACH_DEEP_NAME,Night of %s %s,Noite de %s %s
+ACH_DEEP_DESC,"Pass %d phases beyond the 8th as %s, in total.","Passe %d fases além da 8 com %s, no total."
+ACH_DEEP_DESC_ONE,Go beyond phase 8 as %s.,Passe da fase 8 com %s.
+ACH_KNOWN_NAME,Book of Thoth %s,Livro de Thoth %s
+ACH_KNOWN_DESC,"Meet %d relics, spells and special blocks.","Conheça %d relíquias, magias e blocos especiais."
+ACH_HOURS_NAME,Millions of Years %s,Milhões de Anos %s
+ACH_HOURS_DESC,Play for %d hours in total.,Jogue por %d horas no total.
+ACH_ASCENSION_DEEP_NAME,Beyond Ascension %d · %s,Além da Ascensão %d · %s
+ACH_ASCENSION_DEEP_DESC,Reach phase %d at Ascension %d.,Chegue à fase %d na Ascensão %d.
+ASC_TITLE,Ascension,Ascensão
+ASC_LEVEL,Ascension %d,Ascensão %d
+ASC_EFFECT_0,The sand rises at its normal pace.,A areia sobe no ritmo normal.
+ASC_EFFECT,The sand rises %d%% faster. +%d%% gold.,A areia sobe %d%% mais rápido. +%d%% de ouro.
+ASC_OPENS_SHORT,Phase %d,Fase %d
+ASC_OPENS,Reach phase %d in Endless to open Ascension %d.,Chegue à fase %d no Infinito para abrir a Ascensão %d.
+ASC_OPENED,Ascension %d unlocked!,Ascensão %d liberada!
+ASC_OPENED_MANY,Ascension unlocked up to level %d!,Ascensão liberada até o nível %d!
+BASE_TERRA,Red Earth,Terra Vermelha
+BASE_OBSIDIANA,Duat Obsidian,Obsidiana do Duat

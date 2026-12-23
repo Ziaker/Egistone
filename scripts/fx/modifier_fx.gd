@@ -1,0 +1,253 @@
+extends Node
+## What the player sees of the daily modifiers (scripts/modes/modifiers.gd). The stone itself tells everything
+## (docs/tile-effects-rule.md): a block about to change trembles and heats for 0.6 s; then it takes the metal or the sand, is
+## bandaged, or makes the turn of the Ankh of Return and lands as the new block. No text and no overlay.
+
+const FORGE_TIME := 0.34         # s: the punch of a block that just became metal (as in the curse of the boss)
+const SAND_TIME := 0.45          # s: the sand veil closing over the face
+const TURN_TIME := 0.56          # s: the approved "Virada do Ankh"
+const SHUFFLE_SWEEP := 0.12      # s between the lowest and the highest row when the whole board turns
+const CARD_FLIP := 0.42          # s: the four spell cards turning over
+const STILL := [Vector3.ZERO, 0.0, 1.0, 0.0, 0.0]
+
+var game
+var heating := {}               # uid -> 0..1 of its warning
+var forge := {}                 # uid -> s left
+var veil := {}                  # uid -> s left
+var turns := {}                 # uid -> {was, was_key, t, soft, shown}
+var flip: Tween                 # the spell cards turning over; the new spells sit down half way
+var _turn_sfx_at := -1.0
+
+
+func setup(p_game) -> void:
+	game = p_game
+
+
+# =====================================================================================================
+# Warnings and changes
+# =====================================================================================================
+
+func warn(jobs: Array, total: float) -> void:
+	heating.clear()
+	for job in jobs:
+		if float(job.t) < total and String(job.to) != "wild":
+			heating[int(job.uid)] = clampf(1.0 - float(job.t) / total, 0.0, 1.0)
+
+
+## The block took its new material: steel closes with a punch and a cold glint, sand falls over the face.
+func forged(p: Vector2i, b: Dictionary, sp: String) -> void:
+	var at := _at(p, b)
+	if sp == "sand":
+		veil[int(b.uid)] = SAND_TIME
+		game._sand_burst(at + Vector3(0, 0.3, 0.2), 9, 0.8)
+		game._sfx("sand_crumble", 0.86 + 0.02 * p.x, -7.0, 0.04)
+		Settings.haptic(8, 0.25)
+		return
+	forge[int(b.uid)] = FORGE_TIME
+	game.metal_fx.glint(at + Vector3(randf_range(-0.36, 0.36), 0.43, 0.42))
+	game.metal_fx.glint(at + Vector3(0.43, randf_range(-0.36, 0.36), 0.42))
+	if game.time - float(game.sfx_last.get("metal_wave", -10.0)) > 0.35:   # a whole row rings once
+		game._metal_sfx("wave", 1.0, -5.0)
+	game._shake(0.10)
+	Settings.haptic(16, 0.4)
+
+
+## The linen starts to close over the block (8: its own colour, 9: crimson).
+func wrapped(p: Vector2i) -> void:
+	game._wrap_start_fx(p, false)
+	game._sfx("anubis_mummy_wrap", 1.0, -4.0)
+
+
+func red_mummy_ready(_p: Vector2i) -> void:
+	game._sfx("anubis_mummy_ready", 0.74, -4.0)
+	game._shake(0.10)
+
+
+## Modifier 6: the stack is pushed up with the sound of the raise.
+func raised() -> void:
+	game._sfx("raise", 0.86, -4.0)
+	game._shake(0.12)
+	Settings.haptic(12, 0.3)
+
+
+func turned(_p: Vector2i) -> void:
+	game._sfx("anubis_ankh_place", randf_range(0.97, 1.05), -5.0, 0.12)
+	Settings.haptic(10, 0.3)
+
+
+func shuffled() -> void:
+	game._sfx("anubis_ankh_place", 0.90, -3.0)
+	game._shake(0.10)
+	Settings.haptic(16, 0.35)
+
+
+func _at(p: Vector2i, b: Dictionary) -> Vector3:
+	var v: Vector2 = game.board.visual_pos(p.y, p.x, b) + Vector2(40, 40)
+	return Vector3(v.x / game.PX, -v.y / game.PX, game.Z_PIECE)
+
+
+## [offset, tilt, scale, heat, flash] added to the pose of a block (game_3d._pose_piece).
+func pose(P: Dictionary, b: Dictionary, delta: float) -> Array:
+	var uid := int(b.uid)
+	var out := STILL
+	if heating.has(uid):
+		var k: float = heating[uid]
+		var amp := (0.012 + 0.036 * k) * (0.0 if Settings.reduce_motion() else 1.0)
+		out = [Vector3(sin(game.time * 61.0 + P.phase) * amp, cos(game.time * 53.0 + P.phase * 1.7) * amp * 0.7, 0.10 * k),
+			sin(game.time * 47.0 + P.phase) * amp * 1.7, 1.0 + 0.07 * k * k, 0.25 + 0.75 * k, 0.0]
+	if forge.has(uid):
+		var f := float(forge[uid]) / FORGE_TIME
+		out = [Vector3(0, 0, 0.16 * f), 0.0, 1.0 + (0.10 if Settings.reduce_motion() else 0.22) * f * f, f * f,
+			0.75 * f * f * Settings.flash_scale()]
+		forge[uid] = float(forge[uid]) - delta
+		if forge[uid] <= 0.0:
+			forge.erase(uid)
+	if veil.has(uid):
+		var v := float(veil[uid]) / SAND_TIME
+		game._ip(P.mi, "sand_film", 1.0 - v)
+		game._ip(P.mi, "sand_wear", v)
+		out = [Vector3.ZERO, 0.0, 1.0 + 0.06 * sin(v * PI), 0.5 * v * v, 0.0]
+		veil[uid] = float(veil[uid]) - delta
+		if veil[uid] <= 0.0 or b.sp != "sand":
+			veil.erase(uid)
+	return out
+
+
+# =====================================================================================================
+# The turn of the Ankh on any number of blocks
+# =====================================================================================================
+
+## `b` is already the new block in the grid; `was` is a copy of what it was. `soft`: the whole board turns at once, so the
+## light of the landing is lower.
+func turn(b: Dictionary, was: Dictionary, delay := 0.0, soft := false) -> void:
+	turns[int(b.uid)] = {"was": was, "was_key": game._mat_key(was), "t": -delay, "soft": soft, "shown": ""}
+
+
+## Poses a turning block (true) until it lands. A match that takes it, or a trip out of its cell, ends the turn at once.
+func pose_turn(P: Dictionary, b: Dictionary, r: int, c: int, delta: float) -> bool:
+	var uid := int(b.uid)
+	if not turns.has(uid):
+		return false
+	var T: Dictionary = turns[uid]
+	T.t += delta
+	var p := clampf(float(T.t) / TURN_TIME, 0.0, 1.0)
+	var mi: MeshInstance3D = P.mi
+	if p >= 1.0 or b.s == Board.S.CLEAR:
+		turns.erase(uid)
+		game._ankh_fx_zero(mi)
+		game._ipc.erase(mi.get_instance_id())
+		P.key = ""
+		b.pop = 0.0
+		return false
+	var ks := clampf(p / 0.66, 0.0, 1.0)
+	var e := ks * ks * (3.0 - 2.0 * ks)
+	var key: String = game._mat_key(b) if e >= 0.5 else T.was_key
+	if T.shown != key:
+		T.shown = key
+		mi.mesh = game.meshes[key]
+		mi.material_override = game.mats[key]
+		game._ankh_fx_apply_visual(mi, b if e >= 0.5 else T.was)
+	var lift := sin(PI * ks)
+	var land := (p - 0.66) / 0.34
+	var pos := _at(Vector2i(c, r), b)
+	var rot := Vector3.ZERO
+	var sc: Vector3 = Vector3.ONE * game.PIECE_SCALE
+	if Settings.reduce_motion():
+		sc *= 1.0 - 0.10 * lift   # no spin: the stone only breathes in while the new face comes
+	else:
+		rot = Vector3(0.13 * lift, TAU * e, 0.07 * lift * sin(PI * ks * 2.0 + float(P.phase)))
+		pos += Vector3(0.0, 0.03 * lift, 0.42 * lift)
+		sc *= 1.0 + (0.02 if T.soft else 0.10) * lift
+		if land > 0.0:
+			var wave := exp(-land * 4.2) * sin(land * PI * 2.2)
+			sc.x *= 1.0 + 0.15 * wave
+			sc.y *= 1.0 - 0.12 * wave
+			pos.y -= 0.02 * maxf(0.0, wave)
+	var power := 0.45 if T.soft else 1.0
+	mi.set_instance_shader_parameter("hover", power * 1.6 * (lift if land <= 0.0 else exp(-land * 2.4)))
+	mi.set_instance_shader_parameter("glow", power * (0.95 * lift + (0.85 * exp(-land * 1.7) if land > 0.0 else 0.0)))
+	mi.set_instance_shader_parameter("heat", 0.30 * lift)
+	mi.set_instance_shader_parameter("flash", power * 0.85 * exp(-land * 2.9) * Settings.flash_scale() if land > 0.0 else 0.0)
+	mi.set_instance_shader_parameter("dim", 0.0)
+	mi.position = pos
+	mi.rotation = rot
+	mi.scale = sc
+	P.pos = pos
+	P.rot = rot
+	P.sc = sc
+	P.state = b.s
+	P.born = 0.0
+	return true
+
+
+# =====================================================================================================
+# Spell cards (3) and marks of the drag (10, 11)
+# =====================================================================================================
+
+## The four cards turn over together; `swap` seats the new spells while they show their edge.
+func flip_cards(swap: Callable) -> void:
+	if not is_inside_tree() or Settings.reduce_motion() or game.hudb_left_cards.is_empty():
+		swap.call()
+		return
+	game._sfx("card_pick", 1.0, -6.0)
+	flip = create_tween()
+	var tw := flip
+	tw.tween_method(_card_width, 1.0, 0.0, CARD_FLIP * 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_callback(swap)
+	tw.tween_method(_card_width, 0.0, 1.0, CARD_FLIP * 0.58).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func flipping() -> bool:
+	return flip != null and flip.is_valid() and flip.is_running()
+
+
+func _card_width(k: float) -> void:
+	for card in game.hudb_left_cards:
+		(card as Control).scale.x = maxf(k, 0.02)
+
+
+## Where the finger pulls the held block, in cells from its centre.
+func _pull() -> Vector2:
+	var b = game.board
+	return (Vector2(b.drag_px, b.drag_py) - b.cell_center(b.drag_cell)) / Board.CELL
+
+
+## The marks beside the block give way when the finger leaves its row.
+func side_focus() -> float:
+	return clampf(1.0 - 2.0 * absf(_pull().y), 0.0, 1.0)
+
+
+## The corner marks of the approved drag, on the cells above, below and on the diagonals the block can trade with.
+func draw_drag_marks(ci: Control, breathe: float, diagonal: bool, vertical: bool) -> void:
+	var b = game.board
+	var cell: Vector2i = b.drag_cell
+	var pull := _pull()
+	var dirs := []
+	if vertical:
+		dirs.append_array([Vector2i(0, -1), Vector2i(0, 1)])
+	if diagonal:
+		dirs.append_array([Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)])
+	for d: Vector2i in dirs:
+		var q := cell + d
+		var ok: bool = b.vertical_ok(Vector2i(cell.x, mini(cell.y, q.y))) if d.x == 0 else b.can_swap_diagonal(cell, d)
+		if not ok or (b.grid[q.y][q.x] != null and b.grid[q.y][q.x].s != Board.S.IDLE):
+			continue
+		var dir := Vector2(d).normalized()
+		var focus := clampf(pull.dot(dir) / 0.5, 0.0, 1.0) * clampf(1.0 - 2.2 * absf(pull.cross(dir)), 0.0, 1.0)
+		var alpha: float = game.drag_mark_alpha
+		var col := Color(1.0, 0.85, 0.45).lerp(Color(1.0, 0.96, 0.78), focus)
+		col.a = (0.42 + 0.58 * focus) * alpha
+		var o: Vector2 = game.BOARD_POS + Vector2(q.x, q.y) * Board.CELL - Vector2(0.0, b.rise_offset)
+		var arm := 13.0 + 9.0 * focus
+		var inset := 9.0 + breathe * (1.0 - 0.5 * focus) - 5.0 * focus
+		var thick := 2.4 + 1.8 * focus
+		for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
+			var p := o + corner * Board.CELL + (Vector2.ONE - corner * 2.0) * inset
+			var s := Vector2.ONE - corner * 2.0
+			ci.draw_line(p, p + Vector2(arm * s.x, 0), col, thick, true)
+			ci.draw_line(p, p + Vector2(0, arm * s.y), col, thick, true)
+		if focus > 0.15:
+			var mid := o + Vector2.ONE * Board.CELL * 0.5 - dir * (16.0 - 6.0 * focus)
+			var side := dir.orthogonal() * 10.0
+			ci.draw_polyline(PackedVector2Array([mid - dir * 7.0 + side, mid + dir * 5.0, mid - dir * 7.0 - side]),
+				Color(1.0, 0.96, 0.8, focus * alpha), 3.4, true)

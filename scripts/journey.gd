@@ -8,13 +8,15 @@ extends RefCounted
 
 const REGIONS := ["ra", "anubis"]
 const STAGES_PER_REGION := 4
-## Trials as boss fights (GDD §8.4): the boss is another god. Off until the creator approves the fight; `--boss` turns it on.
+## Trials as boss fights (GDD §8.4): the boss is another god. On since 2026-12-22; false brings the old Apep Trials back.
 const BOSSES := {"ra": "anubis", "anubis": "ra"}
-## Curses of each boss. A god without curses cannot be fought yet (Ra's are still to be defined by the creator).
-const CURSES := {"anubis": ["scorch", "bind", "doom", "blue"]}
+## Curses of each boss. A god without curses cannot be fought yet.
+const CURSES := {"anubis": ["scorch", "bind", "doom", "blue"], "ra": ["zenith", "sunrise", "eye", "falcon"]}
 const BOSS_POINTS := 4000        # points that beat the first boss of the Journey
 const BOSS_POINTS_STEP := 2000   # more points per boss, in the order of the Journey
-static var boss_trials := false
+## Par of a fight: 3 stars within it, 2 within 1.5x (GDD §8.4). It grows with the points: BOSS_PAR_PER_1000 s for each thousand.
+const BOSS_PAR_PER_1000 := 37.5
+static var boss_trials := true
 
 
 ## Every stage, in order. A stage: id, region, god, index (1..4, 4 = Trial), level (difficulty), goal.
@@ -31,8 +33,10 @@ static func stages() -> Array:
 		out.append({"id": "%s_3" % g, "region": g, "god": g, "index": 3, "level": 2 + i,
 			"goal": {"type": "chains", "count": 3 + i / 2}, "par": 120.0})
 		if boss_trials and CURSES.has(BOSSES[g]):
+			var target := BOSS_POINTS + BOSS_POINTS_STEP * i
 			out.append({"id": "%s_trial" % g, "region": g, "god": g, "index": 4, "level": 2 + i,
-				"goal": {"type": "boss", "boss": BOSSES[g], "target": BOSS_POINTS + BOSS_POINTS_STEP * i}, "par": 0.0})
+				"goal": {"type": "boss", "boss": BOSSES[g], "target": target},
+				"par": float(target) * BOSS_PAR_PER_1000 / 1000.0})
 			continue
 		out.append({"id": "%s_trial" % g, "region": g, "god": g, "index": 4, "level": 2 + i,
 			"goal": {"type": "survive", "seconds": 60 + 10 * i, "scales": 4 + i}, "par": 0.0, "apep": 12.0})
@@ -74,7 +78,7 @@ static func stars_for(st: Dictionary, seconds: float, scales: int) -> int:
 	return 2 if seconds <= float(st.par) * 1.5 else 1
 
 
-## What each star asks, as the results show it. A boss has no times yet (creator, pending): only the first star is named.
+## What each star asks, as the results show it.
 static func star_texts(st: Dictionary) -> Array:
 	var win := String(TranslationServer.translate("STAR_WIN"))
 	if st.goal.type == "survive":

@@ -1,5 +1,5 @@
 extends SceneTree
-## Meta tests: achievements (exactly 488), localization, settings, save migration, Apep's scales.
+## Meta tests: achievements (exactly 888), localization, settings, save migration, Apep's scales.
 ## Run:
 ## godot --headless --path . -s res://tests/test_meta.gd -- --fresh
 
@@ -42,7 +42,7 @@ func _run() -> void:
 # ---------------- achievements ----------------
 
 func test_achievements(ach, loc, data) -> void:
-	check(ach.defs.size() == 488, "exactly 488 achievements (%d)" % ach.defs.size())
+	check(ach.defs.size() == 888, "exactly 888 achievements (%d)" % ach.defs.size())
 	var ids := {}
 	var dup := 0
 	for d in ach.defs:
@@ -59,7 +59,7 @@ func test_achievements(ach, loc, data) -> void:
 			if not keys.has(k) or loc.text_in("en", k) == "" or loc.text_in("pt_BR", k) == "":
 				missing.append(k)
 		for a in d.name_args + d.desc_args:
-			if a is String and a.begins_with("@") and not keys.has(a.substr(1)):
+			if a is String and a.begins_with("@") and not keys.has(a.substr(1)) and not keys.has("ACH_" + a.substr(1)):
 				missing.append(a.substr(1))
 	check(missing.is_empty(), "every achievement text key exists in en and pt_BR %s" % str(missing.slice(0, 5)))
 	var fmt_errors := 0
@@ -76,7 +76,7 @@ func test_achievements(ach, loc, data) -> void:
 	check(hidden == 0, "no hidden secret achievements left after the 2D purge (%d)" % hidden)
 	# every stat the achievements read is incremented somewhere in the game scripts
 	var src := ""
-	for f in ["res://scripts/game_3d.gd", "res://scripts/save.gd", "res://scripts/journey.gd"]:
+	for f in ["res://scripts/game_3d.gd", "res://scripts/save.gd", "res://scripts/journey.gd", "res://scripts/modes/run_tally.gd"]:
 		if FileAccess.file_exists(f):
 			src += FileAccess.get_file_as_string(f)
 	var not_written := []
@@ -84,6 +84,15 @@ func test_achievements(ach, loc, data) -> void:
 		if not src.contains(prefix):
 			not_written.append(prefix)
 	check(not_written.is_empty(), "every achievement stat is written by the game %s" % str(not_written))
+	# and every stat is on one of the two lists: written by the game, or promised by a part that is built beside this one
+	var orphans := []
+	for d in ach.defs:
+		if d.stat in ["known", "curiosities_read", "transitions_owned", "bases_owned", "relics_distinct"]:
+			continue   # computed from the profile
+		var promised: bool = ach.PROMISED.keys().any(func(k): return d.stat == k or (k.ends_with("_") and d.stat.begins_with(k)))
+		if not promised and not ach.stat_prefixes().any(func(p): return d.stat.begins_with(p.replace("\"", ""))):
+			orphans.append(d.stat)
+	check(orphans.is_empty(), "no achievement reads a stat that nobody writes %s" % str(orphans.slice(0, 5)))
 	# targets are reachable: below the theoretical maximum of each stat
 	var cells: int = BoardScript.COLS * BoardScript.ROWS
 	var bad := []
@@ -105,6 +114,34 @@ func test_achievements(ach, loc, data) -> void:
 		if int(d.reward) <= 0:
 			rewards_ok = false
 	check(rewards_ok, "every achievement gives gold")
+	# those of gods nobody can play yet wait out of sight, by rule (2026-12-22)
+	var save = root.get_node("Save")
+	var shown: Array = ach.available_defs()
+	var wrong := []
+	var away := 0
+	for d in ach.defs:
+		var idle: bool = d.god != "" and not (d.god in data.ACTIVE_GOD_IDS)
+		away += int(idle)
+		if idle == (d in shown):
+			wrong.append(d.id)
+	check(wrong.is_empty() and away == 144, "only what a playable god can earn is listed: %d of %d %s" % [shown.size(), ach.defs.size(), wrong.slice(0, 5)])
+	check(shown.filter(func(d): return d.family == "ascension").size() == 12, "the 12 of Ascension stay listed")
+	var isis: Dictionary = ach.defs.filter(func(d): return d.god == "isis")[0]
+	save.stats[isis.stat] = int(isis.target)
+	ach.check()
+	check(not ach.is_unlocked(isis.id), "a hidden one is not announced")
+	save.achievements = {isis.id: 1, "gone_from_the_game": 1}
+	check(ach.available(isis) and ach.unlocked_count() == 1, "one already earned shows and counts; ids that left the game do not")
+	save.achievements = {}
+	save.stats = {}
+	var menu = load("res://scripts/menu.gd").new()
+	var listed := 0
+	for f in menu.ACH_FILTERS:
+		menu.ach_filter = f[0]
+		listed += menu._ach_filtered().size()
+	check(listed == ach.available_defs().size(), "the filters of the menu add up to the counter (%d)" % listed)
+	menu.free()
+	check(loc.text_in("pt_BR", "SET_PILLAR_STYLE") == "Pilares" and loc.text_in("en", "SET_PILLAR_STYLE") == "Pillars", "the pillars are no longer a test")
 
 
 # ---------------- localization ----------------

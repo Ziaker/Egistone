@@ -44,6 +44,7 @@ func _run() -> void:
 	menu.back()
 	await _frames(45)
 	print("BEAT start game")
+	root.get_node("Save").tutorial_done = true
 	main.start_game("ra")
 	await _frames(170)
 	print("BEAT back to menu")

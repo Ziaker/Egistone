@@ -161,7 +161,7 @@ func _ease_refill(k: float) -> float:
 func _mult() -> int:
 	if game == null:
 		return 1
-	return 1 << mini(maxi(0, int(game.seq_level) - 1), 29)
+	return Data.seq_mult(int(game.seq_level))
 
 
 func _draw() -> void:

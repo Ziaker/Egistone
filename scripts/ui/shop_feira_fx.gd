@@ -86,7 +86,8 @@ var _clock := 0.0
 var _state_prev := "gate"
 var _known_coins := 0
 var _shown_coins := 0.0
-var _prev_toast_t := 0.0
+var _prev_deny_n := 0
+var _pad := 0.0                 # spare screen above and below the 1280 layout (ShopUi.pad)
 var _prev_sold := [false, false, false]
 var _reveal_epoch_seen := 0.0
 var _prev_reroll_spin := 0.0
@@ -263,13 +264,15 @@ func _make_glow(n: int) -> Texture2D:
 func _input(event: InputEvent) -> void:
 	if not _started or shop == null or not is_instance_valid(shop):
 		return
+	if bool(shop.locked):
+		return
 	if _exiting:
 		# The shop is frozen while the exit curtain plays.
 		if event is InputEventMouseButton or event is InputEventMouseMotion:
 			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		if _is_exit_click(event.position):
+		if _is_exit_click(shop.make_input_local(event).position):
 			get_viewport().set_input_as_handled()
 			request_exit()
 
@@ -385,7 +388,11 @@ func _start() -> void:
 	_state_prev = String(shop.state)
 	_known_coins = int(shop.coins)
 	_shown_coins = float(shop.coins)
-	_prev_toast_t = float(shop.toast_t)
+	_prev_deny_n = int(shop.deny_n)
+	_pad = float(shop.pad)
+	for r: ColorRect in [_focus, _veil]:
+		r.position.y = -_pad
+		r.size.y = H + _pad * 2.0
 	_reveal_epoch_seen = float(shop.reveal_epoch)
 	_prev_reroll_spin = 0.0
 	for i in 3:
@@ -450,10 +457,16 @@ func _on_bought(i: int) -> void:
 	_roll_hold = 0.0
 
 
+## The cost coin of the paid draw, which stands aside while the free one is on the counter.
+func _reroll_coin() -> Vector2:
+	return REROLL_COIN + (shop.reroll_rect() as Rect2).position - REROLL_RECT.position
+
+
 func _on_reroll() -> void:
 	_play("reroll")
-	_spawn_coins(REROLL_COIN, 2, 0.12, 0.40, 0.0)
-	_start_roll()
+	if _known_coins > int(shop.coins):   # the free draw by ad pays nothing
+		_spawn_coins(_reroll_coin(), 2, 0.12, 0.40, 0.0)
+		_start_roll()
 	_reroll_t0 = _clock        # papyrus scrolls roll up over all three slots, hiding the instant swap
 	_roll_hold = 0.0
 
@@ -472,7 +485,7 @@ func _on_deny(is_reroll: bool) -> void:
 			ci = 1
 	_deny = {"t0": _clock, "dur": DENY_S, "kind": "reroll" if is_reroll else "card", "i": ci}
 	# carmine/ink specks thrown from the refused seal (fixed start position is fine; the ring below follows the card)
-	var pos := REROLL_COIN
+	var pos := _reroll_coin()
 	var col_a := CARMINE
 	if not is_reroll and ci >= 0:
 		pos = _card_pos(ci) + Vector2(0.0, SEAL_DY)
@@ -542,12 +555,10 @@ func _update_shop(delta: float) -> void:
 		_on_reroll()
 	_prev_reroll_spin = rs
 
-	# --- refusal: ShopUi sets a fresh "Faltam ..." toast and resets its toast timer ---
-	var tt := float(shop.toast_t)
-	var toast_text := String(shop.toast)
-	if tt > _prev_toast_t + delta * 0.5 and toast_text.begins_with("Faltam"):
-		_on_deny(toast_text.contains("re-sortear"))
-	_prev_toast_t = tt
+	# --- refusal: ShopUi counts them ---
+	if int(shop.deny_n) != _prev_deny_n:
+		_prev_deny_n = int(shop.deny_n)
+		_on_deny(String(shop.deny_kind) == "reroll")
 
 
 # =====================================================================================================
@@ -826,7 +837,7 @@ func _update_focus() -> void:
 	if not show:
 		return
 	var p := _card_pos(best)
-	_focus_mat.set_shader_parameter("hole", Vector4(p.x - CARD_W * 0.5 - 3.0, p.y - CARD_H * 0.5 - 3.0, CARD_W + 6.0, CARD_H + 6.0))
+	_focus_mat.set_shader_parameter("hole", Vector4(p.x - CARD_W * 0.5 - 3.0, p.y - CARD_H * 0.5 - 3.0 + _pad, CARD_W + 6.0, CARD_H + 6.0))
 	# The veil breathes very slightly while the card is selected; the dots twinkle with the FX clock.
 	_focus_mat.set_shader_parameter("amount", clampf(best_a, 0.0, 1.0) * (0.93 + 0.07 * sin(_clock * 1.9)))
 	_focus_mat.set_shader_parameter("phase", _clock)
@@ -999,7 +1010,7 @@ func _draw_transients() -> void:
 		if card_i >= 0 and card_i < shop.offers.size():
 			pos = _card_pos(card_i) + Vector2(0.0, SEAL_DY)
 		elif bool(rg["coin"]):
-			pos = REROLL_COIN + Vector2(sin(float(shop.t) * 62.0) * 9.0 * float(shop.btn_shake), 0.0)
+			pos = _reroll_coin() + Vector2(sin(float(shop.t) * 62.0) * 9.0 * float(shop.btn_shake), 0.0)
 		var r := lerpf(float(rg["r0"]), float(rg["r1"]), _ease_out_cubic(k))
 		var col: Color = rg["col"]
 		var a := (1.0 - k) * (1.0 - k) * col.a

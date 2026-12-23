@@ -8,6 +8,7 @@ extends Control
 
 signal back_to_menu
 signal play_again(god_id: String, is_daily: bool)
+signal open_event                 # the results of an event that has closed: show the new one
 signal play_stage(stage_id: String, god_id: String)
 
 const StoneBoard = preload("res://scripts/stone_board.gd")
@@ -18,13 +19,23 @@ const MummyBandFx = preload("res://scripts/fx/mummy_band_fx.gd")
 const InkBanner = preload("res://scripts/fx/ink_banner.gd")
 const BurnBanner = preload("res://scripts/fx/burn_banner.gd")
 const ResultsBoard = preload("res://scripts/ui/results_board.gd")
+const RunRewards = preload("res://scripts/modes/run_rewards.gd")
+const FairDraw = preload("res://scripts/modes/fair_draw.gd")
 const WallCarving = preload("res://scripts/ui/wall_carving.gd")
 const SeqReflection = preload("res://scripts/ui/seq_reflection.gd")
 const MetalFx = preload("res://scripts/fx/metal_fx.gd")
-const CardChoiceFx = preload("res://scripts/ui/card_choice_fx.gd")
+const ChameleonFx = preload("res://scripts/fx/chameleon_fx.gd")
+const ChameleonBanner = preload("res://scripts/fx/chameleon_banner.gd")
+const ChoiceBoard = preload("res://scripts/ui/choice_board.gd")
 const RunState = preload("res://scripts/run_state.gd")
+const EventRun = preload("res://scripts/modes/event_run.gd")
+const Modifiers = preload("res://scripts/modes/modifiers.gd")
 const SoundMix = preload("res://scripts/sound_mix.gd")
 const ResultsAchievementsScript = preload("res://scripts/ui/results_achievements.gd")
+const Cli = preload("res://scripts/util/cli.gd")
+const CodexData = preload("res://scripts/ui/codex_data.gd")
+const ShopEffects = preload("res://scripts/modes/shop_effects.gd")
+const RunTally = preload("res://scripts/modes/run_tally.gd")
 
 const PIECE_SHADER = preload("res://prototypes/egistone/stone_piece.gdshader")
 const GHOST_SHADER = preload("res://prototypes/egistone/stone_ghost.gdshader")
@@ -138,21 +149,35 @@ const SEQ_WINDOW := 2.0          # seconds to make the next matching move and ke
 const AIM_SLOW := 0.25           # speed of the game while a spell is being aimed
 const RISE_SPR_P1 := 14.0        # seconds per row to rise at phase 1
 const RISE_SPR_P8 := 2.5         # seconds per row to rise at phase 8 and after
+const BANNER_READ := {"inkwave": 2.3, "mummyblue": 2.5, "chameleonwave": 2.3}   # s these stay on screen; every other ribbon: PHASE_HOLD
+const StageGoal = preload("res://scripts/ui/stage_goal.gd")
+const COUNT_BACK_DB := -6.0        # the bell of the 3-2-1 after a choice: its last toll is no louder than the pick of the card, so it does not startle
+const PHASE_HOLD := 1.35           # the phase banner is read whole (0.25 in, 1.0 still) before the relic choice opens
+const SHOP_EVERY := 5
 const RISE_FAST_PHASE := 8
 const RISE_ABOVE_8_FACTOR := 0.94   # seconds per row x0.94 per phase above 8 (creator, 2026-12-21)
 const RISE_FLOOR := 1.3             # fastest rise: 1.3 s per row (reached at phase 19)
 ## Coin block: about one coin every N incoming rows; each Nub Purse card moves one step (creator, 2026-12-19).
 const COIN_EVERY := [15, 12, 8, 5]
+const GOLD_PER_BLOCK := 10         # gold paid by one gold block
 const COIN_MIN := 2                # coins paid by one coin block, random in [COIN_MIN, COIN_MAX]
 const COIN_MAX := 15       # phase where the rise reaches its fastest rate
 
 var god_id := "ra"
 var daily := false
+var event_id := 0                # daily event this run was started for (0 = the one open now)
+var event_mods: Array = []       # modifiers of the daily event (ids of the GDD §8.2 table), empty in any other run
+var tutorial: Node = null        # scripts/modes/tutorial.gd, only in the first lesson (main.gd puts it there)
+var modifiers: Node = null       # scripts/modes/modifiers.gd, only while event_mods is not empty
+var event_run: Node = null       # scripts/modes/event_run.gd, only in the daily event
 var stage := {}
 var stage_symbols := 0
 var chains_made := 0
 var scales_run := 0
 var ad_continue_used := false
+var continue_offer := false       # Endless: the stack fell and the continue is on the screen (the run is not paid yet)
+var gold_doubled := false
+var upgrade_owed: Array = []      # spells left out of the last upgrade offer: they are in the next one
 var pending_run: Dictionary = {}
 
 var board
@@ -165,7 +190,13 @@ var sun_light: DirectionalLight3D
 var well_mats: Array = []   # rock, back, sand (dusk uniform)
 var far_mats: Array = []
 var drift_mats: Array = []   # spindrift grains: tinted with the dusk so they never read as stars
+const BaseSurfaceLoader = preload("res://scripts/fx/base_surface_loader.gd")
 var sand_front_mat: ShaderMaterial
+var base_surface_id := ""        # "" = default sand_front.glb; --base=<id of BaseSurfaceLoader.IDS> forces one
+var base_surface_mats: Array = []
+var base_surface_fx: Array = []
+var base_surface_clock := 0.0
+var base_surface_locked_t := -1.0
 var nile_dusk: ColorRect      # Nilo: multiplies the painted backdrop toward night (kit: rgba(13,13,68,day*.79))
 var spindrifts: Array = []
 var mats := {}
@@ -222,18 +253,29 @@ var phase := 1
 var chain_peak := 1
 var max_combo := 0
 # Sequence (creator, 2026-12-16): consecutive player moves that each make a match double the points (x1, x2, x4, ...).
-var seq_level := 0               # 0 = no sequence; n = consecutive matching moves; multiplier = 2^(n-1)
+var seq_level := 0               # 0 = no sequence; n = consecutive matching moves; multiplier = Data.seq_mult(n)
 var seq_timer := 0.0             # seconds left to make the next matching move
 var seq_pop := 0.0               # HUD bump after each sequence step
 var danger := 0.0
 var time := 0.0
 var run_time := 0.0
+var time_logged := 0.0       # the part of run_time that Save.stats already counts
+var run_id := 0              # this run in Save.history, also after it is resumed
+var ascension := 0           # Ascension of this run (GDD §8.1): the level chosen when it started, Endless only
+var asc_opened := Vector2i.ZERO   # levels open before this run and after it
 var frame := 0
 var intro := 1.0
 # Entrance of the run (creator's pick, 2026-12-18: "Vento do Nilo" with halftone, scripts/ui/intro_wind.gd): a
 # 2D/3D choreography that ends with the settled board and the HUD B in place; tap anywhere skips it and nothing
 # persists after it ends.
 var intro_active := false            # entrance playing: HUD/board input blocked, tap skips
+# Behind the loading screen (scripts/transitions/transition_host.gd) the run is put together a little per frame, so that the picture of the
+# loading never freezes. Everywhere else `staged` is false and _ready() builds it whole at once, as always.
+signal built
+const BREATH_US := 9000              # work of one frame while `staged`
+var staged := false                  # set before it enters the tree; off when the entrance starts (enter_play)
+var is_built := false
+var _breath_us := 0
 var intro_ctrl = null                # active entrance controller Node (scripts/ui/intro_wind.gd)
 var intro_blocker: Control           # full-screen tap catcher over the HUD while the entrance plays
 var intro_piece_hook := Callable()   # optional per-piece pose hook (unused by the current entrance)
@@ -246,6 +288,18 @@ var choosing_upgrade := false
 # Run relics (roguelite layer): one relic choice at every phase-up; every 5,000 points offers a spell upgrade.
 var relics: Array = []
 var relic_mods := {}
+var shop: ShopEffects = null              # the cards of the Feira do Nilo in this run (scripts/modes/shop_effects.gd)
+var shop_pending := false                 # the Feira do Nilo waits for its turn in the stops of a new phase (_try_open_choices)
+var phase_hold := 0.0                     # s the phase banner still has before the first stop of the phase opens
+var phase_banner_due := false             # the phase banner waits for the ribbon already on screen to be read
+var upgrade_due := false                  # a spell upgrade was earned while words were on screen: it opens once they were read
+var news_due: Array[String] = []          # news with no hurry (a filter unlocked): each waits for a free ribbon
+var banner_left := 0.0                    # s until the ribbon on screen was read
+var callout_left := 0.0                   # s until the callout slab on screen was read
+var goal_ui: Node = null                   # scripts/ui/stage_goal.gd: the goal of the stage in words, only in Journey stages
+var counting := false                     # the 3-2-1 is on screen: the board and its clocks wait
+var count_layer: CanvasLayer = null       # the 3-2-1 itself, while it is on screen
+var count_back := DisplayServer.get_name() != "headless" and not "--no-countdown" in Cli.user_args()   # a 3-2-1 after the choices too
 var relic_offers_pending := 0
 var chain_gold := 0             # gold from "+1 gold per chain" relics
 var tile_gold := 0              # gold from cleared gold tiles (10 each)
@@ -253,12 +307,18 @@ var run_coins := 0              # coins paid by coin blocks this run (free run: 
 var coin_shown := 0             # what the counter shows: climbs one coin per landed ribbon
 var coin_fx: CoinFx
 var metal_fx: MetalFx
+var chameleon_fx: ChameleonFx
 var coin_card: Control
 var coin_lbl: Label
 var coin_pop := 0.0
 var free_retries := 0
+var run_tally: Node                       # lifetime counters of the run (scripts/modes/run_tally.gd)
 const RELIC_RNG_SALT := 7919
+const COIN_RNG_SALT := 15485863
+const CURSE_RNG_SALT := 32452843
 var rng_relics := RandomNumberGenerator.new()
+var rng_coins := RandomNumberGenerator.new()    # what each coin block pays, and the curses of the boss:
+var rng_curses := RandomNumberGenerator.new()   # the same for everyone in the daily event, free in any other run
 var finalized := false
 var probe_lock := false      # set by probe_scenario: recordings ignore OS back requests
 var run_gold := 0            # gold this run earned (shown on the results slab)
@@ -308,10 +368,18 @@ var metal_recoil := 0.0
 var metal_widget: Control
 var metal_crush_style := 2       # creator's pick (2026-12-21): C "Moído a Pó"; --metal-crush=A|B|C
 var ink_widget: Control
+# Special chameleon block (creator, 2026-12-22; values in scripts/data.gd and Board.CHAMELEON_*). --chameleon-look=A|B|C shows
+# the other two coats of scales (scripts/fx/chameleon_fx.gd)
+var chameleon_timer := 36.0
+var chameleon_interval := 48.0
+var chameleon_next_count := 1
+var chameleon_recoil := 0.0
+var chameleon_widget: Control
 # Boss fight (GDD §8.4, scripts/boss_fight.gd): null outside a fight
 var boss: BossFight
 var boss_curse_t := BossFight.CURSE_EVERY
 var boss_last_curse := ""
+var boss_last_drawn := ""   # what the dice said, which is not cast when it has nothing to act on (BossFight.next_curse)
 var boss_beaten := 0             # Endless: the last boss phase already won
 var ink_charge_left := 0.0       # s left of the charge before the pulse (INK_CHARGE -> 0)
 var ink_shots: Array = []        # ink drops flying from an ink block to a neighbour {from, to, delay, dur, t, c}
@@ -379,7 +447,8 @@ var popups: Control
 var callouts: Control
 var vignette: ColorRect
 var pause_layer: Control
-var upgrade_layer: Control
+var upgrade_layer: ChoiceBoard           # the choice of a spell upgrade, while it is open
+var relic_layer: ChoiceBoard             # the choice of a relic, while it is open
 var results: Control
 var pylon_glow := 0.0
 var spell_pulse := [0.0, 0.0, 0.0, 0.0]
@@ -456,13 +525,16 @@ func _init(p_god_id: String = "ra", is_daily: bool = false, resume: Dictionary =
 	daily = is_daily
 	pending_run = resume
 	stage = Journey.stage(stage_id) if stage_id != "" else {}
+	run_id = int(Time.get_unix_time_from_system()) * 1000 + randi() % 1000
+	if not daily and stage.is_empty() and resume.is_empty():
+		ascension = clampi(Save.ascension, 0, Save.ascension_unlocked)
 
 
 ## Negative seal block visual options (review page bloco-selo-opcoes-2026-12-19; the shipped defaults are the
 ## creator's picks of 2026-12-20: colour C "Pedra cinza", glyph A "Lacre de argila", spell effect C "Ícone
 ## petrificado"): `--seal-color=A|B|C`, `--seal-glyph=A|B|C`, `--seal-spellfx=A|B|C` (also 0|1|2).
 func _parse_seal_opts() -> void:
-	for a in OS.get_cmdline_user_args():
+	for a in Cli.user_args():
 		if a.begins_with("--metal-crush="):
 			metal_crush_style = clampi(["a", "b", "c"].find(a.trim_prefix("--metal-crush=").to_lower()), 0, 2)
 		for ikey in ["color", "glyph"]:
@@ -490,6 +562,58 @@ func _parse_seal_opts() -> void:
 
 
 func _ready() -> void:
+	await _build_run()
+	is_built = true
+	built.emit()
+
+
+## Between two pieces of the build: waits for the next frame when this one has done its share. Not `staged`: no wait at all.
+func _breathe() -> void:
+	if staged and Time.get_ticks_usec() - _breath_us > BREATH_US:
+		await get_tree().process_frame
+		_breath_us = Time.get_ticks_usec()
+
+
+## The files of the run, read by the loader threads: a slow disk must not stop the picture. What is missing here is read when it is needed.
+func _fetch() -> void:
+	if not staged or DisplayServer.get_name() == "headless":      # without a screen the engine hands out broken meshes to loader threads
+		return
+	var files: Array = []
+	for f in ResourceLoader.list_directory("res://assets/audio/duat"):
+		if f.ends_with(".wav"):
+			files.append("res://assets/audio/duat/" + f)
+	for n in NAMES + ["scale", "mummy"]:
+		files.append("res://assets/art/stones/stone_%s.obj" % n)
+		for m in ["albedo", "normal", "fx"]:
+			files.append("res://assets/art/stones/stone_%s_%s.png" % [n, m])
+			files.append("res://assets/art/stones/coin_%s_%s.png" % [n, m])
+	for f in ["stones/coin.obj", "stones/seal.glb", "well/well.glb", "well/chunks.glb", "well/sand_front.glb", "well/sand_front_mask.png", "well/strata_noise.png"]:
+		files.append("res://assets/art/" + f)
+	for n in _hudb_names():
+		files.append("res://assets/ui/hud_b/%s.png" % n)
+	files.append_array(PORTRAIT_REACTIONS.get(god_id, {}).values())
+	var kept: Array = []
+	var asked: Array = files.filter(func(p: String) -> bool:
+		return ResourceLoader.exists(p) and ResourceLoader.load_threaded_request(p) == OK)
+	for p in asked:
+		while ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await get_tree().process_frame
+		kept.append(ResourceLoader.load_threaded_get(p))
+		await _breathe()
+	set_meta("files", kept)      # held until the run has taken them
+
+
+## The loading is over: the run wakes up under its own entrance.
+func enter_play() -> void:
+	staged = false
+	process_mode = Node.PROCESS_MODE_INHERIT
+	Settings.set_playing(not game_over)      # the screen before this one switched it off as it left
+	for mp in music_players:
+		mp.play()      # a sleeping node still sounds: the music waits for this moment
+
+
+func _build_run() -> void:
+	_breath_us = Time.get_ticks_usec()
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wrap_fx_style = _parse_wrap_fx_style()
@@ -504,16 +628,31 @@ func _ready() -> void:
 	if not stage.is_empty():
 		board_seed = hash(stage.id) & 0x7fffffff
 		phase = maxi(1, int(stage.level))
+	if daily:
+		event_run = EventRun.new()
+		event_run.setup(self, pending_run)   # seed, modifiers and, on a boss day, the fight as a stage
+		add_child(event_run)
 	noise.seed = 7
 	noise.frequency = 0.9
-	_build_audio()
+	await _fetch()
+	await _build_audio()
 	_compute_layout()
-	_build_world()
+	await _build_world()
+	await _breathe()
 	_build_wrap_fx()
+	await _breathe()
 	_build_board()
-	_build_fx()
-	_build_hud()
+	await _build_fx()
+	await _breathe()
+	shop = ShopEffects.new()
+	add_child(shop)
+	shop.setup(self)
+	await _breathe()
+	await _build_hud()
 	_build_ankh_dim()
+	await _breathe()
+	if not stage.is_empty():
+		add_child(goal_ui)
 	if not stage.is_empty() and stage.goal.type == "boss":
 		_start_boss(String(stage.goal.boss), 0, int(stage.goal.target))
 	_apply_layout()
@@ -525,23 +664,35 @@ func _ready() -> void:
 			apep_interval = float(stage.apep)
 			apep_timer = apep_interval
 			apep_next_count = clampi(1 + (int(stage.level) - Data.APEP_FIRST_LEVEL) / 2, 1, 4)
+	if tutorial != null:
+		add_child(tutorial)
+		tutorial.setup(self)
 	_place_camera()
+	await _breathe()
 	_play_intro(1.8)
 	Settings.set_playing(true)
+	await _breathe()
 	_apply_gfx("")
 	_apply_colorblind()
 	Settings.changed.connect(_apply_gfx)
 	Achievements.unlocked.connect(_on_achievement)
+	if event_mods.is_empty():
+		event_mods = Modifiers.from_args()
+	start_modifiers()
+	if event_run != null and pending_run.is_empty():
+		event_run.begin()
 	if not pending_run.is_empty():
 		RunState.restore(self, pending_run)
 		coin_shown = run_coins
 		pending_run = {}
 		if stage.is_empty():
-			board.types = 6 if phase >= 3 else 5   # 11. the lotus joins from phase III in free runs
+			board.types = 6 if phase >= Data.LOTUS_PHASE else 5   # 11. the lotus joins from phase III in free runs
 		_spell_audio_watch(true)   # restored charges stay silent
 		_apply_daylight(true)
-	var live_args: PackedStringArray = OS.get_cmdline_args()
-	live_args.append_array(OS.get_cmdline_user_args())
+		if continue_offer:
+			RunRewards.reopen(self)
+	var live_args: PackedStringArray = Cli.args()
+	live_args.append_array(Cli.user_args())
 	var has_live_ws := false
 	for arg in live_args:
 		if arg.begins_with("--live-ws="):
@@ -552,6 +703,22 @@ func _ready() -> void:
 		var live_mvp: Node = preload("res://scripts/live/live_mvp.gd").new()
 		live_mvp.call("setup", self, board, "--live" in live_args)
 		add_child(live_mvp)
+	hud.visible = true
+	if has_meta("files"):
+		remove_meta("files")
+
+
+## Daily event: switches its modifiers on. A resumed run calls it again, with the ids it was saved with.
+func start_modifiers(resumed := false) -> void:
+	if modifiers != null:
+		modifiers.leave()
+		modifiers.queue_free()
+		modifiers = null
+	if event_mods.is_empty():
+		return
+	modifiers = Modifiers.new()
+	add_child(modifiers)
+	modifiers.setup(self, event_mods, resumed)
 
 
 func _exit_tree() -> void:
@@ -562,8 +729,12 @@ func _exit_tree() -> void:
 
 
 func _notification(what: int) -> void:
+	if staged:
+		return             # still behind the loading screen: nothing to save or to pause
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if not game_over and not choosing_upgrade and not probe_lock:
+		if shop.visiting():
+			shop.visit_ui.request_exit()
+		elif not game_over and not _in_choice() and not probe_lock:
 			_toggle_pause()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
 		_on_interrupted()
@@ -573,7 +744,7 @@ func _notification(what: int) -> void:
 ## pause menu; it never resumes by itself (docs/settings-and-app-basics.md §4). Probes, movies and the live mode keep going.
 func _on_interrupted() -> void:
 	_save_run()
-	if probe_lock or live_mode or paused or game_over or choosing_upgrade or Engine.get_write_movie_path() != "":
+	if probe_lock or live_mode or paused or game_over or _in_choice() or Engine.get_write_movie_path() != "":
 		return
 	if intro_active:
 		pause_after_intro = true
@@ -584,7 +755,7 @@ func _on_interrupted() -> void:
 ## Free runs and Journey stages are both kept (separate files). Nothing is written while a relic / upgrade choice is
 ## open: the last save still holds the pending choice, so an app killed there offers it again.
 func _save_run() -> void:
-	if probe_lock or game_over or finalized or choosing_upgrade or spells.ankh_phase != "":
+	if probe_lock or game_over or finalized or _in_choice() or spells.ankh_phase != "":
 		return
 	Save.save_run(RunState.serialize(self))
 
@@ -607,6 +778,7 @@ func _build_audio() -> void:
 	for f in ResourceLoader.list_directory("res://assets/audio/duat"):
 		if f.ends_with(".wav"):
 			sfx[f.get_basename()] = load("res://assets/audio/duat/" + f)
+			await _breathe()
 	for n in ["music_calm", "music_tension"]:
 		var st: AudioStreamWAV = sfx.get(n)
 		if st == null:
@@ -621,7 +793,8 @@ func _build_audio() -> void:
 		mp.volume_db = (-9.0 if n == "music_calm" else -60.0) + SoundMix.db("music_calm" if n == "music_calm" else "music_tension")
 		add_child(mp)
 		music_players.append(mp)
-		mp.play()
+		if not staged:
+			mp.play()
 	# Anubis spell 2 "Linen Bindings": seamless 2.0 s loop bed under the wrap (kit B, creator 2026-12-19)
 	var linen_st: AudioStreamWAV = sfx.get("anubis_linen_loop")
 	if linen_st != null:
@@ -690,7 +863,7 @@ func _god_voice(chain_level: int) -> void:
 ## Coin payout sound set (audition): `--coin-sfx=a|b|c` picks coin_{a,b,c}_{ching,clink_N}.wav; without the
 ## flag the shipped coin_ching / coin_clink_N sounds stay.
 func _coin_sfx_name(part: String) -> String:
-	for a in OS.get_cmdline_user_args():
+	for a in Cli.user_args():
 		if a.begins_with("--coin-sfx="):
 			var v := a.trim_prefix("--coin-sfx=").to_lower()
 			if v in ["a", "b", "c", "a1", "a2", "a3"] and sfx.has("coin_%s_%s" % [v, part]):
@@ -933,6 +1106,7 @@ func _build_world() -> void:
 	nile_dusk.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	nile_dusk.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	back_layer.add_child(nile_dusk)
+	await _breathe()
 	# Halftone panel BEHIND the blocks for the bare showcase layout: a 45-degree halftone dot screen covering the
 	# whole block field (board + padding), drawn on a canvas layer below the 3D world (layer -5: above the
 	# animated backdrop at -10, behind the blocks and the sand) so it marks the block field and its top edge
@@ -965,6 +1139,7 @@ func _build_world() -> void:
 	sun_light.shadow_bias = 0.03
 	sun_light.shadow_normal_bias = 1.0
 	world.add_child(sun_light)
+	await _breathe()
 
 	var outline := ShaderMaterial.new()
 	outline.shader = OUTLINE_SHADER
@@ -974,6 +1149,7 @@ func _build_world() -> void:
 	for i in stone_names.size():
 		var n: String = stone_names[i]
 		meshes[n] = load("res://assets/art/stones/stone_%s.obj" % n)
+		await _breathe()
 		var m := ShaderMaterial.new()
 		m.shader = PIECE_SHADER
 		m.set_shader_parameter("albedo_tex", load("res://assets/art/stones/stone_%s_albedo.png" % n))
@@ -993,6 +1169,7 @@ func _build_world() -> void:
 		rg.shader = GHOST_RAW_SHADER
 		rg.set_shader_parameter("own_color", m.get_shader_parameter("own_color"))
 		raw_ghosts[n] = rg
+		await _breathe()
 	# Anubis spell 4 (Duat Flames): charred blue-black copy of each symbol's material (material uniform burn=1)
 	for i in NAMES.size():
 		var bn: String = NAMES[i]
@@ -1005,6 +1182,7 @@ func _build_world() -> void:
 		bmat.set_shader_parameter("burn", 1.0)
 		bmat.next_pass = outline
 		mats[bkey] = bmat
+		await _breathe()
 	# Anubis spell 1 (Wandering Mummy): the carved bandage cut recoloured to each symbol + white universal
 	var mummy_cut: Mesh = load("res://assets/art/stones/stone_mummy.obj")
 	for i in NAMES.size():
@@ -1019,6 +1197,7 @@ func _build_world() -> void:
 		wmat.set_shader_parameter("wrap", 1.0)
 		wmat.next_pass = outline
 		mats[wkey] = wmat
+		await _breathe()
 	meshes["mummy_walk_white"] = mummy_cut
 	var wwmat := ShaderMaterial.new()
 	wwmat.shader = PIECE_SHADER
@@ -1034,6 +1213,7 @@ func _build_world() -> void:
 	fmat.set_shader_parameter("own_color", BossFight.BLUE)
 	fmat.set_shader_parameter("blaze", 1.0)
 	mats["mummy_fire"] = fmat
+	await _breathe()
 	# negative seal block (creator's pick C "Bulla de Argila", 2026-12-19): custom Blender mesh (3 grey stone pieces
 	# + clay bulla + crossed ropes + stamped seal; part ids in vertex colors) drawn by the seal branch of stone_common
 	meshes["seal"] = _glb_mesh("res://assets/art/stones/seal.glb")
@@ -1052,6 +1232,7 @@ func _build_world() -> void:
 		seal_g.set_shader_parameter(pns, seal_mat.get_shader_parameter(pns))
 	ghost_mats["seal"] = seal_g
 	raw_ghosts["seal"] = raw_ghosts["sun"]
+	await _breathe()
 	# special ink block (creator's pick B "Pigmentos em Mancha", 2026-12-21): the plain tile mesh drawn by the ink branch of
 	# stone_common (wrap_anim = -2): 12 drifting pigments on neutral limestone, no figure
 	meshes["ink"] = meshes["sun"]
@@ -1070,6 +1251,7 @@ func _build_world() -> void:
 		ink_g.set_shader_parameter(pni, ink_mat.get_shader_parameter(pni))
 	ghost_mats["ink"] = ink_g
 	raw_ghosts["ink"] = raw_ghosts["sun"]
+	await _breathe()
 	# negative metal block (creator's pick "Mix D", 2026-12-21): each symbol's own stone and maps, hammered by the `steel`
 	# branch of stone_common, inside a thick chamfered steel frame (mesh in scripts/fx/metal_fx.gd)
 	var steel_raw := ShaderMaterial.new()
@@ -1093,6 +1275,7 @@ func _build_world() -> void:
 		mats[skey] = smat
 		ghost_mats[skey] = sg
 		raw_ghosts[skey] = steel_raw
+		await _breathe()
 	# coin block: one struck-gold cut, one cloisonné map set per symbol (tools/art/coin_stone_blender.py); it keeps
 	# its symbol's own_color so the match light, dissolve edge and ghosts read as that colour
 	var coin_mesh: Mesh = load("res://assets/art/stones/coin.obj")
@@ -1115,19 +1298,28 @@ func _build_world() -> void:
 			g.set_shader_parameter(pn, m.get_shader_parameter(pn))
 		ghost_mats[key] = g
 		raw_ghosts[key] = raw_ghosts[n]
+		await _breathe()
 	piece_mesh = meshes["sun"]
-	_build_well()
+	await _build_well()
+	await _breathe()
 	spell_fx = SpellFx.new()
 	world.add_child(spell_fx)
-	spell_fx.setup(self)
+	await spell_fx.setup(self)
+	await _breathe()
 	mummy_fx = MummyBandFx.new()
 	world.add_child(mummy_fx)
+	await _breathe()
 	coin_fx = CoinFx.new()
 	world.add_child(coin_fx)
+	await _breathe()
 	metal_fx = MetalFx.new()
 	world.add_child(metal_fx)
 	metal_fx.setup(self)
 	metal_fx.crush_style = metal_crush_style
+	await _breathe()
+	chameleon_fx = ChameleonFx.new()
+	world.add_child(chameleon_fx)
+	chameleon_fx.setup(self)
 
 
 func _build_well() -> void:
@@ -1135,6 +1327,7 @@ func _build_well() -> void:
 	var root := scene.instantiate()
 	well_root = root
 	world.add_child(root)
+	await _breathe()
 	var lit := ShaderMaterial.new()
 	lit.shader = ROCK_SHADER
 	# Nilo: only the colours change (creator, 2026-12-18): the coral sandstone of the painted pillars in Partida.png
@@ -1191,21 +1384,35 @@ func _build_well() -> void:
 			m = d
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n.begins_with("back") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		await _breathe()
 	_build_pillars()
+	await _breathe()
 	# Sand at the board's foot (tools/art/sand_front.blend, built in Blender): wind ripples, drifts banked on the
 	# rock bases, the incoming row buried under it. It replaces the old well sand, whose front dipped away and let
 	# the sky show under the board once Ra's plate moved to the top (item 8).
-	var front: Node = (load("res://assets/art/well/sand_front.glb") as PackedScene).instantiate()
-	world.add_child(front)
-	sand_front_node = front
-	var fm := ShaderMaterial.new()
-	sand_front_mat = fm
-	fm.shader = SAND_FRONT_SHADER
-	fm.set_shader_parameter("mask", load("res://assets/art/well/sand_front_mask.png"))
-	well_mats.append(fm)
-	for fmi in front.find_children("*", "MeshInstance3D", true, false):
-		fmi.material_override = fm
-		fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var req_base := ""
+	for a in Cli.user_args():
+		if a.begins_with("--base="):
+			req_base = a.trim_prefix("--base=")
+		elif a.begins_with("--base-frame="):
+			base_surface_locked_t = float(int(a.trim_prefix("--base-frame=")) % 120) / 30.0
+	if req_base == "" and get_node_or_null("/root/Save") != null:
+		req_base = Save.pick_run_base()
+	if BaseSurfaceLoader.is_valid(req_base):
+		_install_base_surface(req_base)
+	else:
+		var front: Node = (load("res://assets/art/well/sand_front.glb") as PackedScene).instantiate()
+		world.add_child(front)
+		sand_front_node = front
+		var fm := ShaderMaterial.new()
+		sand_front_mat = fm
+		fm.shader = SAND_FRONT_SHADER
+		fm.set_shader_parameter("mask", load("res://assets/art/well/sand_front_mask.png"))
+		well_mats.append(fm)
+		for fmi in front.find_children("*", "MeshInstance3D", true, false):
+			fmi.material_override = fm
+			fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		BaseSurfaceLoader.apply_particles(spindrifts, drift_mats, "", smoothstep(0.15, 1.0, hour))
 	# Anubis Duat Flames: low-opacity flame field at the foot of the well — in front of the lowest blocks
 	# (z > Z_PIECE) but behind the front sand dune, which occludes its base by depth.
 	var fq := QuadMesh.new()
@@ -1220,12 +1427,15 @@ func _build_well() -> void:
 	flames_mat.set_shader_parameter("opacity", 0.52)
 	flames.material_override = flames_mat
 	world.add_child(flames)
+	await _breathe()
 	_build_soot_fx()
+	await _breathe()
 	# spindrift: sand smoking off the two drift crests in gusts, blown downwind (the shader's wind_dir)
 	for at in [Vector3(-0.45, -11.55, 1.6), Vector3(6.5, -11.55, 1.6)]:
 		var sd := _spindrift(at)
 		spindrifts.append(sd)
 		world.add_child(sd)
+	await _breathe()
 	_build_map()
 
 
@@ -1241,7 +1451,7 @@ var pillar_key := ""
 
 
 func _pillar_style() -> String:
-	for a in OS.get_cmdline_user_args():
+	for a in Cli.user_args():
 		if a.begins_with("--pillar="):
 			return a.trim_prefix("--pillar=")
 	var st := String(Settings.get_value("pillar_style"))
@@ -1301,8 +1511,79 @@ var nile_bg: TextureRect
 var sand_front_node: Node
 
 
+func _install_base_surface(id: String) -> bool:
+	var built := BaseSurfaceLoader.build(id)
+	if built.is_empty():
+		return false
+	if sand_front_node != null:
+		for m in base_surface_mats:
+			well_mats.erase(m)
+		if sand_front_mat != null:
+			well_mats.erase(sand_front_mat)
+		sand_front_node.queue_free()
+		sand_front_node = null
+		sand_front_mat = null
+	base_surface_mats = built.mats
+	base_surface_fx = built.get("fx", [])
+	base_surface_id = id
+	base_surface_clock = 0.0 if base_surface_locked_t < 0.0 else base_surface_locked_t
+	var node: Node3D = built.node
+	world.add_child(node)
+	sand_front_node = node
+	sand_front_mat = built.primary
+	for m in base_surface_mats:
+		well_mats.append(m)
+	BaseSurfaceLoader.set_param(base_surface_mats, "wind", 1.0 if _base_moves() else 0.0)
+	BaseSurfaceLoader.set_param(base_surface_mats, "use_manual_t", 1.0)
+	BaseSurfaceLoader.set_param(base_surface_mats, "manual_t", base_surface_clock)
+	BaseSurfaceLoader.set_param(base_surface_mats, "dusk", smoothstep(0.15, 1.0, hour))
+	node.visible = _map_style() == "deserto"
+	BaseSurfaceLoader.apply_particles(spindrifts, drift_mats, id, smoothstep(0.15, 1.0, hour))
+	if get_viewport() != null:
+		_extend_sand(get_viewport().get_visible_rect().size.y)
+	return true
+
+
+## The ground moves only with the ambient effects on and without reduced motion.
+func _base_moves() -> bool:
+	return Settings.gfx("gfx_ambient") and not Settings.reduce_motion()
+
+
+## Public hook to switch between the surfaces of BaseSurfaceLoader.IDS, or "" for the original sand_front.glb.
+func set_base_surface(id: String) -> bool:
+	if id == "":
+		if base_surface_id == "":
+			return true
+		for m in base_surface_mats:
+			well_mats.erase(m)
+		base_surface_mats.clear()
+		base_surface_fx.clear()
+		base_surface_id = ""
+		if sand_front_node != null:
+			sand_front_node.queue_free()
+		var front: Node = (load("res://assets/art/well/sand_front.glb") as PackedScene).instantiate()
+		world.add_child(front)
+		sand_front_node = front
+		var fm := ShaderMaterial.new()
+		sand_front_mat = fm
+		fm.shader = SAND_FRONT_SHADER
+		fm.set_shader_parameter("mask", load("res://assets/art/well/sand_front_mask.png"))
+		fm.set_shader_parameter("wind", 1.0 if _base_moves() else 0.0)
+		fm.set_shader_parameter("dusk", smoothstep(0.15, 1.0, hour))
+		well_mats.append(fm)
+		for fmi in front.find_children("*", "MeshInstance3D", true, false):
+			fmi.material_override = fm
+			fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		(front as Node3D).visible = _map_style() == "deserto"
+		BaseSurfaceLoader.apply_particles(spindrifts, drift_mats, "", smoothstep(0.15, 1.0, hour))
+		if get_viewport() != null:
+			_extend_sand(get_viewport().get_visible_rect().size.y)
+		return true
+	return _install_base_surface(id)
+
+
 func _map_style() -> String:
-	for a in OS.get_cmdline_user_args():
+	for a in Cli.user_args():
 		if a.begins_with("--map="):
 			return a.trim_prefix("--map=")
 	var st := String(Settings.get_value("map_style"))
@@ -1417,6 +1698,8 @@ func _apply_colorblind() -> void:
 		for d in [mats, ghost_mats]:
 			if d.has("coin_" + n):
 				(d["coin_" + n] as ShaderMaterial).set_shader_parameter("own_color", col)
+	if shop != null:
+		shop.blocks.recolor()
 
 
 func _apply_gfx(key: String) -> void:
@@ -1429,6 +1712,11 @@ func _apply_gfx(key: String) -> void:
 	if key == "map_style":
 		_build_map()
 		return
+	if key == "" or key == "reduce_motion" or key == "gfx_ambient":
+		var moves := 1.0 if _base_moves() else 0.0
+		if sand_front_mat != null:
+			sand_front_mat.set_shader_parameter("wind", moves)
+		BaseSurfaceLoader.set_param(base_surface_mats, "wind", moves)
 	if not (key == "" or key.begins_with("gfx_")):
 		return
 	if world != null and (key == "" or key == "gfx_detail"):
@@ -1438,8 +1726,6 @@ func _apply_gfx(key: String) -> void:
 	if env != null:
 		env.glow_enabled = Settings.gfx("gfx_glow")
 	var amb := Settings.gfx("gfx_ambient")
-	if sand_front_mat != null:
-		sand_front_mat.set_shader_parameter("wind", 1.0 if amb else 0.0)
 	for sd in spindrifts:
 		(sd as GPUParticles3D).emitting = amb and _map_style() == "deserto"
 		(sd as GPUParticles3D).visible = amb and _map_style() == "deserto"
@@ -1546,13 +1832,23 @@ func _build_board() -> void:
 	board.position = BOARD_POS + Vector2(0.0, layout_y)
 	board.radiant_enabled = true
 	if not stage.is_empty():
-		board.types = 6 if int(stage.level) >= 3 else 5
+		board.types = 6 if int(stage.level) >= Data.LOTUS_PHASE else 5
 	add_child(board)
+	run_tally = RunTally.new()   # connected before the game's own handlers: a match that ends a stage is counted too
+	add_child(run_tally)
+	run_tally.setup(self)
+	if event_run != null:
+		board.row_seed = board_seed
 	board.setup(board_seed)
 	board.rise_speed = Board.CELL / RISE_SPR_P1
 	rng_relics.seed = int(board_seed) + RELIC_RNG_SALT
+	rng_coins.seed = int(board_seed) + COIN_RNG_SALT
+	rng_curses.seed = int(board_seed) + CURSE_RNG_SALT
+	if event_run == null:
+		rng_coins.randomize()
+		rng_curses.randomize()
 	_recompute_relic_mods()
-	if not stage.is_empty():
+	if not stage.is_empty() or ascension > 0:
 		_apply_rise()
 	board.blocks_cleared.connect(_on_cleared)
 	board.gold_cleared.connect(_on_gold_cleared)
@@ -1575,6 +1871,9 @@ func _build_board() -> void:
 	board.metal_crushed.connect(_on_metal_crushed)
 	board.metal_landed.connect(_on_metal_landed)
 	board.metal_cleared.connect(_on_metal_cleared)
+	board.chameleon_changed.connect(_on_chameleon_changed)
+	board.chameleon_tapped.connect(_on_chameleon_tapped)
+	board.chameleon_cleared.connect(_on_chameleon_cleared)
 	board.walker_ready.connect(_on_walker_ready)
 	board.walker_stepped.connect(_on_walker_stepped)
 	board.topped_out.connect(_on_topped_out)
@@ -1643,13 +1942,15 @@ func _mat_key(b) -> String:
 		return "ink"
 	if b.sp == "metal":
 		return "metal_" + NAMES[clampi(int(b.t), 0, NAMES.size() - 1)]
+	if b.sp == "chameleon":
+		return ChameleonFx.key(int(b.t), NAMES)
 	var wk := int(b.get("walk", 0))
 	if wk == 2:
 		return "mummy_walk_white"
 	if wk == 1:
 		return "mummy_walk_" + NAMES[clampi(int(b.t), 0, NAMES.size() - 1)]
-	if b.sp == "coin":
-		return "coin_" + NAMES[clampi(int(b.t), 0, NAMES.size() - 1)]
+	if b.sp == "coin" or b.sp in Board.SHOP_SPS:
+		return String(b.sp) + "_" + NAMES[clampi(int(b.t), 0, NAMES.size() - 1)]
 	var base: String = NAMES[clampi(int(b.t), 0, NAMES.size() - 1)]
 	if bool(b.get("burn", false)) and String(b.sp) == "":
 		return "burn_" + base
@@ -1661,6 +1962,8 @@ func _mat_key(b) -> String:
 func _chunk_kind(kind: String) -> String:
 	if kind.begins_with("burn_"):
 		return kind.substr(5)
+	if kind.begins_with("chameleon_"):
+		return kind.substr(10)   # it breaks as its symbol's stone; the scales come from chameleon_fx
 	if kind.begins_with("mummy_"):
 		return "mummy"
 	return kind
@@ -1933,6 +2236,37 @@ func _on_metal_cleared(cells: Array, _reason: String) -> void:
 		metal_fx.shatter(Vector3(p2.x / PX, -p2.y / PX, Z_PIECE))
 
 
+# ---------------- Special chameleon block: change, tap, end ----------------
+
+func _on_chameleon_changed(cell: Vector2i, from_t: int, to_t: int, made: int) -> void:
+	chameleon_fx.change(cell, from_t, to_t, made, false)
+	_sfx("chameleon_change", 1.0 + 0.06 * float(made - 1), -2.0)   # a little higher with each change
+	Settings.haptic(10 + 3 * made, 0.25)
+
+
+func _on_chameleon_tapped(cell: Vector2i, from_t: int, to_t: int) -> void:
+	chameleon_fx.change(cell, from_t, to_t, 0, true)
+	hint_cells.clear()   # the hinted pair may be gone
+	_sfx("chameleon_tap", randf_range(0.98, 1.03), -2.0)
+	Settings.haptic(14, 0.3)
+	Save.stat_add("blocks_chameleon")
+
+
+## A chameleon left the board (4th match or power): its last scales open in a fan.
+func _on_chameleon_cleared(cells: Array, _reason: String) -> void:
+	_sfx("chameleon_end", randf_range(0.98, 1.03), -2.0)
+	for cell in cells:
+		chameleon_fx.fan(cell, _piece_symbol(cell))
+
+
+## Symbol of the piece that was standing on `cell` (the block itself is already off the grid).
+func _piece_symbol(cell: Vector2i) -> int:
+	for uid in pieces:
+		if pieces[uid].get("cell") == cell and String(pieces[uid].key).begins_with("chameleon_"):
+			return int(pieces[uid].t)
+	return 2
+
+
 func _update_ink_shots(delta: float) -> void:
 	if ink_charge_left > 0.0:
 		ink_charge_left = maxf(0.0, ink_charge_left - delta)
@@ -1995,6 +2329,10 @@ func _sync_pieces(delta: float) -> void:
 			_coin_glint(mi, c * 1.7)
 		else:
 			_ip(mi, "shine", 0.0)
+		_ip(mi, "wild", 1.0 if board.next_specials.get(c, "") == "wild" else 0.0)
+		var shop_nk: String = shop.blocks.next_key(c, nk)
+		if shop_nk != "":
+			nk = shop_nk   # so do the blocks of the shop cards
 		mi.material_override = mats[nk]
 		mi.mesh = meshes[nk]
 		var p2 := Vector2(c * Board.CELL + 40.0, Board.ROWS * Board.CELL - board.rise_offset + 40.0)
@@ -2037,6 +2375,8 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 	if not ankh_fx.is_empty() and int(ankh_fx.get("uid", -1)) == int(b.uid):
 		if _pose_ankh_fx(P, b, r, c, delta):
 			return
+	if modifiers != null and modifiers.fx.pose_turn(P, b, r, c, delta):
+		return
 	var key := _mat_key(b)
 	if key != P.key:
 		if P.key == "scale":
@@ -2047,12 +2387,16 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 		mi.material_override = mats[key]
 		mi.mesh = meshes[key]
 		P.key = key
+		P.sp = null
+	if P.get("sp") != b.sp:   # a new piece, or one that changed its kind
+		P.sp = b.sp
+		CodexData.note_block(b)   # met: its page opens in the Codex
 	_ip(mi, "gilded", 1.0 if (b.sp == "gold" or (is_divine_lit and dl_gilded)) else 0.0)
 	_ip(mi, "wild", 1.0 if (b.sp == "wild" and int(b.get("walk", 0)) != 2) else 0.0)
 	var wrap_to := int(b.get("wrap_to", 0))
 	if wrap_to != 0:
 		_ip(mi, "wrap_anim", _wrap_anim_val(clampf(1.0 - float(b.get("wrap_t", 0.0)) / Board.WRAP_TIME, 0.0, 1.0)))
-		_ip(mi, "wrap_white", 1.0 if wrap_to == 2 else 0.0)
+		_ip(mi, "wrap_white", float(maxi(0, wrap_to - 1)))   # 0 own colour, 1 pale (white mummy), 2 crimson (red mummy)
 	elif b.sp == "seal":
 		# negative seal block: wrap_anim = -1 selects the seal branch of stone_common; wrap_white = hits / SEAL_HITS
 		_ip(mi, "wrap_anim", -1.0)
@@ -2163,6 +2507,8 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 		if randf() < delta * (4.0 if b.s == Board.S.CLEAR else 2.6):
 			_spark(pos + Vector3(randf_range(-0.36, 0.36), randf_range(-0.36, 0.36), 0.40), Color(1.0, 0.86, 0.45) * 1.4,
 				Vector3(randf_range(-0.1, 0.1), randf_range(0.15, 0.45), 0.1), randf_range(0.4, 0.7), randf_range(0.11, 0.17))
+	elif b.sp in Board.SHOP_SPS and b.s == Board.S.IDLE:
+		shop.blocks.idle(b, pos, delta)
 	elif b.sp == "light_burst" and randf() < delta * 6.0:
 		_spark(P.pos + Vector3(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3), 0.3), Color(1.0, 0.92, 0.55),
 			Vector3(randf_range(-0.5, 0.5), randf_range(-0.5, 0.5), 0.4), 0.4, 0.2)
@@ -2343,11 +2689,22 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 			sc.x *= 1.0 + 0.012 * sin(time * 40.0) * bound
 			rot.z += 0.020 * sin(time * 49.0) * bound
 			pos.x += 0.006 * sin(time * 45.0) * bound
+	if b.sp == "chameleon" or chameleon_fx.changing(int(b.uid)):
+		var cp: Array = chameleon_fx.pose(P, b, delta)   # [offset, tilt, scale] of a block that is changing
+		if not cp.is_empty():
+			pos += cp[0]
+			rot.z += cp[1]
+			sc *= cp[2]
 	if boss != null:
 		var bp: Array = boss.fx.pose(P, b, delta)   # [offset, tilt, scale] of a cursed block
 		pos += bp[0]
 		rot.z += bp[1]
 		sc *= bp[2]
+	if shop.blocks.posing():
+		var lp: Array = shop.blocks.pose(mi, b, r, c)   # Living Ink: [offset, tilt, glow]
+		pos += lp[0]
+		rot.z += lp[1]
+		P.fx_glow = maxf(float(P.get("fx_glow", 0.0)), float(lp[2]) * 0.6)
 	# Item 10: Single destruction effect! During S.CLEAR, stone stays solid and lights up (no shader dissolve before chunks).
 	var flash := 0.0
 	var heat := 0.0
@@ -2455,12 +2812,25 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 				var nudge := maxf(0.0, sin(time * 5.2))
 				pos.x += dir_x * 0.055 * nudge
 				pos.z += 0.08 * hpulse
+				pos.y -= signf(float(other.y - r)) * 0.055 * nudge
 				sc *= 1.0 + 0.035 * hpulse
+	if modifiers != null:
+		var mp: Array = modifiers.fx.pose(P, b, delta)   # [offset, tilt, scale, heat, flash] of a block about to change
+		pos += mp[0]
+		rot.z += mp[1]
+		sc *= mp[2]
+		heat = maxf(heat, mp[3])
+		flash = maxf(flash, mp[4])
 	_ip(mi, "flash", flash)
 	_ip(mi, "heat", heat)
 	_ip(mi, "glow", glow)
 	_ip(mi, "hover", hover)
 	_ip(mi, "dissolve", 0.0)
+	if boss != null and boss.ra != null:
+		var rp: Array = boss.ra.pose(P, b, mi, r, c, delta)   # the light of Ra's curses on the stone: [offset, tilt, scale]
+		pos += rp[0]
+		rot.z += rp[1]
+		sc *= rp[2]
 	if P.born > 0.0:
 		var k: float = P.born / 0.3
 		sc *= 1.0 + 0.25 * sin((1.0 - k) * PI) - 0.6 * k * k
@@ -2690,6 +3060,7 @@ func _ghost(mesh: Mesh, kind: String, xf: Transform3D) -> MeshInstance3D:
 
 func _build_fx() -> void:
 	_load_chunks()
+	await _breathe()
 	var tri := ArrayMesh.new()
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
@@ -3131,15 +3502,15 @@ func _end_intro_option() -> void:
 		intro_blocker = null
 	intro = 0.0
 	intro_ctrl = null
-	var args := OS.get_cmdline_user_args()
-	var run_countdown := DisplayServer.get_name() != "headless" and not ("--no-countdown" in args) and not paused and not choosing_upgrade and not game_over
+	var args := Cli.user_args()
+	var run_countdown := DisplayServer.get_name() != "headless" and (not ("--no-countdown" in args) or "--countdown" in args) and not paused and not choosing_upgrade and not game_over
+	if event_run != null:
+		event_run.announce_rules()
 	if run_countdown:
-		var cd = load("res://scripts/ui/start_countdown.gd").new()
-		add_child(cd)
-		cd.finished.connect(func():
+		_count_in(func():
 			board.rise_pause = 0.35
 			board.running = not paused and not choosing_upgrade and not game_over
-			if relic_offers_pending > 0:
+			if not paused:
 				_try_open_choices()
 			if pause_after_intro:
 				pause_after_intro = false
@@ -3148,12 +3519,24 @@ func _end_intro_option() -> void:
 		return
 	board.rise_pause = 0.35          # a short beat, then the stack starts its usual slow rise
 	board.running = not paused and not choosing_upgrade and not game_over
-	if relic_offers_pending > 0:
-		_try_open_choices()          # resumed run closed while a relic choice was open
+	_try_open_choices()              # resumed run closed while a choice was open or due (relic, spell upgrade, shop)
 	if pause_after_intro:
 		pause_after_intro = false
 		if not paused and not choosing_upgrade and not game_over:
 			_toggle_pause()
+
+
+## The 3-2-1 over the board, then `done`. The pause menu makes it wait and start again (_toggle_pause).
+func _count_in(done: Callable, gain_db := 0.0, disc := true) -> void:
+	count_layer = load("res://scripts/ui/start_countdown.gd").new()
+	count_layer.gain_db = gain_db
+	count_layer.disc = disc
+	add_child(count_layer)
+	counting = true
+	count_layer.finished.connect(func():
+		count_layer = null
+		counting = false
+		done.call())
 
 
 ## Tall phones (creator, 2026-12-21, option B): half of the free height goes above the board and half becomes sand.
@@ -3235,11 +3618,16 @@ func _extend_sand(vis_y: float) -> void:
 	var need := vis_y + 60.0 - layout_y - BOARD_POS.y + EYE_Y * PX   # px below the eye line
 	var z_need := (Z_MAP + CAM_D) - (-11.6 - EYE_Y) * -1.0 * PX * CAM_D / need
 	for mi in sand_front_node.find_children("*", "MeshInstance3D", true, false):
+		if bool(mi.get_meta("no_extend", false)):
+			continue   # keep 05 Cais slabs and 02 Lótus leaves/reeds rigid (never stretched)
 		if not mi.has_meta("src"):
 			mi.set_meta("src", mi.mesh)
 		var src: Mesh = mi.get_meta("src")
 		mi.mesh = src
 		if z_need <= 6.5:
+			continue
+		if bool(mi.get_meta("extend_rows", false)):
+			mi.mesh = BaseSurfaceLoader.extended(src, z_need)
 			continue
 		var arr := src.surface_get_arrays(0)
 		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
@@ -3317,11 +3705,13 @@ func _on_cleared(count: int, chain_level: int, from_power: bool, center: Vector2
 	var seq_hit: bool = board.last_clear_from_move and not from_power
 	var seq_mult := 1
 	if seq_hit:
-		seq_level = (seq_level + 1) if (seq_level > 0 and seq_timer > 0.0) else 1
+		var seq_open := seq_level > 0 and seq_timer > 0.0
+		if not (seq_open and board.last_clear_same_move):   # one drag is one move: its next matches keep the xN
+			seq_level = (seq_level + 1) if seq_open else 1
+		Save.stat_max("seq_best", seq_level)
 		seq_timer = _seq_window()
 		seq_pop = 1.0
-		if seq_level >= 2:
-			seq_mult = 1 << mini(seq_level - 1, 29)
+		seq_mult = Data.seq_mult(seq_level)
 	if chain_level >= 2 and seq_level > 0 and bool(relic_mods.get("echo_sistrum", false)):
 		seq_timer = _seq_window()
 		seq_pop = 1.0
@@ -3361,7 +3751,7 @@ func _on_cleared(count: int, chain_level: int, from_power: bool, center: Vector2
 		Save.stat_max("chain_best_" + god_id, chain_level)
 		Save.stat_max("combo_best_" + god_id, count)
 	if Save.check_chain_unlocks(chain_level):
-		_banner(tr("TOAST_FILTER_UNLOCKED"))
+		news_due.append(tr("TOAST_FILTER_UNLOCKED"))
 	var at := BOARD_POS + center
 	_popup(final_pts, at)
 	if boss != null:
@@ -3417,7 +3807,7 @@ func _on_cells_destroyed(_count: int, symbol_counts: Dictionary, radiant_counts:
 
 
 func _on_gold_cleared(count: int) -> void:
-	var gained := count * 10
+	var gained := count * GOLD_PER_BLOCK
 	tile_gold += gained
 	run_gold += gained
 	_popup_text(tr("POPUP_GOLD") % gained, BOARD_POS + Vector2(240, 620))
@@ -3444,7 +3834,7 @@ func _update_coin_counter(delta: float) -> void:
 ## journey: gold coins, both settled in _finalize_run).
 func _on_coins_cleared(cells: Array) -> void:
 	for cell: Vector2i in cells:
-		var n := randi_range(COIN_MIN, COIN_MAX)
+		var n: int = shop.coins_paid(rng_coins.randi_range(COIN_MIN, COIN_MAX))
 		run_coins += n
 		Save.stat_add("coin_blocks", 1)
 		var at_px := BOARD_POS + Vector2(cell.x * Board.CELL + 40.0, cell.y * Board.CELL + 40.0 - board.rise_offset)
@@ -3508,28 +3898,83 @@ func _check_phase() -> void:
 	if not stage.is_empty():
 		_check_stage()
 		return
+	if tutorial != null:
+		return
 	if boss != null:
 		return   # the boss phase ends with the defeat scene (BossFight.update)
 	var next := phase
 	while score >= Data.phase_start_points(next + 1):
 		next += 1
 	if next != phase:
+		var entered := next - phase      # a huge clear can cross two phases: the stops of both are kept
 		phase = next
 		if stage.is_empty():
-			board.types = 6 if phase >= 3 else 5   # 11. the lotus joins from phase III in free runs
+			board.types = 6 if phase >= Data.LOTUS_PHASE else 5   # 11. the lotus joins from phase III in free runs
 		_apply_rise()
-		relic_offers_pending += 1
+		relic_offers_pending += entered
+		for p in entered:
+			if (phase - p) % SHOP_EVERY == 0:
+				shop_pending = true
+		phase_hold = PHASE_HOLD
+		phase_banner_due = true
+		if event_run != null:
+			event_run.on_phase()
 		_save_run()
-		_try_open_choices()
-		_banner(tr("BANNER_PHASE") % _roman(phase))
-		_sfx("phase", 1.0, -3.0)
-		_portrait_trigger_emotion("victory", 2.0)
+		_phase_banner()
 		var tw := create_tween()
 		tw.tween_property(self, "hour", Data.sky_hour_for_phase(phase), 2.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
+## The phase banner, once the ribbon already on screen (a wave that has just dropped) was read.
+func _phase_banner() -> void:
+	if banner_left > 0.0:
+		return
+	phase_banner_due = false
+	_banner(tr("BANNER_PHASE") % _roman(phase))
+	_sfx("phase", 1.0, -3.0)
+	_portrait_trigger_emotion("victory", 2.0)
+
+
+## True while a stop of the run is due but not open yet: its banner is being read, or an aim / the Ankh has to end first.
+## The player goes on playing, but the stack does not rise and no wave drops.
+func phase_held() -> bool:
+	return phase_hold > 0.0 or phase_banner_due or _stops_due()
+
+
+func _stops_due() -> bool:
+	return relic_offers_pending > 0 or shop_pending or upgrade_due
+
+
+## Runs with the live board: the banner is read whole, then the stops open; the player's gesture is never cut by one.
+func _hold_step(real_delta: float) -> void:
+	if phase_banner_due:
+		_phase_banner()
+	else:
+		phase_hold = maxf(0.0, phase_hold - real_delta)
+	if intro_active or counting:
+		return
+	if _stops_due():
+		if phase_hold <= 0.0 and not phase_banner_due and banner_left <= 0.0 and spells.aiming_spell == "" and spells.ankh_phase == "" and shop.ink_choice.is_empty():
+			_try_open_choices()
+	elif not news_due.is_empty() and not phase_held() and banner_left <= 0.0:
+		_banner(news_due.pop_front())
+	board.rise_held = phase_held()
+
+
+## Clock of a wave: one that is due while a ribbon is being read waits for it (its card stays at the last second).
+func _wave_clock(t: float, delta: float) -> float:
+	return maxf(t - delta, 0.02) if banner_left > 0.0 else t - delta
+
+
 func _check_upgrade_milestone() -> void:
-	if choosing_upgrade or game_over or relic_offers_pending > 0:
+	if tutorial != null:
+		return
+	if choosing_upgrade or game_over or relic_offers_pending > 0 or phase_hold > 0.0:
+		return
+	var words := maxf(banner_left, callout_left)
+	if words > 0.0 and score >= spells.next_upgrade_score and not spells.eligible_upgrades().is_empty():
+		upgrade_due = true
+		phase_hold = words
 		return
 	var eligible := spells.check_upgrade_milestone(score)
 	if eligible.is_empty():
@@ -3537,125 +3982,70 @@ func _check_upgrade_milestone() -> void:
 	_open_upgrade_modal(eligible)
 
 
-func _open_upgrade_modal(eligible: Array) -> void:
+## A choice of the run as a poster over the frozen board (scripts/ui/choice_board.gd). `taken` receives the id of the chosen card.
+func _open_choice(data: Dictionary, taken: Callable) -> ChoiceBoard:
 	choosing_upgrade = true
 	board.running = false
 	Engine.time_scale = 1.0
-	upgrade_layer = Control.new()
-	upgrade_layer.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var layer := upgrade_layer
-	var shade := ColorRect.new()
-	shade.color = Color(0.05, 0.03, 0.02, 0.0)
-	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	layer.add_child(shade)
-	layer.create_tween().tween_property(shade, "color:a", 0.82, 0.35)
-	# Creator's choice (2026-12-16, Option C "Revelação Solar", tests/card_motion_stage.gd + card_choice_fx.gd):
-	# the head slab drops, the lapis slabs rise dark and a vertical blade of sunlight sweeps left to right, lighting
-	# each card, popping its glyph and leaving golden dust and a sheen. On pick the chosen card rises to the centre
-	# with a warm halo and pulse ring; the others crack along the shatter mesh and break into textured chunks.
-	var head := StoneUi.panel("sand", Vector2(36, 112), Vector2(648, 176))
-	head.z_index = 100   # the title stays above the beam, glows, dust and shards
-	layer.add_child(head)
-	var ht := StoneUi.engraved(StoneUi.sentence(tr("SPELL_UPGRADE_TITLE")), 40, "head")
-	ht.position = Vector2(0, 26)
-	ht.size = Vector2(648, 70)
-	StoneUi.fit(ht, 600)
-	head.add_child(ht)
-	var hs := StoneUi.engraved(tr("SPELL_UPGRADE_SUB") % Achievements.group_digits(Data.SPELL_UPGRADE_SCORE_STEP), 28, "head")
-	hs.position = Vector2(0, 102)
-	hs.size = Vector2(648, 44)
-	head.add_child(hs)
-	StoneUi.drop(head, 0.04)
-	StoneUi.sheen(head, 1.2)
-	var picks := eligible.slice(0, 3)
-	UiSfx.cards(picks.size())   # one WAV for the knock sequence; its timing still follows the old flip (sound pending)
-	var cw := 198.0
-	var gap := 26.0
-	var x0 := (720.0 - (picks.size() * cw + (picks.size() - 1) * gap)) * 0.5
-	var entries: Array = []
-	var panels: Array = []
-	for i in picks.size():
-		var sid: String = picks[i]
-		var lv := spells.get_level(sid)
-		var sym := int(Data.spell_def(sid).symbol)
-		# plain petrol card: the ribbon's gold rules read as stray yellow lines on a tall card (creator, 2026-12-18)
-		var c := StoneUi.panel("lapis_plain", Vector2(x0 + i * (cw + gap), 400), Vector2(cw, 400))
-		layer.add_child(c)
-		panels.append(c)
-		var g: Control
-		if _is_anubis_spell(sid):
-			g = _emblem_box(sid, 116.0)
-			g.position = Vector2(cw * 0.5 - 58, 14)
-			c.add_child(g)
-		else:
-			var tex := TextureRect.new()
-			tex.texture = StoneUi.tex("glyph_" + ["sun", "pyramid", "scarab", "ankh", "eye", "lotus"][clampi(sym, 0, 5)])
-			tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			tex.position = Vector2(cw * 0.5 - 58, 14)
-			tex.size = Vector2(116, 116)
-			tex.modulate = _sym_color(sym)
-			tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			c.add_child(tex)
-			g = tex
-		var nm := StoneUi.engraved(Data.spell_name(sid), 28, "head", true)
-		nm.position = Vector2(12, 138)
-		nm.size = Vector2(cw - 24, 92)
-		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		c.add_child(nm)
-		var lvl := StoneUi.engraved(tr("SPELL_LVL_ARROW") % [lv, lv + 1], 32, "num", true)
-		lvl.add_theme_color_override("font_color", StoneUi.GOLD)
-		lvl.position = Vector2(12, 244)
-		lvl.size = Vector2(cw - 24, 48)
-		c.add_child(lvl)
-		var nx := StoneUi.engraved(tr("SPELL_NEXT_%s_%d" % [sid, lv + 1]), 20, "body", true)
-		nx.add_theme_color_override("font_color", Color("cfe0ff"))
-		nx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		nx.position = Vector2(12, 288)
-		nx.size = Vector2(cw - 24, 96)
-		nx.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		c.add_child(nx)
-		entries.append({"panel": c, "kind": "lapis_plain", "pop": g, "pop_center": Vector2(cw * 0.5, 14.0 + 58.0),
-			"glow_color": _sym_color(sym), "id": sid})
+	data.home = _choice_home
+	var layer := ChoiceBoard.new()
 	hud.add_child(layer)
-	var fx: CardChoiceFx = CardChoiceFx.new()
-	layer.add_child(fx)
-	fx.setup(layer, entries)
-	for i in picks.size():
-		StoneUi.tilt(panels[i], 2.2, 1.4)   # leans toward the finger after the entrance
-		var root := fx.card_root(i)
-		var ci := i
-		var csid: String = picks[i]
-		root.gui_input.connect(func(ev):
-			if not (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT):
-				return
-			if layer.has_meta("picked") or not fx.can_pick():
-				return
-			layer.set_meta("picked", true)
-			_pick_upgrade(layer, fx, ci, csid))
+	layer.setup(self, data)
+	layer.closed.connect(func(id: String) -> void:
+		taken.call(id)
+		if shop.visiting():
+			shop.level_picked()   # the "Spell Level" card: back to the fair
+			return
+		_back_to_board())
+	return layer
 
 
-## Option C pick: the chosen card rises to the centre (1.40x) while the others crack and shatter into chunks of
-## their own texture; the layer fades at 1.20-1.42 s and then the spell levels up.
-func _pick_upgrade(layer: Control, fx: CardChoiceFx, chosen_i: int, sid: String) -> void:
-	# Creator's pick 2026-12-19 (option B "Pedra Rachando"), extended to the spell-upgrade card on 2026-12-20:
-	# same stone-crack pick sound as the relic card (still governed by the "card pick" / sun_full channel).
-	_sfx("card_pick", 1.0, 0.0)
-	Settings.haptic(30, 0.6)
-	var finish := func():
+## A stop of the run is over (a choice, the fair): the next one opens, or the board comes back after a 3-2-1, so that the player finds
+## their place on it again (creator, 2026-12-23). Until then the run is stopped as in the choice, but the pause and the save work.
+func _back_to_board() -> void:
+	choosing_upgrade = false
+	_try_open_choices()
+	if choosing_upgrade:
+		return
+	var won := not stage.is_empty() and boss == null and _goal_value() >= _goal_target()   # nothing left to play
+	if not count_back or won or game_over or _stops_due():
+		_play_on()
+		return
+	choosing_upgrade = true
+	board.running = false
+	_count_in(_play_on, COUNT_BACK_DB, false)
+	_save_run()
+
+
+func _play_on() -> void:
+	choosing_upgrade = false
+	last_move = time
+	board.running = not paused and not game_over
+	_resume_aim()
+
+
+func _in_choice() -> bool:
+	return choosing_upgrade and not counting
+
+
+## Where the chosen card goes: the card of the spell on the pillar, the card bought at the fair, or the god of the HUD for a relic.
+func _choice_home(id: String) -> Vector2:
+	if shop.visiting():
+		var fair: Control = shop.visit_ui.ui
+		var at: int = maxi(0, fair.offers.find_custom(func(o): return o.id == "spell_level"))
+		return fair.get_global_transform() * fair.card_center(at)
+	var idx := spells.order.find(id)
+	return left_pillar.global_position + Vector2(SPELL_X, SPELL_Y0 + SPELL_DY * idx) if idx >= 0 else Vector2(360, 150)
+
+
+## With `title` / `sub` it is the "Spell Level" card of the shop, which offers every spell that can still grow.
+func _open_upgrade_modal(eligible: Array, title := "", sub := "") -> void:
+	var drawn := FairDraw.upgrades(rng_relics, eligible, upgrade_owed) if title == "" else {"picks": eligible.slice(0, 4), "owed": upgrade_owed}
+	upgrade_owed = drawn.owed
+	upgrade_layer = _open_choice(ChoiceBoard.spells(self, drawn.picks, title, sub), func(sid: String) -> void:
+		upgrade_layer = null
 		spells.upgrade_spell(sid)
-		if is_instance_valid(layer):
-			layer.queue_free()
-		if upgrade_layer == layer:
-			upgrade_layer = null
-		choosing_upgrade = false
-		board.running = not paused and not game_over
-		_resume_aim()
-		_try_open_choices()
-	fx.closed.connect(finish, CONNECT_ONE_SHOT)
-	if not fx.pick(chosen_i, 1.40):
-		fx.closed.disconnect(finish)
-		finish.call()
+		spell_pulse[spells.order.find(sid)] = 1.0)
 
 
 ## Shop card "Coração Radiante" (shop prototype wiring): each of up to 3 copies adds +1x to the radiant charge
@@ -3701,6 +4091,8 @@ func _recompute_relic_mods() -> void:
 		board.no_stop = bool(relic_mods.no_stop)
 		board.rock_hits = int(relic_mods.rock_hits) if int(relic_mods.rock_hits) > 0 else Board.ROCK_HITS
 		board.coin_every = COIN_EVERY[clampi(int(relic_mods.coin_rate), 0, COIN_EVERY.size() - 1)]
+	if shop != null:
+		shop.apply()
 
 
 ## Seconds per row at `p`: linear from RISE_SPR_P1 (phase 1) to RISE_SPR_P8 (phase 8); above phase 8 it keeps
@@ -3713,7 +4105,7 @@ func rise_spr_for_phase(p: int) -> float:
 
 
 func _apply_rise() -> void:
-	var spr := rise_spr_for_phase(phase)
+	var spr := maxf(RISE_FLOOR, rise_spr_for_phase(phase) / (1.0 + Data.ASCENSION_RISE * ascension))
 	board.rise_speed = (Board.CELL / spr) * float(relic_mods.rise_mult) * (1.0 + float(relic_mods.rise_curse))
 
 
@@ -3765,17 +4157,21 @@ func _roll_relic_offer() -> Array:
 		out.append(id)
 		pool.erase(id)
 	if phase >= 3:
+		var cursed := []
 		for c in Data.CURSED_RELICS:
 			if not (c.id in relics) and _relic_usable(c.id):
-				out.append(c.id)
-				break
+				cursed.append(c.id)
+		if not cursed.is_empty():
+			out.append(FairDraw.cursed(rng_relics, cursed))
 	return out
 
 
-## Opens whatever choice is waiting: the phase relic first, then a spell upgrade milestone.
+## The stops of a new phase, one at a time, once its banner was read (phase_hold): the relic, a spell upgrade milestone, the
+## Feira do Nilo (every SHOP_EVERY phases) and the boss (_update_boss waits for all of them).
 func _try_open_choices() -> void:
-	if choosing_upgrade or game_over or collapse:
+	if choosing_upgrade or game_over or collapse or phase_hold > 0.0:
 		return
+	upgrade_due = false
 	while relic_offers_pending > 0:
 		relic_offers_pending -= 1
 		var offer := _roll_relic_offer()
@@ -3783,114 +4179,20 @@ func _try_open_choices() -> void:
 			_open_relic_modal(offer)
 			return
 	_check_upgrade_milestone()
+	if shop_pending and not choosing_upgrade and not upgrade_due:
+		shop_pending = false
+		_open_shop()
 
 
-## Phase relic choice in carved stone, the same language as the spell upgrade (Option C "Revelação Solar"): a head
-## slab drops, the relic tablets (coloured by rarity) rise dark and the sunlight blade lights them left to right;
-## the cursed one sits below on carnelian and is lit by the same beam. On pick the chosen tablet rises, the others
-## crack and break into chunks of their own texture (scripts/ui/card_choice_fx.gd).
+## Opens the Feira do Nilo inside the run (GDD §8.1): scripts/modes/shop_visit.gd over the frozen board.
+func _open_shop() -> void:
+	shop.open_visit()
+
+
+## The relic of a new phase, on the same poster as the spell upgrade; the cursed one lies under the others.
 func _open_relic_modal(offer: Array) -> void:
-	choosing_upgrade = true
-	board.running = false
-	Engine.time_scale = 1.0
-	var layer := Control.new()
-	layer.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var shade := ColorRect.new()
-	shade.color = Color(0.05, 0.03, 0.02, 0.0)
-	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	layer.add_child(shade)
-	layer.create_tween().tween_property(shade, "color:a", 0.82, 0.35)
-	var head := StoneUi.panel("sand", Vector2(36, 112), Vector2(648, 176))
-	head.z_index = 100   # the title stays above the beam, glows, dust and shards
-	layer.add_child(head)
-	var ht := StoneUi.engraved(StoneUi.sentence(tr("RELIC_PICK_TITLE") % _roman(phase)), 40, "head")
-	ht.position = Vector2(0, 26)
-	ht.size = Vector2(648, 70)
-	StoneUi.fit(ht, 610)
-	head.add_child(ht)
-	var hs := StoneUi.engraved(tr("RELIC_PICK_SUB"), 26, "head")
-	hs.position = Vector2(0, 102)
-	hs.size = Vector2(648, 44)
-	head.add_child(hs)
-	StoneUi.drop(head, 0.04)
-	StoneUi.sheen(head, 1.2)
-	var normal: Array = []
-	var cursed: Array = []
-	for id in offer:
-		(cursed if bool(Data.relic(id).get("cursed", false)) else normal).append(id)
-	UiSfx.cards(normal.size())
-	var entries: Array = []
-	var cw := 208.0
-	var gap := 16.0
-	var x0 := (720.0 - (normal.size() * cw + (normal.size() - 1) * gap)) * 0.5
-	var kinds := {"common": "sand", "rare": "lapis", "legendary": "gold"}
-	var glows := {"sand": Color(0.98, 0.82, 0.56), "lapis": Color(0.55, 0.74, 1.0), "gold": Color(1.0, 0.82, 0.42), "carnelian": Color(1.0, 0.52, 0.34)}
-	var all_ids: Array = normal + cursed
-	for i in all_ids.size():
-		var id: String = all_ids[i]
-		var r := Data.relic(id)
-		var is_cursed := i >= normal.size()
-		var kind: String = "carnelian" if is_cursed else kinds.get(r.rarity, "sand")
-		var light := kind == "lapis" or kind == "carnelian"
-		var rect := Rect2(x0 + i * (cw + gap), 330, cw, 440) if not is_cursed else Rect2(96, 780, 528, 170)
-		var c := StoneUi.panel(kind, rect.position, rect.size)
-		layer.add_child(c)
-		var icon_c := Vector2(rect.size.x * 0.5, 84) if not is_cursed else Vector2(86, 84)
-		var ic := DrawBox.new(func(ci: Control):
-			ci.draw_circle(icon_c, 58.0, Color(0.14, 0.07, 0.03, 0.85))
-			Art.draw_relic_icon(ci, icon_c, 36.0, id), rect.size)
-		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		c.add_child(ic)
-		var tx := 0.0 if not is_cursed else 168.0
-		var tw_ := rect.size.x if not is_cursed else rect.size.x - 188.0
-		var nm := StoneUi.engraved(Data.relic_name(id), 26, "head", light)
-		nm.position = Vector2(tx + 8, 156 if not is_cursed else 14)
-		nm.size = Vector2(tw_ - 16, 44)
-		StoneUi.fit(nm, tw_ - 20)
-		if not is_cursed and nm.get_theme_font_size("font_size") < 22:
-			# long relic names wrap to two lines instead of shrinking to unreadable
-			nm.add_theme_font_size_override("font_size", 22)
-			nm.add_theme_constant_override("line_spacing", -4)
-			nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			nm.position.y = 142
-			nm.size = Vector2(tw_ - 16, 60)
-		c.add_child(nm)
-		var rr := StoneUi.engraved(Data.rarity_name(r.rarity), 20, "body", light)
-		rr.position = Vector2(tx, 198 if not is_cursed else 54)
-		rr.size = Vector2(tw_, 30)
-		c.add_child(rr)
-		var ds := StoneUi.engraved(Data.relic_desc(id), 21, "body", light)
-		ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		ds.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		ds.position = Vector2(tx + 14, 238 if not is_cursed else 88)
-		ds.size = Vector2(tw_ - 28, 194 if not is_cursed else 76)
-		c.add_child(ds)
-		entries.append({"panel": c, "kind": kind, "pop": ic, "pop_center": icon_c,
-			"glow_color": glows.get(kind, Color(0.98, 0.82, 0.56)), "id": id})
-	hud.add_child(layer)
-	var fx: CardChoiceFx = CardChoiceFx.new()
-	layer.add_child(fx)
-	fx.setup(layer, entries)
-	for i in all_ids.size():
-		var root := fx.card_root(i)
-		var ci := i
-		var cid: String = all_ids[i]
-		root.gui_input.connect(func(ev):
-			if not (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT):
-				return
-			if layer.has_meta("picked") or not fx.can_pick():
-				return
-			layer.set_meta("picked", true)
-			_pick_relic(layer, fx, ci, cid))
-
-
-## Option C pick for relics: the chosen tablet rises to the centre (1.15x) while the others crack and shatter into
-## chunks of their own texture; the layer fades at 1.20-1.42 s and then the relic is applied.
-func _pick_relic(layer: Control, fx: CardChoiceFx, chosen_i: int, id: String) -> void:
-	# Creator's pick (2026-12-19, option B "Pedra Rachando"): resonant stone crack + chips + A major ring.
-	_sfx("card_pick", 1.0, 0.0)
-	Settings.haptic(30, 0.6)
-	var finish := func():
+	relic_layer = _open_choice(ChoiceBoard.relics(self, offer), func(id: String) -> void:
+		relic_layer = null
 		relics.append(id)
 		Save.stat_add("relics_picked")
 		Save.stat_max("relic_seen_" + id, 1)
@@ -3901,18 +4203,7 @@ func _pick_relic(layer: Control, fx: CardChoiceFx, chosen_i: int, id: String) ->
 		if m.has("free_retry"):
 			free_retries += int(m.free_retry)
 		_recompute_relic_mods()
-		_apply_rise()
-		var r := Data.relic(id)
-		if is_instance_valid(layer):
-			layer.queue_free()
-		choosing_upgrade = false
-		board.running = not paused and not game_over
-		_resume_aim()
-		_try_open_choices()
-	fx.closed.connect(finish, CONNECT_ONE_SHOT)
-	if not fx.pick(chosen_i, 1.15):
-		fx.closed.disconnect(finish)
-		finish.call()
+		_apply_rise())
 
 
 func _roman(n: int) -> String:
@@ -4104,6 +4395,7 @@ func _finish_line_cut() -> void:
 		strokes.append(w)
 	var cells: Array = hit.keys()
 	spells.commit_aim("line_cut")
+	_spell_was_cast()
 	_portrait_trigger_emotion("spell", 1.5)
 	_end_aim_ui()
 	var lc_mult := 1.35 if spells.get_level("line_cut") >= 3 else 1.0   # cast_line_cut scores synchronously
@@ -4136,6 +4428,7 @@ func _cast_drawing_spell(sid: String) -> void:
 	var strokes: Array = aim_strokes.duplicate(true)
 	aim_strokes.clear()
 	_draw_cast_t = -1.0
+	_spell_was_cast()
 	var mid := BOARD_POS + Vector2(Board.COLS * Board.CELL * 0.5, Board.ROWS * Board.CELL * 0.5)
 	var grade := SpellCtrl.grade_drawing(sid, strokes, mid)
 	if sid == "divine_light":
@@ -4166,6 +4459,7 @@ func _cast_drawing_spell(sid: String) -> void:
 	if sid == "ankh_return":
 		_begin_ankh_flow()
 	_award_drawing_grade(grade, mid, sid != "ankh_return")
+	shop.on_drawing(sid, grade)
 
 
 func _award_drawing_grade(grade: String, at: Vector2, show_callout: bool = true) -> void:
@@ -4178,6 +4472,8 @@ func _award_drawing_grade(grade: String, at: Vector2, show_callout: bool = true)
 	var pts: int = int(SpellCtrl.GRADE_POINTS.get(grade, 0))
 	if pts <= 0:
 		return
+	if grade == SpellCtrl.GRADE_PERFECT:
+		Save.stat_add("drawings_perfect")
 	score += pts
 	_gain(pts)
 	_popup(pts, at)
@@ -4243,10 +4539,17 @@ func _grade_callout(grade: String, at: Vector2) -> void:
 	_animate_callout_slab(root, slab, 0.8)
 
 
+## A spell left the player's hand (the modifiers of the daily event answer to it).
+func _spell_was_cast() -> void:
+	if modifiers != null:
+		modifiers.on_cast()
+
+
 ## Sun Beam: the FX fires from the aiming sun; the column is destroyed at its impact frame.
 func _fire_sun_beam(col: int) -> void:
 	var info := spells.sun_beam_cols(col)
 	spells.commit_aim("sun_beam")
+	_spell_was_cast()
 	_portrait_trigger_emotion("spell", 1.5)
 	spell_fx.sun_fire(info.cols, info.bottom_row, func(plan: Dictionary) -> void:
 		_spell_impact(plan, func() -> void: spells.cast_sun_beam(board, col)))
@@ -4270,6 +4573,7 @@ func _cast_mummy_path() -> void:
 	_end_aim_ui()
 	if not bool(res.get("ok", false)):
 		return
+	_spell_was_cast()
 	_portrait_trigger_emotion("spell", 1.5)
 	var cells := {}
 	for p in res.get("made", []):
@@ -4512,7 +4816,7 @@ const ANKH_FX_DUR := [0.56, 0.66, 0.54]
 
 
 func _parse_ankh_fx_style() -> int:
-	for a in OS.get_cmdline_user_args():
+	for a in Cli.user_args():
 		if a.begins_with("--ankh-fx="):
 			# 0 = old behaviour (shatter + pop); 1 = Virada do Ankh (approved option A, the default now);
 			# 2 = Retorno das Areias; 3 = Cunhagem do Ankh
@@ -4574,6 +4878,11 @@ func _ankh_fx_apply_visual(mi: GeometryInstance3D, b) -> void:
 	elif sp == "ink":
 		mi.set_instance_shader_parameter("wrap_anim", -2.0)
 		mi.set_instance_shader_parameter("wrap_white", 0.0)
+		mi.set_instance_shader_parameter("sand_film", 0.0)
+		mi.set_instance_shader_parameter("sand_wear", 0.0)
+	elif sp == "chameleon":
+		mi.set_instance_shader_parameter("wrap_anim", 0.0)
+		mi.set_instance_shader_parameter("wrap_white", float(int(b.hits)))   # changes made (bare stone)
 		mi.set_instance_shader_parameter("sand_film", 0.0)
 		mi.set_instance_shader_parameter("sand_wear", 0.0)
 	elif sp == "sand":
@@ -4765,7 +5074,7 @@ const ANKH_HUD_TIME := 3.0
 
 
 func _parse_ankh_hud_style() -> int:
-	for a in OS.get_cmdline_user_args():
+	for a in Cli.user_args():
 		if a.begins_with("--ankh-hud="):
 			# 0 = previous panel, 1 = Papiro do Escriba, 2 = Estandarte de Faiência (default); the deleted 3
 			# and any unknown value are ignored (fall through to the default 2)
@@ -5241,7 +5550,11 @@ func _ankh_hud2_sp_col(sp: String) -> Color:
 		"sand": return Color("c48e2b")
 		"seal": return Color("9a948c")
 		"metal": return METAL_COL
+		"chameleon": return ChameleonFx.COL
 		"scale": return Color("8a8a86")
+		"eclipse": return Color("2a2733")
+		"vessel": return Color("b8683a")
+		"livingink": return Color("3a4a94")
 	return Color("ffe08a")
 
 
@@ -5301,6 +5614,13 @@ func _ankh_hud2_sp_badge(ci: Control, c: Vector2, size: float, sp: String, t: in
 			ci.draw_colored_polygon(PackedVector2Array([cc + Vector2(-s, -s * 0.62), cc + Vector2(s * 0.95, -s * 0.62), cc + Vector2(s * 0.62, -s * 0.08),
 				cc + Vector2(s * 0.30, s * 0.05), cc + Vector2(s * 0.30, s * 0.38), cc + Vector2(s * 0.78, s * 0.78), cc + Vector2(-s * 0.78, s * 0.78),
 				cc + Vector2(-s * 0.30, s * 0.38), cc + Vector2(-s * 0.30, s * 0.05), cc + Vector2(-s * 0.55, -s * 0.12)]), ic)
+		"chameleon":
+			# the curled tail of the HUD card
+			var tail := PackedVector2Array()
+			for k in 22:
+				var ta := float(k) / 21.0 * 11.5
+				tail.append(cc + Vector2(cos(ta), sin(ta)) * s * (1.0 - 0.80 * float(k) / 21.0))
+			ci.draw_polyline(tail, ic, 1.8, true)
 		"scale":
 			ci.draw_polyline(PackedVector2Array([cc + Vector2(-s * 0.4, -s * 0.9), cc + Vector2(s * 0.25, -s * 0.3),
 				cc + Vector2(-s * 0.2, s * 0.15), cc + Vector2(s * 0.4, s * 0.9)]), gold_dk, 1.7, true)
@@ -5801,14 +6121,14 @@ const WRAP_FX_BEAD_Y := {1: 378.0, 2: 372.0, 3: 386.0}
 ## wrap_anim > 1) and the walking mummy pose; no particles/overlays on the tile (tile-effects rule). Walking
 ## mummies stay perfectly still until the player's match opens the rise stop (board.rise_pause > 0).
 func _parse_mummy_fx_style() -> int:
-	for a in OS.get_cmdline_user_args():
+	for a in Cli.user_args():
 		if a.begins_with("--mummy-fx="):
 			return clampi(int(a.trim_prefix("--mummy-fx=")), 0, 3)
 	return 3
 
 
 func _parse_wrap_fx_style() -> int:
-	for a in OS.get_cmdline_user_args():
+	for a in Cli.user_args():
 		if a.begins_with("--wrap-fx="):
 			return clampi(int(a.trim_prefix("--wrap-fx=")), 0, 7)
 	return 7   # creator's approved visual: Option 7 "Talismã em Linhas" (Option C refined)
@@ -6438,6 +6758,14 @@ func _on_topped_out() -> void:
 	if not stage.is_empty():
 		_stage_lost()
 		return
+	if RunRewards.can_continue(self):
+		RunRewards.offer(self)
+		return
+	_free_run_over()
+
+
+## The free run really ends: the stack collapses, the run is paid and recorded, then the poster.
+func _free_run_over() -> void:
 	game_over = true
 	Engine.time_scale = 1.0
 	_end_aim_ui()
@@ -6465,11 +6793,12 @@ func _finalize_run() -> void:
 		return
 	finalized = true
 	if not probe_lock:
-		Save.clear_run(String(stage.get("id", "")) != "")   # a run is paid once: from here it cannot be resumed
+		Save.clear_run(String(stage.get("id", "")) != "" and not daily)   # a run is paid once: from here it cannot be resumed
 	var gold := int(floor((score / 150.0 + phase * 2) * (1.0 + float(relic_mods.coin_mult)))) + chain_gold + tile_gold
+	gold = Data.ascension_gold(gold, ascension)
 	# coin blocks: journey coins join the run's gold; free-run coins go to the endless-mode shop purse
 	if stage.is_empty():
-		Save.shop_coins += run_coins
+		shop.bank()   # what the fair did not bank yet; a run that goes on after this is not paid twice
 	else:
 		gold += run_coins
 	run_gold = gold
@@ -6477,9 +6806,37 @@ func _finalize_run() -> void:
 	Save.add_gold(gold)
 	if not daily:
 		Save.best = maxi(Save.best, score)
-	Save.record_run(score, phase, god_id, chain_peak, board_seed, daily)
+	asc_opened.x = Save.ascension_unlocked
+	Save.record_run(score, phase, god_id, chain_peak, board_seed, daily, _run_facts(gold))
+	asc_opened.y = Save.ascension_unlocked
 	Settings.set_playing(false)
 	Achievements.check()
+
+
+## What the profile keeps of this run besides its score (Save.record_run / record_stage). Its time is counted once, even when
+## the run goes on afterwards (continue with an ad).
+func _run_facts(gold: int) -> Dictionary:
+	return {"asc": ascension, "dur": int(run_time), "secs": _take_time(), "gold": gold, "rid": run_id}
+
+
+func _take_time() -> int:
+	var n := maxi(0, int(run_time - time_logged))
+	time_logged += n
+	return n
+
+
+## "Fase VI · Ascensão 2", or "" without Ascension.
+func _ascension_line() -> String:
+	if ascension <= 0:
+		return ""
+	return "%s · %s" % [StoneUi.sentence(tr("BANNER_PHASE") % _roman(phase)), tr("ASC_LEVEL") % ascension]
+
+
+## The line of the results when this run opened a level of Ascension ("" if not).
+func _ascension_opened_text() -> String:
+	if asc_opened.y <= asc_opened.x:
+		return ""
+	return tr("ASC_OPENED" if asc_opened.y == asc_opened.x + 1 else "ASC_OPENED_MANY") % asc_opened.y
 
 
 func _collapse_step(delta: float) -> void:
@@ -6504,7 +6861,8 @@ func _show_results() -> void:
 	var shelf := not run_achievements.is_empty()
 	var poster := _poster("over", {"title": tr("OVER_DEFEAT_TITLE"), "score": score, "best": prev_best,
 		"best_text": tr("OVER_BEST") % StoneUi.group(prev_best), "record_text": tr("OVER_RECORD"), "shelf": shelf,
-		"stats": [[tr("OVER_STAT_CHAIN"), "×%d" % chain_peak, false, -1], [tr("OVER_STAT_PHASE"), _roman(phase), false, -1],
+		"opened": _ascension_opened_text(),
+		"stats": [[tr("OVER_STAT_CHAIN"), "×%d" % chain_peak, false, -1], [_phase_caption(), _roman(phase), false, -1],
 			[tr("OVER_STAT_GOLD"), "+%s" % StoneUi.group(run_gold), true, run_gold]]})
 	if shelf:
 		var ach_shelf: ResultsAchievementsScript = ResultsAchievementsScript.new()
@@ -6514,8 +6872,19 @@ func _show_results() -> void:
 		results.add_child(ach_shelf)
 		ach_shelf.setup(run_achievements, results)
 		ach_shelf.appear(poster.shelf_time())
+	if event_run != null:
+		event_run.finish_poster(poster)
+		return
+	if RunRewards.can_double(self):
+		RunRewards.over_buttons(self, poster)
+		return
 	_result_button(poster, tr("OVER_AGAIN"), "lapis", 40, Rect2(96, 990, 528, 124), func(): play_again.emit(god_id, daily))
 	_result_button(poster, tr("OVER_MENU"), "sand", 34, Rect2(192, 1140, 336, 100), func(): back_to_menu.emit())
+
+
+## Caption of the phase on the poster: "Fase", or "Ascensão 2 · Fase".
+func _phase_caption() -> String:
+	return tr("OVER_STAT_PHASE") if ascension <= 0 else "%s · %s" % [tr("ASC_LEVEL") % ascension, tr("OVER_STAT_PHASE")]
 
 
 func _open_results() -> void:
@@ -6565,6 +6934,7 @@ func _font_label(text: String, sz: int, col: Color, kind: String) -> Label:
 func _build_hud() -> void:
 	hud = CanvasLayer.new()
 	hud.layer = 5
+	hud.visible = not staged     # nothing half built is ever drawn; _build_run shows it when the run is whole
 	add_child(hud)
 
 	vignette = ColorRect.new()
@@ -6656,7 +7026,7 @@ void fragment() {
 	hudb_band.material = bm
 	hudb_band_clip.add_child(hudb_band)
 
-	_hudb_preload()
+	await _hudb_preload()
 	var gc := _hudb_god_cols()
 	# the score card sits in a slot so an intro can move/turn/fade it; the card keeps its own pop scale and pivot
 	hudb_score_slot = Control.new()
@@ -6730,9 +7100,8 @@ void fragment() {
 	if not stage.is_empty():
 		# journey stages: a smaller title, the goal numbers on their own line above the bar (free runs show only the
 		# bar, as in the study)
-		phase_cap.add_theme_font_size_override("font_size", 25)
-		phase_cap.position = Vector2(14, 0)
-		phase_cap.size = Vector2(150, 32)   # the card's 2 deg tilt drops the title box's right end ~5 px: keep a gap
+		goal_ui = StageGoal.new()
+		goal_ui.setup(self)
 	hudb_phase.add_child(phase_cap)
 	phase_lbl = _hudb_label("", 18, "serif")
 	phase_lbl.position = Vector2(14, 39)
@@ -6740,11 +7109,14 @@ void fragment() {
 	phase_lbl.clip_text = true
 	phase_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	phase_lbl.visible = not stage.is_empty()
+	if goal_ui != null:
+		goal_ui.layout_card()
 	hudb_phase.add_child(phase_lbl)
 	phase_bar = Control.new()     # kept for callers that redraw it; the bar is drawn by the phase card
 	phase_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(phase_bar)
 
+	await _breathe()
 	# the portrait: shadow, inset art, boiling ghost contour; flash and danger wash as separate layers
 	# (hudb_portrait_slot holds the intro transform; hudb_portrait keeps the idle bob / pop owned by _process)
 	hudb_portrait_slot = Control.new()
@@ -6771,21 +7143,16 @@ void fragment() {
 		if danger > 0.01:
 			_hudb_portrait_tex(ci, Color(1, 1, 1, clampf(danger, 0.0, 1.0))), Vector2(152, 196))
 	var dz_mat := ShaderMaterial.new()
-	dz_mat.shader = Shader.new()
-	dz_mat.shader.code = """shader_type canvas_item;
-void fragment() {
-	// study data-pdanger: radial red toward the edges of the picture, clear in the middle
-	float a = texture(TEXTURE, UV).a;
-	float r = length((UV - vec2(0.5, 0.58)) * vec2(1.0, 1.25));
-	COLOR = vec4(0.78, 0.2, 0.14, a * COLOR.a * smoothstep(0.3, 0.62, r) * 0.6);
-}"""
+	dz_mat.shader = preload("res://scripts/fx/portrait_danger.gdshader")
 	dz.material = dz_mat
 	hudb_portrait.add_child(dz)
 
 	# sequence: x N written in light on the river, over the dusk of the painting and behind the stones
+	await _breathe()
 	seq_widget = SeqReflection.new()
 	nile_bg.get_parent().add_child(seq_widget)
 	seq_widget.setup(self)
+	await _breathe()
 
 	# threats: small crayon cards (sand / grey stones / red mummies / seal blocks + count + countdown). They are NOT
 	# parked on the HUD: each one appears only during the 10 s before its wave drops, announcing just what is really
@@ -6796,7 +7163,8 @@ void fragment() {
 	seal_widget = _hudb_node(Vector2(640, 124), Vector2(68, 68), 3.5, _draw_seal_forecast)
 	ink_widget = _hudb_node(Vector2(640, 124), Vector2(68, 68), -3.5, _draw_ink_forecast)
 	metal_widget = _hudb_node(Vector2(640, 124), Vector2(68, 68), -3.0, _draw_metal_forecast)
-	for w in [sand_widget, apep_widget, mummy_widget, seal_widget, ink_widget, metal_widget]:
+	chameleon_widget = _hudb_node(Vector2(640, 124), Vector2(68, 68), 3.0, _draw_chameleon_forecast)
+	for w in [sand_widget, apep_widget, mummy_widget, seal_widget, ink_widget, metal_widget, chameleon_widget]:
 		w.visible = false
 
 	# pause: a 46 px paper square in the god's colour, with a 72 px touch area around it
@@ -6847,6 +7215,7 @@ void fragment() {
 	wall_carving = WallCarving.new()
 	hud.add_child(wall_carving)          # under the raise meter and its arrow
 	wall_carving.setup(self)
+	await _breathe()
 	hud.add_child(right_pillar)
 
 	drag_marks = DrawBox.new(_draw_drag_marks, Vector2(720, 1280))
@@ -6959,8 +7328,7 @@ var portrait_reaction_shadow: Dictionary = {}
 var portrait_reaction_halo: Dictionary = {}
 
 
-## Loads every HUD B texture while the HUD is built: loading them on first draw stalled the first frame (> 1 s).
-func _hudb_preload() -> void:
+func _hudb_names() -> Array:
 	var names: Array = ["hatch_tight"]
 	for i in 4:
 		names.append_array(["card_paper_%d" % i, "card_hatch_%d" % i, "card_shadow_%d" % i])
@@ -6976,8 +7344,14 @@ func _hudb_preload() -> void:
 	names.append_array(["portrait_" + g, "portrait_%s_shadow" % g])
 	for b in 3:
 		names.append("portrait_%s_halo_%d" % [g, b])
-	for n in names:
+	return names
+
+
+## Loads every HUD B texture while the HUD is built: loading them on first draw stalled the first frame (> 1 s).
+func _hudb_preload() -> void:
+	for n in _hudb_names():
 		_hudb(n)
+		await _breathe()
 	portrait_reaction_tex.clear()
 	portrait_reaction_shadow.clear()
 	portrait_reaction_halo.clear()
@@ -6999,6 +7373,7 @@ func _hudb_preload() -> void:
 				halos.append(load(hp))
 			if all_halos:
 				portrait_reaction_halo[emotion] = halos
+			await _breathe()
 
 
 ## Young Serif with lining figures (the study's font-variant-numeric: lining-nums). The face defaults to old-style
@@ -7065,6 +7440,8 @@ func _draw_hudb_phase(ci: Control) -> void:
 	var pts := PackedVector2Array([o, o + Vector2(72, 0.6), o + Vector2(144, 0), o + Vector2(144.4, 15), o + Vector2(72, 14.5),
 		o + Vector2(0, 15), o])
 	ci.draw_polyline(pts, HUDB_SEPIA, 2.2, true)
+	if goal_ui != null:
+		goal_ui.draw_stone(ci)
 
 
 func _hudb_phase_target() -> float:
@@ -7146,7 +7523,10 @@ func _update_sequence(rdelta: float) -> void:
 	if seq_level <= 0:
 		return
 	# The countdown waits while the player's next swap settles: the move counts if it was made in time.
+	# Further steps of one long drag do not hold the clock, they only keep its last instant open until they settle.
 	if board.move_pending():
+		if board.drag_carrying() and spells.aiming_spell == "":
+			seq_timer = maxf(0.001, seq_timer - rdelta)
 		return
 	# It also stops while a spell is being aimed (creator, 2026-12-22).
 	if spells.aiming_spell != "":
@@ -7169,7 +7549,7 @@ func _on_move_failed() -> void:
 
 func _hud_phase_value() -> String:
 	if seq_level > 0:
-		return "×%d" % (1 << mini(seq_level - 1, 29))
+		return "×%d" % Data.seq_mult(seq_level)
 	if not stage.is_empty():
 		return _goal_progress_text()
 	return "%s / %s" % [StoneUi.group(score), StoneUi.group(Data.phase_start_points(phase + 1))]
@@ -7206,6 +7586,8 @@ func _threat_wave_live(key: String) -> bool:
 			return Data.ink_wave_active(phase, time)
 		"metal":
 			return Data.metal_wave_active(phase, time)
+		"chameleon":
+			return Data.chameleon_wave_active(phase, time)
 	return false
 
 
@@ -7221,6 +7603,8 @@ func _threat_recoil(key: String) -> float:
 			return ink_recoil
 		"metal":
 			return metal_recoil
+		"chameleon":
+			return chameleon_recoil
 	return seal_recoil
 
 
@@ -7236,6 +7620,8 @@ func _threat_set_recoil(key: String, v: float) -> void:
 			ink_recoil = v
 		"metal":
 			metal_recoil = v
+		"chameleon":
+			chameleon_recoil = v
 		_:
 			seal_recoil = v
 
@@ -7252,6 +7638,7 @@ func _threat_recoil_step(rd: float) -> void:
 		[seal_widget, "seal", 3.5, 124.0, seal_timer, seal_next_count],
 		[ink_widget, "ink", -3.5, 124.0, ink_timer, ink_next_count],
 		[metal_widget, "metal", -3.0, 124.0, metal_timer, metal_next_count],
+		[chameleon_widget, "chameleon", 3.0, 124.0, chameleon_timer, chameleon_next_count],
 	]
 	if intro_active:
 		for it in items:
@@ -7579,6 +7966,27 @@ func _draw_metal_forecast(ci: Control) -> void:
 	_threat_tag(ci, "metal", n if n > 0 else metal_next_count, METAL_COL, 23, secs > 0 and secs <= 3, metal_recoil, secs)
 
 
+## Incoming special chameleon blocks: moss crayon card that turns violet and back, the curled tail, the count and the seconds.
+func _draw_chameleon_forecast(ci: Control) -> void:
+	var secs := int(_threat_secs.get("chameleon", 0))
+	var n := int(_threat_count.get("chameleon", 0))
+	var turn := 0.0 if Settings.reduce_motion() else smoothstep(0.25, 0.75, 0.5 + 0.5 * sin(time * 1.9))
+	_threat_tag(ci, "apep", n if n > 0 else chameleon_next_count, ChameleonFx.card_color(turn), 24, secs > 0 and secs <= 3,
+		chameleon_recoil, secs)
+
+
+## Chameleon wave ribbon: a strip of scales that turn from moss to violet (scripts/fx/chameleon_banner.gd).
+func _chameleon_banner(text: String) -> void:
+	var b := ChameleonBanner.new()
+	b.set_meta("banner", CALLOUT_UNDER_Y)
+	callouts.add_child(b)
+	b.position = Vector2(0, 236.0)
+	b.setup(text)
+	var tw := b.create_tween().set_ignore_time_scale(true)
+	tw.tween_method(b.step, 0.0, ChameleonBanner.LIFE, ChameleonBanner.LIFE)
+	tw.tween_callback(b.queue_free)
+
+
 ## Metal wave ribbon (creator's pick A "Chapa Martelada", 2026-12-21): the steel slab is beaten into round facets, two cold
 ## glints lie across it, a dark steel outline with a bright top edge. Drawn over the 780 x 110 slab at (0, 0).
 func _draw_metal_banner(ci: Control) -> void:
@@ -7802,6 +8210,14 @@ func _hudb_glyph(sym: int) -> Dictionary:
 			return _bbox_of({"strokes": [PackedVector2Array([Vector2(4, 14), Vector2(12, 14), Vector2(13, 11), Vector2(34, 11), Vector2(30, 19),
 				Vector2(24, 21), Vector2(25, 28), Vector2(33, 33), Vector2(7, 33), Vector2(15, 28), Vector2(16, 21), Vector2(10, 19), Vector2(4, 14)]),
 				PackedVector2Array([Vector2(15, 14), Vector2(29, 14)])], "dots": []})
+		24:  # chameleon block: its curled tail, thick at the rump and wound into a spiral, with three notches of its crest
+			var tail := PackedVector2Array([Vector2(37, 6), Vector2(33, 7.5)])
+			for k in 45:
+				var u := float(k) / 44.0
+				var ta := -0.95 + u * 12.2
+				tail.append(Vector2(18.5, 22.5) + Vector2(cos(ta), sin(ta)) * lerpf(16.0, 1.6, pow(u, 0.86)))
+			return _bbox_of({"strokes": [tail, PackedVector2Array([Vector2(35, 21), Vector2(38, 22.5)]), PackedVector2Array([Vector2(32, 30), Vector2(35, 32.5)]),
+				PackedVector2Array([Vector2(25, 36), Vector2(27, 39)])], "dots": []})
 	return {}
 
 
@@ -8189,8 +8605,12 @@ func _rp_mote(at: Vector2, v: Vector2) -> void:
 
 
 func _pillar_raise() -> bool:
+	if tutorial != null and not tutorial.can_raise():
+		return false
 	if not board.raise_now():
 		return false
+	if tutorial != null:
+		tutorial.raised()
 	score += 1
 	pylon_glow = 1.0
 	rp_pulse = 1.0
@@ -8395,11 +8815,26 @@ func _build_pause() -> Control:
 	t.position = Vector2(0, 268)
 	t.size = Vector2(648, 80)
 	sheet.add_child(t)
+	if goal_ui != null and event_run == null:
+		# a stage: the god steps back so the goal and the stars fit above the buttons, which stay where they are
+		var who: Control = sheet.get_child(0)
+		who.pivot_offset = Vector2(who.size.x * 0.5, 0.0)
+		who.scale = Vector2.ONE * 0.68
+		who.position.y = 30.0
+		t.position.y = 172.0
+		goal_ui.pause_lines(sheet, 246.0)
+	if ascension > 0:
+		var asc := StoneUi.engraved(_ascension_line(), 26, "body")
+		StoneUi.fit(asc, 600.0)
+		asc.position = Vector2(24, 334)
+		asc.size = Vector2(600, 38)
+		sheet.add_child(asc)
 	var items := [[tr("PAUSE_RESUME"), "lapis", func(): _toggle_pause()],
 		[tr("PAUSE_RESTART"), "sand", func():
 			Engine.time_scale = 1.0
 			if not stage.is_empty():
 				finalized = true
+				Save.stat_add("time_played", _take_time())
 				Save.clear_run(true)
 				play_stage.emit(String(stage.id), god_id)
 				return
@@ -8412,9 +8847,13 @@ func _build_pause() -> Control:
 			_save_run()
 			finalized = true
 			back_to_menu.emit()]]
+	var column := Vector2(498, 124)   # first button, step
+	if event_run != null:
+		column = event_run.fit_pause(sheet, t, items)
 	for i in items.size():
 		var b := StoneUi.button(items[i][0], items[i][1], 38)
-		b.position = Vector2(66, 498 + i * 124)
+		b.position = Vector2(66, column.x + i * column.y)
+		b.disabled = i == 1 and event_run != null and not event_run.can_restart()
 		b.size = Vector2(588, 92)
 		b.pressed.connect(items[i][2])
 		layer.add_child(b)
@@ -8504,6 +8943,8 @@ func _open_powers(parent: Control) -> void:
 	rules.add_theme_stylebox_override("panel", StoneUi.style("lapis", 22))
 	rules.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var rules_key: String = "SPELL_HOW_RULES_ANUBIS" if god_id == "anubis" else "SPELL_HOW_RULES"
+	if modifiers != null and 3 in event_mods:
+		rules_key = "SPELL_HOW_RULES_MIX" if stage.is_empty() else "SPELL_HOW_RULES_MIX_BOSS"   # a fight has no phases
 	var rl := StoneUi.engraved(tr(rules_key) % [int(Data.SPELL_SLOWMO_TIME), int(Data.SPELL_FAIL_COOLDOWN), Achievements.group_digits(Data.SPELL_UPGRADE_SCORE_STEP)], 21, "body", true)
 	rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -8664,7 +9105,10 @@ func _toggle_pause() -> void:
 	if intro_active:
 		return   # an option intro owns the input until it ends (tap skips it; it never pauses the game)
 	paused = not paused
-	board.running = not paused and not choosing_upgrade and not game_over
+	board.running = not paused and not choosing_upgrade and not game_over and not counting
+	callouts.process_mode = Node.PROCESS_MODE_DISABLED if paused else Node.PROCESS_MODE_INHERIT   # a ribbon under the pause goes on after it
+	if count_layer != null:
+		count_layer.hold(paused)
 	if paused:
 		Engine.time_scale = 1.0
 		spell_fx.sun_charge_stop()   # the Sun Beam charge bed never keeps playing under the pause slab
@@ -8703,6 +9147,8 @@ func _toggle_pause() -> void:
 ## right pillar (scripts/ui/wall_carving.gd), one at a time.
 ## Unlocked when the run closes with a summary (free run): nothing over the results — the ribbons show them.
 func _on_achievement(d: Dictionary) -> void:
+	if staged:
+		return             # earned on the loading screen, not in this run
 	run_achievements.append(d)
 	if _summary_pending or results != null or wall_carving == null:
 		return
@@ -8737,11 +9183,14 @@ func _find_hint_pair() -> Array:
 			board.grid[r][c + 1] = b
 			if ok:
 				return [Vector2i(c, r), Vector2i(c + 1, r)]
-	return []
+	return modifiers.hint_pair() if modifiers != null else []
 
 
 ## After 5.5 s without a move, keeps hint_cells on a valid pair (rechecked every 0.65 s).
 func _update_hint(delta: float) -> void:
+	if tutorial != null:
+		hint_cells = tutorial.lit_pair()
+		return
 	if paused or game_over or choosing_upgrade or intro_active or spells.aiming_spell != "" or board.drag_active:
 		hint_cells.clear()
 		return
@@ -8775,6 +9224,8 @@ func _draw_drag_marks(ci: Control) -> void:
 	var r: int = board.drag_cell.y
 	var lean: float = clampf((board.drag_px - (c * Board.CELL + 40.0)) / (Board.CELL * 0.45), -1.0, 1.0)
 	var breathe := 0.0 if Settings.reduce_motion() else 2.8 * sin(time * 9.0)
+	if modifiers != null:
+		modifiers.draw_drag_marks(ci, breathe)
 	for dc in [-1, 1]:
 		var cc: int = c + dc
 		if cc < 0 or cc >= Board.COLS:
@@ -8785,7 +9236,7 @@ func _draw_drag_marks(ci: Control) -> void:
 		var held = board.grid[r][c]
 		if (nb != null and nb.sp == "metal") or (held != null and held.sp == "metal" and not board.metal_can_move(r, c)):
 			continue   # the metal block only slides into an empty cell, with both sides empty
-		var focus := clampf(lean * float(dc), 0.0, 1.0)
+		var focus := clampf(lean * float(dc), 0.0, 1.0) * (float(modifiers.side_focus()) if modifiers != null else 1.0)
 		var base_col := Color(1.0, 0.85, 0.45).lerp(Color(1.0, 0.96, 0.78), focus)
 		var col := Color(base_col.r, base_col.g, base_col.b, (0.55 + 0.45 * focus) * drag_mark_alpha)
 		var o := BOARD_POS + Vector2(cc * Board.CELL, r * Board.CELL - board.rise_offset)
@@ -8902,6 +9353,7 @@ func _callout(word: String, n: int, at: Vector2) -> void:
 ## squashed and over-turned, settles with an overshoot, holds, then leaves left as before. The pivot moves to the
 ## slab's centre; the position is compensated so the resting layout is exactly the old one.
 func _animate_callout_slab(root: Control, slab: Panel, hold_sec: float) -> void:
+	callout_left = 0.2 + hold_sec
 	var piv := Vector2(360, 68)
 	root.position += piv.rotated(root.rotation) - piv
 	root.pivot_offset = piv
@@ -8942,10 +9394,15 @@ func _gain(pts: int) -> void:
 ## Item 6: Geometrically centered banner container so text sits dead-center inside the slanted ribbon.
 ## Coloured by announcement kind: "mummy" = red mummy wraps (crimson slab), "apep" = Apep's rock (granite slab),
 ## default = sandstone. Positioned above the stack, just under the top HUD, so it no longer covers the middle.
-func _banner(text: String, kind := "sand") -> void:
+## `hold`: s it stays whole; below 0 it stays until its owner calls _banner_leave.
+func _banner(text: String, kind := "sand", hold := 1.0) -> void:
+	banner_left = float(BANNER_READ.get(kind, PHASE_HOLD))
 	_callouts_give_way(CALLOUT_INK_Y if kind == "inkwave" else CALLOUT_UNDER_Y)
 	if kind == "inkwave":
 		_ink_banner(text)
+		return
+	if kind == "chameleonwave":
+		_chameleon_banner(text)
 		return
 	var root := Control.new()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -9040,6 +9497,7 @@ func _banner(text: String, kind := "sand") -> void:
 	l.position = Vector2(0, 10)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	StoneUi.fit(l, 648.0)
 	root.add_child(l)
 	if fire != null:
 		fire.light(l)
@@ -9060,12 +9518,27 @@ func _banner(text: String, kind := "sand") -> void:
 	root.modulate.a = 0.0
 	var tw := root.create_tween().set_ignore_time_scale(true)
 	tw.set_parallel(true)
+	if Settings.reduce_motion():
+		root.position.x = 0.0        # it fades in place, for the same time
 	tw.tween_property(root, "position:x", 0.0, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(root, "modulate:a", 1.0, 0.1)
+	if hold < 0.0:
+		return
 	if fire != null:
 		tw.tween_method(fire.step, 0.0, BurnBanner.LIFE, BurnBanner.LIFE)   # it does not slide away: it burns up
 	else:
-		tw.chain().tween_interval(1.0)
+		tw.chain().tween_interval(hold)
+		_banner_leave(root, tw)
+		return
+	tw.chain().tween_callback(root.queue_free)
+
+
+func _banner_leave(root: Control, tw: Tween = null) -> void:
+	if tw == null:
+		tw = root.create_tween().set_ignore_time_scale(true)
+	if Settings.reduce_motion():
+		tw.chain().tween_property(root, "modulate:a", 0.0, 0.25)
+	else:
 		tw.chain().tween_property(root, "position:x", -800.0, 0.25).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(root.queue_free)
 
@@ -9077,6 +9550,13 @@ func _banner(text: String, kind := "sand") -> void:
 func _process(delta: float) -> void:
 	var real_delta := delta / maxf(0.05, Engine.time_scale)
 	time += delta
+	if not base_surface_mats.is_empty():
+		if base_surface_locked_t >= 0.0:
+			base_surface_clock = base_surface_locked_t
+		elif not paused and not game_over and _base_moves():
+			base_surface_clock = fmod(base_surface_clock + real_delta, BaseSurfaceLoader.PERIOD)
+		BaseSurfaceLoader.set_param(base_surface_mats, "manual_t", base_surface_clock)
+		BaseSurfaceLoader.update_fx(base_surface_fx, base_surface_clock)
 	if bg_fx_on and bg_fx_mat != null:
 		bg_fx_t += real_delta * bg_fx_speed
 		bg_fx_mat.set_shader_parameter("t", bg_fx_t)
@@ -9086,9 +9566,15 @@ func _process(delta: float) -> void:
 		spell_ready_burst[i] = maxf(0.0, spell_ready_burst[i] - real_delta * 1.55)
 		spell_tilt[i] = move_toward(spell_tilt[i], 0.0, real_delta * 5.0)
 
+	if not paused:
+		banner_left = maxf(0.0, banner_left - real_delta)
+		callout_left = maxf(0.0, callout_left - real_delta)
 	if not paused and not game_over and not choosing_upgrade:
+		_hold_step(real_delta)
 		# Ankh of Return: the world stays paused while the destroyed-block picker / placement is open
-		var ankh_freeze: bool = spells.ankh_phase != ""
+		# (and while an eclipse of the shop stops time or its living ink waits for a side)
+		shop.tick(real_delta, delta)
+		var ankh_freeze: bool = spells.ankh_phase != "" or shop.freezes()
 		if not ankh_freeze:
 			if not portrait_emotion_locked and portrait_emotion != "":
 				portrait_emotion_left -= delta
@@ -9122,18 +9608,18 @@ func _process(delta: float) -> void:
 
 		# Periodic Apep drop without impact frame. Journey stages follow the stage's own Apep
 		# interval/count, and stages without `apep` have no Apep attacks.
-		if not ankh_freeze:
+		if not ankh_freeze and not counting:
 			_update_boss(delta)
 		# the waves run on the board clock, which is stopped during the entrance: a resumed run would get one without its card,
 		# and a resumed fight before its boss is back
-		var waves_on := boss == null and not intro_active
+		var waves_on := boss == null and tutorial == null and not intro_active and not counting and not choosing_upgrade and not phase_held()
 		var apep_active: bool = waves_on and (stage.has("apep") if not stage.is_empty() else phase >= Data.APEP_FIRST_LEVEL)
 		if apep_active and not ankh_freeze:
 			if not apep_armed:
 				apep_armed = true
 				if stage.is_empty():
 					apep_next_count = Data.apep_count_for_phase(phase)
-			apep_timer -= delta
+			apep_timer = _wave_clock(apep_timer, delta)
 			if apep_timer <= 0.0:
 				if not stage.is_empty():
 					apep_interval = float(stage.apep)
@@ -9153,7 +9639,7 @@ func _process(delta: float) -> void:
 		# Red mummy waves: the forecast widget announces the exact count that drops on this wave; same
 		# pause / modal guard as Apep (this whole block only runs while the board is live).
 		if waves_on and Data.mummy_wave_active(phase, time) and not ankh_freeze:
-			mummy_timer -= delta
+			mummy_timer = _wave_clock(mummy_timer, delta)
 			if mummy_timer <= 0.0:
 				mummy_interval = Data.mummy_interval_for_phase(phase)
 				mummy_timer = mummy_interval
@@ -9173,7 +9659,7 @@ func _process(delta: float) -> void:
 			if not sand_armed:
 				sand_armed = true
 				sand_next_count = Data.sand_count_for_phase(phase)
-			sand_timer -= delta
+			sand_timer = _wave_clock(sand_timer, delta)
 			if sand_timer <= 0.0:
 				sand_interval = Data.sand_interval_for_phase(phase)
 				sand_timer = sand_interval
@@ -9189,7 +9675,7 @@ func _process(delta: float) -> void:
 		# Negative seal block waves: own wave; the card announces the exact count that drops, the banner "SEALS FALLING!"
 		# / "SELOS CAINDO!" and the card recoil use the chosen seal colour. A drop seals any gesture being aimed.
 		if waves_on and Data.seal_wave_active(phase, time) and not ankh_freeze:
-			seal_timer -= delta
+			seal_timer = _wave_clock(seal_timer, delta)
 			if seal_timer <= 0.0:
 				seal_interval = Data.seal_interval_for_phase(phase)
 				seal_timer = seal_interval
@@ -9208,7 +9694,7 @@ func _process(delta: float) -> void:
 		# Special ink block waves (creator, 2026-12-21): own wave from phase 8; the card announces the exact count and the
 		# banner uses the provisional ink colour (options page bloco-tinta-visual-opcoes).
 		if waves_on and Data.ink_wave_active(phase, time) and not ankh_freeze:
-			ink_timer -= delta
+			ink_timer = _wave_clock(ink_timer, delta)
 			if ink_timer <= 0.0:
 				ink_interval = Data.ink_interval_for_phase(phase)
 				ink_timer = ink_interval
@@ -9225,7 +9711,7 @@ func _process(delta: float) -> void:
 		# Negative metal block waves (creator, 2026-12-21): own wave from phase 9. The count (1, or 1-3 from phase 13) is rolled
 		# when the card appears, so the card always announces what really drops.
 		if waves_on and Data.metal_wave_active(phase, time) and not ankh_freeze:
-			metal_timer -= delta
+			metal_timer = _wave_clock(metal_timer, delta)
 			if metal_timer <= THREAT_LEAD_TIME and metal_next_count <= 0:
 				metal_next_count = Data.metal_count_for_phase(phase)
 			if metal_timer <= 0.0:
@@ -9239,6 +9725,22 @@ func _process(delta: float) -> void:
 					_portrait_trigger_emotion("danger", 2.0)
 				metal_next_count = 0
 
+		# Special chameleon block waves (creator, 2026-12-22): own wave from phase 7; the card announces the exact count.
+		if waves_on and Data.chameleon_wave_active(phase, time) and not ankh_freeze:
+			chameleon_timer = _wave_clock(chameleon_timer, delta)
+			if chameleon_timer <= 0.0:
+				chameleon_interval = Data.chameleon_interval_for_phase(phase)
+				chameleon_timer = chameleon_interval
+				var fell: int = board.drop_chameleon(chameleon_next_count)
+				if fell > 0:
+					chameleon_recoil = 1.0
+					_shake(0.16)
+					_sfx("chameleon_wave", 1.0, -2.0)
+					_banner(tr("BANNER_CHAMELEON_ATTACK" if fell == 1 else "BANNER_CHAMELEONS_ATTACK"), "chameleonwave")
+				chameleon_next_count = Data.chameleon_count_for_phase(phase)
+
+		if modifiers != null and not ankh_freeze:
+			modifiers.update(delta)
 		if not ankh_freeze:
 			if not stage.is_empty():
 				_check_stage()
@@ -9257,15 +9759,15 @@ func _process(delta: float) -> void:
 		_collapse_step(delta)
 	else:
 		_sync_pieces(delta)
-		# the clock of the survive goal and of the stars: it stops with the board (pause, relic / upgrade choice, Ankh)
-		if not game_over and not paused and not choosing_upgrade and spells.ankh_phase == "":
+		# the clock of the survive goal and of the stars: it stops with the board (entrance, 3-2-1, pause, choices, Ankh)
+		if not intro_active and not counting and not game_over and not paused and not choosing_upgrade and spells.ankh_phase == "":
 			run_time += delta
 	_ankh_hud_tick(real_delta)
 	drag_marks.queue_redraw()
 	aim_overlay.queue_redraw()
 	if ankh_overlay != null and ankh_overlay.visible:
 		ankh_overlay.queue_redraw()
-	var dim_target := 1.0 if spells.ankh_phase == "choose" else 0.0
+	var dim_target := 1.0 if spells.ankh_phase == "choose" else (float(tutorial.veil()) if tutorial != null else 0.0)
 	ankh_dim_amt = move_toward(ankh_dim_amt, dim_target, real_delta * 7.0)
 	if ankh_dim_mat != null:
 		ankh_dim_mat.set_shader_parameter("strength", ankh_dim_amt)
@@ -9297,11 +9799,14 @@ func _process(delta: float) -> void:
 	seal_widget.queue_redraw()
 	ink_widget.queue_redraw()
 	metal_widget.queue_redraw()
+	chameleon_widget.queue_redraw()
 	_update_ink_shots(real_delta)
 	seal_deny_t = maxf(0.0, seal_deny_t - real_delta)
 	_threat_recoil_step(real_delta)
 
 	metal_fx.update(delta)
+	chameleon_fx.update(delta)
+	shop.blocks.tick(real_delta)
 	_update_fx(delta)
 	trauma = maxf(0.0, trauma - delta * 1.7)
 	fov_kick = move_toward(fov_kick, 0.0, delta * 9.0)
@@ -9350,14 +9855,14 @@ func _process(delta: float) -> void:
 	# the score card pops on each gain (study .pop: 1 -> 1.14 -> 1)
 	hudb_score_pop = maxf(0.0, hudb_score_pop - real_delta / 0.42)
 	var sp := 1.0 - hudb_score_pop
-	hudb_score.scale = Vector2.ONE * (1.0 + 0.14 * (sp / 0.35 if sp < 0.35 else 1.0 - (sp - 0.35) / 0.65))
-	phase_cap.text = StoneUi.sentence(tr("HUD_GOAL")) if not stage.is_empty() else StoneUi.sentence(tr("HUD_PHASE").replace("%d", _roman(phase)))
-	if not stage.is_empty() and phase_lbl.text != _goal_progress_text():
+	hudb_score.scale = Vector2.ONE * (1.0 + 0.14 * (1.0 if boss == null else BossFight.SCORE_BUMP) * (sp / 0.35 if sp < 0.35 else 1.0 - (sp - 0.35) / 0.65))
+	if stage.is_empty():
+		phase_cap.text = StoneUi.sentence(tr("HUD_PHASE").replace("%d", _roman(phase)))
+	elif phase_lbl.text != _goal_progress_text() or phase_cap.text != StageGoal.caption(stage):
+		phase_cap.text = StageGoal.caption(stage)
 		phase_lbl.text = _goal_progress_text()
-		var gsz := 18
-		while gsz > 11 and hudb_serif.get_string_size(phase_lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, gsz).x > 144.0:
-			gsz -= 1
-		phase_lbl.add_theme_font_size_override("font_size", gsz)
+		StageGoal.fit_line(phase_cap, StageGoal.CAP_SIZE)
+		StageGoal.fit_line(phase_lbl, StageGoal.NUM_SIZE)
 	hudb_phase_shown = lerpf(hudb_phase_shown, _hudb_phase_target(), clampf(real_delta * 2.5, 0.0, 1.0))
 	hudb_phase.queue_redraw()
 	hudb_score.queue_redraw()
@@ -9423,7 +9928,9 @@ func _apply_daylight(force := false) -> void:
 	for n in mats:
 		(mats[n] as ShaderMaterial).set_shader_parameter("night", smoothstep(0.5, 1.0, hour))
 	for dm in drift_mats:
-		dm.albedo_color = Color(0.96, 0.8, 0.6).lerp(Color(0.36, 0.26, 0.45), dusk)
+		var d_day: Color = dm.get_meta("day", Color(0.96, 0.8, 0.6))
+		var d_night: Color = dm.get_meta("night", Color(0.36, 0.26, 0.45))
+		dm.albedo_color = d_day.lerp(d_night, dusk)
 	for pm in pillar_mats:
 		(pm as StandardMaterial3D).albedo_color = Color.WHITE.lerp(Color(0.52, 0.46, 0.7), dusk)
 	for mm in map_mats:
@@ -9522,6 +10029,10 @@ func demo_reset(seed_value := 7, height := 8) -> void:
 	metal_next_count = 0
 	if metal_fx != null:
 		metal_fx.clear()
+	chameleon_timer = 1e9
+	chameleon_interval = Data.CHAMELEON_FIRST_INTERVAL
+	chameleon_next_count = Data.CHAMELEON_FIRST_COUNT
+	chameleon_fx.clear()
 	spells.reset()
 	_spell_audio_watch(true)
 	_linen_was_active = false
@@ -9897,6 +10408,7 @@ func stage_sequence_board() -> void:
 ## Visual probe hooks (tests/probe3d.gd): stage a moment and capture it.
 func probe_scenario(name: String, probe) -> void:
 	probe_lock = true    # recordings: OS back/focus requests must not pause the scripted scene
+	count_back = false   # and their moves after a choice are timed without the 3-2-1
 	match name:
 		"divine_sound":
 			# New Divine Light cast sound (Option A "Luz morna", chosen 2026-12-16): tap the pyramid medallion,
@@ -10203,15 +10715,8 @@ func probe_scenario(name: String, probe) -> void:
 			relic_offers_pending = 1
 			_try_open_choices()
 			await _real_wait(2.6)
-			print("relic offer cards: ", hud.get_child(hud.get_child_count() - 1).get_child_count())
-			var layer: Control = hud.get_child(hud.get_child_count() - 1)
-			for c in layer.get_children():
-				if c is Control and c.has_meta("choice_card") and c.mouse_filter == Control.MOUSE_FILTER_STOP:
-					var ev := InputEventMouseButton.new()
-					ev.pressed = true
-					ev.button_index = MOUSE_BUTTON_LEFT
-					c.gui_input.emit(ev)
-					break
+			print("relic offer cards: ", relic_layer.cards.size())
+			relic_layer.choose(0)
 			await _real_wait(1.6)
 			print("relics after pick: ", relics, " mods: ", relic_mods, " rise: ", board.rise_speed, " charge_mult: ", spells.charge_mult)
 		"sand_block":
@@ -10879,12 +11384,7 @@ func probe_scenario(name: String, probe) -> void:
 			await _real_wait(1.0)
 			_open_upgrade_modal(spells.eligible_upgrades())
 			await _real_wait(3.2)
-			var cards := upgrade_layer.get_children().filter(func(n): return n is Control and n.has_meta("choice_card") and n.mouse_filter == Control.MOUSE_FILTER_STOP)
-			if cards.size() > 1:
-				var ev := InputEventMouseButton.new()
-				ev.button_index = MOUSE_BUTTON_LEFT
-				ev.pressed = true
-				(cards[1] as Control).gui_input.emit(ev)
+			upgrade_layer.choose(1)
 			await _real_wait(2.0)
 			get_viewport().gui_disable_input = false
 		"review_results":
@@ -10960,12 +11460,7 @@ func probe_scenario(name: String, probe) -> void:
 			_open_upgrade_modal(spells.eligible_upgrades())
 			await _real_wait(3.2)
 			await probe._shot("t08_upgrade")
-			var ucards := upgrade_layer.get_children().filter(func(n): return n is Control and n.has_meta("choice_card") and n.mouse_filter == Control.MOUSE_FILTER_STOP)
-			if ucards.size() > 1:
-				var uev := InputEventMouseButton.new()
-				uev.button_index = MOUSE_BUTTON_LEFT
-				uev.pressed = true
-				(ucards[1] as Control).gui_input.emit(uev)
+			upgrade_layer.choose(1)
 			await _real_wait(3.0)
 			demo_reset(11, 7)
 			await _real_wait(1.0)
@@ -10974,14 +11469,7 @@ func probe_scenario(name: String, probe) -> void:
 			_try_open_choices()
 			await _real_wait(2.6)
 			await probe._shot("t09_relic_offer")
-			var rlayer: Control = hud.get_child(hud.get_child_count() - 1)
-			for rc in rlayer.get_children():
-				if rc is Control and rc.has_meta("choice_card") and rc.mouse_filter == Control.MOUSE_FILTER_STOP:
-					var rev := InputEventMouseButton.new()
-					rev.pressed = true
-					rev.button_index = MOUSE_BUTTON_LEFT
-					rc.gui_input.emit(rev)
-					break
+			relic_layer.choose(0)
 			await _real_wait(2.5)
 			demo_reset(11, 7)
 			await _real_wait(1.0)
@@ -11165,16 +11653,7 @@ func probe_scenario(name: String, probe) -> void:
 			for copy_i in 3:
 				_open_relic_modal(["clepsydra", "hourglass", "feather_of_maat"])
 				await _real_wait(1.4)
-				var layer: Control = hud.get_child(hud.get_child_count() - 1)
-				var target_card: Control = null
-				for c in layer.get_children():
-					if c is Control and c.has_meta("choice_card") and String(c.get_meta("choice_id", "")) == "clepsydra":
-						target_card = c
-				if target_card != null:
-					var ev := InputEventMouseButton.new()
-					ev.pressed = true
-					ev.button_index = MOUSE_BUTTON_LEFT
-					target_card.gui_input.emit(ev)
+				relic_layer.choose(0)
 				_showcase_caption("CARTA CLEPSIDRA (%d/3): JANELA DA SEQUÊNCIA 2 S → %d S" % [copy_i + 1, 3 + copy_i])
 				await _real_wait(2.1)
 				await _real_wait(0.35)
@@ -11360,14 +11839,29 @@ func probe_scenario(name: String, probe) -> void:
 # ---------------- Boss fights (GDD §8.4) ----------------
 
 func _start_boss(id: String, from_score: int, target: int) -> void:
+	CodexData.note_boss(id)
 	boss = BossFight.new()
 	add_child(boss)
 	boss.setup(self, id, from_score, target)
 
 
+## Boss day of the daily event (GDD §8.4): starts the other god with `points` to score and `par` s for 3 stars
+## (<= 0 falls back to Journey.BOSS_PAR_PER_1000). Sets `stage` so goal text, progress, star rule and victory poster apply.
+func _start_event_boss(points: int, par: float) -> void:
+	if boss != null:
+		return
+	var other: String = Journey.BOSSES.get(god_id, "")
+	if not BossFight.can_fight(other):
+		return
+	var p: float = par if par > 0.0 else float(points) * Journey.BOSS_PAR_PER_1000 / 1000.0
+	stage = {"id": "event_boss", "region": god_id, "god": god_id, "index": 4, "level": phase,
+		"goal": {"type": "boss", "boss": other, "target": points}, "par": p}
+	_start_boss(other, score, points)
+
+
 func _update_boss(delta: float) -> void:
 	if boss == null:
-		if intro_active or relic_offers_pending > 0:
+		if intro_active or choosing_upgrade or phase_held():
 			return   # a resumed run first shows the choice it was closed on
 		# Endless: every BossFight.ENDLESS_EVERY phases, once the choices of the phase-up are closed
 		if Journey.boss_trials and stage.is_empty() and not daily and phase % BossFight.ENDLESS_EVERY == 0 and boss_beaten != phase:
@@ -11381,12 +11875,16 @@ func _update_boss(delta: float) -> void:
 
 
 func _boss_defeated() -> void:
+	Save.stat_add("boss_wins")
+	Save.stat_add("boss_wins_" + boss.id)
+	run_tally.boss_won()
 	if not stage.is_empty():
 		_stage_won()
 		return
 	boss_beaten = phase
 	boss_curse_t = BossFight.CURSE_EVERY
 	boss_last_curse = ""
+	boss_last_drawn = ""
 	boss.leave()
 	boss = null
 	board.running = not paused and not game_over
@@ -11421,6 +11919,8 @@ func _goal_target() -> int:
 
 
 func _goal_progress_text() -> String:
+	if stage.goal.type == "survive":
+		return "%s / %s" % [Journey.clock(mini(_goal_value(), _goal_target())), Journey.clock(_goal_target())]
 	return "%s / %s" % [StoneUi.group(mini(_goal_value(), _goal_target())), StoneUi.group(_goal_target())]
 
 
@@ -11436,6 +11936,9 @@ func _check_stage() -> void:
 func _stage_won() -> void:
 	if game_over:
 		return
+	if event_run != null:
+		event_run.fight_won()
+		return
 	game_over = true
 	Engine.time_scale = 1.0
 	_portrait_trigger_emotion("victory", 0.0, true)
@@ -11447,12 +11950,12 @@ func _stage_won() -> void:
 		Save.clear_run(true)
 	Settings.set_playing(false)
 	var stars := Journey.stars_for(stage, run_time if boss == null else boss.win_time, scales_run)
-	var first := int(Save.journey.get(String(stage.id), 0)) == 0
-	Save.journey_record(String(stage.id), stars)
+	var first := not daily and int(Save.journey.get(String(stage.id), 0)) == 0
+	if not daily:
+		Save.journey_record(String(stage.id), stars)
 	var reward := 10 * stars + 10 * int(stage.index) + (40 if first else 0) + run_coins   # + coin blocks' coins
 	Save.add_gold(reward)
-	Save.stat_add("runs")
-	Save.save_data()
+	Save.record_stage(String(stage.id), stars, score, phase, god_id, chain_peak, board_seed, _run_facts(reward), ad_continue_used)
 	Achievements.check()
 	_shake(0.6)
 	Settings.haptic(80, 0.7)
@@ -11461,6 +11964,9 @@ func _stage_won() -> void:
 
 func _stage_lost() -> void:
 	if game_over:
+		return
+	if event_run != null:
+		event_run.fight_lost()
 		return
 	game_over = true
 	Engine.time_scale = 1.0
@@ -11472,8 +11978,7 @@ func _stage_lost() -> void:
 	if not probe_lock:
 		Save.clear_run(true)
 	Settings.set_playing(false)
-	Save.stat_add("runs")
-	Save.save_data()
+	Save.record_stage(String(stage.id), 0, score, phase, god_id, chain_peak, board_seed, _run_facts(0), ad_continue_used)
 	Achievements.check()
 	_shake(1.0)
 	_sfx("gameover", 1.0, 0.0)
@@ -11489,6 +11994,8 @@ func _stage_continue() -> void:
 	_close_results()
 	board.revive()
 	board.running = true
+	continue_offer = false
+	_save_run()   # an app closed right after the ad does not lose the continue
 	_banner(tr("REVIVE_AD"))
 
 
@@ -11510,7 +12017,7 @@ func _show_stage_won(stars: int, reward: int, first: bool) -> void:
 		_result_button(poster, tr("OVER_MENU"), "sand", 34, Rect2(192, 1140, 336, 100), func(): back_to_menu.emit())
 		return
 	_result_button(poster, tr("STAGE_NEXT"), "lapis", 40, Rect2(96, 1002, 528, 116),
-		func(): play_stage.emit(String(nxt.id), String(nxt.god) if String(nxt.god) != "" else god_id))
+		func(): play_stage.emit(String(nxt.id), String(nxt.god)))   # the Duat has no god of its own: the gate asks (main.gd)
 	_result_button(poster, tr("STAGE_RETRY"), "sand", 34, Rect2(18, 1140, 336, 100), retry)
 	_result_button(poster, tr("OVER_MENU"), "sand", 34, Rect2(366, 1140, 336, 100), func(): back_to_menu.emit())
 
@@ -11524,7 +12031,7 @@ func _show_stage_lost() -> void:
 		_result_button(poster, tr("STAGE_RETRY"), "lapis", 40, Rect2(96, 1002, 528, 116), retry)
 		_result_button(poster, tr("OVER_MENU"), "sand", 34, Rect2(192, 1140, 336, 100), func(): back_to_menu.emit())
 		return
-	_result_button(poster, tr("OVER_CONTINUE_AD"), "gold", 30, Rect2(96, 1004, 528, 112), func(): Ads.show_rewarded(func(): _stage_continue()))
+	_result_button(poster, tr("OVER_CONTINUE_AD"), "gold", 30, Rect2(96, 1004, 528, 112), func(): RunRewards.watch(self, _stage_continue))
 	_result_button(poster, tr("STAGE_RETRY"), "lapis", 34, Rect2(18, 1140, 336, 100), retry)
 	_result_button(poster, tr("OVER_MENU"), "sand", 34, Rect2(366, 1140, 336, 100), func(): back_to_menu.emit())
 

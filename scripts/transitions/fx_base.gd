@@ -12,8 +12,9 @@ var night := false       # Anubis: moonlight instead of sun
 var area := Vector2(720, 1280)
 var touch := Vector2(360, 850)
 var mats: Array = []
-var frozen_at := -1.0    # `ti` when the wind of the run came for the picture of the hold
 var fact := ""           # photograph and curiosity of this wait ("" = none; short trips have no time to read one)
+var _entry_sink := 0.0
+var _words_vp: SubViewport
 var card_from := 1.10    # `ti` when it starts to come
 var card_len := 1.1      # seconds until it can be read
 var photo_max := Vector2(560, 560)
@@ -46,15 +47,44 @@ func set_b(b: Texture2D) -> void:
 ## The real photograph and its words. Each transition brings them in with its own material and says where they go.
 func set_fact(id: String, lang := "pt") -> void:
 	fact = id
+	_entry_sink = float(Facts.ALL[id].get("sink", 30.0))
 	var ph := Facts.photo(id)
+	if _words_vp != null:
+		_words_vp.queue_free()
 	var vp := Facts.words(self, id, lang, words_w, _word_inks())
+	_words_vp = vp
 	var room := _room(Facts.ALL[id].cut)
-	var s := minf(room.x / ph.get_width(), room.y / ph.get_height())
+	var s := minf(room.x / maxf(1.0, ph.get_width()), room.y / maxf(1.0, ph.get_height()))
 	put("photo", ph)
 	put("words", vp.get_texture())
 	put("cut_out", 1.0 if Facts.ALL[id].cut else 0.0)
 	put("rooted", 1.0 if Facts.ALL[id].has("sink") else 0.0)
 	_place(Vector2(ph.get_size()) * s * 0.5, Vector2(vp.size_2d_override) * 0.5)
+
+
+## Sets any curiosity entry from facts_data.gd (all 57 items: 23 with real PD photos + 34 text-only).
+func set_fact_entry(entry: Dictionary, lang := "pt") -> void:
+	var id := String(entry.get("id", ""))
+	if Facts.ALL.has(id):
+		set_fact(id, lang)
+		return
+	fact = id
+	var ppath := String(entry.get("photo", ""))
+	var has_ph := ppath != ""
+	var is_cut := bool(entry.get("cut", false))
+	_entry_sink = float(entry.get("sink", 0.0))
+	var ph := Facts.photo_at(ppath)
+	if _words_vp != null:
+		_words_vp.queue_free()
+	var vp := Facts.words_from_entry(self, entry, lang, words_w, _word_inks())
+	_words_vp = vp
+	var room := _room(is_cut)
+	var s := minf(room.x / maxf(1.0, ph.get_width()), room.y / maxf(1.0, ph.get_height())) if has_ph else 0.0
+	put("photo", ph)
+	put("words", vp.get_texture())
+	put("cut_out", 1.0 if is_cut else 0.0)
+	put("rooted", 1.0 if _entry_sink > 0.0 else 0.0)
+	_place(Vector2(ph.get_size()) * s * 0.5 if has_ph else Vector2(1.0, 1.0), Vector2(vp.size_2d_override) * 0.5)
 
 
 ## Largest size of the photograph; `cut` = the piece is cut out of its background.
@@ -73,7 +103,12 @@ func _word_inks() -> Array:
 func _place(half: Vector2, words_half: Vector2) -> void:
 	var top := (area.y - 1280.0) * 0.5
 	put("photo_box", Vector4(area.x * 0.5, top + 400.0, half.x, half.y))
-	put("words_box", Vector4(area.x * 0.5, top + 758.0 + words_half.y, words_half.x, words_half.y))
+	put("words_box", Vector4(area.x * 0.5, _words_y(top + 758.0, words_half.y), words_half.x, words_half.y))
+
+
+## Centre of the words for a given top: a long text on a short screen starts higher, so that it ends above the row of the controls.
+func _words_y(top: float, half: float) -> float:
+	return minf(top, area.y - 62.0 - half * 2.0) + half
 
 
 func pose(ti: float, to: float, load_k: float) -> void:

@@ -39,17 +39,21 @@ var _sun_charge := 0.0
 var sun_beam_fx      # scripts/fx/sun_beam_fx.gd (the redone Sun Beam)
 
 
+## Waits between the four only while the run is put together behind the loading screen (game_3d._breathe).
 func setup(g) -> void:
 	game = g
 	sun_beam_fx = load("res://scripts/fx/sun_beam_fx.gd").new()
 	add_child(sun_beam_fx)
 	sun_beam_fx.setup(g)
+	await g._breathe()
 	line_cut_fx = load("res://scripts/fx/line_cut_fx.gd").new()
 	add_child(line_cut_fx)
 	line_cut_fx.setup(g)
+	await g._breathe()
 	divine_fx = load("res://scripts/fx/divine_fx.gd").new()
 	add_child(divine_fx)
 	divine_fx.setup(g)
+	await g._breathe()
 	light_burst_fx = load("res://scripts/fx/light_burst_fx.gd").new()
 	add_child(light_burst_fx)
 	light_burst_fx.setup(g)

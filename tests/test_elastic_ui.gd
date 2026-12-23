@@ -176,7 +176,7 @@ func _run() -> void:
 	await _wait(0.25)
 	check(ed.state_name() == "idle" and play_signals.is_empty(), "title: cancelled Desafio fires nothing")
 	await _click_wait(bd, 0.8, 0.08)
-	check(play_signals.size() == 1 and play_signals[0][1] == true, "title: Desafio click emits play_pressed(ra, daily)")
+	check(menu.stack == ["event"] and play_signals.is_empty(), "title: Desafio click opens the screen of the event")
 	await _wait(0.8)
 
 	# quit confirmation ribbons (Cancelar / Confirmar)

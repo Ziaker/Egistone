@@ -135,7 +135,9 @@ func _rules() -> void:
 	check(ok, "stars: every stage says exactly what its rule asks")
 	J.boss_trials = true
 	var boss: Array = J.star_texts(J.stage("ra_trial"))
-	check(boss == ["Vencer", "", ""], "stars: a boss without times names only the first one %s" % [boss])
+	check(boss == ["Vencer", "Até 3:45", "Até 2:30"], "stars: Ra's Trial shows its par times %s" % [boss])
+	var boss_nopar: Array = J.star_texts({"goal": {"type": "boss", "boss": "anubis", "target": 4000}, "par": 0.0})
+	check(boss_nopar == ["Vencer", "", ""], "stars: a boss without times names only the first one %s" % [boss_nopar])
 	J.boss_trials = false
 
 

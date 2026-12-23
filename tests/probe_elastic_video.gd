@@ -152,6 +152,7 @@ func _clip_menu() -> void:
 
 func _clip_pause() -> void:
 	await _frames(12)
+	root.get_node("Save").tutorial_done = true
 	main.start_game("ra")
 	await _frames(15)
 	var g = main.current
