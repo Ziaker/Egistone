@@ -2,10 +2,12 @@ class_name BossFight
 extends Node
 ## Boss fight (GDD §8.4, creator 2026-12-21): another god curses the board every CURSE_EVERY s while the player scores the
 ## points of the fight. This node owns the curse clock, the boss's portrait on the HUD and its reactions; the curses
-## themselves are board rules (scripts/board.gd), their look is scripts/fx/boss_fx.gd and the end is
-## scripts/ui/boss_defeat.gd. Created by game_3d (Journey Trials, and every ENDLESS_EVERY phases in Endless).
+## themselves are board rules (scripts/board.gd), their look is scripts/fx/boss_fx.gd (Anubis) and scripts/fx/ra_curses.gd (Ra) and
+## the end is scripts/ui/boss_defeat.gd. Created by game_3d (Journey Trials, and every ENDLESS_EVERY phases in Endless).
 
 const BossFx = preload("res://scripts/fx/boss_fx.gd")
+const BlueComets = preload("res://scripts/fx/blue_comets.gd")
+const RaCurses = preload("res://scripts/fx/ra_curses.gd")
 const BossDefeat = preload("res://scripts/ui/boss_defeat.gd")
 
 const CURSE_EVERY := 8.0
@@ -33,6 +35,7 @@ const TIMER_AT := Vector2(501, 205)      # on the boss's outer side: beside the 
 const VICTORY_NUDGE := Vector2(-24, 0)   # the head thrown back of the victory icon carries the ears towards the goal card
 const CARD_NUDGE := Vector2(6, -6)       # the goal card gives way to the boss's ears
 const GAIN_AT := Vector2(290, 78)        # the "+points" rise beside the player's portrait, over the gap between the two
+const SCORE_BUMP := 0.34                 # the score card jumps this much of its normal jump: a whole one hits the sun of Ra's portrait
 const URGENT := 3.0                      # s: gold digits and a shaking stamp, the warning of the threat cards
 
 var game
@@ -41,6 +44,7 @@ var from_score := 0
 var target := 1
 var win_time := 0.0
 var fx                           # scripts/fx/boss_fx.gd
+var ra                           # scripts/fx/ra_curses.gd, when the boss is Ra
 var player_off := Vector2.ZERO
 var player_scale := 1.0
 
@@ -64,6 +68,7 @@ var _hit_done := false
 var _timer_pop := 0.0            # 1 -> 0 when the timer arrives, and when it starts over with a curse
 var voice: AudioStreamPlayer     # its own player: the voice of the player's god never cuts it off
 var _voices: Array = []
+var comets: Control              # scripts/fx/blue_comets.gd, while they fly and burst
 var _gain_at := 0                # place of the "+points" label among the cards, before the fight
 
 
@@ -79,6 +84,10 @@ func setup(p_game, p_id: String, p_from: int, p_target: int) -> void:
 	fx = BossFx.new()
 	game.world.add_child(fx)
 	fx.setup(game)
+	if id == "ra":
+		ra = RaCurses.new()
+		game.world.add_child(ra)
+		ra.setup(game, self)
 	_load_icons()
 	_build_hud()
 	_voices = game.voices_of(id)
@@ -126,11 +135,31 @@ func update(delta: float) -> bool:
 	return false
 
 
-## A random curse, never the one cast before it.
+## A random curse, never the one cast before it, nor one with nothing to act on. The dice never look at the player: in the daily
+## event the n-th curse is the same for everyone. When it has nothing to act on, another takes only its turn, and it is neither
+## the one before nor the one that comes after.
 func next_curse() -> String:
-	var pool: Array = (Journey.CURSES[id] as Array).duplicate()
-	pool.erase(game.boss_last_curse)
-	return pool[game.board.rng.randi_range(0, pool.size() - 1)]
+	var dice: RandomNumberGenerator = game.rng_curses
+	var curse := _drawn(dice, game.boss_last_drawn)
+	game.boss_last_drawn = curse
+	if _castable(curse):
+		return curse
+	var ahead := RandomNumberGenerator.new()
+	ahead.seed = dice.seed
+	ahead.state = dice.state
+	var after := _drawn(ahead, curse)
+	var others: Array = (Journey.CURSES[id] as Array).filter(func(c): return c != curse and _castable(c))
+	var free := others.filter(func(c): return c != after)
+	return (free if not free.is_empty() else others)[0]
+
+
+func _drawn(dice: RandomNumberGenerator, last: String) -> String:
+	var pool: Array = (Journey.CURSES[id] as Array).filter(func(c): return c != last)
+	return pool[dice.randi_range(0, pool.size() - 1)]
+
+
+func _castable(curse: String) -> bool:
+	return curse != game.boss_last_curse and (ra == null or ra.can_cast(curse))
 
 
 ## The boss changes to the magic icon, winds up, and RELEASE s later the curse leaves its hands.
@@ -142,7 +171,7 @@ func cast(curse: String) -> void:
 	_veil = 1.0
 	_timer_pop = 1.0
 	_call_out()
-	game._sfx("anubis_linen_cast" if curse == "bind" else "anubis_duat_cast", 1.0, -3.0)
+	game._sfx("divine_light" if ra != null else ("anubis_linen_cast" if curse == "bind" else "anubis_duat_cast"), 1.0, -3.0)
 	game._shake(0.14)
 	Settings.haptic(18, 0.35)
 
@@ -157,6 +186,10 @@ func _call_out() -> void:
 
 
 func _release() -> void:
+	if ra != null:
+		game._shake(0.12)
+		ra.release(casting)
+		return
 	var b = game.board
 	var from: Vector3 = game._coin_fx_world(_portrait_px() + Vector2(0, 24))
 	game._shake(0.12)
@@ -183,9 +216,7 @@ func _release() -> void:
 				fx.shoot(from, Vector3(0.6 + 1.2 * i, 0.1, 0.7), FLIGHT + 0.05 * i, "red", 0.9,
 					_land_doom if i == 4 else func() -> void: pass)
 		"blue":
-			for i in BLUE_COUNT:
-				fx.shoot(from, Vector3(1.6 + 2.8 * i, 0.9, 0.7), FLIGHT, "blue", 1.25,
-					_land_blue if i == BLUE_COUNT - 1 else func() -> void: pass)
+			_throw_comets()
 
 
 func _cell_of(block) -> Vector2i:
@@ -230,10 +261,31 @@ func _land_doom() -> void:
 	_hurt_player(0.20)
 
 
-func _land_blue() -> void:
-	if game.board.drop_mummies(BLUE_COUNT, true) <= 0:
+## Two comets over the HUD, each to the column where its mummy will fall (creator, 2026-12-22: behind the portraits they
+## could hardly be seen).
+func _throw_comets() -> void:
+	var cols: Array = game.board.pick_mummy_cols(BLUE_COUNT)
+	if cols.is_empty():
 		return
+	var to_hud: Transform2D = game.callouts.get_global_transform_with_canvas().affine_inverse()
+	var well: Transform2D = to_hud * game.board.get_global_transform_with_canvas()
+	comets = BlueComets.new()
+	comets.land = _land_blue.bind(cols)
+	game.hud.add_child(comets)
+	game.hud.move_child(comets, game.aim_overlay.get_index())   # over the cards, under the aims, the notices and the panels
+	game._sfx("anubis_comet_throw")
+	comets.setup(game, to_hud * (_portrait_px() + Vector2(0, 50)),
+		cols.map(func(c: int) -> Vector2: return well * Vector2(Board.CELL * (c + 0.5), Board.MUMMY_BURST_Y)))
+
+
+func _land_blue(cols: Array) -> void:
+	if game.board.drop_mummies(BLUE_COUNT, true, cols) <= 0:
+		return
+	# the banner opens with the bursts (creator, 2026-12-22), behind them: it would hide half of their fire
 	game._banner(tr("BANNER_BLUE_MUMMY_ATTACK"), "mummyblue")
+	game.callouts.move_child(game.callouts.get_child(-1), 0)
+	comets.reparent(game.callouts, false)
+	game.callouts.move_child(comets, 1)
 	game._sfx("shatter", 0.62, -2.0)
 	_hurt_player(0.34)
 
@@ -300,6 +352,9 @@ func defeat(done: Callable) -> void:
 	game._end_sequence()
 	game._drop_aim()
 	fx.clear()
+	if ra != null:
+		ra.clear()
+	_drop_comets()
 	clear_curses()
 	for ch in game.callouts.get_children():   # a banner still open would be read behind the scene; it frees itself
 		ch.create_tween().set_ignore_time_scale(true).tween_property(ch, "modulate:a", 0.0, 0.12)
@@ -311,6 +366,11 @@ func defeat(done: Callable) -> void:
 	scene.play(game, id, _tex, _portrait_px())
 
 
+func _drop_comets() -> void:
+	if is_instance_valid(comets):
+		comets.queue_free()
+
+
 func clear_curses() -> void:
 	game.board.doom_armed = false
 	game.board.doom_left = 0
@@ -319,14 +379,21 @@ func clear_curses() -> void:
 			if b != null:
 				b.bound = 0.0
 				b.scorch = 0.0
+				b.lit = false
+	for k in game.RunState.BOARD_RA:
+		game.board.set(k, game.RunState.BOARD_RA[k])
 
 
 ## Endless: the run goes on without the boss.
 func leave() -> void:
+	_drop_comets()
 	game.hudb_phase.position -= CARD_NUDGE
 	game.gain_lbl.position.x = 150.0
 	game.gain_y = game.GAIN_Y
 	game.hud_top.move_child(game.gain_lbl, _gain_at)
+	if ra != null:
+		ra.clear()
+		ra.queue_free()
 	for n in [slot, veil, timer, fx]:
 		n.queue_free()
 	queue_free()
@@ -356,15 +423,9 @@ func _build_hud() -> void:
 	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var vm := ShaderMaterial.new()
-	vm.shader = Shader.new()
-	vm.shader.code = """shader_type canvas_item;
-uniform float k = 0.0;
-uniform vec3 col : source_color = vec3(0.02, 0.06, 0.30);
-uniform vec2 at = vec2(0.67, 0.13);   // the boss's portrait
-void fragment() {
-	float d = length((UV - at) * vec2(0.75, 1.0));
-	COLOR = vec4(col, k * mix(0.62, 0.30, smoothstep(0.0, 0.9, d)));
-}"""
+	vm.shader = preload("res://scripts/fx/boss_veil.gdshader")
+	if ra != null:
+		vm.set_shader_parameter("col", ra.VEIL)
 	veil.material = vm
 	game.hud.add_child(veil)
 	game.hud.move_child(veil, game.hud_top.get_index())   # over the scene, under the cards
@@ -425,6 +486,10 @@ func _process(delta: float) -> void:
 	_pop = maxf(0.0, _pop - real / 0.42)
 	_flash = maxf(0.0, _flash - real * 5.0)
 	_veil = maxf(0.0, _veil - real / 0.75)
+	if is_instance_valid(comets) and comets.flying():
+		_veil = maxf(_veil, 0.85)   # the dusk of the cast lasts until they burst
+	if ra != null and not defeated and not game.game_over:
+		_veil = maxf(_veil, ra.dusk())
 	_timer_pop = maxf(0.0, _timer_pop - real / 0.5)
 	if _veil > 0.0:
 		var vis: Vector2 = game.get_viewport().get_visible_rect().size

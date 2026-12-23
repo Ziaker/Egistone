@@ -55,7 +55,7 @@ func _place(half: Vector2, words_half: Vector2) -> void:
 
 ## Steps on the figures: whole part = which one, 0..0.42 of the step at rest, then the hop to the next.
 func _figure_at(ti: float, to: float) -> float:
-	var t := (ti if frozen_at < 0.0 else frozen_at) - maxf(0.0, to)      # it stops once the panel starts to build or the wind comes
+	var t := ti - maxf(0.0, to)      # it stops once the panel starts to build
 	if fact != "":
 		t = minf(t, card_from + 0.30)      # and stays on the second figure while there is something to read
 	return maxf(0.0, t - 0.45) / STEP

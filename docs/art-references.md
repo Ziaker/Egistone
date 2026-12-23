@@ -750,3 +750,43 @@ Creator: other options for the line, more different from each other. Each one li
 - **3 "Tinta":** colour that comes back to a drained world, in Okami: [PC Gamer](https://www.pcgamer.com/why-i-love-restoring-nature-in-okami).
 - **4 "Contorno de ouro":** no external reference.
 - Page: `docs/art-previews/linha-tempo-2026-12-22/index.html`. The creator chose 1; its look in the game awaits the creator's judgment.
+
+## 34. The magic of the blue mummies: comets - 2026-12-22
+
+- **Seen on any background:** a wide range of values draws the eye, and a dark backing helps an effect stand out:
+  [VFX style guide of League of Legends](https://nexus.leagueoflegends.com/wp-content/uploads/2017/10/VFX_Styleguide_final_public_hidpjqwx7lqyx0pjj3ss.pdf).
+  Hence the night-blue outline, the pale head of the comets and the dusk that lasts until they burst.
+- In-game result: `scripts/fx/blue_comets.gd`; page `docs/art-previews/magia-mumias-azuis-2026-12-22/index.html`. Approved by the
+  creator (2026-12-22).
+
+## 35. Pillars built around the HUD - 2026-12-22 (`docs/art-previews/pilares-hud-2026-12-22/`)
+
+- **Nilometro:** a nilometer measured the flood that rose up its marks, as the stack does. [Nilometer](https://www.wikipedia.org/wiki/Nilometer),
+  [nilometer of Satet, Elephantine](https://madainproject.com/nilometer_of_satet_temple_(elephantine)). Blue-green tiles tied in rows:
+  [Djoser, Met 48.160.1](https://www.metmuseum.org/art/collection/search/543904).
+- **Naos:** gilded shrines closed by ebony bolts, djed and tyet on blue faience, cavetto cornice and cobra frieze:
+  [Griffith Institute, Tutankhamun](https://tutankhamun.griffith.ox.ac.uk/); [Anubis shrine](https://www.wikipedia.org/wiki/Anubis_shrine).
+- **Canopos:** four jars, four spells. Met [30.8.125](https://www.metmuseum.org/art/collection/search/550886),
+  [10.178.1](https://www.metmuseum.org/art/collection/search/550883), [30.8.126](https://www.metmuseum.org/art/collection/search/550885),
+  [10.178.2](https://metmuseum.org/art/collection/search/550884). The name that shows only while the light burns:
+  [calcite lamp of Tutankhamun](https://globalegyptianmuseum.org/record.aspx?id=15110).
+- Signs: Noto Sans Egyptian Hieroglyphs (OFL).
+- Awaiting the creator's judgment.
+
+## 36. Choice poster (spells and relics) - 2026-12-23
+
+- **An emblem, a word and few inks on oversized dots:** Roman Cieslewicz of the Polish School of Posters
+  ([Eye 9](https://eyemagazine.com/feature/article/reputations-roman-cieslewicz)): each card is a torn paper with one printed emblem.
+- **The change is written on the line itself** (Lv.1, arrow, Lv.2): the Pom of Power of Hades II
+  ([captures](https://saschb2b.github.io/game-mechanics/games/hades/boons-and-gods)).
+- **Cream cards, the one under the finger slightly larger:** the tarot of Cult of the Lamb
+  ([capture](https://saschb2b.github.io/game-mechanics/images/cult-of-the-lamb/tarot-pickup-lovers-vs-divine-strength.jpg)).
+- **A dialog that has just appeared takes no input for a moment, and shows it by filling in, not by a countdown:**
+  [Chromium](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/docs/security/security-considerations-for-browser-ui.md),
+  [Mozilla bug 416605](https://bugzilla.mozilla.org/show_bug.cgi?id=416605). Here the ink floods the emblems.
+- **Sound of paper as separate snaps, not hiss:** [crumpling](https://arxiv.org/abs/cond-mat/9512055),
+  [tearing](https://arxiv.org/abs/cond-mat/0301299). **The note of the cards is a kalimba tongue:**
+  [Canadian Acoustics 34(3)](https://jcaa.caa-aca.ca/index.php/jcaa/article/view/1805).
+- **No new painted art:** the creator's portraits and icons, on the paper and halftone of the results.
+- In-game: `scripts/ui/choice_board.gd`; page `docs/art-previews/escolha-carta-2026-12-22/index.html`. The look at rest was approved by the
+  creator; the motion and the sound await the creator's judgment.

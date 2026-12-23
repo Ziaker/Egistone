@@ -14,6 +14,8 @@ extends Control
 signal closed
 signal bought(id: String, tier: int)
 signal rerolled
+## The player wants the free draw of this visit; the host shows the ad and answers with free_reroll().
+signal ad_requested
 
 const Catalog = preload("res://scripts/ui/shop_catalog.gd")
 const W := 720.0
@@ -25,6 +27,8 @@ const ENTER_RECT := Rect2(196, 790, 328, 92)
 const CONTINUE_RECT := Rect2(240, 906, 240, 56)
 const REROLL_RECT := Rect2(136, 936, 448, 88)
 const CLOSE_RECT := Rect2(258, 1048, 204, 58)
+const AD_RECT := Rect2(494, 936, 190, 88)     # one free draw per visit; the paid one stands aside for it
+const REROLL_ASIDE := 100.0
 
 var style := 2             # creator's choice (2026-12-19): 2 = Feira do Nilo (papiro). 3 = Mercado do Ocaso kept for later.
 var coins := 320
@@ -43,6 +47,15 @@ var toast := ""
 var toast_t := 0.0
 var reroll_spin := 0.0
 var btn_shake := 0.0
+## Inside a run (scripts/modes/shop_effects.gd): which cards may be offered, the free draw by ad, the spare screen above and
+## below the 1280 layout, and `locked` while something else owns the input.
+var can_offer := Callable()
+var ad_ready := false
+var ad_k := 0.0                 # 0 -> 1: the ad draw is on the counter
+var pad := 0.0
+var locked := false
+var deny_n := 0                 # refusals so far; `deny_kind`: "card" or "reroll"
+var deny_kind := ""
 
 var _fonts := {}
 var _grad_cache := {}
@@ -101,7 +114,11 @@ func card_center(i: int) -> Vector2:
 
 
 func reroll_click_pos() -> Vector2:
-	return REROLL_RECT.get_center()
+	return reroll_rect().get_center()
+
+
+func reroll_rect() -> Rect2:
+	return Rect2(REROLL_RECT.position - Vector2(REROLL_ASIDE * ad_k, 0.0), REROLL_RECT.size)
 
 
 func close_click_pos() -> Vector2:
@@ -113,10 +130,32 @@ func _card_hit_rect(i: int) -> Rect2:
 	return Rect2(float(CARD_X[i]) - 4.0, _card_y() - 22.0 - lift, CARD_W + 8.0, CARD_H + 28.0)
 
 
+## Opens at the gate with the run's own coins, cards and dice; `ids` / `sold` bring back the offers of an interrupted visit.
+func setup_run(p_coins: int, p_phase: int, p_owned: Dictionary, p_rng: RandomNumberGenerator, p_can_offer: Callable, ids: Array = [], sold: Array = []) -> void:
+	can_offer = p_can_offer
+	setup(2, p_coins, p_phase)
+	owned = p_owned
+	rng = p_rng
+	if ids.is_empty():
+		_roll_offers()
+		return
+	offers = []
+	for i in ids.size():
+		var c := Catalog.card(String(ids[i]))
+		if not c.is_empty():
+			offers.append(_offer(c))
+			offers.back().kept = i < sold.size() and bool(sold[i])
+
+
+func _offer(c: Dictionary) -> Dictionary:
+	return {"card": c, "id": c.id, "sold": false, "kept": false, "reveal": 0.0, "lift": 0.0,
+		"hover": 0.0, "flash": 0.0, "shake": 0.0, "sold_t": 0.0}
+
+
 func _roll_offers() -> void:
 	var pool: Array = []
 	for c in Catalog.CARDS:
-		if int(owned.get(c.id, 0)) < Catalog.max_tier(c):
+		if int(owned.get(c.id, 0)) < Catalog.max_tier(c) and (not can_offer.is_valid() or bool(can_offer.call(c.id))):
 			pool.append(c)
 	for i in range(pool.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
@@ -125,8 +164,7 @@ func _roll_offers() -> void:
 		pool[j] = tmp
 	offers = []
 	for k in mini(3, pool.size()):
-		offers.append({"card": pool[k], "id": pool[k].id, "sold": false, "reveal": 0.0, "lift": 0.0,
-			"hover": 0.0, "flash": 0.0, "shake": 0.0, "sold_t": 0.0})
+		offers.append(_offer(pool[k]))
 	reveal_epoch = shop_t
 
 
@@ -143,8 +181,8 @@ func _enter_shop() -> void:
 	reveal_epoch = 0.0
 	for o in offers:
 		o.reveal = 0.0
-		o.sold = false
-		o.sold_t = 0.0
+		o.sold = bool(o.kept)      # bought before the visit was interrupted
+		o.sold_t = 1.0 if bool(o.kept) else 0.0
 	hover_gate = ""
 	toast_t = 0.0
 
@@ -157,7 +195,7 @@ func _close_shop() -> void:
 
 
 func _try_buy(i: int) -> void:
-	if state != "shop" or i < 0 or i >= offers.size():
+	if state != "shop" or locked or i < 0 or i >= offers.size():
 		return
 	var o: Dictionary = offers[i]
 	if bool(o.sold) or float(o.reveal) < 0.86:
@@ -168,7 +206,9 @@ func _try_buy(i: int) -> void:
 	if price < 0:
 		return
 	if coins < price:
-		_set_toast("Faltam %d moedas" % (price - coins))
+		_set_toast(tr("SHOP_MISSING") % (price - coins))
+		deny_n += 1
+		deny_kind = "card"
 		o.shake = 1.0
 		return
 	coins -= price
@@ -178,22 +218,41 @@ func _try_buy(i: int) -> void:
 	o.flash = 1.0
 	o.lift = 0.0
 	o.hover = 0.0
-	_set_toast("%s  ·  −%d moedas" % [String(c.title), price])
+	_set_toast(tr("SHOP_BOUGHT") % [Catalog.title(c), price])
 	bought.emit(String(c.id), n + 1)
 
 
 func _try_reroll() -> void:
-	if state != "shop":
+	if state != "shop" or locked:
 		return
 	if coins < Catalog.REROLL_COST:
-		_set_toast("Faltam %d moedas para re-sortear" % (Catalog.REROLL_COST - coins))
+		_set_toast(tr("SHOP_MISSING_REROLL") % (Catalog.REROLL_COST - coins))
+		deny_n += 1
+		deny_kind = "reroll"
 		btn_shake = 1.0
 		return
 	coins -= Catalog.REROLL_COST
 	reroll_spin = 1.0
 	_roll_offers()
 	hover_card = -1
-	_set_toast("Ofertas trocadas  ·  −%d moedas" % Catalog.REROLL_COST)
+	_set_toast(tr("SHOP_REROLLED") % Catalog.REROLL_COST)
+	rerolled.emit()
+
+
+func _try_ad() -> void:
+	if state == "shop" and ad_ready and not locked:
+		ad_requested.emit()
+
+
+## The ad was watched: new offers without paying, once per visit.
+func free_reroll() -> void:
+	if state != "shop" or not ad_ready:
+		return
+	ad_ready = false
+	reroll_spin = 1.0
+	_roll_offers()
+	hover_card = -1
+	_set_toast(tr("SHOP_REROLLED_AD"))
 	rerolled.emit()
 
 
@@ -215,13 +274,17 @@ func _update_hover(pos: Vector2) -> void:
 				hover_card = i
 				break
 		if hover_card < 0:
-			if REROLL_RECT.has_point(pos):
+			if reroll_rect().has_point(pos):
 				hover_btn = "reroll"
+			elif ad_ready and AD_RECT.has_point(pos):
+				hover_btn = "ad"
 			elif CLOSE_RECT.has_point(pos):
 				hover_btn = "close"
 
 
 func _gui_input(event: InputEvent) -> void:
+	if locked:
+		return
 	if event is InputEventMouseMotion:
 		_update_hover(event.position)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
@@ -234,14 +297,17 @@ func _gui_input(event: InputEvent) -> void:
 		elif state == "shop":
 			if hover_card >= 0:
 				_try_buy(hover_card)
-			elif REROLL_RECT.has_point(event.position):
+			elif reroll_rect().has_point(event.position):
 				_try_reroll()
+			elif ad_ready and AD_RECT.has_point(event.position):
+				_try_ad()
 			elif CLOSE_RECT.has_point(event.position):
 				_close_shop()
 
 
 func _process(delta: float) -> void:
 	t += delta
+	ad_k = move_toward(ad_k, 1.0 if ad_ready else 0.0, delta * 3.5) if state == "shop" else (1.0 if ad_ready else 0.0)
 	if state == "shop":
 		shop_t += delta
 	for i in offers.size():
@@ -748,7 +814,7 @@ func _draw_card1_local(c: Dictionary, o: Dictionary, i: int, ci: Dictionary, fla
 	var br := Rect2(-w * 0.5 + 14, -h * 0.5 + 16, w - 28, 40)
 	_box(br, deep, 10, 2, Color("f0c069"))
 	draw_texture_rect(_grad(deep.lightened(0.18), deep), Rect2(br.position.x + 2, br.position.y + 2, br.size.x - 4, br.size.y - 4), false)
-	_text("num", br.position.x, br.position.y + 7, String(ci.tag), 25, light, HORIZONTAL_ALIGNMENT_CENTER, br.size.x)
+	_text("num", br.position.x, br.position.y + 7, Catalog.tag(c), 25, light, HORIZONTAL_ALIGNMENT_CENTER, br.size.x)
 	# medallion
 	var mc := Vector2(0, -h * 0.5 + 112)
 	_glow(mc, 86, Color(cat.r, cat.g, cat.b, 0.42 + 0.12 * sin(t * 2.6 + i)))
@@ -761,12 +827,12 @@ func _draw_card1_local(c: Dictionary, o: Dictionary, i: int, ci: Dictionary, fla
 		_glow(mc, 160 * (1.4 - 0.4 * flash), Color(1.0, 0.9, 0.65, flash * 0.9))
 		_sparkle(mc, 70 + 60 * (1.0 - flash), Color(1.0, 0.94, 0.75, flash), t * 2.0)
 	# title
-	var tl := _wrap(String(c.title), "serif", 23, w - 28)
+	var tl := _wrap(Catalog.title(c), "serif", 23, w - 28)
 	var ty := -h * 0.5 + 188
 	var title_end := _draw_lines_px(tl, "serif", -w * 0.5, ty, w, 23, 28, Color("fff2d8"), HORIZONTAL_ALIGNMENT_CENTER, Color(0.16, 0.06, 0.02, 0.85), 1.6)
 	draw_line(Vector2(-46, title_end + 4), Vector2(46, title_end + 4), Color("f0c069"), 2.5)
 	# description
-	var dl := _wrap(String(c.desc), "body", 15, w - 34)
+	var dl := _wrap(Catalog.desc(c), "body", 15, w - 34)
 	var desc_end := _draw_lines_px(dl, "body", -w * 0.5, title_end + 14, w, 15, 18.5, Color("2c140a"), HORIZONTAL_ALIGNMENT_CENTER)
 	# pips / tier caption
 	_draw_pips(ci, c, i, 0, 140, "stone", desc_end)
@@ -852,20 +918,20 @@ func _draw_sold_stamp(i: int, ci: Dictionary, st: float) -> void:
 			draw_set_transform(Vector2(cx, cy - 40), -0.14, Vector2(s, s))
 			_box(Rect2(-92, -30, 184, 60), Color(0.06, 0.02, 0.01, 0.72 * a), 8, 3, Color(0.95, 0.36, 0.2, a))
 			_box(Rect2(-85, -23, 170, 46), Color(0, 0, 0, 0), 5, 1.5, Color(1.0, 0.72, 0.4, a * 0.8))
-			_text("serif", -85, -16, "COMPRADO", 25, Color(1.0, 0.82, 0.58, a), HORIZONTAL_ALIGNMENT_CENTER, 170)
+			_text("serif", -85, -16, tr("SHOP_SOLD"), 25, Color(1.0, 0.82, 0.58, a), HORIZONTAL_ALIGNMENT_CENTER, 170)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		2:
 			var s2 := lerpf(1.35, 1.0, clampf(a, 0.0, 1.0))
 			var c2 := Vector2(cx, float(_card_y()) + CARD_H * 0.5 + 56.0)
 			draw_arc(c2, 62 * s2, 0, TAU, 40, Color(0.58, 0.10, 0.08, a), 5.0, true)
 			draw_arc(c2, 54 * s2, 0, TAU, 40, Color(0.58, 0.10, 0.08, a * 0.85), 2.0, true)
-			_text("serif", cx - 70, c2.y - 16, "COMPRADO", 25, Color(0.58, 0.10, 0.08, a), HORIZONTAL_ALIGNMENT_CENTER, 140)
+			_text("serif", cx - 70, c2.y - 16, tr("SHOP_SOLD"), 25, Color(0.58, 0.10, 0.08, a), HORIZONTAL_ALIGNMENT_CENTER, 140)
 		_:
 			var s3 := lerpf(1.4, 1.0, clampf(a, 0.0, 1.0))
 			draw_set_transform(Vector2(cx, cy - 40), -0.1, Vector2(s3, s3))
 			_glow(Vector2.ZERO, 150, Color(col.r, col.g, col.b, 0.4 * a))
 			_box(Rect2(-90, -30, 180, 60), Color(0.06, 0.04, 0.14, 0.88 * a), 14, 2, Color(col.r, col.g, col.b, a))
-			_text("serif", -84, -15, "COMPRADO", 24, Color(col.r, col.g, col.b, a).lightened(0.5), HORIZONTAL_ALIGNMENT_CENTER, 168)
+			_text("serif", -84, -15, tr("SHOP_SOLD"), 24, Color(col.r, col.g, col.b, a).lightened(0.5), HORIZONTAL_ALIGNMENT_CENTER, 168)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -951,6 +1017,13 @@ func _draw_gate1() -> void:
 # =====================================================================================================
 
 func _draw_bg2() -> void:
+	if pad > 0.0:
+		draw_rect(Rect2(0, 1278, W, pad + 2.0), Color("175b72"))   # tall screens: more river below, a longer awning above
+		for i in int(pad / 15.0):
+			var py := 1290.0 + i * 15.0
+			var po := sin(t * 0.8 + i * 1.7) * 16.0
+			draw_line(Vector2(60 + po, py), Vector2(230 + po, py), Color(0.85, 0.95, 0.9, 0.16), 2.0)
+			draw_line(Vector2(390 - po, py + 5), Vector2(640 - po, py + 5), Color(0.85, 0.95, 0.9, 0.14), 2.0)
 	draw_texture_rect(_grad(Color("f29a45"), Color("f9d790")), Rect2(0, 0, W, 760), false)
 	draw_texture_rect(_grad(Color("f9d790"), Color("fbe9bd")), Rect2(0, 760, W, 520), false)
 	# sun
@@ -980,7 +1053,7 @@ func _draw_bg2() -> void:
 	for i in 12:
 		var x0 := i * 62.0 - 8.0
 		var col := Color("b64332") if i % 3 == 0 else (Color("2f8f86") if i % 3 == 1 else Color("f5d99a"))
-		draw_colored_polygon(PackedVector2Array([Vector2(x0, 0), Vector2(x0 + 62, 0), Vector2(x0 + 62 + 12 * sin(t * 1.2 + i), 64), Vector2(x0 + 10 * sin(t * 1.2 + i), 64)]), col)
+		draw_colored_polygon(PackedVector2Array([Vector2(x0, -pad), Vector2(x0 + 62, -pad), Vector2(x0 + 62 + 12 * sin(t * 1.2 + i), 64), Vector2(x0 + 10 * sin(t * 1.2 + i), 64)]), col)
 	draw_arc(Vector2(360, 60), 128, 0.08, PI - 0.08, 30, Color("4a2a1a"), 3.0, true)
 	# papyrus sheet (no side scroll "pillars": creator, 2026-12-19)
 	var sx0 := 16.0
@@ -1023,14 +1096,14 @@ func rng_hash(n: int) -> int:
 
 func _draw_header2() -> void:
 	# no text above "FEIRA DO NILO" (creator, 2026-12-19)
-	_text_shadow("serif", 20, 158, "FEIRA DO NILO", 44, Color("2b1710"), Color(0.98, 0.88, 0.66, 0.8), 2.0, HORIZONTAL_ALIGNMENT_CENTER, W - 40)
+	_text_shadow("serif", 20, 158, tr("SHOP_TITLE"), 44, Color("2b1710"), Color(0.98, 0.88, 0.66, 0.8), 2.0, HORIZONTAL_ALIGNMENT_CENTER, W - 40)
 	# brush underline
 	_wobble_line(Vector2(246, 218), Vector2(474, 217), 2.2, 2.0, Color("b64332"), 5.0, 12)
 	_wobble_line(Vector2(264, 224), Vector2(456, 223), 1.6, 4.0, Color("b64332"), 2.2, 10)
 	# coin tally, painted (single line under the title)
 	_coin(262, 252, 13)
 	_text("serif", 282, 235, "%d" % coins, 25, Color("2b1710"), HORIZONTAL_ALIGNMENT_LEFT, 58)
-	_text("body", 346, 241, "moedas da loja", 17, Color(0.36, 0.22, 0.12, 0.9))
+	_text("body", 346, 241, tr("SHOP_PURSE_UNIT"), 17, Color(0.36, 0.22, 0.12, 0.9))
 
 
 func _draw_card2_at(c: Dictionary, o: Dictionary, i: int, ci: Dictionary, flash: float, cx: float, cy: float) -> void:
@@ -1069,7 +1142,7 @@ func _draw_card2_at(c: Dictionary, o: Dictionary, i: int, ci: Dictionary, flash:
 	# category tab
 	var tw := 104.0
 	draw_colored_polygon(PackedVector2Array([Vector2(cx - tw * 0.5, y0 + 12), Vector2(cx + tw * 0.5, y0 + 12), Vector2(cx + tw * 0.5 + 6, y0 + 42), Vector2(cx - tw * 0.5 - 6, y0 + 42)]), deep)
-	_text("num", cx - tw * 0.5, y0 + 16, String(ci.tag), 22, light, HORIZONTAL_ALIGNMENT_CENTER, tw)
+	_text("num", cx - tw * 0.5, y0 + 16, Catalog.tag(c), 22, light, HORIZONTAL_ALIGNMENT_CENTER, tw)
 	# icon with ink circle
 	var ic := Vector2(cx, y0 + 122)
 	draw_circle(ic, 50, Color(0.98, 0.94, 0.82, 0.55))
@@ -1081,7 +1154,7 @@ func _draw_card2_at(c: Dictionary, o: Dictionary, i: int, ci: Dictionary, flash:
 		_sparkle(ic, 60 + 70 * (1.0 - flash), Color(cat.r, cat.g, cat.b, flash * 0.9), t * 1.5)
 	# title (TextGuard box centred on the card)
 	var title_w := w - 36.0
-	var tl := _wrap(String(c.title), "serif", 23, title_w)
+	var tl := _wrap(Catalog.title(c), "serif", 23, title_w)
 	var ty := y0 + 190
 	var title_end := _draw_lines_px(tl, "serif", cx - title_w * 0.5, ty, title_w, 23, 34.0, ink, HORIZONTAL_ALIGNMENT_CENTER)
 	_wobble_line(Vector2(cx - 44, title_end + 4), Vector2(cx + 44, title_end + 5), 1.8, float(i) + 3.0, cat, 4.0, 8)
@@ -1090,7 +1163,7 @@ func _draw_card2_at(c: Dictionary, o: Dictionary, i: int, ci: Dictionary, flash:
 		return
 	# description
 	var desc_w := w - 44.0
-	var dl := _wrap(String(c.desc), "body", 15, desc_w)
+	var dl := _wrap(Catalog.desc(c), "body", 15, desc_w)
 	_draw_lines_px(dl, "body", cx - desc_w * 0.5, title_end + 16, desc_w, 15, 21.0, Color("3a2318"), HORIZONTAL_ALIGNMENT_CENTER, Color(0.2, 0.1, 0.05, 0.18), 1.0)
 	# pips / tier caption (clear row between description and price seal)
 	var mn := int(owned.get(c.id, 0))
@@ -1126,7 +1199,7 @@ func _draw_card2_at(c: Dictionary, o: Dictionary, i: int, ci: Dictionary, flash:
 
 
 func _draw_footer2() -> void:
-	var r := REROLL_RECT
+	var r := reroll_rect()
 	var hv := hover_btn == "reroll"
 	var sx := sin(t * 62.0) * 9.0 * btn_shake
 	r.position.x += sx
@@ -1138,19 +1211,36 @@ func _draw_footer2() -> void:
 	var ic := Vector2(r.position.x + 58, r.position.y + 44)
 	draw_arc(ic, 22, -t * 1.2 - reroll_spin * 7.0, -t * 1.2 - reroll_spin * 7.0 + PI * 1.4, 22, Color("fff0ca"), 5.0, true)
 	draw_arc(ic, 12, 1.0 - t * 1.2, 1.0 - t * 1.2 + PI * 1.2, 16, Color("fff0ca"), 4.0, true)
-	_text_shadow("serif", r.position.x + 92, r.position.y + 12, "RE-SORTEAR", 27, Color("fff4dc"), Color(0.2, 0.06, 0.03, 0.7), 2.0)
+	_text_shadow("serif", r.position.x + 92, r.position.y + 12, tr("SHOP_REROLL"), 27, Color("fff4dc"), Color(0.2, 0.06, 0.03, 0.7), 2.0)
 	_coin(r.position.x + 326, r.position.y + 35, 15)
 	_text("num", r.position.x + 346, r.position.y + 17, "%d" % Catalog.REROLL_COST, 30, Color("fff0ca"), HORIZONTAL_ALIGNMENT_LEFT, 46)
-	_text("body", r.position.x + 92, r.position.y + 58, "3 ofertas novas  ·  custa %d moedas da loja" % Catalog.REROLL_COST, 14, Color(1.0, 0.9, 0.75, 0.92), HORIZONTAL_ALIGNMENT_LEFT, 346)
+	_text("body", r.position.x + 92, r.position.y + 58, tr("SHOP_REROLL_SUB") % Catalog.REROLL_COST, 14, Color(1.0, 0.9, 0.75, 0.92), HORIZONTAL_ALIGNMENT_LEFT, 346)
 	if coins < Catalog.REROLL_COST:
 		_box(r, Color(0.1, 0.06, 0.03, 0.35), 30)
+	if ad_k > 0.01:
+		_draw_ad_button()
 	# close ink button
 	var cr := CLOSE_RECT
 	var hvc := hover_btn == "close"
-	_text("serif", cr.position.x, cr.position.y + 14, "SAIR", 28, Color("b64332") if hvc else Color("3a2318"), HORIZONTAL_ALIGNMENT_CENTER, cr.size.x)
+	_text("serif", cr.position.x, cr.position.y + 14, tr("SHOP_LEAVE"), 28, Color("b64332") if hvc else Color("3a2318"), HORIZONTAL_ALIGNMENT_CENTER, cr.size.x)
 	if hvc:
 		_wobble_line(Vector2(cr.position.x + 70, cr.position.y + 48), Vector2(cr.position.x + 134, cr.position.y + 47), 2.0, 2.0, Color("b64332"), 3.0, 8)
-	_text("body", 0, 1136, "Protótipo visual — as cartas compradas ainda não alteram o tabuleiro.", 15, Color(0.35, 0.22, 0.13, 0.75), HORIZONTAL_ALIGNMENT_CENTER, W)
+
+
+## The free draw of the visit: the same painted seal in Nile pigment, with a brushed play mark; gone once used.
+func _draw_ad_button() -> void:
+	var hv := hover_btn == "ad"
+	var r := AD_RECT
+	r.position.x += 34.0 * (1.0 - ad_k)
+	draw_style_box(_sbox(Color(0, 0, 0, 0.22 * ad_k), 30), Rect2(r.position + Vector2(5, 7), r.size))
+	_box(r, Color(Color("3a9a8f") if hv else Color("2f8f86"), ad_k), 30, 3, Color(Color("12302c"), ad_k))
+	_box(Rect2(r.position.x + 5, r.position.y + 5, r.size.x - 10, r.size.y - 10), Color(0, 0, 0, 0), 26, 1.5, Color(0.86, 1.0, 0.9, 0.55 * ad_k))
+	var ic := Vector2(r.position.x + 32, r.position.y + 44)
+	var cream := Color(Color("fff0ca"), ad_k)
+	draw_arc(ic, 16, -0.3 - t * 0.5, -0.3 - t * 0.5 + PI * 1.7, 22, cream, 3.5, true)
+	draw_colored_polygon(PackedVector2Array([ic + Vector2(-5, -8), ic + Vector2(9, 0), ic + Vector2(-5, 8)]), cream)
+	_text_shadow("serif", r.position.x + 56, r.position.y + 15, tr("SHOP_AD_REROLL"), 20, Color(Color("fff4dc"), ad_k), Color(0.03, 0.16, 0.14, 0.7 * ad_k), 2.0, HORIZONTAL_ALIGNMENT_LEFT, 126)
+	_text("body", r.position.x + 56, r.position.y + 49, "·  %s" % tr("SHOP_AD_REROLL_SUB"), 16, Color(0.93, 1.0, 0.92, 0.95 * ad_k), HORIZONTAL_ALIGNMENT_LEFT, 120)
 
 
 func _draw_gate2() -> void:
@@ -1158,14 +1248,14 @@ func _draw_gate2() -> void:
 	# painted watermark in the open papyrus field (no broken ink lines across the button)
 	draw_texture_rect(_glyph_texs[3], Rect2(212, 560, 296, 296), false, Color(0.52, 0.26, 0.14, 0.16))
 	# big painted title over the papyrus (no text above the fair)
-	_text_shadow("serif", 0, 224, "FEIRA DO NILO", 66, Color("2b1710"), Color(0.98, 0.88, 0.66, 0.8), 3.0, HORIZONTAL_ALIGNMENT_CENTER, W)
+	_text_shadow("serif", 0, 224, tr("SHOP_TITLE"), 66, Color("2b1710"), Color(0.98, 0.88, 0.66, 0.8), 3.0, HORIZONTAL_ALIGNMENT_CENTER, W)
 	_wobble_line(Vector2(190, 324), Vector2(530, 320), 4.0, 1.0, Color("b64332"), 8.0, 14)
-	_text("body", 0, 352, "A cada 5 fases o mercador estende o papiro ao lado do templo.", 18, Color("3a2318"), HORIZONTAL_ALIGNMENT_CENTER, W)
-	_text("body", 0, 378, "Cartas exclusivas em laranja, verde e roxo.", 18, Color("3a2318"), HORIZONTAL_ALIGNMENT_CENTER, W)
-	_text("body", 0, 404, "Preço alto, efeito raro.", 18, Color("3a2318"), HORIZONTAL_ALIGNMENT_CENTER, W)
+	_text("body", 0, 352, tr("SHOP_GATE_1"), 18, Color("3a2318"), HORIZONTAL_ALIGNMENT_CENTER, W)
+	_text("body", 0, 378, tr("SHOP_GATE_2"), 18, Color("3a2318"), HORIZONTAL_ALIGNMENT_CENTER, W)
+	_text("body", 0, 404, tr("SHOP_GATE_3"), 18, Color("3a2318"), HORIZONTAL_ALIGNMENT_CENTER, W)
 	# coin pouch tally
 	_coin(316, 470, 19)
-	_text("serif", 344, 450, "%d moedas da loja" % coins, 30, Color("2b1710"))
+	_text("serif", 344, 450, tr("SHOP_PURSE") % coins, 30, Color("2b1710"))
 	# enter button painted seal
 	var r := ENTER_RECT
 	var hv := hover_gate == "enter"
@@ -1174,13 +1264,13 @@ func _draw_gate2() -> void:
 	draw_style_box(_sbox(Color(0, 0, 0, 0.24), 32), Rect2(r.position + Vector2(5, 8), r.size))
 	_box(r, Color("b64332") if not hv else Color("cc533c"), 32, 3, Color("3a1d12"))
 	_box(Rect2(r.position.x + 6, r.position.y + 6, r.size.x - 12, r.size.y - 12), Color(0, 0, 0, 0), 26, 1.5, Color(1.0, 0.9, 0.72, 0.6))
-	_text_shadow("serif", 200, r.position.y + 27, "ENTRAR NA FEIRA", 29, Color("fff4dc"), Color(0.2, 0.06, 0.03, 0.7), 2.5, HORIZONTAL_ALIGNMENT_CENTER, 320)
+	_text_shadow("serif", 200, r.position.y + 27, tr("SHOP_ENTER"), 29, Color("fff4dc"), Color(0.2, 0.06, 0.03, 0.7), 2.5, HORIZONTAL_ALIGNMENT_CENTER, 320)
 	var c := CONTINUE_RECT
 	var hvc := hover_gate == "continue"
-	_text("serif", 0, c.position.y + 14, "Continuar sem entrar", 24, Color("b64332") if hvc else Color("3a2318"), HORIZONTAL_ALIGNMENT_CENTER, W)
+	_text("serif", 0, c.position.y + 14, tr("SHOP_SKIP"), 24, Color("b64332") if hvc else Color("3a2318"), HORIZONTAL_ALIGNMENT_CENTER, W)
 	if hvc:
 		_wobble_line(Vector2(262, c.position.y + 47), Vector2(458, c.position.y + 46), 2.0, 3.0, Color("b64332"), 3.0, 10)
-	_text("body", 0, 1000, "3 ofertas por visita  ·  re-sorteio custa %d moedas" % Catalog.REROLL_COST, 19, Color(0.32, 0.2, 0.12, 0.85), HORIZONTAL_ALIGNMENT_CENTER, W)
+	_text("body", 0, 1000, tr("SHOP_GATE_4") % Catalog.REROLL_COST, 19, Color(0.32, 0.2, 0.12, 0.85), HORIZONTAL_ALIGNMENT_CENTER, W)
 
 
 # =====================================================================================================
@@ -1325,12 +1415,12 @@ func _draw_card3_local(c: Dictionary, o: Dictionary, i: int, ci: Dictionary, fla
 	# pendant ring at top
 	draw_arc(Vector2(0, r.position.y + 8), 11, 0, TAU, 18, Color("e6c276"), 3.0, true)
 	# title
-	var tl := _wrap(String(c.title), "serif", 23, w - 28)
+	var tl := _wrap(Catalog.title(c), "serif", 23, w - 28)
 	var ty := gbot + 12.0
 	var title_end := _draw_lines_px(tl, "serif", -w * 0.5, ty, w, 23, 28, Color("fff1d6"), HORIZONTAL_ALIGNMENT_CENTER, Color(0.03, 0.02, 0.08, 0.9), 1.5)
 	_wobble_line(Vector2(-44, title_end + 4), Vector2(44, title_end + 4), 1.2, float(i) + 1.0, Color(cat.r, cat.g, cat.b, 0.9), 2.5, 8)
 	# desc
-	var dl := _wrap(String(c.desc), "body", 15, w - 34)
+	var dl := _wrap(Catalog.desc(c), "body", 15, w - 34)
 	_draw_lines_px(dl, "body", -w * 0.5, title_end + 14, w, 15, 18.5, Color("d9cdec"), HORIZONTAL_ALIGNMENT_CENTER)
 	# pips
 	var mn := int(owned.get(c.id, 0))

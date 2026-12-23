@@ -1,0 +1,42 @@
+[
+  {
+    "num": 42,
+    "file": "File:Edwin Smith Papyrus v2.jpg",
+    "lic": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:Edwin_Smith_Papyrus_v2.jpg",
+    "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/Edwin_Smith_Papyrus_v2.jpg/960px-Edwin_Smith_Papyrus_v2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "artist": "<a href=\"//commons.wikimedia.org/wiki/User:Jeff_Dahl\" title=\"User:Jeff Dahl\">Jeff Dahl</a>"
+  },
+  {
+    "num": 31,
+    "file": "File:Egyptian blue.jpg",
+    "lic": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:Egyptian_blue.jpg",
+    "img": "https://upload.wikimedia.org/wikipedia/commons/5/52/Egyptian_blue.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "artist": "<a href=\"//commons.wikimedia.org/wiki/User:FK1954\" title=\"User:FK1954\">FK1954</a>"
+  },
+  {
+    "num": 22,
+    "file": "File:The so-called 'Strike Papyrus' written by Amunnakht, papyurs - Museo Egizio (Turin) C 1880 p02.jpg",
+    "lic": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:The_so-called_%27Strike_Papyrus%27_written_by_Amunnakht,_papyurs_-_Museo_Egizio_(Turin)_C_1880_p02.jpg",
+    "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/The_so-called_%27Strike_Papyrus%27_written_by_Amunnakht%2C_papyurs_-_Museo_Egizio_%28Turin%29_C_1880_p02.jpg/960px-The_so-called_%27Strike_Papyrus%27_written_by_Amunnakht%2C_papyurs_-_Museo_Egizio_%28Turin%29_C_1880_p02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "artist": ""
+  },
+  {
+    "num": 41,
+    "file": "File:Pyramidion of the Pyramid of Amenemhet III at Dahshur.jpg",
+    "lic": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:Pyramidion_of_the_Pyramid_of_Amenemhet_III_at_Dahshur.jpg",
+    "img": "https://upload.wikimedia.org/wikipedia/commons/f/fe/Pyramidion_of_the_Pyramid_of_Amenemhet_III_at_Dahshur.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "artist": "<div class=\"fn value\">\nUnknown author<span style=\"display: none;\">Unknown author</span></div>"
+  },
+  {
+    "num": 34,
+    "file": "File:Headrest MET 14.10.9 27753.jpg",
+    "lic": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:Headrest_MET_14.10.9_27753.jpg",
+    "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Headrest_MET_14.10.9_27753.jpg/960px-Headrest_MET_14.10.9_27753.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "artist": ""
+  }
+]

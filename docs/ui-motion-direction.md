@@ -62,7 +62,10 @@ https://m.163.com/dy/article/EL89O4QK0526DPBA.html · https://www.gcores.com/art
 
 Second round (creator: "Me da mais opções diferentes"): D "Areia Viva" (type and icons built from sand grains carried by a gust; the leftovers blow away), E "Teatro de Papel" (pop-up book under an oil lamp: cut-paper layers hinge up, pull-tab buttons, stats hanging on strings; from the Sea of Remnants puppet staging above), F "Mosaico de Pedras" (menus built from the board's own stone tiles that arc up and land; a pick answers like a match and the rest crumbles). Same page, awaiting the creator's choice.
 
-## Card-choice motion (2026-12-16)
+## Card-choice motion (2026-12-16, replaced in the game on 2026-12-23)
+
+- **Replaced:** both choices are now the poster of `scripts/ui/choice_board.gd` (`docs/decisions.md` §28). What follows is the old motion; its files stay until the creator judges the new one.
+- **A choice that interrupts a run must not startle** (creator, 2026-12-23: "o jogo não devia dar um snap direto pras escolhas", "não devia assustar o jogador durante o jogo"). The run stays visible while it darkens (0.45 s), the sheet comes down in 0.75 s, the cards are laid one by one. No shake, flash, vibration or loud attack before the pick, and a tap made while playing never cuts to the end.
 
 - **Chosen entrance: Option C, "Revelação Solar"** (creator, 2026-12-16; prototype page `docs/art-previews/card-motion/index.html` with four entrance options and the destruction study). The dark slabs rise, a vertical sunlight blade sweeps left to right, and where it passes the slab takes its real colour, its glyph or relic icon pops and glows, golden dust drifts off the beam and a sheen crosses the face. Beats: rise 0.14 s + 0.05 s per card, sweep 0.36–0.98 s, rest at 1.18 s.
 - **Wired** into both choice modals (spell upgrade and phase relics, including the wide cursed carnelian tablet) through `scripts/ui/card_choice_fx.gd`, called from `scripts/game_3d.gd`; the head slab stays at `z_index 100` above the beam, dust and shards. With **Reduce motion** on, the entrance becomes a short fade and the pick a smooth rise.

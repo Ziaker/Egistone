@@ -101,6 +101,7 @@ func _run() -> void:
 	check(game.score == s4, "expiring scores nothing")
 
 	# --- the reflection: x N on the river, always over the pile ---
+	var data = root.get_node("Data")
 	for rows in [4, 7, 10]:
 		game.demo_reset(12, rows)
 		b = game.board
@@ -111,8 +112,8 @@ func _run() -> void:
 			game.seq_level = lv
 			game.seq_timer = game._seq_window()
 			await _wait(0.1)
-			check(game.seq_widget.visible and game.seq_widget.word.text == "×%d" % (1 << (lv - 1)), "reflection writes ×%d" % (1 << (lv - 1)))
-			check(game.seq_widget.word.size.x <= game.seq_widget.AREA.x, "×%d fits the river" % (1 << (lv - 1)))
+			check(game.seq_widget.visible and game.seq_widget.word.text == "×%d" % data.seq_mult(lv), "level %d: reflection writes ×%d" % [lv, data.seq_mult(lv)])
+			check(game.seq_widget.word.size.x <= game.seq_widget.AREA.x, "×%d fits the river" % data.seq_mult(lv))
 		await _wait(0.6)
 		var w: Control = game.seq_widget
 		var top := 2000.0

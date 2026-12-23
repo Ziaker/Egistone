@@ -138,27 +138,45 @@ const CAST := {
 }
 
 static var _asked := {}      # id -> [task, holder]: decoded in the background while the menu is on screen
+static var _empty_tex: ImageTexture = null
+
+
+static func empty_photo() -> ImageTexture:
+	if _empty_tex == null:
+		var im := Image.create(2, 2, false, Image.FORMAT_RGBA8)
+		im.fill(Color(0, 0, 0, 0))
+		_empty_tex = ImageTexture.create_from_image(im)
+	return _empty_tex
+
+
+static func photo_at(path: String) -> ImageTexture:
+	if path == "":
+		return empty_photo()
+	var glob := ProjectSettings.globalize_path(path)
+	if FileAccess.file_exists(glob):
+		var im := Image.load_from_file(glob)
+		if im != null:
+			im.generate_mipmaps()
+			return ImageTexture.create_from_image(im)
+	if ResourceLoader.exists(path):
+		var t = load(path)
+		if t is Texture2D:
+			return ImageTexture.create_from_image((t as Texture2D).get_image())
+	return empty_photo()
 
 
 static func prefetch(id: String) -> void:
-	if not _asked.has(id):
-		var holder: Array = [null]
-		_asked[id] = [WorkerThreadPool.add_task(_decode.bind(id, holder)), holder]
+	ResourceLoader.load_threaded_request(DIR + id + ".png")
 
 
-static func _decode(id: String, holder: Array) -> void:
-	var im := Image.load_from_file(ProjectSettings.globalize_path(DIR + id + ".png"))
-	im.generate_mipmaps()
-	holder[0] = im
-
-
-## The texture; the decoded image is let go, so ask again for the next wait.
+## The texture, with mipmaps. It goes through the resource loader: the .png itself is not in an exported game.
 static func photo(id: String) -> ImageTexture:
-	prefetch(id)
-	var asked: Array = _asked[id]
-	WorkerThreadPool.wait_for_task_completion(asked[0])
-	_asked.erase(id)
-	return ImageTexture.create_from_image(asked[1][0])
+	var path := DIR + id + ".png"
+	# a prefetched one is taken from its request, which would otherwise keep the picture in memory for good
+	var asked := ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
+	var im := ((ResourceLoader.load_threaded_get(path) if asked else load(path)) as Texture2D).get_image()
+	im.generate_mipmaps()
+	return ImageTexture.create_from_image(im)
 
 
 ## The narrowest width that keeps the number of lines, so that no word is left alone on the last one.
@@ -180,6 +198,25 @@ static func _even(f: Font, text: String, fs: int, width: float) -> float:
 ## `cols` = [kicker, title, body, credits]. Returns the viewport; its size / 2 is the size on the 720-wide layout.
 static func words(host: Node, id: String, lang: String, width: float, cols: Array, centred := true) -> SubViewport:
 	var t: Array = ALL[id][lang]
+	return _render_words(host, t, width, cols, centred)
+
+
+static func words_from_entry(host: Node, entry: Dictionary, lang: String, width: float, cols: Array, centred := true) -> SubViewport:
+	var p := "pt" if lang.begins_with("pt") else "en"
+	var kind := String(entry.get(p + "_kind", ""))
+	var title := String(entry.get(p + "_title", ""))
+	var body := String(entry.get(p + "_body", ""))
+	var credit := String(entry.get(p + "_credit", ""))
+	var links: Array = entry.get("links", [])
+	var src := ""
+	if not links.is_empty():
+		var first_lbl := String((links[0] as Dictionary).get("label", ""))
+		if first_lbl != "":
+			src = ("Fonte: " if p == "pt" else "Source: ") + first_lbl
+	return _render_words(host, [kind, title, body, credit, src], width, cols, centred)
+
+
+static func _render_words(host: Node, t: Array, width: float, cols: Array, centred := true) -> SubViewport:
 	var vp := SubViewport.new()
 	vp.transparent_bg = true
 	vp.disable_3d = true
@@ -188,10 +225,12 @@ static func words(host: Node, id: String, lang: String, width: float, cols: Arra
 	box.add_theme_constant_override("separation", 0)
 	box.custom_minimum_size = Vector2(width, 0)
 	vp.add_child(box)
-	var spec := [[t[0].to_upper(), "num", 23, 0, 3], [t[1], "head", 50, 0, 0], [t[2], "body", 28, 8, 0], [t[3], "body", 20, 14, 0], [t[4], "body", 20, 0, 0]]
+	var spec := [[String(t[0]).to_upper(), "num", 23, 0, 3], [String(t[1]), "head", 50, 0, 0], [String(t[2]), "body", 28, 8, 0], [String(t[3]), "body", 20, 14, 0], [String(t[4]), "body", 20, 0, 0]]
 	var tall := 0.0
 	for i in spec.size():
 		var s: Array = spec[i]
+		if String(s[0]) == "":
+			continue
 		if s[3] > 0:
 			var gap := Control.new()
 			gap.custom_minimum_size = Vector2(0, s[3])

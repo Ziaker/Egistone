@@ -15,13 +15,50 @@ Tile-swapping puzzle with an Egyptian theme, made in Godot 4.7, for phones in po
 Godot_v4.7.2-stable_win64.exe --path .
 ```
 
+Godot 4.7.2: <https://github.com/godotengine/godot/releases/tag/4.7.2-stable> (put the `.exe` next to `JOGAR.bat`; it is not versioned).
+
 ## Tests (headless)
+
+All tests at once:
+
+- Windows: `TESTAR.bat` (or `TESTAR.bat mummy` for only the tests whose name contains "mummy").
+- Linux/macOS/CI: `GODOT=/path/to/godot tests/run_tests.sh [filter]`.
+
+Each run prints `ok` / `FALHA` per test and keeps the logs in `captures/test_logs/`. GitHub Actions
+(`.github/workflows/testes.yml`) imports the project and runs the whole suite on every push and pull request.
+
+One test:
 
 ```
 Godot_v4.7.2-stable_win64.exe --headless --path . -s res://tests/test_meta.gd -- --fresh
 ```
 
 Test list and conventions: [docs/decisions.md](docs/decisions.md) §5.
+
+## Export
+
+`export_presets.cfg` is versioned and never holds a password (Godot keeps those in `.godot/export_credentials.cfg`, ignored).
+Presets: `Windows Desktop`, `Android` (arm64, portrait, `com.egistone.game`, unsigned) and `Web`.
+
+```
+Godot_v4.7.2-stable_win64.exe --headless --path . --export-release "Windows Desktop" build/windows/Egistone.exe
+Godot_v4.7.2-stable_win64.exe --headless --path . --export-pack "Windows Desktop" build/egistone.pck
+python tools/pack_report.py build/egistone.pck
+```
+
+- The pack only carries the game: `docs/`, `captures/` and `tools/` have a `.gdignore`; `tests/`, unused prototypes, `*.md` and
+  sources are in the exclude filter of each preset. `tests/test_export_paths.gd` checks the presets and that every
+  `res://` path written in a game script exists and stays in the pack.
+- A file that the game reads with `FileAccess` (texts, JSON, font licences) must be in the `include_filter`.
+- Command-line switches (`--fresh`, `--boss`, `--live`, ...) go through `scripts/util/cli.gd` and are off in an exported game.
+
+## Import notes
+
+- `docs/`, `captures/` and `tools/` have a `.gdignore`: Godot does not import their images, videos and `.blend` files (without
+  Blender, the `.blend` files made a headless import stop before importing any texture).
+- The `*.import` files of `assets/`, `prototypes/` and `locale/` are versioned: they hold settings a clean clone cannot guess
+  (mipmaps, PCM interface sounds, and importer `keep` for `locale/strings.csv`, which the game reads at runtime).
+- `egistone_codigo.txt` (all game code in one text file) is generated on demand: `python tools/dump_code.py`.
 
 ## Project layout
 

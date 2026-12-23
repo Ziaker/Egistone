@@ -1,0 +1,80 @@
+[
+  {
+    "slug": "nilo_fx",
+    "verts": 76,
+    "tris": 68,
+    "size_kb": 8.4,
+    "objects": [
+      "nilo_foam_L",
+      "nilo_foam_R",
+      "nilo_mist_0",
+      "nilo_mist_1"
+    ]
+  },
+  {
+    "slug": "lotus_fx",
+    "verts": 114,
+    "tris": 112,
+    "size_kb": 12.6,
+    "objects": [
+      "lotus_bloom_L",
+      "lotus_ring_L",
+      "lotus_bloom_R",
+      "lotus_ring_R"
+    ]
+  },
+  {
+    "slug": "basalto_fx",
+    "verts": 60,
+    "tris": 56,
+    "size_kb": 5.8,
+    "objects": [
+      "basalto_gust_0",
+      "basalto_gust_1"
+    ]
+  },
+  {
+    "slug": "cais_fx",
+    "verts": 132,
+    "tris": 120,
+    "size_kb": 12.1,
+    "objects": [
+      "cais_foam_0",
+      "cais_foam_1",
+      "cais_foam_2",
+      "cais_foam_3",
+      "cais_foam_4",
+      "cais_foam_5"
+    ]
+  },
+  {
+    "slug": "terra_vermelha_fx",
+    "verts": 173,
+    "tris": 216,
+    "size_kb": 11.1,
+    "objects": [
+      "gust_0",
+      "gust_1",
+      "gust_2",
+      "puff_L",
+      "puff_R"
+    ]
+  },
+  {
+    "slug": "obsidiana_fx",
+    "verts": 237,
+    "tris": 240,
+    "size_kb": 13.8,
+    "objects": [
+      "mist_0",
+      "mist_1",
+      "mist_2",
+      "thread_0",
+      "thread_1",
+      "thread_2",
+      "thread_3",
+      "thread_4",
+      "thread_5"
+    ]
+  }
+]

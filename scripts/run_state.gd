@@ -3,14 +3,16 @@ extends RefCounted
 ## states, score, phase, spells, relics and the run counters. Static helpers only.
 
 const INT_BLOCK := ["t", "s", "seed", "hits", "walk", "wrap_to", "sand_moves"]
-const FLOAT_BLOCK := ["timer", "sx", "sx0", "fy", "fall", "sy", "sy0", "pop", "fx_t", "fx_total", "crack_t", "mummy_t", "walk_t", "wrap_t", "scorch", "bound"]
+const FLOAT_BLOCK := ["timer", "sx", "sx0", "fy", "fall", "sy", "sy0", "pop", "fx_t", "fx_total", "crack_t", "mummy_t", "walk_t", "wrap_t", "scorch", "bound", "morph"]
 const STR_BLOCK := ["sp", "mode", "mummy_cause"]
-const BOOL_BLOCK := ["chain", "throw_armed", "burn", "metal_spent", "fire"]
+const BOOL_BLOCK := ["chain", "throw_armed", "burn", "metal_spent", "fire", "lit"]
 const COUNTER_I := ["chain_peak", "max_combo", "chains_made", "scales_run", "free_retries", "chain_gold", "tile_gold", "relic_offers_pending", "run_coins",
-	"stage_symbols", "sand_next_count", "seal_next_count", "metal_next_count", "boss_beaten"]
+	"stage_symbols", "sand_next_count", "seal_next_count", "metal_next_count", "chameleon_next_count", "boss_beaten"]
 const COUNTER_F := ["seq_timer", "run_time", "time", "hour", "apep_timer", "apep_interval", "mummy_timer",
-	"mummy_interval", "ink_timer", "ink_interval", "sand_timer", "sand_interval", "seal_timer", "seal_interval", "metal_timer", "metal_interval", "boss_curse_t"]
-const COUNTER_B := ["ad_continue_used", "apep_armed", "sand_armed"]
+	"mummy_interval", "ink_timer", "ink_interval", "sand_timer", "sand_interval", "seal_timer", "seal_interval", "metal_timer", "metal_interval", "chameleon_timer", "chameleon_interval", "boss_curse_t", "time_logged"]
+const COUNTER_B := ["shop_pending", "ad_continue_used", "continue_offer", "apep_armed", "sand_armed"]
+## Curses of Ra still at work on the board (scripts/board.gd), with their values at rest.
+const BOARD_RA := {"zenith_col": -1, "zenith_t": 0.0, "sunrise_t": 0.0, "sunrise_wait": 0.0, "eye_left": 0.0, "eye_rocks": 0}
 
 
 static func _block_to_dict(b: Dictionary) -> Dictionary:
@@ -65,25 +67,34 @@ static func serialize(game) -> Dictionary:
 		"mummy_timer": game.mummy_timer, "mummy_interval": game.mummy_interval,
 		"mummy_next_count": game.mummy_next_count,
 		"ink_next_count": game.ink_next_count, "ink_clock": game.board.ink_clock,
-		"boss_last_curse": game.boss_last_curse, "doom_armed": game.board.doom_armed, "doom_left": game.board.doom_left,
+		"boss_last_curse": game.boss_last_curse, "boss_last_drawn": game.boss_last_drawn, "doom_armed": game.board.doom_armed, "doom_left": game.board.doom_left,
 	}
 	for list in [COUNTER_I, COUNTER_F, COUNTER_B]:
 		for k in list:
 			if not ct.has(k):
 				ct[k] = game.get(k)
+	for k in BOARD_RA:
+		ct[k] = game.board.get(k)
 	return {
-		"version": 1, "stage": String(game.stage.get("id", "")), "saved_at": Time.get_unix_time_from_system(),
+		"version": 1, "stage": "" if game.daily else String(game.stage.get("id", "")), "saved_at": Time.get_unix_time_from_system(),
 		"god": game.god_id, "board_seed": game.board_seed, "daily": game.daily,
-		"score": game.score, "phase": game.phase, "relics": game.relics.duplicate(),
+		"ascension": game.ascension, "run_id": game.run_id,
+		"event": game.event_run.to_dict() if game.event_run != null else {},
+		"score": game.score, "phase": game.phase, "relics": game.relics.duplicate(), "upgrade_owed": game.upgrade_owed.duplicate(),
 		"spells": game.spells.to_dict(), "grid": grid,
 		"next_row": game.board.next_row.duplicate(), "next_seeds": game.board.next_seeds.duplicate(),
 		"types": game.board.types, "rise_offset": game.board.rise_offset,
 		"next_coin_col": game.board.next_coin_col, "coin_gap": game.board.coin_gap,
-		"rise_pause": game.board.rise_pause, "grace": game.board.grace, "chain": game.board.chain,
+		"rise_pause": game.board.rise_pause, "walk_stop": game.board.walk_stop, "grace": game.board.grace, "chain": game.board.chain,
 		"board_rng": [str(game.board.rng.seed), str(game.board.rng.state)],
 		"relic_rng": [str(game.rng_relics.seed), str(game.rng_relics.state)],
+		"coin_rng": [str(game.rng_coins.seed), str(game.rng_coins.state)],
+		"curse_rng": [str(game.rng_curses.seed), str(game.rng_curses.state)],
+		"row_no": game.board.row_no, "drawn_rows": game.board.drawn_rows.duplicate(true),
 		"history": game.board.destroyed_history.duplicate(true),
-		"counters": ct,
+		"counters": ct, "shop": game.shop.to_dict(),
+		"event_mods": game.event_mods.duplicate(),
+		"modifiers": game.modifiers.to_dict() if game.modifiers != null else {},
 	}
 
 
@@ -92,6 +103,8 @@ static func restore(game, d: Dictionary) -> void:
 		return
 	game.board_seed = int(d.get("board_seed", game.board_seed))
 	game.daily = bool(d.get("daily", game.daily))
+	game.ascension = int(d.get("ascension", 0))
+	game.run_id = int(d.get("run_id", game.run_id))
 	game.score = int(d.get("score", 0))
 	game.shown_score = float(game.score)
 	game.phase = int(d.get("phase", 1))
@@ -100,6 +113,9 @@ static func restore(game, d: Dictionary) -> void:
 		game.relics = []
 		for id in rel:
 			game.relics.append(String(id))
+	var owed = d.get("upgrade_owed", [])
+	if owed is Array:
+		game.upgrade_owed = owed.map(func(id): return String(id))
 	game._recompute_relic_mods()
 	game._apply_rise()
 	var sp = d.get("spells", {})
@@ -131,6 +147,7 @@ static func restore(game, d: Dictionary) -> void:
 	game.board.coin_gap = int(d.get("coin_gap", -1))
 	game.board.rise_offset = float(d.get("rise_offset", 0.0))
 	game.board.rise_pause = float(d.get("rise_pause", 0.0))
+	game.board.walk_stop = float(d.get("walk_stop", 0.0))
 	game.board.grace = float(d.get("grace", 0.0))
 	game.board.chain = maxi(1, int(d.get("chain", 1)))
 	var hist = d.get("history", [])
@@ -144,6 +161,13 @@ static func restore(game, d: Dictionary) -> void:
 	game.board.top_wrap = game.spells.is_wrap_active()
 	_restore_rng(game.board.rng, d.get("board_rng", []))
 	_restore_rng(game.rng_relics, d.get("relic_rng", []))
+	_restore_rng(game.rng_coins, d.get("coin_rng", []))
+	_restore_rng(game.rng_curses, d.get("curse_rng", []))
+	game.board.row_no = int(d.get("row_no", game.board.row_no))
+	game.board.start_drawn_rows()
+	var drawn = d.get("drawn_rows", [])
+	if drawn is Array and drawn.size() == 2:
+		game.board.drawn_rows = drawn.map(func(two): return two.map(func(row): return row.map(func(t): return int(t))))
 	var ct = d.get("counters", {})
 	if ct is Dictionary:
 		for k in COUNTER_I:
@@ -159,8 +183,19 @@ static func restore(game, d: Dictionary) -> void:
 		game.ink_next_count = int(ct.get("ink_next_count", game.ink_next_count))
 		game.board.ink_clock = float(ct.get("ink_clock", 0.0))
 		game.boss_last_curse = String(ct.get("boss_last_curse", ""))
+		game.boss_last_drawn = String(ct.get("boss_last_drawn", game.boss_last_curse))
 		game.board.doom_armed = bool(ct.get("doom_armed", false))
 		game.board.doom_left = int(ct.get("doom_left", 0))
+		for k in BOARD_RA:
+			game.board.set(k, type_convert(ct.get(k, BOARD_RA[k]), typeof(BOARD_RA[k])))
+	var fair = d.get("shop", {})
+	if fair is Dictionary:
+		game.shop.from_dict(fair)
+	var em = d.get("event_mods", [])
+	if em is Array and not em.is_empty():
+		game.event_mods = em.map(func(id): return int(id))
+		game.start_modifiers(true)
+		game.modifiers.from_dict(d.get("modifiers", {}))
 
 
 static func _restore_rng(rng: RandomNumberGenerator, pair) -> void:

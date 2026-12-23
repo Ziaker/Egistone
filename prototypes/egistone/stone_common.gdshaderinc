@@ -12,6 +12,7 @@ uniform float burn = 0.0;    // Anubis Duat Flames: charred blue-black burned bl
 uniform float wrap = 0.0;    // Anubis walking mummy: bandage cut recoloured to own_color (material uniform)
 uniform float steel = 0.0;   // negative metal block: hammered face + cold steel frame (material uniform)
 uniform float blaze = 0.0;   // boss curse: blue mummy on fire (material uniform)
+uniform float fair = 0.0;    // blocks of the shop cards (material uniform): 1 eclipse, 2 spell vessel, 3 living ink
 
 instance uniform float flash : instance_index(0) = 0.0;     // white-hot hit (impact)
 instance uniform float heat : instance_index(1) = 0.0;      // matched: the glyph fills with light, the face warms in its own colour
@@ -119,8 +120,22 @@ vec3 steel_dents(vec2 p) {
 	return vec3(best, tone);
 }
 
+#ifdef CHAMELEON
+#include "res://scripts/fx/chameleon_scales.gdshaderinc"
+#endif
+
+// Shop blocks: the glyph mask blurred by its own mipmaps (four taps hide the texels of the small levels).
+float glyph_halo(vec2 uv, float lod) {
+	float d = exp2(lod) * 0.35 / 512.0;
+	return 0.25 * (textureLod(fx_tex, uv + vec2(d, d), lod).r + textureLod(fx_tex, uv + vec2(-d, d), lod).r
+		+ textureLod(fx_tex, uv + vec2(d, -d), lod).r + textureLod(fx_tex, uv - vec2(d, d), lod).r);
+}
+
 void vertex() {
 	obj_pos = VERTEX;
+#ifdef CHAMELEON
+	obj_nrm = NORMAL;
+#endif
 #ifndef GHOST
 	// Negative seal block (creator's pick C "Bulla de Argila", 2026-12-19): wrap_anim = -1 marks the seal material and
 	// wrap_white carries hits / 6 (0..1). The three stone pieces (vertex color r = piece id: 0 top, 0.25 bottom-left,
@@ -154,6 +169,43 @@ void fragment() {
 	vec4 fx = texture(fx_tex, UV);
 	float glyph = fx.r;
 	vec3 base = texture(albedo_tex, UV).rgb;
+	vec3 face_nrm = texture(normal_tex, UV).rgb;
+#ifdef CHAMELEON
+	vec2 cp = obj_pos.xy;   // the coat wraps over the arrises: the side faces continue the pattern of the front
+	if (abs(obj_nrm.z) < 0.6) {
+		float back = 0.23 - obj_pos.z;
+		cp += abs(obj_nrm.y) > abs(obj_nrm.x) ? vec2(0.0, back * sign(obj_nrm.y)) : vec2(back * sign(obj_nrm.x), 0.0);
+	}
+	Coat ct = coat(cp);
+	vec3 coat_e = vec3(0.0);
+	{
+		if (ct.turned < 0.5) {
+			fx = texture(prev_fx, UV);
+			base = texture(prev_albedo, UV).rgb;
+			face_nrm = texture(prev_normal, UV).rgb;
+		}
+		glyph = fx.r;
+		vec3 pt = mix(prev_paint, paint, ct.turned);
+		float gk = smoothstep(0.25, 0.75, glyph);
+		// chameleon skin: every scale has the paint of the symbol in its own tone
+		vec3 skin = pt * (0.66 + 0.62 * ct.tone);
+		skin = mix(skin, skin * vec3(1.10, 1.04, 0.80), ct.tone * 0.6);
+		vec3 scale_c = mix(skin, base * (0.88 + 0.16 * ct.tone), gk);
+		scale_c *= 1.0 - ct.rib * mix(0.42, 0.20, gk);
+		scale_c *= 1.0 - ct.shade * mix(0.74, 0.46, gk);
+		// bare stone: limestone with the sockets of the lost scales; the symbol stays on it in its own paint
+		float n1 = vnoise(obj_pos.xy * 7.0 + seed * 2.0);
+		float n2 = vnoise(obj_pos.xy * 31.0 + seed);
+		vec3 rock = mix(vec3(0.30, 0.215, 0.125), vec3(0.56, 0.44, 0.29), clamp(n1 * 0.7 + n2 * 0.5 - 0.1, 0.0, 1.0));
+		rock = mix(rock, pt * 0.55, 0.20) * (1.0 - 0.42 * ct.socket);
+		rock = mix(rock, base * (0.90 - 0.22 * ct.socket), gk) * (1.0 - ct.shade * 0.62);
+		float shed = step(7.5, wrap_white);   // tapped: under the coat there is a plain painted block
+		base = mix(mix(rock, base * (1.0 - ct.shade * 0.6), shed), scale_c, ct.on);
+		coat_e = mix(pt, vec3(0.95, 0.92, 0.80), 0.35) * ct.rim * ct.on * 0.42 * mix(1.0, 0.45, gk);
+		// the sheen of the skin: moss that turns violet on the scales that open
+		coat_e += mix(vec3(0.10, 0.26, 0.05), vec3(0.30, 0.10, 0.46), clamp(ct.lift * 1.3 - 0.2, 0.0, 1.0)) * ct.lift * ct.on * 0.22 * (1.0 - 0.6 * gk);
+	}
+#endif
 	float sand_cover = 0.0;
 	vec2 sand_bump = vec2(0.0);
 	float seal_on = 0.0;
@@ -187,6 +239,63 @@ void fragment() {
 			steel_tilt = (-dn.xy * 0.52 + vec2(sn1 - 0.5, sn2 - 0.5) * 0.12) * mix(1.0, 0.36, steel_gl);
 			steel_rough = 0.26 + 0.16 * dn.z;
 		}
+	}
+	// Blocks of the shop cards: the stone itself is another matter, its own carving and maps stay.
+	vec3 fair_e = vec3(0.0);
+	float fair_rough = 0.85;
+	float fair_wet = 0.0;       // specular and mirror strength
+	vec2 fair_tilt = vec2(0.0);
+	if (fair > 2.5) {
+		// Living Ink: the carved figure is wet ink, whole and dark; from it thinner threads keep running down the face
+		float thread = vnoise(vec2(UV.x * 24.0 + seed * 3.0, TIME * 0.20 + seed));
+		float run = 0.150 * smoothstep(0.50, 0.86, thread);
+		float fig = texture(fx_tex, UV).r;
+		float drip = 0.0;
+		for (int i = 1; i < 10; i++) {
+			float k = float(i) / 9.0;
+			drip = max(drip, texture(fx_tex, UV - vec2(0.0, run * k)).r * (1.0 - 0.55 * k));
+		}
+		float soak = glyph_halo(UV, 3.0);
+		float grain = vnoise(UV * 46.0 + seed) - 0.5;
+		float m = smoothstep(0.36, 0.60, fig + grain * 0.12);
+		float wet = smoothstep(0.34, 0.60, drip + grain * 0.08) * (1.0 - m);
+		float feather = smoothstep(0.12, 0.46, soak + grain * 0.30) * (1.0 - m);
+		// the ground keeps the colour of the symbol, a little lighter: a dark figure reads on it and it still says what it matches
+		vec3 field = mix(base, mix(own_color, vec3(1.0, 0.94, 0.82), 0.44), 0.62 * fx.g + 0.38 * fig);
+		vec3 pig = mix(vec3(0.008, 0.011, 0.040), vec3(0.030, 0.052, 0.19), vnoise(UV * 9.0 + vec2(0.0, -TIME * 0.16)));
+		vec3 ground = mix(field, field * vec3(0.46, 0.50, 0.68), feather * 0.50);
+		base = mix(mix(ground, mix(field * 0.42, pig * 2.2, 0.62), wet * 0.86), pig, m);
+		fair_wet = max(m, wet * 0.8);
+		fair_rough = mix(0.80 - 0.25 * feather, 0.07, fair_wet);
+		float up = smoothstep(0.36, 0.60, texture(fx_tex, UV - vec2(0.0, 0.012)).r);
+		fair_tilt = vec2(vnoise(UV * 26.0 + vec2(0.0, -TIME * 0.35)) - 0.5, 0.25 * (m - up)) * fair_wet * 0.8;
+		glyph *= 1.0 - m * 0.75;
+	} else if (fair > 1.5) {
+		// Spell Vessel: fired clay with a glazed field; the carved emblem still holds the heat of the spell
+		float breath = 0.5 + 0.5 * sin(TIME * 1.9 + seed * 6.0);
+		fair_wet = fx.g * 0.55 * (1.0 - glyph);
+		fair_rough = mix(0.96, 0.24, fx.g * (1.0 - glyph));
+		fair_e = mix(own_color, vec3(1.0, 0.74, 0.36), 0.6) * (glyph * (0.10 + 0.22 * breath) + (glyph_halo(UV, 3.6) * (1.0 - glyph)) * 0.16 * breath);
+	} else if (fair > 0.5) {
+		// Eclipse: polished black basalt; the sun is behind it and its corona leaks from the carving
+		vec2 p = obj_pos.xy;
+		float n1 = vnoise(p * 3.0 + seed * 1.7);
+		float n2 = vnoise(p * 19.0 + seed * 3.1);
+		base = mix(vec3(0.008, 0.009, 0.014), vec3(0.050, 0.050, 0.068), clamp(n1 * 0.7 + n2 * 0.3, 0.0, 1.0) * clamp(n1 * 0.7 + n2 * 0.3, 0.0, 1.0));
+		float near = glyph_halo(UV, 3.0);
+		float far = glyph_halo(UV, 5.0);
+		float g = clamp(glyph, 0.0, 1.0);
+		vec2 q = UV * 13.0;
+		float ray = vnoise(q + vec2(TIME * 0.30, -TIME * 0.42) + seed) * 0.6 + vnoise(q * 2.3 - vec2(TIME * 0.5, TIME * 0.2)) * 0.4;
+		ray = smoothstep(0.30, 0.78, ray);
+		vec3 hot = mix(own_color, vec3(1.0, 0.80, 0.46), 0.55);
+		vec3 lip = vec3(1.0, 0.90, 0.68) * clamp(g * (1.0 - g) * 4.0, 0.0, 1.0);
+		float swell = 1.0 + heat * 1.6;
+		fair_e = own_color * g * (0.62 + 0.16 * ray) + lip * 0.75;
+		fair_e += hot * (1.0 - g) * fx.g * (near * near * (0.55 + 1.25 * ray) + far * (0.05 + 0.30 * ray)) * swell;
+		base = mix(base, own_color * 0.5, g * 0.6);
+		fair_wet = 1.0 - g;
+		fair_rough = 0.13 + 0.10 * n2;
 	}
 #ifndef GHOST
 	float wrap_edge = 0.0;
@@ -296,7 +405,8 @@ void fragment() {
 		// Linen dyed in the block's own colour (dark, never washed-out/light: creator 2026-12-20 "não é pras faixas
 		// serem claras"); only the white universal mummy wraps in pale cream linen.
 		vec3 ownL = clamp(own_color * 0.88, 0.0, 1.0);
-		vec3 lin = mix(ownL, vec3(0.84, 0.80, 0.72), wrap_white);
+		vec3 lin = mix(ownL, vec3(0.84, 0.80, 0.72), clamp(wrap_white, 0.0, 1.0));
+		lin = mix(lin, vec3(0.56, 0.045, 0.035), step(1.5, wrap_white));   // daily modifier 9: the linen of a red mummy
 		vec3 band_col = lin;
 		float reveal = 0.0;
 		float edge_d = 99.0;
@@ -428,7 +538,7 @@ void fragment() {
 	base = mix(base, base + own_color * 0.12 * fx.g, heat);
 	base *= 1.0 - dim * 0.55;
 	ALBEDO = mix(base, seal_col, seal_on);
-	NORMAL_MAP = mix(texture(normal_tex, UV).rgb, seal_nrm, max(seal_on, steel_bar));
+	NORMAL_MAP = mix(face_nrm, seal_nrm, max(seal_on, steel_bar));
 	float flan = metal * (1.0 - fx.g) * (1.0 - fx.r);   // glass (fx.g) and painted glyph (fx.r) stay dielectric
 	ROUGHNESS = mix(mix(0.85, 0.35, gilded * fx.g), mix(0.3, 0.18, fx.g), metal);
 #ifndef GHOST
@@ -438,11 +548,24 @@ void fragment() {
 #endif
 	METALLIC = max(gilded * fx.g * 0.6, flan * 0.9);
 	SPECULAR = 0.35;
+#ifdef CHAMELEON
+	NORMAL = normalize(NORMAL + vec3(ct.tilt * mix(1.0, 0.62, smoothstep(0.25, 0.75, glyph)) * max(ct.on, step(wrap_white, 7.5)), 0.0));
+	ROUGHNESS = mix(ROUGHNESS, 0.46, ct.on);
+	SPECULAR = mix(SPECULAR, 0.55, ct.on);
+#endif
 	if (steel > 0.5) {
 		NORMAL = normalize(NORMAL + vec3(steel_tilt * steel_k, 0.0));
 		ROUGHNESS = mix(ROUGHNESS, steel_rough, steel_k);
 		METALLIC = mix(METALLIC, mix(mix(0.25, 0.04, steel_gl), 0.50, steel_bar), steel_k);
 		SPECULAR = mix(0.35, 0.75, steel_k);
+	}
+	if (fair > 0.5) {
+		NORMAL = normalize(NORMAL + vec3(fair_tilt, 0.0));
+		ROUGHNESS = fair_rough;
+		SPECULAR = mix(0.30, 0.80, fair_wet);
+		vec3 fr = reflect(-VIEW, NORMAL);   // no reflection probe: the wet or polished parts mirror a dusk sky and the sun
+		fair_e += (vec3(0.30, 0.26, 0.36) * smoothstep(0.05, 0.95, fr.y) * 0.22
+			+ vec3(1.0, 0.90, 0.74) * smoothstep(0.90, 0.995, dot(fr, normalize(vec3(-0.42, 0.60, 0.68)))) * 0.42) * fair_wet;
 	}
 	AO = mix(mix(1.0, fx.b, 0.6), 1.0, seal_on);
 	AO_LIGHT_AFFECT = 0.3;
@@ -487,7 +610,10 @@ void fragment() {
 		e += vec3(1.0, 0.86, 0.52) * band * (0.55 + 2.6 * (1.0 - fx.g) * (1.0 - fx.r));
 		e += vec3(1.0, 0.88, 0.56) * band * gilded * (0.25 + 0.48 * fx.g);
 	}
-	EMISSION = e + fire_e;
+	EMISSION = e + fire_e + fair_e * (1.0 - dim * 0.6);
+#ifdef CHAMELEON
+	EMISSION += coat_e * (1.0 - dim * 0.7);
+#endif
 #ifndef GHOST
 	if (wrap_anim < -1.5 && wrap_anim > -2.5) {
 		// charging before the pulse: the whole face glows in its own splash colours

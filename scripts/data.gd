@@ -153,6 +153,15 @@ func rarity_name(r: String) -> String:
 
 ## Longest Sequence window reachable by stacking the Clepsydra relic (base 2 s + 3 copies of +1 s).
 const SEQ_WINDOW_MAX := 5.0
+## Highest multiplier of a Sequence (x2, x4, x8, x16 and it stays there): with no cap one trio is worth a whole phase after
+## ten matches in a row. The level keeps counting for the portraits and the statistics.
+const SEQ_MULT_MAX := 16
+
+
+## Multiplier of a Sequence of `level` consecutive matching moves: 2^(level - 1), up to SEQ_MULT_MAX.
+func seq_mult(level: int) -> int:
+	return mini(SEQ_MULT_MAX, 1 << clampi(level - 1, 0, 29))
+
 
 ## Relics. Texts: RELIC_<ID>_NAME/_DESC. `mods` are summed by game_3d.gd.
 var RELICS := [
@@ -217,11 +226,22 @@ const STARTING_COINS := 80
 ## Ascension: permanent difficulty levels unlocked by the best phase reached.
 const ASCENSION_MAX := 3
 const ASCENSION_FIRST_LEVEL := 3
-const ASCENSION_RISE := 0.1
+const ASCENSION_RISE := 0.1    # the stack rises this much faster per level, in Endless
+const ASCENSION_GOLD := 0.1    # and the run pays this much more gold per level
 
 
 func ascension_unlocked(best_level: int) -> int:
 	return clampi(best_level - (ASCENSION_FIRST_LEVEL - 1), 0, ASCENSION_MAX)
+
+
+## The phase of Endless that opens a level.
+func ascension_phase(level: int) -> int:
+	return ASCENSION_FIRST_LEVEL + level - 1
+
+
+## The gold of an Endless run played at this level.
+func ascension_gold(gold: int, level: int) -> int:
+	return gold + int(gold * level * ASCENSION_GOLD + 0.001)
 
 
 ## Rarity weights per phase: strong rarities gain room with depth.
@@ -302,11 +322,14 @@ const SAND_FIVE_BASE := 0.10
 const SAND_FIVE_PER_PHASE := 0.02
 const SAND_FIVE_CAP := 0.60
 
-var _wave_rng := RandomNumberGenerator.new()
+## One die per kind of wave: the n-th sand wave of a daily event is the same for everyone, whatever came before it.
+const WAVE_KINDS := ["sand", "seal", "ink", "metal", "chameleon"]
+var _wave_seed := 0
+var _wave_rngs := {}
 
 
 func _ready() -> void:
-	_wave_rng.randomize()
+	waves_dice([str(randi())])
 
 
 ## Seconds between sand block waves: constant (steady, "mais constante e normal").
@@ -342,7 +365,7 @@ func sand_roll_count(phase: int, rng: RandomNumberGenerator) -> int:
 
 ## Sand blocks announced for the next wave at `phase` (random 1-5; see sand_roll_count).
 func sand_count_for_phase(phase: int) -> int:
-	return sand_roll_count(phase, _wave_rng)
+	return sand_roll_count(phase, _wave_rngs.sand)
 
 
 ## Whether the sand block wave clock is ticking at `phase` (phase 2 onward).
@@ -378,7 +401,7 @@ func seal_roll_count(phase: int, rng: RandomNumberGenerator) -> int:
 
 ## Seal blocks announced for the next wave at `phase` (1, very rarely 2; never more than 2).
 func seal_count_for_phase(phase: int) -> int:
-	return seal_roll_count(phase, _wave_rng)
+	return seal_roll_count(phase, _wave_rngs.seal)
 
 
 ## Whether the seal block wave clock is ticking at `phase` (phase 6 onward).
@@ -414,7 +437,7 @@ func ink_roll_count(phase: int, rng: RandomNumberGenerator) -> int:
 
 ## Ink blocks announced for the next wave at `phase` (1, rarely 2; never more than 2).
 func ink_count_for_phase(phase: int) -> int:
-	return ink_roll_count(phase, _wave_rng)
+	return ink_roll_count(phase, _wave_rngs.ink)
 
 
 ## Whether the ink block wave clock is ticking at `phase` (phase 8 onward).
@@ -446,12 +469,50 @@ func metal_roll_count(phase: int, rng: RandomNumberGenerator) -> int:
 
 ## Metal blocks announced for the next wave at `phase` (see metal_roll_count).
 func metal_count_for_phase(phase: int) -> int:
-	return metal_roll_count(phase, _wave_rng)
+	return metal_roll_count(phase, _wave_rngs.metal)
 
 
 ## Whether the metal block wave clock is ticking at `phase` (phase 9 onward).
 func metal_wave_active(phase: int, _time: float) -> bool:
 	return phase >= METAL_ACTIVE_LEVEL
+
+
+## Special chameleon block waves (creator, 2026-12-22): own wave, from phase CHAMELEON_ACTIVE_LEVEL = 7 (no time bypass). First
+## wave 36 s in; the gap is 48 s + 3 s per phase above 7; a wave brings 1 block, or 2 with chance 5% at phase 7 (+1% per phase,
+## capped at 15%); never 3.
+const CHAMELEON_FIRST_TIMER := 36.0
+const CHAMELEON_FIRST_INTERVAL := 48.0
+const CHAMELEON_INTERVAL_STEP := 3.0
+const CHAMELEON_FIRST_COUNT := 1
+const CHAMELEON_ACTIVE_LEVEL := 7
+const CHAMELEON_TWO_BASE := 0.05
+const CHAMELEON_TWO_PER_PHASE := 0.01
+const CHAMELEON_TWO_CAP := 0.15
+
+
+## Seconds between chameleon waves after a wave at `phase` (48 s at phase 7, +3 s per phase above that).
+func chameleon_interval_for_phase(phase: int) -> float:
+	return CHAMELEON_FIRST_INTERVAL + CHAMELEON_INTERVAL_STEP * float(maxi(0, phase - CHAMELEON_ACTIVE_LEVEL))
+
+
+## Chance that a chameleon wave brings 2 blocks at `phase`.
+func chameleon_two_chance(phase: int) -> float:
+	return clampf(CHAMELEON_TWO_BASE + CHAMELEON_TWO_PER_PHASE * float(maxi(0, phase - CHAMELEON_ACTIVE_LEVEL)), 0.0, CHAMELEON_TWO_CAP)
+
+
+## Rolls the chameleon blocks of a wave at `phase` with `rng`: 1, or 2 with chance chameleon_two_chance(phase).
+func chameleon_roll_count(phase: int, rng: RandomNumberGenerator) -> int:
+	return 2 if rng.randf() < chameleon_two_chance(phase) else 1
+
+
+## Chameleon blocks announced for the next wave at `phase`.
+func chameleon_count_for_phase(phase: int) -> int:
+	return chameleon_roll_count(phase, _wave_rngs.chameleon)
+
+
+## Whether the chameleon wave clock is ticking at `phase` (phase 7 onward).
+func chameleon_wave_active(phase: int, _time: float) -> bool:
+	return phase >= CHAMELEON_ACTIVE_LEVEL
 
 
 static func spell_list(god_id: String) -> Array:
@@ -477,14 +538,25 @@ func spell_name(id: String) -> String:
 	return id if sp.is_empty() else tr(String(sp.name_key))
 
 
-## Daily run: same seed (UTC date) and same active god for everyone on the same day.
+## The daily event open now (GDD §8.2, scripts/modes/daily_event.gd): same seed, god and modifiers for everyone with the
+## same event date. Loaded by path: that script reads this one.
 func daily_run() -> Dictionary:
-	var date := Time.get_date_dict_from_system(true)
-	var seed_value := int(date.year) * 10000 + int(date.month) * 100 + int(date.day)
-	var r := RandomNumberGenerator.new()
-	r.seed = seed_value
-	var gid: String = ACTIVE_GOD_IDS[r.randi_range(0, ACTIVE_GOD_IDS.size() - 1)]
-	return {"seed": seed_value, "god": gid}
+	return load("res://scripts/modes/daily_event.gd").current()
+
+
+## State of the dice of the waves of negative blocks, as text ([seed, one state per kind]); with an argument it is put back
+## (only the seed: they start over). The daily
+## event starts them from its own seed: the waves are the same for everyone.
+func waves_dice(back := []) -> Array:
+	if back.size() >= 1:
+		_wave_seed = String(back[0]).to_int()
+		for i in WAVE_KINDS.size():
+			var die := RandomNumberGenerator.new()
+			die.seed = hash([_wave_seed, WAVE_KINDS[i]])
+			if back.size() == WAVE_KINDS.size() + 1:
+				die.state = String(back[i + 1]).to_int()
+			_wave_rngs[WAVE_KINDS[i]] = die
+	return [str(_wave_seed)] + WAVE_KINDS.map(func(k): return str(_wave_rngs[k].state))
 
 
 ## Free-run phases (creator, 2026-12-21): phases 1-8 follow PHASE_POINTS_BASE (points needed to ENTER phase n =
@@ -492,6 +564,8 @@ func daily_run() -> Dictionary:
 ## than the previous one (phase 9 = 70,000, 10 = 85,000, 20 = 235,000, 32 = 415,000).
 const PHASE_POINTS_BASE := [0, 2500, 6500, 12000, 19000, 28000, 40000, 55000]
 const PHASE_STEP_ABOVE_8 := 15000
+## Phase (stage level in the Journey) from which the lotus joins the first five symbols.
+const LOTUS_PHASE := 3
 ## Rarity weights stop changing at this phase (creator, 2026-12-21).
 const RARITY_FREEZE_PHASE := 8
 

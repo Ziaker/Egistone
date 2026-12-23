@@ -336,7 +336,7 @@ func test_mummy_walk_after_plain_3_match() -> void:
 	b2.walker_stepped.connect(func(_cell, _white): steps2[0] += 1)
 	_run_for(b2, 2.0)
 	check(steps2[0] == 0, "with no match the mummy stays still")
-	# Restless Sands (no_stop): no walk window either
+	# Restless Sands (no_stop): at rest they stand still too (their march after a match: test_drag_sequence.gd)
 	var b3 = _make_board()
 	b3.no_stop = true
 	check(not b3.walk_active(), "no walk window at rest")

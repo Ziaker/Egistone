@@ -68,8 +68,56 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
 - **Board on the screen:** on 16:9 the board, the side walls, the spell cards and the banners sit 60 px lower than in the
   first study and the sand at the foot is that much shorter (creator, 2026-12-22), so the portraits never cover the first
   row. On 20:9 the board stays in the middle.
+- **Foreground below the pillars (creator, 2026-12-22) — six surfaces approved, four implemented in isolation.**
+  The first four approved [Blender prototypes](art-previews/base-pilares-3d-2026-12-22/index.html) are exported as lightweight GLBs
+  (`assets/art/well/bases/{nilo,lotus,basalto,cais}.glb`) with procedural periodic 4.0 s `ShaderMaterial`s
+  (`scripts/fx/base_surface_loader.gd`, `base_*.gdshader*`) and isolated secondary dynamic FX GLBs
+  (`{nilo,lotus,basalto,cais}_fx.glb` via `base_fx_soft.gdshader`, authored in Blender MCP + checked by Motion Lens):
+  **01 Nilo espelhado** (928 verts, 1,742 tris + 68 FX tris = 1,810), **02 Lótus e juncos** (1,240 verts, 1,994 tris + 112 FX tris = 2,106),
+  **03 Areia basáltica** (928 verts, 1,742 tris + 56 FX tris = 1,798) and **05 Cais de pedra** (999 verts, 1,714 tris + 120 FX tris = 1,834).
+  The creator also approved the [revised Blender scenes](art-previews/base-pilares-3d-2026-12-22/revisao-04-06/index.html)
+  for **04 Terra Vermelha** (1,284 verts, 1,916 tris, two antlion pits with staggered throws) and **06 Obsidiana do Duat**
+  (1,027 verts, 1,930 tris, six out-of-phase folds with branching veins). Both await Godot integration.
+  The default game surface (`sand_front.glb`, `"desert"`) is the free original base. In the **Altar**, players unlock each
+  implemented base (**01, 02, 03, 05**) for **`5,000` `Save.coins`** and choose among three modes: **always active**
+  (`fixed`), **random among enabled unlocked bases** (`enabled_random`), or **random among all** including locked ones
+  (`all_random`, initial default). Applies to **every run, including daily/modifier events (§8.2)**. Each base also drives
+  tailored atmospheric particles (mist/spray, golden pollen, silver dust/mica). Side greenery and quay slabs stay rigid
+  on tall screens (`720×1600`), the opaque seam stays locked at Blender Z = −11.50 behind Duat Flames (`z_g = 0.70`), and
+  motion freezes on pause or with ambient motion off. Tested by `tests/test_base_surfaces.gd` and compared in
+  [base-pilares-jogo-2026-12-22](art-previews/base-pilares-jogo-2026-12-22/index.html). See
+  [decisions.md §26](decisions.md#26-bases-3d-abaixo-dos-pilares-criador-2026-12-22) for details.
+- **Pillars built around the HUD (creator, 2026-12-23) — three pairs approved, awaiting production integration:**
+  **01 Nilômetro** (with hand-sculpted Heqet frog, 9,894 tris/pillar), **02 Naos** (with Anubis jackal, ≤ 9,900 tris/pillar)
+  and **03 Canopos** (with hand-sculpted recumbent lion, 9,894 tris/pillar). Each pair was modeled around the four spell
+  cards/level dots on the left, and the achievement plaque, raise slider, handle and `SUBIR` label on the right.
+  References: [pilares-hud-2026-12-22](art-previews/pilares-hud-2026-12-22/index.html) and
+  [sculptures before/after](art-previews/pilares-hud-2026-12-22/esculturas/index.html). Isolated prototype in
+  `prototypes/pilares-hud/`; production integration pending (see [decisions.md §27](decisions.md#27-pilares-novos-precisam-nascer-em-volta-do-hud-criador-2026-12-22)).
 - **Block colour identity:** every negative block has its own colour, HUD glyph, banner text and banner art
   (table in §4.3 and in [decisions.md](decisions.md) §2).
+
+### Loading screens: each god's own palette (creator, 2026-12-23)
+
+- **Rule:** every character has their own loading palette and colours. A new playable god ships with one.
+- **Today** (`scripts/transitions/inks.gd`): Ra = sun palette (the default of the shaders); Anubis = night and moonlight
+  (blues, lilacs, purples), with extra colours of its own in Travessia and Canto da areia. A god without a palette falls back to Ra's.
+- **Set, Isis and Sobek (creator, 2026-12-23: only colours read from their art).** Each value is the median of a small patch of
+  that part in `assets/ui/nilo/full_<god>.webp`. Not in `inks.gd` yet; which colour goes to sky, sand, line or star is the creator's call.
+
+  | God | Colours in the art |
+  |---|---|
+  | **Set** | skin `#f1946b`, shorts `#6f6795`, sash `#6fa698`, drum zigzag `#d35b3b`, belt `#c8795a`, drum skin `#fadab0`, mallet `#fde3be`, drum side `#723d33`, sandal `#845551`, ear tip `#593d37` |
+  | **Isis** | sun disc `#f35330`, sash `#ed7459`, tunic `#84728c`, robe `#fdecd6`, wing `#fae9d3`, horns `#ffd392`, bracelet `#fad8a2`, skin `#ac5c37`, hair `#775557` |
+  | **Sobek** | cloak `#956a64`, scales `#8b8880`, snout `#86877e`, belly `#c6b593`, robe `#cabf9f`, robe hem `#b9925c`, brooch `#c4a66f`, headband `#bf886d`, jug `#b78b69`, jug band `#9caa95`, shoe `#8e7460` (creator, 2026-12-23, strength approved: a green filter over all of them, 35 % of `#6c9379`, the green behind him in `head_sobek.webp`, which is itself in the palette) |
+
+- **Way into the board** (`scripts/transitions/transition_host.gd`, approved by the creator 2026-12-23): each loading builds the board out
+  of its own drawing and colours. Travessia digs it out of the hatched dunes, Pente de tinta combs it out of the inks, Mil sóis opens the
+  sun on it like a window, and in Canto da areia the grains settle into it. Reduced motion: a fade.
+- **Nothing may stutter in play:** the first loading of a session prepares, under the picture, every shader a run can draw
+  (`scripts/transitions/warmup.gd`). A new effect in `scripts/fx` or `assets/shaders/fx` is picked up by itself; a shader anywhere else, or
+  one drawn on a new kind of mesh, has to be added there.
+- Full decisions: [decisions.md](decisions.md) §23.
 
 ## 4. Core loop
 
@@ -210,8 +258,11 @@ for any unknown god id.
   expired gesture keeps the 100 % charge and puts the spell on a **10 s cooldown**
   (`SPELL_FAIL_COOLDOWN`). A successful cast spends the charge.
 - **Levels 1–3:** every **5,000 points** (`SPELL_UPGRADE_SCORE_STEP`) the player picks one spell to raise a
-  level (up to 3). Spells with max level are not offered. The choice is a modal card pick (Sun Revelation
-  choreography, `card_choice_fx.gd`).
+  level (up to 3). Spells with max level are not offered. The choice is a full-screen poster
+  (`scripts/ui/choice_board.gd`, the same one as the relics, §7): the board darkens, the sheet comes down slowly, and the cards can be
+  taken once the ink of their emblems is in. Nothing shakes or flashes before the pick, so it does not startle the player in a run.
+  When the last choice closes, the board comes back stopped under the 3-2-1 of the start of a run, so that the player finds their
+  place again; nothing of the run moves in those 3 s, and pausing makes the count start again.
 - **Drawing spells** (Divine Light triangle, Light Burst X; Anubis: Linen Bindings 3-loop coil, Ankh Return
   ankh, Duat Flames scales) show the stencil while aiming and grade the drawing (PERFECT ≥ 90 %, GOOD ≥ 50 %,
   NICE ≥ 25 %, TRY AGAIN below) with bonus points 1000 / 500 / 100 / 0. Any attempted drawing still casts the
@@ -314,7 +365,7 @@ The main roguelite run, played with the selected god (Ra or Anubis).
   (`ASCENSION_MAX = 3`, first level at phase 3, rise +10 % per level); save fields and 12 achievements exist,
   but the 3D run neither offers nor applies it yet.
 
-### 8.2 Daily challenge (creator, 2026-12-21; modifiers not implemented yet)
+### 8.2 Daily challenge (creator, 2026-12-21; built on 2026-12-22 and 23, its look waits for the creator)
 
 One event per day, played with **puzzle modifiers**: rules that change how the board behaves.
 
@@ -329,18 +380,30 @@ One event per day, played with **puzzle modifiers**: rules that change how the b
   = 3 stars. **Each star has its own achievement.**
 - **Attempts:** **3 per event, +1 for each rewarded ad watched.** The best number of stars counts.
 - **Pause and resume:** the player can leave and come back later, as long as the event is still open.
-- **Modifiers per event:** drawn every day: 1, 2 or 3, with 1 the most common. An event never has the same modifier
-  as the event before it.
+- **Modifiers per event:** drawn every day: 1, 2 or 3, with 1 the most common (**60 / 30 / 10 %**, delegated by the creator on
+  2026-12-22). An event never has the same modifier as the event before it. Never together: 1 with 5, 13 with 14, 8 with 9, and at
+  most one of 4, 12 and 15 when 3 is on.
+- **The rules are told before the run:** on the screen of the event, over the 3-2-1 of the start, and in the pause.
+- **What "the same for everyone" covers:** the starting board, the n-th row that rises (its blocks, coin and radiant block), the
+  n-th wave of each kind of negative block, what the n-th coin block pays, the n-th curse of the boss, and the luck of each modifier.
+- **A run belongs to the event it was started for**, even if noon passes while it loads or is played. After noon it can be
+  finished, but not started over.
 - **Boss day (creator, 2026-12-22):** **once a week** the event is a boss fight (§8.4) with the modifiers on. The fight is
-  the whole event: the player goes straight to it and beating the boss completes it. **Points: 4,000 + 2,000 per
-  modifier** (6,000 / 8,000 / 10,000). **Stars by time:** winning gives 1, winning faster gives 2 or 3. Window, attempts,
-  achievements per star and pause are the ones above.
+  the whole event: the player goes straight to it and beating the boss completes it. It is the event that opens on
+  **Saturday**. **Points: 6,000 / 7,000 / 8,000** with 1 / 2 / 3 modifiers (delegated by the creator on 2026-12-22; it was 4,000 + 2,000
+  per modifier). **Stars by time:** winning gives 1; 3 stars within 3:30 / 4:00 / 4:30, 2 within 1.5 times that. Window, attempts,
+  achievements per star and pause are the ones above. The coin blocks of the fight pay gold, as in a Journey stage.
 - **No impossible fight (creator, 2026-12-22):** a boss day never draws a modifier, or a combination of modifiers, that makes
   the fight impossible. The curses of the boss count: they add up with the modifiers on the same board. Each set is
   checked with `tools/sim_boss_modifiers.py` (real board and curses, a bot plays) before it can be drawn.
+  Measured on 2026-12-23 (a move every 1.2 s, 6 fights per set): the heaviest pairs win 100 % at 7,000 points; of the ten
+  heaviest sets of three, nine win 100 % at 8,000 and the worst (4 + 5 + 12) wins 66 %. Blocked in a fight: 7, which does
+  nothing there, and 13 or 14 without 4 or 9, which would have no red mummy to speed up.
 - Otherwise the rules of Endless; separate best score (`Save.best_daily`), daily played count and daily streak
-  (consecutive days; 12 achievement tiers each for streak and days played).
-- *Today's code still runs the old daily: UTC date, no modifiers, no stars, unlimited attempts.*
+  (consecutive days; 12 achievement tiers each for streak and daily runs played).
+- No "continue" ad and no "double gold" ad in the event; its phases do not open the free god.
+- **Code:** `scripts/modes/daily_event.gd` (calendar and draw), `daily_book.gd` (attempts, stars, saved run), `event_run.gd` (the run),
+  `modifiers.gd` with `scripts/fx/modifier_fx.gd`, `scripts/ui/event_screen.gd`. Tests: `test_daily_event.gd`, `test_modifiers.gd`.
 
 **Modifiers (the creator's list):**
 
@@ -361,6 +424,16 @@ One event per day, played with **puzzle modifiers**: rules that change how the b
 | 13 | Red mummies move 2 times faster. |
 | 14 | Red mummies move 4 times faster. |
 | 15 | Casting a spell turns a random block into a universal block (wildcard). |
+
+How they work (the points the table leaves open):
+
+- **Warning:** the blocks of 1, 4, 5 and 12 tremble and heat up for 0.6 s before they change. A match in that time saves them.
+- **Material:** the new block keeps its symbol (1, 5 and 12). 12 draws one material for the whole row, special blocks too.
+- **Last move:** 1, 4, 5, 9 and 12 never take the last move the player has.
+- **2:** no line is born ready, and there is always a move.
+- **3:** four spells, never two that charge with the same symbol; each slot keeps its charge and level.
+- **6:** never raises a stack that would reach the top. **7:** waves twice as often, with twice the blocks, up to one per column.
+- **11:** up and down. **15:** never a block that would close a line by itself.
 
 About 5 more modifiers are proposed to the creator in conversation; they enter this table only when approved.
 
@@ -429,7 +502,8 @@ the boss curses the board.
 | 3 | The player's next match makes as many red mummies fall from the sky as the blocks it destroyed. |
 | 4 | 2 **blue mummies on fire** fall from the sky. They move 2 times faster than normal red mummies and are destroyed like them (5 taps, a match next to them, or a spell). |
 
-**Curses of Ra:** not defined yet by the creator. A fight against Ra cannot be played until then.
+**Curses of Ra:** four are in the code (`zenith`, `sunrise`, `eye`, `falcon`: rules in `scripts/board.gd`, look in
+`scripts/fx/ra_curses.gd`), so the fight against Ra can be played, also on the boss day.
 
 **Icons (HUD).** The two portraits face each other, player against boss, **lower than in a normal run and far from each
 other, but no wider than the space between the score and goal cards, so that no icon covers them** (creator, 2026-12-22):
@@ -445,6 +519,11 @@ centres at x 258 and 428, y 174, on the 720-wide layout. They react to the fight
 **Timer of the next curse (creator, 2026-12-22):** a stamp on the boss's outer side counts the seconds, 8 to 1, inside a
 ring that empties clockwise with them. In the last 3 s the digits turn gold and the stamp beats once per second.
 When the boss casts, the ring winds up and the count starts over. It never tells which curse comes. Approved by the creator (2026-12-22).
+
+**Comets of the blue mummies (creator's pick, 2026-12-22):** curse 4 leaves the boss's hands as two comets of blue fire, over
+the HUD. The columns are drawn when they leave: each comet bursts in the well over its column and the mummy comes out of the
+burst, so the player sees where it will land. The screen stays dim until then, and the banner opens with the bursts,
+behind their fire (`scripts/fx/blue_comets.gd`). A jet of flame is heard as they leave (`anubis_comet_throw`).
 
 **Voice (creator, 2026-12-22):** the boss casts every curse with the voice its god has from a sequence of 4 on (§11): Anubis
 howls, one of his two howls at random. It plays over the sound of the curse, at the level of that god's own voice channel,
@@ -514,7 +593,7 @@ Everything is scaled by the Settings (screen shake, flash mode, reduce motion).
   Music volume slider, no extra dB offset) and stays silent when it ends until the highlighted god changes.
   Going back or confirming the god fades the theme out. Implementation: `scripts/menu.gd` (`THEMES`,
   `THEME_CROSSFADE`, `_sync_theme`, two-player crossfade).
-- **SFX:** 96 WAVs in `assets/audio/duat` (music beds, board, coins, spells, negatives, banners, results) + 9
+- **SFX:** 136 WAVs in `assets/audio/duat` (music beds, board, coins, spells, negatives, banners, results, choices) + 9
   UI sounds (`assets/audio/ui`) + 9 shop sounds (`assets/audio/shop`); stone match notes climb an 8-entry ladder
   (`LADDER = [0, 2, 4, 5, 7, 9, 10, 11]` → `note_00` … `note_11`); SFX with pitch variation and round-robin
   voice stealing.
@@ -575,19 +654,10 @@ here so nothing is ambiguous:
 8. **Stage Apep count:** Journey stages derive their Apep count from the stage level (`clamp(1 + (level − 5) / 2, 1, 4)`):
    1 rock per wave in the Trials of Ra and Anubis, 3 in the Duat.
 
-9. **Daily challenge and boss fights (2026-12-21):** designed in §8.2 and §8.4. Questions still open for the creator:
-   - Daily: odds of 1, 2 and 3 modifiers; which modifiers cannot fall together (1 with 5, 13 with 14); whether the
-     "continue" ad is allowed; what "chance" means in modifier 7 for waves that fall by timer; whether the row of
-     modifier 5 is random; whether modifier 12 draws one material for the row or one per block; which symbol the new
-     metal gets; charge and levels of the spells redrawn by modifier 3; whether modifier 11 also allows moving down.
-   - Boss: par times of the two Trials (without them every win gives 1 star); the curses of Ra; the look of the blue mummy
-     and its announcement ("BLUE MUMMIES!" / "MÚMIAS AZUIS!", provisional); whether a boss also comes at phase 10 of the
-     daily challenge on normal days (today it does not).
-   - Boss day: the list of blocked modifiers and combinations (simulated again on 2026-12-22 with a curse every 8 s; the
-     proposal waits for the creator); the points of a fight with 3 modifiers (at 10,000 the bot wins 4 % with no modifier and
-     0 to 8 % with any three); the day of the week; the times for
-     2 and 3 stars; the speed of the rise. Modifier 7 has no effect there, because the waves are off during a fight.
-   - Shop: its cards still do not change the board (item 4), so the shop before the Endless boss waits for that.
+9. **Daily event (2026-12-23):** built (§8.2): modifiers, boss day, attempts, stars, saved run. Still open:
+   - The creator has not judged how it looks: `docs/art-previews/evento-diario-2026-12-23/index.html`.
+   - The relic cards of the event come from the collection of each player, and the Feira do Nilo spends the shop coins
+     they saved. A player with more of both has an advantage on the same day. The creator decides whether this stays.
 
 ## 14. Out of scope for this version
 

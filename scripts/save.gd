@@ -2,17 +2,23 @@ extends Node
 ## Persistent profile (gold, records, relics, lifetime stats, achievements) and the state of the current run.
 ## Files are written atomically (temp file, then replace) so a crash never leaves half a save.
 
+const Cli = preload("res://scripts/util/cli.gd")
 signal stats_changed
 
 const VERSION := 3
+## Revision of the achievements list: an older profile is caught up once, silently (Achievements.check).
+const ACH_REV := 888
 const INK_FILTER_ID := "ink_papyrus"
 const INK_FILTER_CHAIN_REQ := 15
 
 var path := "user://save.json"
 var run_path := "user://run.json"
 var coins := 0
-## Endless-mode shop currency, earned only from coin blocks in free runs (the shop itself comes later).
+## Endless-mode shop currency, earned only from coin blocks in free runs and spent at the Feira do Nilo.
 var shop_coins := 0
+## Last step of the fair in the current free run, in the same file as the purse: {uid, rev, banked, data}
+## (scripts/modes/shop_effects.gd).
+var shop_ledger := {}
 var best := 0
 var best_daily := 0
 var unlocked: Array = []
@@ -27,9 +33,13 @@ var history: Array = []
 var stats := {}
 ## Achievement id -> unix time of the unlock.
 var achievements := {}
+var ach_rev := ACH_REV
 var tutorial_done := false
+var lesson: Object = null         # the first lesson while it is played: no stat, gold, record or run is written
 var daily_last_day := 0
 var daily_streak := 0
+## Daily event id -> attempts and best results (scripts/modes/daily_book.gd).
+var daily_events := {}
 ## Journey: stage id -> best stars (0..3).
 var journey := {}
 var selected_god := "ra"
@@ -38,18 +48,24 @@ var active_filter := "none"
 var unlocked_transitions: Array = ["desert"]
 var active_transition := "desert"
 var seen_curiosities: Array = []
+const BASE_IDS := ["desert", "nilo", "lotus", "basalto", "terra_vermelha", "cais", "obsidiana"]
+const BASE_UNLOCK_COST := 5000
+var unlocked_bases: Array = ["desert"]
+var base_mode := "all_random"     # "all_random" (every owned one) | "enabled_random" | "fixed"
+var fixed_base := "desert"
+var enabled_bases: Array = ["desert"]
 
 
 func _ready() -> void:
 	_reset_fields()
-	if "--fresh" in OS.get_cmdline_user_args():
+	if "--fresh" in Cli.user_args():
 		path = "user://test_save.json"
 		run_path = "user://test_run.json"
 		for p in [path, run_path, stage_run_path()]:
 			remove_file(p)
 	else:
 		load_data()
-	if "--unlock-filter" in OS.get_cmdline_user_args():
+	if "--unlock-filter" in Cli.user_args():
 		if not (INK_FILTER_ID in unlocked_filters):
 			unlocked_filters.append(INK_FILTER_ID)
 
@@ -57,6 +73,7 @@ func _ready() -> void:
 func _reset_fields() -> void:
 	coins = Data.STARTING_COINS
 	shop_coins = 0
+	shop_ledger = {}
 	unlocked = Data.STARTING_RELICS.duplicate()
 	best = 0
 	best_daily = 0
@@ -69,9 +86,11 @@ func _reset_fields() -> void:
 	history = []
 	stats = {}
 	achievements = {}
+	ach_rev = ACH_REV
 	tutorial_done = false
 	daily_last_day = 0
 	daily_streak = 0
+	daily_events = {}
 	journey = {}
 	selected_god = "ra"
 	unlocked_filters = []
@@ -79,6 +98,10 @@ func _reset_fields() -> void:
 	unlocked_transitions = ["desert"]
 	active_transition = "desert"
 	seen_curiosities = []
+	unlocked_bases = ["desert"]
+	base_mode = "all_random"
+	fixed_base = "desert"
+	enabled_bases = ["desert"]
 
 
 func load_data() -> void:
@@ -87,6 +110,8 @@ func load_data() -> void:
 		return
 	coins = int(d.get("coins", coins))
 	shop_coins = int(d.get("shop_coins", shop_coins))
+	var led = d.get("shop_ledger", {})
+	shop_ledger = led if led is Dictionary else {}
 	best = int(d.get("best", best))
 	best_daily = int(d.get("best_daily", best_daily))
 	ascension_unlocked = int(d.get("ascension_unlocked", ascension_unlocked))
@@ -115,9 +140,13 @@ func load_data() -> void:
 	var a = d.get("achievements", {})
 	if a is Dictionary:
 		achievements = a
+	ach_rev = int(d.get("ach_rev", 0))
 	tutorial_done = bool(d.get("tutorial_done", int(d.get("version", 1)) < 2 and runs > 0))
 	daily_last_day = int(d.get("daily_last_day", 0))
 	daily_streak = int(d.get("daily_streak", 0))
+	var de = d.get("daily_events", {})
+	if de is Dictionary:
+		daily_events = de
 	var j = d.get("journey", {})
 	if j is Dictionary:
 		journey = j
@@ -149,6 +178,27 @@ func load_data() -> void:
 			var cs := String(cid)
 			if cs != "" and not (cs in seen_curiosities):
 				seen_curiosities.append(cs)
+	var ub = d.get("unlocked_bases", ["desert"])
+	if ub is Array:
+		unlocked_bases = ["desert"]
+		for b in ub:
+			var bid := String(b)
+			if bid in BASE_IDS and not (bid in unlocked_bases):
+				unlocked_bases.append(bid)
+	var bm := String(d.get("base_mode", "all_random"))
+	base_mode = bm if bm in ["all_random", "enabled_random", "fixed"] else "all_random"
+	fixed_base = String(d.get("fixed_base", "desert"))
+	if not has_base(fixed_base):
+		fixed_base = "desert"
+	var eb = d.get("enabled_bases", ["desert"])
+	if eb is Array:
+		enabled_bases = []
+		for b in eb:
+			var bid := String(b)
+			if has_base(bid) and not (bid in enabled_bases):
+				enabled_bases.append(bid)
+		if enabled_bases.is_empty():
+			enabled_bases = ["desert"]
 	# v1 profiles had no stats: seed the lifetime counters that v1 already tracked
 	if int(d.get("version", 1)) < 2:
 		stat_max("runs", runs)
@@ -156,6 +206,7 @@ func load_data() -> void:
 	# v2 profiles come from the 33-stage Journey: the new Ra + Anubis + Duat Journey starts from zero (creator, 2026-12-21)
 	if int(d.get("version", 1)) < 3:
 		migrate_journey_v3()
+	_seed_statistics()
 
 
 ## Journey rework (Ra + Anubis + Duat, 9 stages; creator, 2026-12-21): the stars saved from the old map are zeroed,
@@ -174,16 +225,40 @@ func migrate_journey_v3() -> void:
 	save_data()
 
 
+## Best phase ever reached in Endless, with any god.
+func best_endless_phase() -> int:
+	var n := 0
+	for g in Data.GOD_IDS:
+		n = maxi(n, stat("phase_best_" + g))
+	return n
+
+
+## What the profile already tells about the past, for the counters added on 2026-12-22 (Ascension, statistics). Each sum
+## holds by itself from then on, so doing it at every load changes nothing. The time played before that day is not known.
+func _seed_statistics() -> void:
+	ascension_unlocked = maxi(ascension_unlocked, Data.ascension_unlocked(best_endless_phase()))
+	ascension = clampi(ascension, 0, ascension_unlocked)
+	if not stats.has("runs_endless"):
+		stat_max("runs_endless", runs - stat("daily_played"))
+	if not stats.has("runs_journey"):
+		stat_max("runs_journey", stat("runs") - runs)
+	if not stats.has("gold_spent") and stats.has("gold_total"):
+		stat_max("gold_spent", Data.STARTING_COINS + stat("gold_total") - coins)
+
+
 func to_dict() -> Dictionary:
-	return {"version": VERSION, "coins": coins, "shop_coins": shop_coins, "best": best, "best_daily": best_daily,
+	return {"version": VERSION, "coins": coins, "shop_coins": shop_coins, "shop_ledger": shop_ledger, "best": best, "best_daily": best_daily,
 		"unlocked": unlocked, "runs": runs, "best_level": best_level, "best_chain": best_chain,
 		"total_score": total_score, "history": history, "ascension": ascension,
-		"ascension_unlocked": ascension_unlocked, "stats": stats, "achievements": achievements,
+		"ascension_unlocked": ascension_unlocked, "stats": stats, "achievements": achievements, "ach_rev": ach_rev,
 		"tutorial_done": tutorial_done, "daily_last_day": daily_last_day, "daily_streak": daily_streak,
+		"daily_events": daily_events,
 		"journey": journey, "selected_god": selected_god,
 		"unlocked_filters": unlocked_filters, "active_filter": active_filter,
 		"unlocked_transitions": unlocked_transitions, "active_transition": active_transition,
-		"seen_curiosities": seen_curiosities}
+		"seen_curiosities": seen_curiosities,
+		"unlocked_bases": unlocked_bases, "base_mode": base_mode,
+		"fixed_base": fixed_base, "enabled_bases": enabled_bases}
 
 
 func has_filter(id: String) -> bool:
@@ -199,7 +274,7 @@ func unlock_filter(id: String) -> bool:
 
 
 func check_chain_unlocks(chain_level: int) -> bool:
-	if chain_level >= INK_FILTER_CHAIN_REQ:
+	if lesson == null and chain_level >= INK_FILTER_CHAIN_REQ:
 		return unlock_filter(INK_FILTER_ID)
 	return false
 
@@ -219,6 +294,7 @@ func buy_transition(id: String, cost: int) -> bool:
 	if has_transition(id) or coins < cost:
 		return false
 	coins -= cost
+	stat_add("gold_spent", cost)
 	unlocked_transitions.append(id)
 	active_transition = id
 	save_data()
@@ -238,6 +314,71 @@ func mark_curiosity_seen(id: String) -> void:
 		return
 	seen_curiosities.append(id)
 	save_data()
+
+
+func has_base(id: String) -> bool:
+	return id == "desert" or (id in unlocked_bases)
+
+
+func buy_base(id: String, cost: int = BASE_UNLOCK_COST) -> bool:
+	if not (id in BASE_IDS) or has_base(id) or coins < cost:
+		return false
+	coins -= cost
+	stat_add("gold_spent", cost)
+	unlocked_bases.append(id)
+	if not (id in enabled_bases):
+		enabled_bases.append(id)
+	save_data()
+	stats_changed.emit()
+	return true
+
+
+func set_base_mode(mode: String) -> void:
+	if not (mode in ["all_random", "enabled_random", "fixed"]):
+		return
+	base_mode = mode
+	save_data()
+
+
+func set_fixed_base(id: String) -> void:
+	if not has_base(id):
+		return
+	fixed_base = id
+	base_mode = "fixed"
+	save_data()
+
+
+func toggle_enabled_base(id: String, on: bool) -> void:
+	if not has_base(id):
+		return
+	if on:
+		if not (id in enabled_bases):
+			enabled_bases.append(id)
+	else:
+		if enabled_bases.size() > 1 and (id in enabled_bases):
+			enabled_bases.erase(id)
+	save_data()
+
+
+## Picks the 3D base surface for any run (Endless, Journey, Boss Fight, and Daily/modifier events).
+## Every draw is among owned bases only: a locked one is never lent.
+func pick_run_base(rng: RandomNumberGenerator = null) -> String:
+	if base_mode == "fixed" and has_base(fixed_base):
+		return fixed_base
+	var pool: Array = []
+	if base_mode == "enabled_random":
+		for bid in enabled_bases:
+			if has_base(String(bid)):
+				pool.append(String(bid))
+		if pool.is_empty():
+			pool = ["desert"]
+	else:
+		pool = BASE_IDS.filter(func(bid: String): return has_base(bid))
+	if rng != null:
+		return String(pool[rng.randi_range(0, pool.size() - 1)])
+	var r := RandomNumberGenerator.new()
+	r.randomize()
+	return String(pool[r.randi_range(0, pool.size() - 1)])
 
 
 func save_data() -> void:
@@ -302,42 +443,53 @@ func stat(key: String) -> int:
 
 
 func stat_add(key: String, n: int = 1) -> void:
-	if n == 0:
+	if n == 0 or lesson != null:
 		return
 	stats[key] = stat(key) + n
 	stats_changed.emit()
 
 
 func stat_max(key: String, v: int) -> void:
-	if v > stat(key):
+	if v > stat(key) and lesson == null:
 		stats[key] = v
 		stats_changed.emit()
 
 
-## Closes a run: profile stats survive death, unlike the run state.
-func record_run(score: int, level: int, god_id: String, chain: int, seed: int, is_daily: bool = false) -> void:
+## Closes a run: profile stats survive death, unlike the run state. `run`: what only the Ascension and the statistics need
+## (asc: its level; dur: its seconds; secs: the ones not counted yet; gold: what it paid; rid: its number in the history).
+func record_run(score: int, level: int, god_id: String, chain: int, seed: int, is_daily: bool = false, run: Dictionary = {}) -> void:
+	if lesson != null:
+		return
+	var fight: bool = is_daily and seed > 20000000 and bool(run.get("fight", true)) \
+		and String(load("res://scripts/modes/daily_event.gd").for_id(seed).boss) != ""
+	if fight:
+		level = 1   # the fight of the week starts at the level of its board: no phase was reached
 	runs += 1
-	best_level = maxi(best_level, level)
-	ascension_unlocked = Data.ascension_unlocked(best_level)
-	ascension = mini(ascension, ascension_unlocked)
+	if not is_daily:
+		best_level = maxi(best_level, level)   # it opens the free god: the event lends its own
+		ascension_unlocked = maxi(ascension_unlocked, Data.ascension_unlocked(level))
 	best_chain = maxi(best_chain, chain)
 	total_score += score
 	stat_add("runs")
 	stat_add("score_total", score)
 	if is_daily:
 		stat_max("score_best_daily_" + god_id, score)
+		stat_max("phase_best_daily_" + god_id, level)
 	else:
 		stat_max("score_best_endless_" + god_id, score)
 	if not is_daily:
 		stat_max("phase_best_%s" % god_id, level)
-		if ascension > 0:
-			stat_max("ascension_%d_phase" % ascension, level)
+		stat_add("runs_endless")
+		if int(run.get("asc", 0)) > 0:
+			stat_max("ascension_%d_phase" % int(run.asc), level)
 	if is_daily:
 		best_daily = maxi(best_daily, score)
+		if daily_events.has(str(seed)):
+			daily_events[str(seed)]["best"] = maxi(int(daily_events[str(seed)].get("best", 0)), score)
 		stat_add("daily_played")
 		# the day the daily was started (its seed), not the day it ended: a suspended one may end on another day
 		var today := int(Data.daily_run().seed)
-		if seed > 20000000 and seed < today:
+		if seed > 20000000:
 			today = seed
 		var yday := _previous_day(today)
 		if daily_last_day >= today:
@@ -348,11 +500,34 @@ func record_run(score: int, level: int, god_id: String, chain: int, seed: int, i
 			daily_streak = 1
 		daily_last_day = today
 		stat_max("daily_streak_best", daily_streak)
-	history.append({"score": score, "level": level, "god": god_id, "chain": chain,
-		"seed": seed, "daily": is_daily})
-	if history.size() > 10:
-		history = history.slice(history.size() - 10)
+	_log_run({"score": score, "level": level, "god": god_id, "chain": chain, "seed": seed, "daily": is_daily,
+		"mode": "daily" if is_daily else "endless", "fight": fight}, run)
 	save_data()
+
+
+## A Journey stage that ended, won (`stars`) or lost (0). `again`: the same run ending a second time (continue with an ad).
+func record_stage(stage_id: String, stars: int, score: int, level: int, god_id: String, chain: int, seed: int, run: Dictionary, again := false) -> void:
+	if not again:
+		stat_add("runs")
+		stat_add("runs_journey")
+	_log_run({"score": score, "level": level, "god": god_id, "chain": chain, "seed": seed, "daily": false,
+		"mode": "journey", "stage": stage_id, "stars": stars}, run)
+	save_data()
+
+
+const HISTORY_MAX := 10
+
+
+## The last runs, oldest first. A run that is already in the list leaves its old entry for the new one.
+func _log_run(entry: Dictionary, run: Dictionary) -> void:
+	stat_add("time_played", maxi(0, int(run.get("secs", 0))))
+	entry.merge({"t": int(Time.get_unix_time_from_system()), "dur": int(run.get("dur", 0)), "asc": int(run.get("asc", 0)),
+		"gold": int(run.get("gold", 0)), "rid": int(run.get("rid", 0)), "stage": "", "stars": 0})
+	if int(entry.rid) != 0:
+		history = history.filter(func(h): return int(h.get("rid", 0)) != int(entry.rid))
+	history.append(entry)
+	if history.size() > HISTORY_MAX:
+		history = history.slice(history.size() - HISTORY_MAX)
 
 
 ## Keeps the best stars of a Journey stage and updates the journey stats.
@@ -402,6 +577,8 @@ func has_run() -> bool:
 
 
 func save_run(data: Dictionary) -> void:
+	if lesson != null:
+		return
 	write_atomic(stage_run_path() if String(data.get("stage", "")) != "" else run_path, JSON.stringify(data))
 
 
@@ -420,6 +597,8 @@ func load_run() -> Dictionary:
 
 ## Called when a run really ends: it cannot come back afterwards.
 func clear_run(is_stage: bool = false) -> void:
+	if lesson != null:
+		return
 	remove_file(stage_run_path() if is_stage else run_path)
 
 
@@ -430,21 +609,36 @@ func close_suspended(is_stage: bool) -> void:
 	if d.is_empty():
 		return
 	clear_run(is_stage)
+	var ct: Dictionary = d.get("counters", {})
+	var secs := float(ct.get("run_time", 0.0))
+	var run := {"asc": int(d.get("ascension", 0)), "dur": int(secs), "secs": int(secs - float(ct.get("time_logged", 0.0))),
+		"rid": int(d.get("run_id", 0))}
 	if is_stage:
-		stat_add("runs")
-		save_data()
+		record_stage(String(d.get("stage", "")), 0, int(d.get("score", 0)), int(d.get("phase", 1)), String(d.get("god", "ra")),
+			int(ct.get("chain_peak", 1)), int(d.get("board_seed", 0)), run, bool(ct.get("ad_continue_used", false)))
 		Achievements.check()
 		return
-	var ct: Dictionary = d.get("counters", {})
 	var score := int(d.get("score", 0))
 	var phase := int(d.get("phase", 1))
 	var is_daily := bool(d.get("daily", false))
-	shop_coins += int(ct.get("run_coins", 0))
-	add_gold(int(floor((score / 150.0 + phase * 2) * (1.0 + _coin_mult(d.get("relics", []))))) \
-		+ int(ct.get("chain_gold", 0)) + int(ct.get("tile_gold", 0)))
+	# coins the fair already banked in this run are in the purse
+	var fair: Dictionary = d.get("shop", {})
+	var banked := int(fair.get("banked", 0))
+	if int(shop_ledger.get("uid", -1)) == int(fair.get("uid", 0)):
+		banked = maxi(banked, int(shop_ledger.get("banked", 0)))
+	var fight: Dictionary = load("res://scripts/modes/daily_book.gd").event_in(d)
+	var is_fight: bool = String(fight.get("boss", "")) != ""   # as in a Journey stage, its coins are gold
+	run.fight = is_fight                                       # a Saturday run of the old daily was not one
+	if not is_fight:
+		shop_coins += maxi(0, int(ct.get("run_coins", 0)) - banked)
+	run.gold = Data.ascension_gold(int(floor((score / 150.0 + phase * 2) * (1.0 + _coin_mult(d.get("relics", []))))) \
+		+ int(ct.get("chain_gold", 0)) + int(ct.get("tile_gold", 0)), int(run.asc))
+	if is_fight:
+		run.gold = int(run.gold) + int(ct.get("run_coins", 0))
+	add_gold(int(run.gold))
 	if not is_daily:
 		best = maxi(best, score)
-	record_run(score, phase, String(d.get("god", "ra")), int(ct.get("chain_peak", 1)), int(d.get("board_seed", 0)), is_daily)
+	record_run(score, phase, String(d.get("god", "ra")), int(ct.get("chain_peak", 1)), int(d.get("board_seed", 0)), is_daily, run)
 	Achievements.check()
 
 
@@ -469,6 +663,7 @@ func spin_altar(rng: RandomNumberGenerator) -> Dictionary:
 		return {"ok": false}
 	coins -= Data.ALTAR_COST
 	stat_add("altar_spins")
+	stat_add("gold_spent", Data.ALTAR_COST)
 	var rarity := Data.roll_rarity(rng)
 	var locked := []
 	for r in Data.RELICS:
@@ -477,6 +672,7 @@ func spin_altar(rng: RandomNumberGenerator) -> Dictionary:
 	var res := {"ok": true, "rarity": rarity, "repeat": false, "id": ""}
 	if locked.is_empty():
 		coins += Data.ALTAR_REFUND
+		stat_add("gold_spent", -Data.ALTAR_REFUND)
 		res["repeat"] = true
 	else:
 		var id: String = locked[rng.randi_range(0, locked.size() - 1)]
@@ -488,6 +684,8 @@ func spin_altar(rng: RandomNumberGenerator) -> Dictionary:
 
 ## Gold reward (runs, achievements). Counts toward the lifetime gold stat.
 func add_gold(n: int) -> void:
+	if lesson != null:
+		return
 	coins += n
 	stat_add("gold_total", n)
 

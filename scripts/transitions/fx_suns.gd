@@ -6,7 +6,7 @@ const COUNT := 520
 const WIN := 240.0              # radius of the window
 var dots: MultiMeshInstance2D
 var card: ColorRect
-var _words := Vector2(300, 150)
+var _loop := Vector2(328, 176)      # half size of the cartouche
 var _photo := Vector4(360, 372, 250, 250)
 
 
@@ -40,9 +40,16 @@ func _place(half: Vector2, words_half: Vector2) -> void:
 	var top := (area.y - 1280.0) * 0.5
 	var c := Vector2(area.x * 0.5, top + 372.0)
 	_photo = Vector4(c.x, c.y, half.x, half.y)
-	put("words_box", Vector4(c.x, top + 790.0 + words_half.y, words_half.x, words_half.y))
+	var mid := _words_y(top + 790.0, words_half.y)
+	put("words_box", Vector4(c.x, mid, words_half.x, words_half.y))
 	put("centre_out", c)
-	_words = words_half
+	# where its lower side, or the bar under it, would run across the row of the controls, the cartouche goes round them too
+	var up := mid - words_half.y - 18.0
+	var low := mid + words_half.y + 34.0
+	if low > area.y - 78.0:
+		low = area.y - 16.0
+	_loop = Vector2(words_half.x + 28.0, (low - up) * 0.5)
+	put("loop_dy", (low + up) * 0.5 - mid)
 	card.visible = true
 
 
@@ -78,11 +85,10 @@ func _pose(ti: float, to: float, load_k: float) -> void:
 	put("shown", _k(card_t, 0.34, 1.05))
 	put("gone", clampf(to / 0.24, 0.0, 1.0))
 	# a small sun first, then the ring stretches into a cartouche
-	var full := _words + Vector2(28, 26)
-	var tall := full.y * _pop(card_t, 0.56, 0.96)      # after the sun of the photograph has gone by
+	var tall := _loop.y * _pop(card_t, 0.56, 0.96)      # after the sun of the photograph has gone by
 	var back := _k(to, 0.02, 0.34)
 	tall *= 1.0 - back
-	var wide := lerpf(tall, full.x, _k(card_t, 0.78, 1.24) * (1.0 - back))
+	var wide := lerpf(tall, _loop.x, _k(card_t, 0.78, 1.24) * (1.0 - back))
 	put("loop_half", Vector2(maxf(wide, tall), tall))
 	put("loop_r", minf(tall, lerpf(tall, 84.0, _k(card_t, 0.78, 1.24))))
 	put("written", _k(card_t, 1.04, 1.56) * (1.0 - _k(to, 0.0, 0.14)))

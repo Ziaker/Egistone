@@ -62,7 +62,7 @@ func _run() -> void:
 	_test_restless_sands()
 	_test_altar_and_offer()
 	_test_djed_pillar_stacks()
-	check(root.get_node("Achievements").defs.size() == 488, "achievements are exactly 488 after the Journey rework (Ra + Anubis + Duat)")
+	check(root.get_node("Achievements").defs.size() == 888, "achievements are exactly 888 (creator's target for 1.0)")
 	print("RESULT: %d ok, %d failures" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -229,5 +229,22 @@ func _test_altar_and_offer() -> void:
 	game.rng_relics.seed = 7
 	offer = game._roll_relic_offer()
 	check("restless_sands" in offer, "cursed Restless Sands is offered from phase 3")
+	# the fourth card is drawn: it was always the Red Crown until taken (2026-12-22)
+	game.relics = []
+	game._recompute_relic_mods()
+	var seen := {}
+	for i in 40:
+		offer = game._roll_relic_offer()
+		var cursed: Array = offer.filter(func(id): return bool(data.relic(id).get("cursed", false)))
+		if cursed.size() == 1 and offer.back() == cursed[0]:
+			seen[cursed[0]] = int(seen.get(cursed[0], 0)) + 1
+	check(seen.size() == data.CURSED_RELICS.size() and seen.values().min() >= 8, "one cursed relic per offer, any of them %s" % seen)
+	game.rng_relics.seed = 7
+	var first: Array = game._roll_relic_offer()
+	game.rng_relics.seed = 7
+	check(first == game._roll_relic_offer(), "the same seed draws the same offer")
+	game.phase = 2
+	check(game._roll_relic_offer().all(func(id): return not bool(data.relic(id).get("cursed", false))), "no cursed relic before phase 3")
+	game.phase = 3
 	game.relics = []
 	game._recompute_relic_mods()

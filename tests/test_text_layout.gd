@@ -7,7 +7,7 @@ const TIMEOUT_S := 240.0
 const WIDTH := 720
 const HEIGHTS := [1280, 1560]
 const LOCALES := ["en", "pt_BR"]
-const MENU_SCREENS := ["gods", "journey", "achievements", "altar", "settings", "credits"]
+const MENU_SCREENS := ["gods", "journey", "duat", "achievements", "altar", "settings", "credits"]
 const BANNERS := [
 	["game/banner_apep", "BANNER_APEP_ATTACK", "apep", false],
 	["game/banner_mummy", "BANNER_RED_MUMMY_ATTACK", "mummy", false],
@@ -180,6 +180,9 @@ func _run_game(ctx: Dictionary) -> void:
 	await _frames(2)
 	await _check("game/relic_modal", game, ctx, Callable(), 0.8)
 	_free_new_children(game.hud, rb)
+	if game.relic_layer != null and is_instance_valid(game.relic_layer):
+		game.relic_layer.queue_free()
+	game.relic_layer = null
 	game.choosing_upgrade = false
 	game.board.running = not game.paused and not game.game_over
 	await _frames(2)

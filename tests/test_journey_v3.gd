@@ -27,7 +27,9 @@ func _run() -> void:
 	save.run_path = "user://test_run.json"
 	save._reset_fields()
 
-	# structure
+	# structure (legacy Apep Trials with boss_trials=false)
+	var old_boss_trials: bool = Journey.boss_trials
+	Journey.boss_trials = false
 	var st: Array = Journey.stages()
 	check(st.size() == 9, "9 stages")
 	check(Journey.REGIONS == ["ra", "anubis"], "regions are Ra and Anubis")
@@ -46,6 +48,9 @@ func _run() -> void:
 	check(int(by["anubis_2"].goal.symbol) == 1 and int(by["anubis_2"].goal.count) == 18 and by["anubis_2"].level == 2, "Anubis 2: 18 pyramids, level 2")
 	check(int(by["anubis_3"].goal.count) == 3 and by["anubis_3"].level == 3, "Anubis 3: 3 chains, level 3")
 	check(int(by["anubis_trial"].goal.seconds) == 70 and int(by["anubis_trial"].goal.scales) == 5 and by["anubis_trial"].level == 3 and absf(by["anubis_trial"].apep - 12.0) < 0.01, "Anubis Trial: survive 70 s, 5 scales, level 3, Apep 12 s")
+	Journey.boss_trials = old_boss_trials
+	check(Journey.boss_trials, "boss Trials are on by default")
+	check(Journey.stage("ra_trial").goal.type == "boss" and Journey.stage("anubis_trial").goal.type == "boss", "boss Trials replace both Trial stages")
 	check(by["duat_belly"].region == "duat" and String(by["duat_belly"].god) == "" and int(by["duat_belly"].goal.seconds) == 150 and int(by["duat_belly"].goal.scales) == 16 and by["duat_belly"].level == 10 and absf(by["duat_belly"].apep - 9.0) < 0.01, "Duat: no fixed god, survive 150 s, 16 scales, level 10, Apep 9 s")
 	check(Journey.next_god("ra") == "anubis" and Journey.next_god("anubis") == "" and Journey.next_god("duat") == "", "Ra's Trial frees Anubis; nothing after")
 	check(Journey.is_open("duat_belly", {"anubis_trial": 1}) and not Journey.is_open("duat_belly", {"anubis_3": 1}), "the Duat opens with 1 star on Anubis's Trial")

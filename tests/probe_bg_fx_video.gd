@@ -295,23 +295,11 @@ func _tap_negative(neg: Dictionary) -> void:
 			game.board.tap_seal(cell)
 
 
-func _find_choice_fx():
-	for top in game.hud.get_children():
-		if not (top is Control):
-			continue
-		for n in top.find_children("*", "Control", true, false):
-			var sc = n.get_script()
-			if sc != null and String(sc.resource_path).ends_with("card_choice_fx.gd"):
-				return n
-	return null
-
-
+## The first card of the choice that is open (relic or spell upgrade), as soon as it can be taken.
 func _auto_pick_modal() -> void:
-	# find the CardChoiceFx of the open modal (relic or spell upgrade) and pick the first card like a player would
-	var fx = _find_choice_fx()
-	if fx != null and fx.can_pick():
-		var scale := 1.40 if game.upgrade_layer != null else 1.15
-		fx.pick(0, scale)
+	for layer in [game.upgrade_layer, game.relic_layer]:
+		if layer != null and layer.can_pick():
+			layer.choose(0)
 
 
 func _apply_start_phase() -> void:

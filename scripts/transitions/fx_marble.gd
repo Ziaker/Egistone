@@ -37,7 +37,7 @@ func _place(half: Vector2, words_half: Vector2) -> void:
 	var top := (area.y - 1280.0) * 0.5
 	var c := Vector2(area.x * 0.5, top + 372.0)
 	put("photo_box", Vector4(c.x, c.y, half.x, half.y))
-	put("words_box", Vector4(c.x, top + 768.0 + words_half.y, words_half.x, words_half.y))
+	put("words_box", Vector4(c.x, _words_y(top + 768.0, words_half.y), words_half.x, words_half.y))
 	put("eye_at", c)
 
 

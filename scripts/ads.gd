@@ -30,7 +30,7 @@ func show_rewarded(on_reward: Callable) -> void:
 	_panel.visible = true
 	for i in [2, 1]:
 		_label.text = tr("AD_SIMULATED") % i
-		await get_tree().create_timer(1.0).timeout
+		await get_tree().create_timer(1.0, true, false, true).timeout
 	_panel.visible = false
 	busy = false
 	on_reward.call()

@@ -1,0 +1,112 @@
+[
+  {
+    "slug": "nilo",
+    "scene": "01 Nilo espelhado",
+    "file": "assets/art/well/bases/nilo.glb",
+    "size_kb": 80.6,
+    "vertices": 928,
+    "triangles": 1742,
+    "meshes": [
+      {
+        "name": "01 Nilo espelhado • superfície.001",
+        "verts": 928,
+        "tris": 1742
+      }
+    ]
+  },
+  {
+    "slug": "lotus",
+    "scene": "02 Lótus e juncos",
+    "file": "assets/art/well/bases/lotus.glb",
+    "size_kb": 108.9,
+    "vertices": 1240,
+    "triangles": 1994,
+    "meshes": [
+      {
+        "name": "02 Lótus e juncos • superfície.001",
+        "verts": 928,
+        "tris": 1742
+      },
+      {
+        "name": "Lótus • lâminas e juncos.001",
+        "verts": 312,
+        "tris": 252
+      }
+    ]
+  },
+  {
+    "slug": "basalto",
+    "scene": "03 Areia basáltica",
+    "file": "assets/art/well/bases/basalto.glb",
+    "size_kb": 80.6,
+    "vertices": 928,
+    "triangles": 1742,
+    "meshes": [
+      {
+        "name": "03 Areia basáltica • superfície.001",
+        "verts": 928,
+        "tris": 1742
+      }
+    ]
+  },
+  {
+    "slug": "cais",
+    "scene": "05 Cais de pedra",
+    "file": "assets/art/well/bases/cais.glb",
+    "size_kb": 92.8,
+    "vertices": 999,
+    "triangles": 1714,
+    "meshes": [
+      {
+        "name": "05 Cais de pedra • superfície.001",
+        "verts": 519,
+        "tris": 954
+      },
+      {
+        "name": "Cais • lajes e degraus de arenito.001",
+        "verts": 480,
+        "tris": 760
+      }
+    ]
+  },
+  {
+    "slug": "terra_vermelha",
+    "scene": "04 Terra Vermelha",
+    "file": "assets/art/well/bases/terra_vermelha.glb",
+    "size_kb": 62.7,
+    "vertices": 1284,
+    "triangles": 1916,
+    "meshes": [
+      {
+        "name": "04 Terra Vermelha • superfície",
+        "verts": 850,
+        "tris": 1590
+      },
+      {
+        "name": "04 Terra Vermelha • formigas",
+        "verts": 188,
+        "tris": 244
+      },
+      {
+        "name": "04 Terra Vermelha • grãos",
+        "verts": 246,
+        "tris": 82
+      }
+    ]
+  },
+  {
+    "slug": "obsidiana",
+    "scene": "06 Obsidiana do Duat",
+    "file": "assets/art/well/bases/obsidiana.glb",
+    "size_kb": 36.3,
+    "vertices": 1027,
+    "triangles": 1930,
+    "meshes": [
+      {
+        "name": "06 Obsidiana do Duat • superfície",
+        "verts": 1027,
+        "tris": 1930
+      }
+    ]
+  }
+]
