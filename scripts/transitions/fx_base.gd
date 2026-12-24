@@ -14,6 +14,9 @@ var touch := Vector2(360, 850)
 var mats: Array = []
 var fact := ""           # photograph and curiosity of this wait ("" = none; short trips have no time to read one)
 var _entry_sink := 0.0
+var row_gap := 26.0      # from the end of the words to the middle of the dots of the drawing; -1 = it has none
+var row_up := -1.0       # those dots, from the bottom of the screen
+const WORDS_FOOT := 80.0      # the words end this far from the bottom, above the strip of the buttons (loading_band.gdshader)
 var _words_vp: SubViewport
 var card_from := 1.10    # `ti` when it starts to come
 var card_len := 1.1      # seconds until it can be read
@@ -108,7 +111,7 @@ func _place(half: Vector2, words_half: Vector2) -> void:
 
 ## Centre of the words for a given top: a long text on a short screen starts higher, so that it ends above the row of the controls.
 func _words_y(top: float, half: float) -> float:
-	return minf(top, area.y - 62.0 - half * 2.0) + half
+	return minf(top, area.y - WORDS_FOOT - half * 2.0) + half
 
 
 func pose(ti: float, to: float, load_k: float) -> void:
@@ -127,6 +130,8 @@ func resting() -> bool:
 
 
 func put(k: String, v) -> void:
+	if k == "words_box":
+		row_up = area.y - v.y - v.w - row_gap if row_gap > 0.0 else -1.0
 	for m in mats:
 		m.set_shader_parameter(k, v)
 

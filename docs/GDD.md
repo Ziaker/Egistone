@@ -615,7 +615,9 @@ Full specification in [settings-and-app-basics.md](settings-and-app-basics.md). 
   options.
 - **Gameplay & accessibility:** screen shake 0–100 %, reduce motion (auto/on/off), flash mode
   (normal/reduced/off), visual filter picker (Standard / Ink & Papyrus, unlocked at chain x15), haptics,
-  colour-blind-safe palette, text size (Normal / Large / Extra large).
+  colour-blind-safe palette, text size (Normal / Large / Extra large), night mode colour (Purple / Blue / Brown).
+- **Night mode** (creator, 2026-12-23): the half moon beside the back arrow of the paper screens; off by default, purple is the base
+  colour. The title, the Duat, the Journey map and the screens inside a run do not change (`scripts/ui/night.gd`).
 - **Performance:** 30/60 FPS, battery saver (30 FPS), keep screen awake during a run.
 - **Graphics:** quality presets low/medium/high/custom, render scale 70/85/100 %, shadows, antialiasing, glow,
   ambient FX, model detail, pillar style (rock/papiro/pilone/djed), map style (deserto/nilo/piramide/vila/

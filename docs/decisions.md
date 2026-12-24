@@ -847,6 +847,15 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
     - **Volta do tabuleiro para o menu:** usa a **troca curta animada** da transição equipada, sem espera mínima e sem curiosidade.
   - **Sem texto técnico no loading (criador, 2026-12-22):** o jogador **nunca** deve saber que está compilando shaders; o loading existe para distrair disso. Sem contador "shaders · X/8 s", sem barra/faixa moderna colada fora da estética.
   - **Modo "loading infinito" + controles no próprio loading (criador, 2026-12-22):** começa **desligado** por padrão. A chave aparece **no próprio loading (`∞`) e também nos Ajustes**. Com ele desligado, **sai sozinho** após os 8 s mínimos e tudo carregado. Com ele ligado, fica parado esperando o jogador escolher entre **prosseguir para a próxima** (`Outra →`) ou **pular** (`Pular »`). Visual e rótulos integrados na linha da duna **aprovados** pelo criador (`∞`, `Outra →`, `Pular »`). Cada uma das quatro transições adapta essa mesma linha ao seu próprio traço (areia na 1, pena na 2, etiqueta de livro na 3, cartucho na 4).
+- **Botões do loading refeitos (criador, 2026-12-24):** "o problema é o icone do infinito que nem da pra entender direito que é pra significar, o texto do outra também. é pra refazer os 2 pra deixar mais claro para que servem". **Substitui** `∞` e `Outra →` em toda esta seção; `Pular »` continua.
+  - **Escolha:** botões **"B. Ampulheta"** e faixa **"tinta cheia só que um pouco mais pra cima pra não ter vazamento dos icones"**.
+  - **Ampulheta em pé:** "Entra sozinho" ("Starts by itself"). **Deitada:** "Espera por você" ("Waits for you"). Tocar troca `Settings.infinite_loading`. **Folhas escritas:** "Outra curiosidade" ("Another curiosity").
+  - **Faixa:** peça do próprio desenho em tinta escura sem transparência. Travessia = duna com hachura; Canto da areia = monte com grãos; Pente de tinta = ondas penteadas; Mil sóis = raios; movimento reduzido = pontos de meio-tom. Cores por loading e por deus.
+  - **Medidas:** os ícones chegam a 47 px do fim da tela e a borda da faixa nunca desce de 62; o texto da curiosidade termina a 80 px ou mais. As duas fileiras de pontos continuam; quando a do desenho cairia na borda, ela é desenhada dentro da faixa. Com `Pular »` na tela as duas somem, porque "Outra curiosidade" ocupa o lugar.
+  - **Entrada da faixa:** sobe junto com o desenho em 0,5 s (fade com movimento reduzido), para não aparecer de repente sobre o menu. Feito pelo agente, sem pedido do criador.
+  - **Código:** `scripts/transitions/loading_controls.gd`, `loading_band.gdshader`, `fx_base.gd` (`WORDS_FOOT`, `row_up`). **Teste:** `tests/test_loading_foot.gd`. **Imagens sem jogar:** `tests/probe_loading_foot.gd`.
+  - **Visual no jogo:** aprovado pelo criador em 2026-12-24 ("excelente, comita / caso nao deixei claro, aprovei"). Página: `docs/art-previews/loading-botoes-2026-12-24/index.html`.
+  - **Em aberto:** o criador apontou que `Pular »` ficou sem ícone e "sem muita logica visual comparado com os outros". Falta escolher o desenho.
 - **Base de curiosidades (criador, 2026-12-22: "mantem estas e adicione as novas"):**
   - Mantém as **12 curiosidades com foto** de domínio público do protótipo **e adiciona os 45 itens** de `docs/curiosidades-egito.md` (total: **57**, com rótulos *Mito*, *Conto antigo*, *História*, *Curiosidade* e *Cotidiano*, EN + PT, leitura em até 10 s, 130 links HTTP 200 verificados).
   - **Fotos dos 45 itens novos (criador, 2026-12-22):** caçar fotos reais de domínio público para os que tiverem; caso não tenham, **não** usar alternativas — deixar apenas o texto + fontes.
@@ -1045,3 +1054,17 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **O evento não libera o deus gratuito** (fase 3 do Infinito) e a luta não conta como fase.
 - **Aguardando o criador:** o visual inteiro (tela do evento, papéis da largada, os 15 efeitos, dia de boss). Página:
   `docs/art-previews/evento-diario-2026-12-23/index.html` (`tests/probe_daily_event.gd`, `tests/probe_modifiers.gd`).
+
+## 32. Conquistas em cores e modo noite (criador, 2026-12-23)
+
+- **Pedido:** "o espaçamento disso me distrai negativamente, inclusive eu queria mais diversidade de cores" e "eu quero que adicione um modo
+  noite nestas huds claras com um icone de meia lua".
+- **Cores (criador):** "Opção B das cores". A cor sobe com o nível da conquista: ouro, coral, vermelho, ameixa, índigo e petróleo. A linha
+  ganha é inteira da cor; a bloqueada mostra a cor só na ponta rasgada. Filtros em papel, o escolhido em petróleo.
+- **Modo noite (criador):** "permita o jogador escolher nas opções qual cor é a melhor pra usar no modo noite, mas no geral, a base do modo
+  noite é a roxa". Começa desligado. A cor (Roxo, Azul, Marrom) fica em Ajustes, "Cor do modo noite", junto do tamanho do texto.
+- **Meia-lua (criador):** "Ao lado da seta", no cabeçalho.
+- **Telas:** Conquistas, Códice, Estatísticas, Deuses, Altar, Desafio diário, Ajustes, som avançado, Créditos, licenças, Curiosidades e os
+  avisos por cima delas. Na Jornada, só cabeçalho e faixas. Título, Duat, mapa da Jornada e as telas de dentro da partida não mudam.
+- **Arquivos:** `scripts/ui/night.gd`, `scripts/ui/ach_page.gd`, `scripts/ui/ach_rows.gd`. Arte da noite: `tools/art/night_assets.py`; rodar
+  `gods` de novo quando a arte de um deus mudar (inclusive o ícone novo de Hórus). Teste: `tests/test_night_mode.gd`.

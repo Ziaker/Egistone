@@ -7,6 +7,7 @@ uniform vec4 words_box = vec4(360.0, 960.0, 300.0, 150.0);
 uniform float cut_out = 0.0;        // 1: the piece is cut out of its background; 0: the whole photograph
 uniform float card_t = -1.0;      // seconds since it started to come
 uniform float load_card = 0.0;    // loading, 0..1
+uniform float row_on = 1.0;       // 0: the strip under the buttons draws the dots instead (loading_controls.gd)
 
 float sd_box(vec2 p, vec2 h, float r) {
 	vec2 q = abs(p) - h + r;
@@ -32,5 +33,5 @@ float wait_dots(vec2 px, vec2 c, float k, out float on) {
 	on = clamp(k * 21.0 - i, 0.0, 1.0);
 	float r = mix(1.7, 5.0, on);
 	float d = length(vec2((fract(x) - 0.5) * pitch, px.y - c.y));
-	return (1.0 - smoothstep(r - 0.6, r + 0.6, d)) * step(0.0, i) * step(i, 20.0);
+	return (1.0 - smoothstep(r - 0.6, r + 0.6, d)) * step(0.0, i) * step(i, 20.0) * row_on;
 }

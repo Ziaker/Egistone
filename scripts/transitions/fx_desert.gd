@@ -62,7 +62,8 @@ func _word_inks() -> Array:
 
 
 func _place(half: Vector2, words_half: Vector2) -> void:
-	var y := area.y - words_half.y - 62.0
+	row_gap = 20.0
+	var y := area.y - words_half.y - WORDS_FOOT
 	put("words_box", Vector4(area.x * 0.5, y, words_half.x, words_half.y))
 	var crest := y - words_half.y - 62.0
 	put("page_y", crest)

@@ -46,7 +46,7 @@ const INK_WAVE_TILT := 11.0
 const INK_WAVE_MID := 0.5
 
 ## Light ribbons take the teal ground + cream ink alt palette; dark ribbons take gold ground + dark ink (HTML C).
-const LIGHT_KINDS := ["sand", "sand_hot", "gold"]
+const LIGHT_KINDS := ["sand", "sand_hot", "gold", "coral"]
 ## Vertical/horizontal breathing room around the captured button for the warp (720x1280 canvas pixels).
 const PAD_X := 2.0
 const PAD_TOP := 32.0
@@ -115,13 +115,18 @@ static func wire(b: Button, kind := "") -> Node:
 	var e: Node = script.new()
 	e.name = "ElasticButton"
 	e._b = b
-	e._kind = kind
-	e._light = kind in LIGHT_KINDS
+	e.set_kind(kind)
 	e.set_meta("elastic_internal", true)
 	b.add_child(e)
 	b.set_meta("elastic_button", e)
 	e._setup()
 	return e
+
+
+## The ribbon under the button changed (night mode).
+func set_kind(kind: String) -> void:
+	_kind = kind
+	_light = kind in LIGHT_KINDS
 
 
 ## Returns the controller attached to `b`, or null.

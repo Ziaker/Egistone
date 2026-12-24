@@ -29,6 +29,8 @@ var H := 1280.0          # usable height below the camera cutout (taller phones:
 var safe_top := 0.0
 var safe_bottom := 0.0   # gesture bar / home indicator
 const ScreenFit = preload("res://scripts/ui/screen_fit.gd")
+const AchPage = preload("res://scripts/ui/ach_page.gd")
+const Night = preload("res://scripts/ui/night.gd")
 const Credits = preload("res://scripts/ui/credits.gd")
 const AscensionDial = preload("res://scripts/ui/ascension_dial.gd")
 const ASC_ROOM := 104.0            # height the Ascension dial takes from the painting of the gods screen
@@ -114,6 +116,7 @@ func _ready() -> void:
 	wipe.visible = false
 	add_child(wipe)
 	Locale.changed.connect(func(_l): _rebuild())
+	Settings.changed.connect(_on_night_changed)
 	_init_theme_audio()
 	var closed := DailyBook.close_expired()   # before the title looks for a run to resume
 	_apply_god()
@@ -175,7 +178,7 @@ func _backdrop(name: String) -> void:
 		_:
 			bg.texture = Nilo.tex("paper.webp")
 			bg.stretch_mode = TextureRect.STRETCH_TILE
-			bg.self_modulate = Nilo.PAPER.lightened(0.2)
+			bg.self_modulate = Night.ground(Nilo.PAPER.lightened(0.2))
 
 
 func _rebuild() -> void:
@@ -245,12 +248,44 @@ func _show(c: Control, animate: bool = true) -> void:
 	for n in c.find_children("*", "PanelContainer", true, false):
 		if n.has_meta("stone"):
 			StoneUi.engrave_all(n)
+	if not stack.is_empty():
+		screen.set_meta("of", stack.back())
+		Night.dress(c)
 	move_child(wipe, -1)
 	if not animate:
 		for n in c.find_children("*", "", true, false):
 			if n is CanvasItem:
 				(n as CanvasItem).modulate.a = 1.0
 	_sync_theme()
+
+
+## The half moon of the header, or the colour picked in Settings: the open screen is drawn again where the player was.
+func _on_night_changed(key: String) -> void:
+	if stack.is_empty() or not (key == "night_mode" or (key == "night_color" and Night.on())):
+		return
+	var of: String = screen.get_meta("of", "")
+	var at: Array = _scrolls().map(func(s): return Vector2i(s.scroll_horizontal, s.scroll_vertical))
+	var typed := ""
+	for e in screen.find_children("*", "LineEdit", true, false):
+		typed = e.text
+	_cut(func():
+		_rebuild()
+		if of != stack.back():             # another screen was already on its way
+			return
+		for e in screen.find_children("*", "LineEdit", true, false):
+			if typed != "":
+				e.text = typed
+				_filter_sound_rows(typed)
+		var bars := _scrolls()
+		await get_tree().process_frame     # a list has its height only after one layout pass
+		for i in mini(bars.size(), at.size()):
+			if is_instance_valid(bars[i]):
+				bars[i].scroll_horizontal = at[i].x
+				bars[i].scroll_vertical = at[i].y)
+
+
+func _scrolls() -> Array:
+	return screen.find_children("*", "ScrollContainer", true, false)
 
 
 ## A screen change is a "cut": an ink parallelogram sweeps across, the screen swaps under it.
@@ -837,8 +872,7 @@ func _build_duat() -> Control:
 
 # ---------------- achievements ----------------
 
-## Achievements, option C (creator's pick 2026-12-12): the three closest to done on gold slabs at the top, then the
-## full record by category on thin sandstone rows (dulled until done) with the gold reward medal on the right.
+## Achievements (scripts/ui/ach_page.gd): the three closest to done at the top, then the full record by category.
 const ACH_CATS := {
 	"score": ["score_endless", "score_daily", "score_total", "gold", "runs", "hours"],
 	"chain": ["chain", "chain_mode", "combo", "sequence", "matches"],
@@ -854,124 +888,10 @@ const ACH_CATS := {
 const ACH_FILTERS := [["score", "ACH_CAT_SCORE"], ["chain", "ACH_CAT_CHAIN"], ["phase", "ACH_CAT_PHASE"], ["blocks", "ACH_CAT_BLOCKS"],
 	["spells", "ACH_CAT_SPELLS"], ["journey", "ACH_CAT_JOURNEY"], ["daily", "ACH_CAT_DAILY"], ["boss", "ACH_CAT_BOSS"],
 	["shop", "ACH_CAT_SHOP"], ["other", "ACH_CAT_OTHER"]]
-const AchRows = preload("res://scripts/ui/ach_rows.gd")
-
-
-func _ach_glyph(d: Dictionary) -> String:
-	var f: String = d.family
-	if f.begins_with("score") or f.begins_with("daily") or f in ["gold", "runs", "streak", "hours", "modifier"]:
-		return "sun"
-	if f.begins_with("chain") or f.begins_with("boss") or f in ["phase", "deep", "cursed", "sequence"]:
-		return "ankh"
-	if f in ["combo", "blocks", "matches", "cleared"]:
-		return "scarab"
-	if f in ["stars", "stages", "ascension", "ascension_deep"]:
-		return "pyramid"
-	if f in ["scales", "spell", "drawings", "known", "curiosities"]:
-		return "eye"
-	return "lotus"
 
 
 func _build_achievements() -> Control:
-	var r := _root()
-	_stone_header(r, tr("MENU_ACHIEVEMENTS"), "%d / %d" % [Achievements.unlocked_count(), Achievements.available_defs().size()],
-		"gold")
-	Archive.hang_tabs(self, r, "achievements")
-	if not ach_filter in ACH_CATS and ach_filter != "other":
-		ach_filter = "score"
-	# "almost there": the three locked, visible achievements with the most progress, each about something else
-	var near: Array = Achievements.closest(3)
-	var nl := _ink(tr("ACH_NEAR"), 34, "head")
-	nl.position = Vector2(28, 196)
-	nl.size = Vector2(500, 40)
-	r.add_child(nl)
-	var ny := 240.0
-	for i in mini(3, near.size()):
-		var d: Dictionary = near[i]
-		var p := StoneUi.panel("gold", Vector2(24, ny), Vector2(672, 96))
-		r.add_child(p)
-		_ach_glyph_rect(p, d, Vector2(20, 22), 52, StoneUi.ENGRAVE)
-		var t := StoneUi.engraved(Achievements.title(d), 26, "head")
-		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		t.position = Vector2(88, 8)
-		t.size = Vector2(560, 40)
-		p.add_child(t)
-		_ach_bar(p, Vector2(88, 58), 360.0, Achievements.progress(d))
-		var gw := StoneUi.engraved(tr("ACH_REWARD") % int(d.reward), 24, "num")
-		gw.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		gw.position = Vector2(540, 46)
-		gw.size = Vector2(110, 34)
-		p.add_child(gw)
-		var pct := StoneUi.engraved("%d%%" % int(Achievements.progress(d) * 100.0), 24, "num")
-		pct.position = Vector2(456, 44)
-		pct.size = Vector2(80, 34)
-		p.add_child(pct)
-		StoneUi.drop(p, 0.25 + i * 0.08)
-		ny += 116.0
-	if near.is_empty():
-		var none := _ink(tr("ACH_NEAR_NONE"), 22, "body")
-		none.position = Vector2(28, 244)
-		none.size = Vector2(660, 60)
-		r.add_child(none)
-		ny = 320.0
-	var rl := _ink(tr("ACH_RECORD"), 34, "head")
-	rl.position = Vector2(28, ny + 4)
-	rl.size = Vector2(500, 40)
-	r.add_child(rl)
-	var list := _ach_filtered()
-	var got := _ink("%d / %d" % [list.filter(func(d): return Achievements.is_unlocked(d.id)).size(), list.size()], 26, "num")
-	got.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	got.position = Vector2(492, ny + 10)
-	got.size = Vector2(200, 36)
-	r.add_child(got)
-	for i in ACH_FILTERS.size():
-		var key: String = ACH_FILTERS[i][0]
-		var kind: String = "lapis" if ach_filter == key else "sand"
-		var b := StoneUi.button(tr(ACH_FILTERS[i][1]), kind, 22)
-		for st in ["normal", "hover", "disabled"]:
-			b.add_theme_stylebox_override(st, StoneUi.style(kind, 8))
-		for st in ["pressed", "hover_pressed"]:
-			b.add_theme_stylebox_override(st, StoneUi.style_pressed(kind, 8))
-		b.position = Vector2(24 + i % 5 * 136, ny + 52 + i / 5 * 70)
-		b.size = Vector2(128, 52)
-		_fit_button(b, "body", 112.0)
-		b.pressed.connect(func():
-			ach_filter = key
-			_show(_build_achievements(), false))
-		r.add_child(b)
-		StoneUi.drop(b, 0.5 + i * 0.03)
-	ach_list = _scroll(r, ny + 204.0)
-	var rows := AchRows.new()
-	ach_list.add_child(rows)
-	rows.setup(list, ach_list.get_parent())
-	return r
-
-
-func _ach_glyph_rect(parent: Control, d: Dictionary, pos: Vector2, s: float, col: Color) -> void:
-	var g := TextureRect.new()
-	g.texture = StoneUi.tex("glyph_" + _ach_glyph(d))
-	g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	g.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	g.position = pos
-	g.size = Vector2(s, s)
-	g.modulate = col
-	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(g)
-
-
-func _ach_bar(parent: Control, pos: Vector2, w: float, k: float) -> void:
-	var track := ColorRect.new()
-	track.color = Color("6b3a18")
-	track.position = pos
-	track.size = Vector2(w, 12)
-	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(track)
-	var fill := ColorRect.new()
-	fill.color = Color("24407a")   # a lapis fill reads on the gold slab
-	fill.position = Vector2.ZERO
-	fill.size = Vector2(w * clampf(k, 0.0, 1.0), 12)
-	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	track.add_child(fill)
+	return AchPage.build(self)
 
 
 func _ach_filtered() -> Array:
@@ -1342,6 +1262,7 @@ func _build_settings() -> Control:
 	_toggle(vb, "SET_HAPTICS", "haptics")
 	_toggle(vb, "SET_COLORBLIND", "colorblind")
 	_option(vb, "SET_TEXT_SIZE", "text_size", [[0, "SET_TEXT_NORMAL"], [1, "SET_TEXT_LARGE"], [2, "SET_TEXT_XL"]])
+	_option(vb, "SET_NIGHT_COLOR", "night_color", [["purple", "SET_NIGHT_PURPLE"], ["blue", "SET_NIGHT_BLUE"], ["brown", "SET_NIGHT_BROWN"]])
 	_toggle(vb, "SET_INFINITE_LOADING", "infinite_loading")
 	_group(vb, "SET_PERFORMANCE")
 	_option(vb, "SET_FPS", "fps", [[30, "SET_FPS_30"], [60, "SET_FPS_60"]])
@@ -1503,7 +1424,10 @@ func _group(vb: VBoxContainer, key: String) -> Control:
 ## separate gold tablet covers the title: creator, 2026-12-12).
 func _stone_header(r: Control, title: String, sub := "", _kind := "sand", _sub_color := Color(0, 0, 0, 0), as_is := false) -> void:
 	# Nilo header bar (.top): paper, round back button, title, gold
-	Nilo.header(r, title if as_is else StoneUi.sentence(title), func(): back(), sub)
+	var bar := Nilo.header(r, title if as_is else StoneUi.sentence(title), func(): back(), sub)
+	Night.hang_moon(bar, func():
+		Settings.haptic(12, 0.3)
+		Settings.set_value("night_mode", not Night.on()))
 	if safe_top > 0.0:
 		var strip := Panel.new()
 		var sb := StyleBoxTexture.new()
@@ -1782,6 +1706,7 @@ func _ask_suspended(is_stage: bool, start: Callable) -> void:
 		(l as Label).add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
 	sheet.position = Vector2(46, (H + safe_top) * 0.5 - 300.0)
 	sheet.resized.connect(func(): sheet.position.y = (H + safe_top - sheet.size.y) * 0.5, CONNECT_ONE_SHOT)
+	Night.dress(sheet)
 	Ui.enter(sheet, 0.0, Vector2(0, 60))
 	go.call_deferred("grab_focus")
 
@@ -1813,5 +1738,6 @@ func _quit_confirm() -> void:
 	var yes := Nilo.ribbon(StoneUi.sentence(tr("QUIT_YES")), "carnelian", Vector2(540, 87), 40)
 	yes.pressed.connect(func(): get_tree().quit())
 	vb.add_child(yes)
+	Night.dress(sheet)
 	Ui.enter(sheet, 0.0, Vector2(0, 60))
 	no.call_deferred("grab_focus")

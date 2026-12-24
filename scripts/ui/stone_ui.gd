@@ -133,7 +133,7 @@ static func engrave_all(root: Node) -> void:
 ## A slab button: sandstone (or lapis for the main action), engraved label, presses into the page.
 ## Text colour that reads on a slab kind: brown ink on the light ribbons (paper, gold), cream on the dark ones.
 static func ink_for(kind: String) -> Color:
-	return ENGRAVE if kind in ["sand", "sand_hot", "gold"] else CREAM
+	return ENGRAVE if kind in ["sand", "sand_hot", "gold", "coral"] else CREAM
 
 
 static func button(text: String, kind := "sand", font_size := 34) -> Button:

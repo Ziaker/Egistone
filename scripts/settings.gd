@@ -34,6 +34,8 @@ const DEFAULTS := {
 	# gameplay and accessibility
 	"shake": 1.0, "reduce_motion": "auto", "reduce_flashes": false, "flash_mode": "normal", "haptics": true, "colorblind": false,
 	"text_size": 0, "infinite_loading": false,
+	# night mode of the paper screens (scripts/ui/night.gd): the half moon of the header, and its colour (purple | blue | brown)
+	"night_mode": false, "night_color": "purple",
 	# performance
 	"fps": 60, "battery_saver": false, "keep_awake": true,
 	# graphics (creator: options that lower the game's load). The preset sets the individual switches below.

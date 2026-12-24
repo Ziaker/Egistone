@@ -160,7 +160,7 @@ func _test_each() -> void:
 		main.start_game("anubis")
 		var run = host._run
 		await _load_until_built()
-		var row: float = host._fx.area.y - 54.0      # where the controls of the loading start
+		var row: float = host._fx.area.y - 77.0      # the top of the strip under the controls (loading_band.gdshader CAP)
 		var over: Array = []
 		for e in preload("res://scripts/transitions/facts_data.gd").ALL:
 			for lang in ["pt", "en"]:

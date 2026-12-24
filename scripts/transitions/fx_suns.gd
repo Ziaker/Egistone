@@ -37,16 +37,17 @@ func _room(cut: bool) -> Vector2:
 
 
 func _place(half: Vector2, words_half: Vector2) -> void:
+	row_gap = -1.0      # a bar under the rope instead
 	var top := (area.y - 1280.0) * 0.5
 	var c := Vector2(area.x * 0.5, top + 372.0)
 	_photo = Vector4(c.x, c.y, half.x, half.y)
 	var mid := _words_y(top + 790.0, words_half.y)
 	put("words_box", Vector4(c.x, mid, words_half.x, words_half.y))
 	put("centre_out", c)
-	# where its lower side, or the bar under it, would run across the row of the controls, the cartouche goes round them too
+	# where its lower side, or the bar under it, would touch the strip of the controls, the cartouche goes down behind it
 	var up := mid - words_half.y - 18.0
 	var low := mid + words_half.y + 34.0
-	if low > area.y - 78.0:
+	if low > area.y - 104.0:
 		low = area.y - 16.0
 	_loop = Vector2(words_half.x + 28.0, (low - up) * 0.5)
 	put("loop_dy", (low + up) * 0.5 - mid)
