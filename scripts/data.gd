@@ -184,6 +184,7 @@ var RELICS := [
 	{"id": "khepresh_crown", "rarity": "rare", "stack": true, "mods": {"score_mult": 0.35}},
 	{"id": "ankh_amulet", "rarity": "rare", "stack": true, "mods": {"power_mult": 0.4}},
 	{"id": "ink_pot", "rarity": "rare", "stack": true, "mods": {"ink_bonus": 0.25}},
+	{"id": "shen_ring", "rarity": "rare", "stack": true, "max_copies": 3, "mods": {"grace_bonus": 1.0}},
 	{"id": "sun_lens", "rarity": "legendary", "stack": false, "mods": {"sun_cols": 1}},
 	{"id": "heavy_heart", "rarity": "legendary", "stack": false, "mods": {"free_retry": 1}},
 	{"id": "double_crown", "rarity": "legendary", "stack": false, "mods": {"double_power": true}},

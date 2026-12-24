@@ -495,13 +495,13 @@ NADA remanescente daquilo" e respondeu às perguntas de ambiguidade do GDD. Deci
   Alvos de relíquias distintas revistos para 26 no máximo (24 normais + 2 malditas).
 - **Relíquias:** removidas **Eye of Ra Amulet** e **Coil of Apep** (só afetavam itens do céu do 2D; não faziam
   nada no 3D): 24 normais + 2 malditas + 3 sinergias; Altar só sorteia relíquias utilizáveis.
-- **Ascensão:** **planejada, não implementada** no run 3D (campos de save e 12 conquistas continuam).
+- **Ascensão:** no jogo desde então, só no Infinito (GDD §8.1).
 - **Fases:** as fases **continuam além da 8** no GDD (conquistas até 32 e curvas de onda até 20+); o código hoje
   para na fase 8 — pendência registrada no GDD §13.
 - **Jornada:** o correto é **só Ra + Anúbis + Duat** (9 estágios: 4 + 4 + 1 final); por ordem do criador isso
   ficou **só registrado no GDD** por enquanto — o código ainda roda o mapa legado de 33 estágios (8 regiões + Duat).
 - **Feira do Nilo:** loja oficial do Infinito (11 cartas, `shop_coins`, reroll 40); entrada no menu a definir.
-- **Tutorial, Codex e estatísticas/histórico:** continuam como **planejados** (não implementados).
+- **Tutorial, Codex e estatísticas/histórico:** no jogo desde então (GDD §9).
 - **Anúncios recompensados:** os 3 (continuar 1×, reroll extra, dobrar ouro) ficam como planejados; hoje só
   "continuar 1×" está ligado (anúncio simulado em `scripts/ads.gd`).
 - **Onda de múmia:** mantém o atalho de tempo (fase ≥ 2 ou tempo > 20 s) — única onda com atalho.
@@ -644,12 +644,12 @@ Decisões fechadas em conversa (uma pergunta por decisão; as de valor foram pro
 Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas do mapa legado e aprovados com "sim"; as outras escolhidas pelo criador). **Implementado em 2026-12-21** em `scripts/journey.gd`, `scripts/save.gd` (versão 3) e `scripts/achievements.gd`.
 
 - **Tabela das 9 fases:** ver GDD §8.3 (Ra 1500 pts / 15 sóis / 3 correntes / provação 60 s; Anúbis 2200 pts / 18 pirâmides / 3 correntes / provação 70 s; Duat 150 s). Níveis 1,1,2,2 / 2,2,3,3 / 10; Apep a cada 12 s nas provações e 9 s no Duat.
-- **Duat:** abre com 1 estrela na Provação de Anúbis. O deus é **escolhido na hora de entrar** (Ra ou Anúbis). A tela de escolha ainda **não existe** — é visual e exige protótipo com vídeo + stills; até lá o Duat joga com o deus selecionado.
+- **Duat:** abre com 1 estrela na Provação de Anúbis. O deus é **escolhido na hora de entrar** (Ra ou Anúbis). A tela de escolha está no jogo (`scripts/ui/duat_choice.gd`).
 - **Saves antigos (versão < 3):** estrelas da Jornada zeradas; desbloqueio de deuses refeito só pelas regras novas (Provação de Ra ou fase 3 no Infinito); conquistas de estrelas/fases da Jornada recalculadas (o ouro já pago fica). Ao recalcular, quem já tinha conquistas de Jornada pode receber o ouro delas de novo ao reganhá-las.
 - **Ouro da vitória:** índice da fase de 1 a 4 por região (Duat = 1), como já era.
 - **Conquistas da Jornada:** estrelas Ra 6 níveis (2–12), Anúbis 6 níveis (2–12), Duat 3 níveis (1, 2, 3) = 15; fases concluídas 1–9 = 9. Total geral: **488** (eram 551). `Achievements.TOTAL` e os testes `test_meta` e `test_relics_new` atualizados.
 - **Testes:** `tests/test_journey_v3.gd` (34 ok: estrutura, valores de cada fase, desbloqueios, conquistas, migração de save v2 → v3); `test_journey_3d` (228 ok, 9 fases); `test_meta` 45; `test_relics_new` 22.
-- **Pendente:** tela de escolha do deus ao entrar no Duat; conferir visualmente o mapa da Jornada com 2 regiões + Duat (protótipo com vídeo + stills); textos de região dos deuses removidos continuam em `locale/strings.csv` sem uso.
+- **Pendente em 2026-12-21** (a tela de escolha do Duat já está no jogo): conferir visualmente o mapa da Jornada com 2 regiões + Duat (protótipo com vídeo + stills); textos de região dos deuses removidos continuam em `locale/strings.csv` sem uso.
 
 ## 17. Pausa, retomada e salvamento (criador, 2026-12-21)
 
@@ -796,7 +796,7 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   Duat). Gerador: `tools/audio/blue_comet_sfx.py`. Vídeo na página dos cometas.
 - **Som do golpe final (criador, 2026-12-22):** o som da magia que o jogador junta na cena da derrota acaba no golpe. Antes
   tocava o arquivo inteiro (3,7 s), por cima da vitória.
-- **Implementado (2026-12-22), desligado até o julgamento** (`Journey.boss_trials`; `-- --boss` abre a luta): regras em
+- **Implementado (2026-12-22) e ligado** (`Journey.boss_trials`; `-- --boss` abre a luta): regras em
   `scripts/board.gd` ("Boss curses"), `scripts/boss_fight.gd`, `scripts/fx/boss_fx.gd`, `boss_flame.gdshader`,
   `boss_linen.gdshader`, `scripts/ui/boss_defeat.gd`, ramo -3 e `blaze` em `stone_common.gdshaderinc`, save em
   `run_state.gd`.
@@ -847,7 +847,7 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
     - **Volta do tabuleiro para o menu:** usa a **troca curta animada** da transição equipada, sem espera mínima e sem curiosidade.
   - **Sem texto técnico no loading (criador, 2026-12-22):** o jogador **nunca** deve saber que está compilando shaders; o loading existe para distrair disso. Sem contador "shaders · X/8 s", sem barra/faixa moderna colada fora da estética.
   - **Modo "loading infinito" + controles no próprio loading (criador, 2026-12-22):** começa **desligado** por padrão. A chave aparece **no próprio loading (`∞`) e também nos Ajustes**. Com ele desligado, **sai sozinho** após os 8 s mínimos e tudo carregado. Com ele ligado, fica parado esperando o jogador escolher entre **prosseguir para a próxima** (`Outra →`) ou **pular** (`Pular »`). Visual e rótulos integrados na linha da duna **aprovados** pelo criador (`∞`, `Outra →`, `Pular »`). Cada uma das quatro transições adapta essa mesma linha ao seu próprio traço (areia na 1, pena na 2, etiqueta de livro na 3, cartucho na 4).
-- **Botões do loading refeitos (criador, 2026-12-24):** "o problema é o icone do infinito que nem da pra entender direito que é pra significar, o texto do outra também. é pra refazer os 2 pra deixar mais claro para que servem". **Substitui** `∞` e `Outra →` em toda esta seção; `Pular »` continua.
+- **Botões do loading refeitos (criador, 2026-12-24):** "o problema é o icone do infinito que nem da pra entender direito que é pra significar, o texto do outra também. é pra refazer os 2 pra deixar mais claro para que servem". **Substitui** `∞`, `Outra →` e `Pular »` em toda esta seção.
   - **Escolha:** botões **"B. Ampulheta"** e faixa **"tinta cheia só que um pouco mais pra cima pra não ter vazamento dos icones"**.
   - **Ampulheta em pé:** "Entra sozinho" ("Starts by itself"). **Deitada:** "Espera por você" ("Waits for you"). Tocar troca `Settings.infinite_loading`. **Folhas escritas:** "Outra curiosidade" ("Another curiosity").
   - **Faixa:** peça do próprio desenho em tinta escura sem transparência. Travessia = duna com hachura; Canto da areia = monte com grãos; Pente de tinta = ondas penteadas; Mil sóis = raios; movimento reduzido = pontos de meio-tom. Cores por loading e por deus.
@@ -855,7 +855,7 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   - **Entrada da faixa:** sobe junto com o desenho em 0,5 s (fade com movimento reduzido), para não aparecer de repente sobre o menu. Feito pelo agente, sem pedido do criador.
   - **Código:** `scripts/transitions/loading_controls.gd`, `loading_band.gdshader`, `fx_base.gd` (`WORDS_FOOT`, `row_up`). **Teste:** `tests/test_loading_foot.gd`. **Imagens sem jogar:** `tests/probe_loading_foot.gd`.
   - **Visual no jogo:** aprovado pelo criador em 2026-12-24 ("excelente, comita / caso nao deixei claro, aprovei"). Página: `docs/art-previews/loading-botoes-2026-12-24/index.html`.
-  - **Em aberto:** o criador apontou que `Pular »` ficou sem ícone e "sem muita logica visual comparado com os outros". Falta escolher o desenho.
+  - **Ícone do `Pular` (criador, 2026-12-24):** "pq não fez um icone pro pular? ele parece sem muita logica visual comparado com os outros". Entre porta do templo, avançar e tabuleiro, escolheu **"opção C"**: o tabuleiro com as pedras e a próxima caindo, na mesma letra e no mesmo traço dos outros dois. O » e a linha embaixo da palavra saíram.
 - **Base de curiosidades (criador, 2026-12-22: "mantem estas e adicione as novas"):**
   - Mantém as **12 curiosidades com foto** de domínio público do protótipo **e adiciona os 45 itens** de `docs/curiosidades-egito.md` (total: **57**, com rótulos *Mito*, *Conto antigo*, *História*, *Curiosidade* e *Cotidiano*, EN + PT, leitura em até 10 s, 130 links HTTP 200 verificados).
   - **Fotos dos 45 itens novos (criador, 2026-12-22):** caçar fotos reais de domínio público para os que tiverem; caso não tenham, **não** usar alternativas — deixar apenas o texto + fontes.
@@ -954,7 +954,7 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Aprovadas para implementação:** **01 Nilo espelhado**, **02 Lótus e juncos**, **03 Areia basáltica**, **04 Terra Vermelha**,
   **05 Cais de pedra** e **06 Obsidiana do Duat**. Para 04 e 06, o criador aprovou as [versões revisadas](art-previews/base-pilares-3d-2026-12-22/revisao-04-06/index.html)
   de `revisao-04-06/revisao.blend`, com os dois funis de formiga-leão e as dobras orgânicas em ritmos desencontrados.
-  A implementação dessas duas bases no Godot está pendente.
+  As seis estão no jogo.
 - **Desbloqueio e ativação (criador, 2026-12-22):**
   - Base original gratuita: **`sand_front.glb` atual** (areia do deserto, id `"desert"`).
   - Moeda: **`Save.coins`** (o mesmo ouro das telas e do Altar).
@@ -1168,6 +1168,17 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   troca errada apaga. Sequência nova, chance nova. O fim do tempo sempre encerra.
 - **Teste:** `tests/test_relics_new.gd` e a cena `sistrum` de `tools/debug/checks/`.
 
+## 37. Topo da torre: 2 s de reflexo, relíquia que aumenta e aviso na pedra (criador, 2026-12-24)
+
+- **Pedido:** timer invisível de 2 s no limite máximo da torre, relíquia rara que leva o limite a 3, 4 e 5 s, e um aviso visual quando a pilha
+  está muito alta.
+- **Regra:** `Board.GRACE_TIME` = 2,0 s (era 1,6). Nada na tela mostra esse tempo. Ele zera assim que a fileira do topo fica vazia, também
+  durante a pausa de um combo e na subida manual (antes o tempo gasto ficava guardado).
+- **Relíquia:** `shen_ring` (Shen Ring / Anel Shen), rara, até 3 cópias, +1 s cada. **Id, nome, texto e ícone aguardam o criador.**
+- **Aviso:** fissuras a traço descem dos pilares, com tinta carmim em pontos na borda do poço; mais fortes a cada fileira (3ª, 2ª, topo). Some
+  com as faixas de linho de Anúbis. **Visual aguarda o criador.**
+- **Teste:** `tests/test_top_out_grace.gd` e a cena `topo` de `tools/debug/checks/`.
+
 ## 38. Um Godot por vez para os agentes (criador, 2026-12-24)
 
 - **Pedido:** "Mesmo que demore mais tem como fazer os agentes não gastarem tanto da memória ram fazendo milhões de godots pra tarefas
@@ -1210,3 +1221,25 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   com o Blender MCP continuam no computador do criador; o resto passa para a nuvem, a partir do GitHub.
 - **Preparação:** `bash tools/cloud/setup.sh` põe o Godot e importa o projeto; as ferramentas de `tools/debug/` também funcionam em Linux
   (`docs/debug-tools.md`).
+
+## 42. Tela de pausa: cinco opções para escolher (criador, 2026-12-24)
+
+- **Pedido:** "agora eu quero que você trabalhe com um overhaul visual da tela de pause do jogo, tem opções bem diferentes e animadas."
+- **Estado:** cinco protótipos filmados dentro da partida. Nada entrou no jogo. **Falta o criador escolher.**
+- **Opções:** 1 **Gravura** (o jogo vira prancha da *Description de l'Égypte*), 2 **Cheia** (o Nilo cobre o poço e as palavras são luz na água),
+  3 **Tinta** (uma gota e um pente transformam o tabuleiro em papel marmorizado), 4 **Relógio de sol** (a sombra do pino aponta a escolha),
+  5 **Lacre** (portas de santuário, ferrolho, corda e selo de barro).
+- **Igual nas cinco:** as palavras e os botões de hoje, com objetivo, estrelas, tentativas e regras do dia. O jogo volta a andar de 0,7 a 1 s depois
+  do toque, quando a saída termina (hoje é na hora). Um toque em Continuar durante a abertura vale assim que a palavra aparece. Com menos
+  movimento, a tela só esmaece. Os sons são os de hoje.
+- **Muda conforme a opção:** hoje a folha cobre o tabuleiro. Na Cheia ele fica visível, borrado; na Gravura e no Relógio aparece o alto da pilha.
+- **Depois da escolha:** Poderes e Ajustes, que ainda abrem as telas atuais, seguem a mesma linha.
+- **Página:** `docs/art-previews/pausa-5-opcoes-2026-12-24/index.html`. **Código:** `prototypes/pausa/`; `EXPERIMENTAR.bat` abre o jogo com as cinco
+  (teclas 1 a 5, 0 para a de hoje) sem usar o save do criador. A pasta fica fora da exportação.
+
+## 43. O GDD acompanha o jogo (criador, 2026-12-24)
+
+- **Pedido:** "Devia já ser regra atualizar o gdd quando algo que ele diz não estar feito está feito já".
+- **Regra:** no topo do `docs/GDD.md` e no `AGENTS.md`. Quem conclui algo que o GDD dá como pendente atualiza o GDD na mesma entrega (a seção e a
+  §13). Quem encontra uma linha desatualizada confere no código e corrige na hora.
+- **Feito junto:** a §13 passou a listar só o que falta de verdade.

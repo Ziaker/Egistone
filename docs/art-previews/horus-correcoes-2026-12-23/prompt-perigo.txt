@@ -1,0 +1,26 @@
+Você vai corrigir erros de desenho numa ilustração pronta. Envio duas imagens: (1) a arte original, que é a que deve ser corrigida, e (2) o print com os locais numerados em azul. Os retângulos e números azuis são só guia e não podem aparecer no resultado.
+
+PERSONAGEM: Hórus, o Marionetista. Deus-falcão com penas marfim, bico cinza-violeta, olho amarelo, marca preta de falcão embaixo do olho, coroa dupla egípcia vermelha e marfim com um arame enrolado, manto roxo com borda dourada e forro vermelho, mãos marfim com garras escuras. O boneco é uma marionete de madeira de Set: vermelho, focinho longo, duas orelhas retas, membros ocre com juntas de pino redondo, cauda vermelha.
+
+NÃO MUDE: pose, expressão, enquadramento, tamanho da imagem, cores, traço a nanquim, hachuras, textura de papel e fundo. Corrija somente os pontos numerados e deixe todo o resto idêntico. Não acrescente nada além do que as correções pedem.
+
+REGRAS DO DESENHO (valem para todas as artes):
+- Cada mão do Hórus tem quatro dedos e um polegar, cada um com uma garra cinza-violeta escura na ponta. Dedo escondido fica claramente atrás de outro.
+- O bico tem parte de cima, com um gancho só, e parte de baixo separada, visível.
+- O arame da coroa é vermelho do começo ao fim.
+- O manto é roxo por fora, vermelho por dentro, com a borda dourada contínua.
+- O boneco tem mãos de madeira sem garras, e todas as juntas são um disco redondo com pino no centro.
+- Toda corda sai de um furo da cruzeta e termina amarrada em alguma coisa.
+
+ARTE: Perigo (horus-hud-perigo.png).
+
+CORREÇÕES, com o mesmo número do print:
+1. Erro: O bico aberto está errado: parece duas bocas com um espinho no meio, sem a parte de baixo. Correção: Redesenhe um bico de falcão aberto de susto: um gancho só em cima, uma abertura única com a língua e a parte de baixo separada.
+2. Erro: Sobrou papel branco entre a pintura e o contorno das orelhas do boneco. Correção: Preencha: vermelho dentro da orelha, coral fora dela.
+3. Erro: A cauda do boneco acaba cortada na borda e a ponta é só rascunho vazio. Correção: Termine a cauda em ponta pintada e contornada, e apague o rascunho.
+4. Erro: Os dois pés do boneco não combinam: o da frente tem dois blocos com um buraco no meio, o outro é comprido com dedos. Correção: Faça os dois pés iguais, com os mesmos dedos entalhados, apoiados no ombro.
+5. Erro: Quadril, joelho e tornozelos do boneco têm rabiscos em espiral no lugar dos pinos. Correção: Troque os rabiscos por discos redondos com pino, iguais aos do ombro e do cotovelo.
+6. Erro: O lado de dentro da gola à direita está roxo; à esquerda é vermelho. Correção: Pinte de vermelho o forro da gola da direita.
+7. Erro: Um triângulo escuro solto embaixo da gola não pertence a nenhuma dobra. Correção: Remova e continue o tecido roxo.
+
+Antes de entregar, confira: conte os dedos e as garras de cada mão, siga cada corda do começo ao fim, confira se as marcas azuis sumiram e se nada fora dos pontos numerados mudou. Entregue no mesmo tamanho da original.

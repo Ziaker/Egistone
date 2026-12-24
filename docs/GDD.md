@@ -28,6 +28,9 @@
 > - A message saying the command is in the queue is not a failure: wait. Do not start a second copy.
 > - A copy of the project made before this rule has the old tools: bring `tools/debug/` up to date before running anything in it.
 
+> **Rule for every agent (creator, 2026-12-24): this document follows the game.** When something it calls pending, planned or not implemented is done,
+> the GDD is updated in the same delivery: the section of the feature and §13. Whoever finds an outdated line checks the code and corrects it right then.
+
 ## 1. Premise
 
 On a nameless desert planet, the gods of Egypt sleep inside colossal stone heads half buried in the dunes.
@@ -80,7 +83,7 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
 - **Board on the screen:** on 16:9 the board, the side walls, the spell cards and the banners sit 60 px lower than in the
   first study and the sand at the foot is that much shorter (creator, 2026-12-22), so the portraits never cover the first
   row. On 20:9 the board stays in the middle.
-- **Foreground below the pillars (creator, 2026-12-22) — six surfaces approved, four implemented in isolation.**
+- **Foreground below the pillars (creator, 2026-12-22) — six surfaces, all in the game.**
   The first four approved [Blender prototypes](art-previews/base-pilares-3d-2026-12-22/index.html) are exported as lightweight GLBs
   (`assets/art/well/bases/{nilo,lotus,basalto,cais}.glb`) with procedural periodic 4.0 s `ShaderMaterial`s
   (`scripts/fx/base_surface_loader.gd`, `base_*.gdshader*`) and isolated secondary dynamic FX GLBs
@@ -89,9 +92,9 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
   **03 Areia basáltica** (928 verts, 1,742 tris + 56 FX tris = 1,798) and **05 Cais de pedra** (999 verts, 1,714 tris + 120 FX tris = 1,834).
   The creator also approved the [revised Blender scenes](art-previews/base-pilares-3d-2026-12-22/revisao-04-06/index.html)
   for **04 Terra Vermelha** (1,284 verts, 1,916 tris, two antlion pits with staggered throws) and **06 Obsidiana do Duat**
-  (1,027 verts, 1,930 tris, six out-of-phase folds with branching veins). Both await Godot integration.
+  (1,027 verts, 1,930 tris, six out-of-phase folds with branching veins). Both are in the game, with their own shaders and particles.
   The default game surface (`sand_front.glb`, `"desert"`) is the free original base. In the **Altar**, players unlock each
-  implemented base (**01, 02, 03, 05**) for **`5,000` `Save.coins`** and choose among three modes: **always active**
+  base (**01 to 06**) for **`5,000` `Save.coins`** and choose among three modes: **always active**
   (`fixed`), **random among enabled unlocked bases** (`enabled_random`), or **random among all** including locked ones
   (`all_random`, initial default). Applies to **every run, including daily/modifier events (§8.2)**. Each base also drives
   tailored atmospheric particles (mist/spray, golden pollen, silver dust/mica). Side greenery and quay slabs stay rigid
@@ -132,6 +135,9 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
 - **Way into the board** (`scripts/transitions/transition_host.gd`, approved by the creator 2026-12-23): each loading builds the board out
   of its own drawing and colours. Travessia digs it out of the hatched dunes, Pente de tinta combs it out of the inks, Mil sóis opens the
   sun on it like a window, and in Canto da areia the grains settle into it. Reduced motion: a fade.
+- **Foot of the loading** (`scripts/transitions/loading_controls.gd`, creator, 2026-12-24): three controls on a strip of full ink, in one hand-drawn
+  line. The hourglass keeps the loading open for reading, the two sheets bring another curiosity, and the board with the next stone falling
+  is "Skip", which appears once the loading waits.
 - **Nothing may stutter in play:** the first loading of a session prepares, under the picture, every shader a run can draw
   (`scripts/transitions/warmup.gd`). A new effect in `scripts/fx` or `assets/shaders/fx` is picked up by itself; a shader anywhere else, or
   one drawn on a new kind of mesh, has to be added there.
@@ -169,7 +175,9 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
   stop-time clock only starts counting once the match's clears/falls settle, so the full stop is actually available
   (walking mummies march on the settled board during it).
 - **Danger and top out:** the stack is in danger while any of the top 3 rows is occupied (alarm glow, shake,
-  tension music). If the stack reaches the top and stays blocked for the 1.6 s grace period, the run is lost.
+  tension music). If the stack reaches the top and stays blocked for the 2.0 s grace period, the run is lost. That time is never shown.
+  The `Shen Ring` relic (rare, at most 3 copies) adds 1 s per copy: 3, 4, 5 s. As the tower climbs through rows 3, 2 and 1 the pillars
+  crack from the brim down and carmine ink bleeds round the cracks (`scripts/fx/tower_alarm.gd`).
   The right pillar (swipe up) raises the stack one row manually (+1 point) when the top row is free; Linen
   Bindings locks the rise at the top without topping out while active.
 - **Revive:** after losing, a rewarded ad (simulated) offers one continue per run: clears the top 4 rows,
@@ -229,14 +237,14 @@ A negative block still falling from the sky takes no room until its drawing reac
 
 All waves run on the board clock in free runs (Endless and Daily) and stop during the entrance of the run and during a boss
 fight (§8.4). In **Journey** stages sand, mummy and seal waves still follow the stage's phase/time, while **Apep rocks only
-attack in stages that define `apep`** (the Trials and the Duat finale), with the stage's own interval.
+attack in stages that define `apep`** (today the Duat finale), with the stage's own interval.
 
 ### 5.1 Wave table
 
 | Wave | Active from | First timer | Interval | Count per wave | Notes |
 |---|---|---|---|---|---|
 | **Sand** | phase ≥ 2 (no time bypass) | 30 s | **32 s constant** | random **1–5** | 5 has chance 10 % + 2 % × phase (cap 60 %: 14 % at phase 2, 20 % at 5, 30 % at 10, 60 % at 25+); the rest splits over 1–4 with weights `[max(18, 44−1.4·phase), 30, 14+0.6·phase, 12+0.6·phase]` (1 always most likely). First count is rolled when the wave first becomes live. |
-| **Apep rocks** | phase ≥ 5 (free run, no time bypass); Journey: only stages with `apep` | 30 s | `max(20, 36 − 2·(phase−5))` s (36 s at 5, 30 s at 8, floor 20 s) | `clamp(1 + (phase−5)/2, 1, 4)` (1 at 5–6, 2 at 7–8, 3 at 9–10, 4 from 11) | Journey Trials: interval = `stage.apep` (12 s in the Trials of Ra and Anubis, 9 s in the Duat), count from stage level. |
+| **Apep rocks** | phase ≥ 5 (free run, no time bypass); Journey: only stages with `apep` | 30 s | `max(20, 36 − 2·(phase−5))` s (36 s at 5, 30 s at 8, floor 20 s) | `clamp(1 + (phase−5)/2, 1, 4)` (1 at 5–6, 2 at 7–8, 3 at 9–10, 4 from 11) | Journey: interval = `stage.apep` (9 s in the Duat), count from the stage level (3 in the Duat). |
 | **Red mummy** | phase ≥ 2 **or** run time > 20 s (time bypass kept by the creator, 2026-12-20) | 22 s | `30 + 3·(phase−2)` s (30 s at 2, 39 s at 5, 54 s at 10, 84 s at 20) | 1 up to phase 7, 2 from phase 8 (max 2) | |
 | **Seal** | phase ≥ 6 (no time bypass) | 38 s | `46 + 4·(phase−6)` s (46 s at 6, 62 s at 10, 102 s at 20) | almost always 1; chance of 2 = `clamp(2 % + 1 %·(phase−6), 2 %, 10 %)`; never 3 | |
 | **Metal** | phase ≥ 9 (no time bypass) | 60 s | `max(40, 60 − 3·(phase−9))` s | 1 at phases 9–12; random 1–3 from phase 13 | Also falls in the Duat stage (level 10). |
@@ -325,7 +333,7 @@ sheet; it is swapped once the creator delivers the corrected version. Interface 
 
 ## 7. Relics
 
-- **24 normal relics + 2 cursed relics + 3 synergies** (`scripts/data.gd`). Rarities: Common / Rare / Legendary
+- **25 normal relics + 2 cursed relics + 3 synergies** (`scripts/data.gd`). Rarities: Common / Rare / Legendary
   with base weights 60 / 30 / 10 (rarity weights shift with phase: Common −5 per phase, Rare +2, Legendary +3,
   Common floor 30).
 - **Starting relics (6, owned from the start):** Feather of Maat, Sand Hourglass, Papyrus Sandals, Djed Pillar,
@@ -366,7 +374,7 @@ The main roguelite run, played with the selected god (Ra or Anubis).
   - **Relic rarity weights** stop changing at phase 8 (they stay at the phase-8 values).
   - **Negative waves** (sand, Apep, red mummy, seal) follow the §5 curves unchanged above phase 8, caps included
     (sand: max 5 per wave, five-chance cap 60 %, no limit on the board).
-- **Shop and boss (creator, 2026-12-21; not implemented):** the **Feira do Nilo opens every 5 phases** (5, 10, 15,
+- **Shop and boss (creator, 2026-12-21; in the game):** the **Feira do Nilo opens every 5 phases** (5, 10, 15,
   20…) and a **boss fight happens every 10 phases** (10, 20, 30…), right after the shop, whether the player entered it
   or skipped it. The boss phase is the fight itself: it is won by scoring the 15,000 points of that phase (§8.4).
 - **Per phase:** rise speeds up (§4.1), Lotus joins from phase 3, one relic choice, phase banner and day/night
@@ -388,9 +396,8 @@ The main roguelite run, played with the selected god (Ra or Anubis).
   the run**: gold, record and run count are given once, when it really ends. Starting another run of the same kind
   asks first: *Continue it* or *Start another*, which closes the saved one and
   pays it once (a Journey stage ends with no prize). A tap outside closes the question and changes nothing.
-- **Ascension (planned, not implemented in 3D):** 3 permanent difficulty levels unlocked by best phase
-  (`ASCENSION_MAX = 3`, first level at phase 3, rise +10 % per level); save fields and 12 achievements exist,
-  but the 3D run neither offers nor applies it yet.
+- **Ascension:** 3 permanent difficulty levels, opened by reaching phases 3, 4 and 5 in Endless (`ASCENSION_MAX = 3`). The player picks the level on the
+  Gods screen (`scripts/ui/ascension_dial.gd`), for Endless only: per level the stack rises 10 % faster and the run pays 10 % more gold.
 
 ### 8.2 Daily challenge (creator, 2026-12-21; built on 2026-12-22 and 23, its look waits for the creator)
 
@@ -464,10 +471,10 @@ How they work (the points the table leaves open):
 
 About 5 more modifiers are proposed to the creator in conversation; they enter this table only when approved.
 
-### 8.3 Journey (intended design; code rework pending — see §13)
+### 8.3 Journey
 
 - **Trials are boss fights (creator, 2026-12-21):** the Trial that closes each region is a boss fight (§8.4) instead of
-  "survive N seconds". Until the fight is approved the code still runs the survive Trials.
+  "survive N seconds" (`Journey.boss_trials`, on).
 - **Design (creator, 2026-12-20): the Journey covers Ra, Anubis and the Duat only** — **9 stages**:
   **Horizon of Ra** (3 stages + 1 Trial), **Necropolis of Anubis** (3 stages + 1 Trial) and the finale
   **The Duat — Belly of Apep**. Each region opens with its gate; stages are round tablets along a dotted sand
@@ -487,16 +494,16 @@ About 5 more modifiers are proposed to the creator in conversation; they enter t
   | Ra 1 | 1,500 points | 90 s | 1 | no |
   | Ra 2 | 15 Sun tiles | 100 s | 1 | no |
   | Ra 3 | 3 chains (x2 or more) | 120 s | 2 | no |
-  | Ra Trial | **boss: Anubis, 4,000 points** (code today: survive 60 s, crack 4 / 8 rocks) | to be defined | 2 | no (code today: every 12 s) |
+  | Ra Trial | **boss: Anubis, 4,000 points** | 150 s | 2 | no |
   | Anubis 1 | 2,200 points | 90 s | 2 | no |
   | Anubis 2 | 18 Pyramid tiles | 100 s | 2 | no |
   | Anubis 3 | 3 chains | 120 s | 3 | no |
-  | Anubis Trial | **boss: Ra, 6,000 points** (code today: survive 70 s, crack 5 / 10 rocks; the fight waits for Ra's curses) | to be defined | 3 | no (code today: every 12 s) |
+  | Anubis Trial | **boss: Ra, 6,000 points** | 225 s | 3 | no |
   | Duat — Belly of Apep | survive 150 s; stars: crack 16 / 32 rocks | — | 10 | every 9 s |
 
 - **Unlocks:** Ra's Trial frees Anubis; **Anubis's Trial (1 star) opens the Duat**; each stage opens when the
-  previous one has at least 1 star. The Duat has no fixed god: **the player picks Ra or Anubis on entering** (the
-  choice screen is pending a visual prototype; until then the Duat plays with the selected god).
+  previous one has at least 1 star. The Duat has no fixed god: **the player picks Ra or Anubis on entering**
+  (`scripts/ui/duat_choice.gd`).
 - **Rewards:** gold per win uses the stage index **1–4 per region** (Duat = 1).
 - **Saves from the 33-stage map (creator, 2026-12-21):** the save version is 3; loading an older save **zeroes the
   Journey stars**, **recalculates the Journey achievements** (gold already paid is kept) and god unlocks are
@@ -566,9 +573,9 @@ portrait on its defeat icon and blows it into many pieces; then the victory of t
 hit-stop, shake and haptics; each match of the player flies back and knocks the boss's portrait, harder with more points.
 Everything is scaled by the Settings (screen shake, flash mode, reduce motion).
 
-**State (2026-12-22):** the fight against Anubis is built (`scripts/boss_fight.gd`, `scripts/fx/boss_fx.gd`,
-`scripts/ui/boss_defeat.gd`, curse rules in `scripts/board.gd`; test `tests/test_boss_fight.gd`) and **switched off**
-(`Journey.boss_trials = false`) until the creator judges it. `-- --boss` on the command line opens it directly.
+**State:** both fights, against Anubis and against Ra, are in the game and **on**: Trials of the Journey, Endless every 10 phases and the boss day
+(`scripts/boss_fight.gd`, `scripts/fx/boss_fx.gd`, `scripts/fx/ra_curses.gd`, `scripts/ui/boss_defeat.gd`, curse rules in `scripts/board.gd`; test
+`tests/test_boss_fight.gd`). `-- --boss` on the command line opens a fight directly.
 
 ### 8.5 Daily and weekly missions (creator, 2026-12-23)
 
@@ -594,8 +601,8 @@ Everything is scaled by the Settings (screen shake, flash mode, reduce motion).
   colours — orange **Forja** (combat/stones/gold), green **Nilo** (special blocks/harvest), purple **Arcano**
   (time/spells): Obsidian Chisel, Rainbow, Eclipse, Spell Vessel, Living Ink, Nile Offering, Blessing of Ra,
   Radiant Heart, Echo of Isis, Blacksmith's Blow, Spell Level. Prices in shop coins (70–160; Spell Level 115 per
-  level); reroll costs 40. The shop UI (ShopUi style 2 "Feira do Nilo" + ShopFeiraFx presentation layer) and
-  catalogue are implemented; the cards' effects on the board are not wired yet and the run does not open it yet.
+  level); reroll costs 40, and one draw per visit is free for a rewarded ad. Screen in `scripts/ui/shop_ui.gd` + `shop_feira_fx.gd`, visit in
+  `scripts/modes/shop_visit.gd`, effects of the cards on the run in `scripts/modes/shop_effects.gd`.
 - **Achievements:** **936 implemented** (888 until Horus came with his 48; creator, 2026-12-23), 744 of them within reach today: the 192 of
   the four gods not playable yet stay out of the list. Data-driven families × tiers with gold rewards
   (10 + 5·tier), filters (All / Unlocked / Locked / per god / per mode), progress bar, announced in play on the right pillar, each pillar in its own way (`scripts/ui/wall_carving.gd`)
@@ -604,18 +611,17 @@ Everything is scaled by the Settings (screen shake, flash mode, reduce motion).
   region (6), Journey stages (33), Apep scales cracked (16), relics distinct (10) / picked (16), phases reached
   per god (10), daily streak (12) / daily runs (12), runs played (20), gold earned (20), Altar spins (10),
   ascension levels (3 × 4). Full table in [settings-and-app-basics.md](settings-and-app-basics.md) §5.
-- **Planned / not implemented:** interactive tutorial (first run: swap, chain, raise, spell, negative blocks;
-  replay from Settings), illustrated Codex (gods, relics, blocks, Apep), Statistics and run history screen
-  (the profile already records lifetime stats and the last 10 runs), Ascension.
+- **First lesson** (`scripts/modes/tutorial.gd`): opens at the first Play of a new player and again from Settings. Six steps on a board that cannot be
+  lost: match, chain, raise, sequence, spell and red mummy.
+- **Scribe's archive** (`scripts/ui/archive.gd`, behind Achievements on the title): Achievements, **Codex** (gods, spells, relics, blocks, enemies) and
+  **Statistics** with the last 10 runs.
 
 ## 10. Monetization (ethical)
 
 - **Only rewarded, optional ads.** No forced ads, no energy timers, no paid loot boxes, no purchasable power.
 - **Implemented today (simulated ad in `scripts/ads.gd`):** **continue once per run** after losing (clears the
-  top 4 rows, freezes the rise 3 s, resumes; also offered on lost Journey stages).
-- **Planned (creator, 2026-12-21):** +1 attempt at the daily challenge per ad watched (§8.2).
-- **Planned (creator, 2026-12-20: keep all 3 planned for the mobile export):** extra reroll and double the
-  end-of-run gold, alongside the continue.
+  top 4 rows, freezes the rise 3 s, resumes; also offered on lost Journey stages); **double the end-of-run gold** in Endless; **one free draw** per visit to
+  the Feira do Nilo; **+1 attempt** at the daily challenge (§8.2).
 - The real SDK + consent flow (UMP), age gate and privacy placeholders arrive with the Android/iOS export.
 
 ## 11. Sound
@@ -664,41 +670,34 @@ Full specification in [settings-and-app-basics.md](settings-and-app-basics.md). 
 - **Notifications:** daily run reminder (placeholder until export).
 - **Privacy & data:** personalized ads toggle, privacy policy / terms links, backup progress (export save to
   a file) / restore, cloud save placeholder, reset progress, delete all local data.
-- **Support:** replay tutorial (resets the flag; tutorial itself planned), rate, contact, restore purchases
+- **Support:** replay tutorial, rate, contact, restore purchases
   (none), credits & licenses, version.
 - **App lifecycle:** portrait lock; safe areas; on tall screens (20:9) the board sits in the middle of the extra
   height at the same block size and the scenery reaches the edges; back button pauses a run / goes back a screen / asks "Quit
   Egistone?"; focus loss pauses the run and autosaves; atomic saves with a previous copy kept as `.bak`
   and read back when the file is missing or corrupted (`save.json`, `settings.cfg`, `run.json`, `run_stage.json`).
 
-## 13. Pending implementation and known divergences
+## 13. Pending implementation
 
-The GDD above is the design of record. These points are still different in the current code and are tracked
-here so nothing is ambiguous:
+Only what is **not in the game yet**, or waits for the creator. Checked against the code on 2026-12-24. Whatever gets done leaves this list in
+the same delivery (rule at the top).
 
-1. **Journey map:** **done 2026-12-21** (Ra + Anubis + Duat, 9 stages, save version 3). Still pending: the screen
-   where the player picks Ra or Anubis on entering the Duat (visual prototype first) and the map layout check for
-   two regions + the Duat.
-2. **Phases past 8:** free runs currently cap at phase 8 (55,000 points); the design says phases continue with
-   no maximum (rules in §8.1: +15,000 points per phase, rise ×0.94 with a 1.3 s floor, 6-phase sky cycle, full
-   Roman numerals, rarity frozen at phase 8). Wave curves already accept any phase. **Implemented 2026-12-21** (the sky cycle awaits the creator's visual
-   judgment).
-3. **Ascension:** save fields and 12 achievements exist; the 3D run does not offer or apply ascension yet.
-4. **Feira do Nilo:** shop UI + 11-card catalogue exist; the run does not open it yet (§8.1) and the cards do not change the
-   board yet.
-5. **Achievements:** 936 implemented (888 until Horus came with his 48, creator, 2026-12-23); 192 wait, out of the list, for the four
-   gods that cannot be played yet.
-6. **Planned features not built:** interactive tutorial, Codex, statistics/run history screen, extra reroll
-   and double-gold rewarded ads, real ad SDK/consent/notifications/cloud save.
-7. **Gods:** Isis, Set, Sobek and Horus have art and appear in the gallery but have no playable kit; Thoth, Sekhmet and
-   Bastet are removed from the game.
-8. **Stage Apep count:** Journey stages derive their Apep count from the stage level (`clamp(1 + (level − 5) / 2, 1, 4)`):
-   1 rock per wave in the Trials of Ra and Anubis, 3 in the Duat.
+**Not built**
 
-9. **Daily event (2026-12-23):** built (§8.2): modifiers, boss day, attempts, stars, saved run. Still open:
-   - The creator has not judged how it looks: `docs/art-previews/evento-diario-2026-12-23/index.html`.
-   - The relic cards of the event come from the collection of each player, and the Feira do Nilo spends the shop coins
-     they saved. A player with more of both has an advantage on the same day. The creator decides whether this stays.
+1. **Gods:** Isis, Set, Sobek and Horus have art and appear in the gallery, but have no spells, theme music or voice and cannot be played. Their 192
+   achievements stay out of the list until then.
+2. **Loading palettes:** Set, Isis and Sobek have their colours read from the art (§3), but which one goes to sky, sand, line or star is the
+   creator's call. Horus has no palette defined.
+3. **Horus's main icon:** the swap waits for the creator's corrected art (§6.2).
+4. **For the mobile export (§14):** real ad SDK (ads are simulated), consent and age gate, daily reminder and cloud save. "Keep other apps' music" and
+   "Daily run reminder" are switches in Settings with no effect yet; the store, contact, privacy and terms links are example addresses.
+
+**In the game, waiting for the creator's judgment**
+
+5. **Sky cycle** above phase 8 (§8.1).
+6. **Daily event** (§8.2): how it looks (`docs/art-previews/evento-diario-2026-12-23/index.html`), and whether this stays: the relic cards come from the
+   collection of each player and the Feira do Nilo spends the shop coins they saved, so a player with more of both has an advantage on the same day.
+7. **Top of the tower** (§4.1): the look of the warning, and the id, name, text and icon of the `Shen Ring`.
 
 ## 14. Out of scope for this version
 

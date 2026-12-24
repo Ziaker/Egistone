@@ -1,0 +1,22 @@
+{
+  "4": {
+    "width": 720,
+    "height": 1280,
+    "r_frame_rate": "30/1",
+    "duration": "4.000000",
+    "nb_frames": "120",
+    "frame0vs120": 0,
+    "mean119to0": 1.3923755787037038,
+    "maxMeanDelta": 1.6142997685185185
+  },
+  "6": {
+    "width": 720,
+    "height": 1280,
+    "r_frame_rate": "30/1",
+    "duration": "4.000000",
+    "nb_frames": "120",
+    "frame0vs120": 0,
+    "mean119to0": 4.939253472222222,
+    "maxMeanDelta": 7.081461226851852
+  }
+}

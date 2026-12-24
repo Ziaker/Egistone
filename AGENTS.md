@@ -37,3 +37,10 @@ Criador: "faça QUESTÃO de usar o debug pra corrigir isso, inclusive registre a
 - **Bug corrigido vira cena** em `tools/debug/checks/`, para não voltar sem ninguém ver.
 - É proibido conferir jogando uma partida real quando o debug chega direto no estado.
 - Se faltar um comando para o caso, criar o comando no debug. Vale também para o DeepSeek e para qualquer outro agente.
+
+# O GDD ACOMPANHA O JOGO (regra do criador, 2026-12-24)
+
+Criador: "Devia já ser regra atualizar o gdd quando algo que ele diz não estar feito está feito já".
+
+- Quem conclui algo que o `docs/GDD.md` dá como pendente, planejado ou não implementado **atualiza o GDD na mesma entrega**: a seção do assunto e a §13.
+- Quem encontra uma linha desatualizada confere no código e corrige na hora, sem precisar de pedido.

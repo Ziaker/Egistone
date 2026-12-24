@@ -1,0 +1,26 @@
+Você vai corrigir erros de desenho numa ilustração pronta. Envio duas imagens: (1) a arte original, que é a que deve ser corrigida, e (2) o print com os locais numerados em azul. Os retângulos e números azuis são só guia e não podem aparecer no resultado.
+
+PERSONAGEM: Hórus, o Marionetista. Deus-falcão com penas marfim, bico cinza-violeta, olho amarelo, marca preta de falcão embaixo do olho, coroa dupla egípcia vermelha e marfim com um arame enrolado, manto roxo com borda dourada e forro vermelho, mãos marfim com garras escuras. O boneco é uma marionete de madeira de Set: vermelho, focinho longo, duas orelhas retas, membros ocre com juntas de pino redondo, cauda vermelha.
+
+NÃO MUDE: pose, expressão, enquadramento, tamanho da imagem, cores, traço a nanquim, hachuras, textura de papel e fundo. Corrija somente os pontos numerados e deixe todo o resto idêntico. Não acrescente nada além do que as correções pedem.
+
+REGRAS DO DESENHO (valem para todas as artes):
+- Cada mão do Hórus tem quatro dedos e um polegar, cada um com uma garra cinza-violeta escura na ponta. Dedo escondido fica claramente atrás de outro.
+- O bico tem parte de cima, com um gancho só, e parte de baixo separada, visível.
+- O arame da coroa é vermelho do começo ao fim.
+- O manto é roxo por fora, vermelho por dentro, com a borda dourada contínua.
+- O boneco tem mãos de madeira sem garras, e todas as juntas são um disco redondo com pino no centro.
+- Toda corda sai de um furo da cruzeta e termina amarrada em alguma coisa.
+
+ARTE: Magia (horus-hud-magia.png).
+
+CORREÇÕES, com o mesmo número do print:
+1. Erro: A mão aberta não tem pulso nem antebraço: a palma acaba no clarão, e a manga está atrás dos dedos com faixas rosadas dentro. Correção: Desenhe o pulso e o antebraço marfim ligando a palma à manga, e remova as faixas rosadas.
+2. Erro: As garras estão marrom-rosadas, com borda marfim que se mistura ao dedo. Correção: Pinte as cinco garras de cinza-violeta escuro, bem separadas dos dedos.
+3. Erro: O boneco tem bico curto de pássaro no lugar do focinho longo de Set. Correção: Redesenhe como o focinho comprido de Set visto de frente, em perspectiva, com a boca aberta.
+4. Erro: O corpo do boneco não é o mesmo: tubos com anéis e dedos grossos, sem os discos com pino. Correção: Refaça as juntas com discos e pino, e as mãos como mãos de madeira articuladas, mantendo a pose de voo.
+5. Erro: O lado de dentro da gola à direita está roxo; à esquerda é vermelho. Correção: Pinte de vermelho o forro da gola da direita.
+6. Erro: A quina da orelha do boneco tem a borda dobrada, com uma lasca solta. Correção: Refaça a quina com uma única face lateral, como a outra orelha.
+7. Erro: Uma mancha azulada sem contorno entre o fundo, a manga e a borda dourada. Correção: Troque pelo roxo do manto, com dobra e contorno claros.
+
+Antes de entregar, confira: conte os dedos e as garras de cada mão, siga cada corda do começo ao fim, confira se as marcas azuis sumiram e se nada fora dos pontos numerados mudou. Entregue no mesmo tamanho da original.

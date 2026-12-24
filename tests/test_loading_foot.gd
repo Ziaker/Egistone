@@ -38,6 +38,8 @@ func _run() -> void:
 			check(ctrl.tr(k) != k and lines.size() == 2, "%s %s: two lines %s" % [lang, k, lines])
 			var room: float = Controls.BTN.x - (50.0 if k != "LOAD_NEXT" else 48.0)
 			check(Controls.words_width(lines) <= room, "%s %s: fits beside its icon (%.0f of %.0f)" % [lang, k, Controls.words_width(lines), room])
+		var skip: float = Controls.words_width([ctrl.tr("LOAD_SKIP")])
+		check(skip > 0.0 and skip + 50.0 <= Controls.BTN.x, "%s LOAD_SKIP: fits beside the board (%.0f)" % [lang, skip])
 		ctrl.free()
 	var sh := FileAccess.get_file_as_string("res://scripts/transitions/loading_band.gdshader")
 	check(sh.contains("FLOOR = 62.0") and Controls.BTN_UP - 6.0 < 62.0 - 10.0, "the icons (up to %.0f) stay under the edge of the strip and its lines" % (Controls.BTN_UP - 6.0))

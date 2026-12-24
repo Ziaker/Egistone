@@ -795,3 +795,21 @@ Creator: other options for the line, more different from each other. Each one li
 - **No new painted art:** the creator's portraits and icons, on the paper and halftone of the results.
 - In-game: `scripts/ui/choice_board.gd`; page `docs/art-previews/escolha-carta-2026-12-22/index.html`. The look at rest was approved by the
   creator; the motion and the sound await the creator's judgment.
+
+## 37. Pause screen: five prototypes - 2026-12-24 (`prototypes/pausa/`)
+
+- **Gravura:** the plates of the *Description de l'Égypte*, whose skies were ruled by
+  [Conté's engraving machine](https://lindahall.org/experience/digital-exhibitions/napoleon-and-the-scientific-expedition-to-egypt/12-conte-s-engraving-machine);
+  the birds are [the ibises Savigny drew for it](https://www.lindahall.org/experience/digital-exhibitions/napoleon-and-the-scientific-expedition-to-egypt/08-savigny-and-the-sacred-ibis/).
+- **Cheia:** the fish of [the pool in Nebamun's garden](https://www.britishmuseum.org/collection/image/237577001) and the game's own Reflexo.
+- **Tinta:** [Mathematical Marbling](https://people.csail.mit.edu/jaffer/Marbling) (IEEE CG&A 32(6), 2012). Every drop and every stroke of the comb has
+  an exact inverse, so the picture of the game comes back whole.
+- **Relógio de sol:** [the sundial of the Valley of the Kings](https://phys.org/news/2013-03-world-oldest-sun-dial-dug.pdf), a limestone flake with a half
+  circle in black ink ([Archaeology](https://archaeology.org/issues/july-august-2013/artifacts/egypt-limestone-sundial-valley-kings/)).
+- **Lacre:** [the unbroken rope seal of Tutankhamun](https://kottke.org/15/03/tutankhamuns-unbroken-rope-seal),
+  [ebony bolts in silver staples](https://tutankhamun.griffith.ox.ac.uk/scientific-notes/taa-i324-first-outermost-sepulchral-shrine/taa-i3244),
+  [winged scarab pectoral](https://egypt-museum.com/winged-scarab-pectoral-of-tutankhamun/).
+- **Signs of the five actions** (Gardiner): walking legs D54, the serpent that bites its tail, sceptre S42, balance U38, house O1 with the legs.
+- **The screen is built on a picture of the stopped game:**
+  [how games pause](https://kotaku.com/video-game-devs-explain-how-pausing-works-and-sometimes-it-gets-weird-2000686339).
+- Page `docs/art-previews/pausa-5-opcoes-2026-12-24/index.html`. Awaiting the creator's choice.

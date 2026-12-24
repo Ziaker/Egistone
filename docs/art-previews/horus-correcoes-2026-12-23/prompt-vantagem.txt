@@ -1,0 +1,28 @@
+Você vai corrigir erros de desenho numa ilustração pronta. Envio duas imagens: (1) a arte original, que é a que deve ser corrigida, e (2) o print com os locais numerados em azul. Os retângulos e números azuis são só guia e não podem aparecer no resultado.
+
+PERSONAGEM: Hórus, o Marionetista. Deus-falcão com penas marfim, bico cinza-violeta, olho amarelo, marca preta de falcão embaixo do olho, coroa dupla egípcia vermelha e marfim com um arame enrolado, manto roxo com borda dourada e forro vermelho, mãos marfim com garras escuras. O boneco é uma marionete de madeira de Set: vermelho, focinho longo, duas orelhas retas, membros ocre com juntas de pino redondo, cauda vermelha.
+
+NÃO MUDE: pose, expressão, enquadramento, tamanho da imagem, cores, traço a nanquim, hachuras, textura de papel e fundo. Corrija somente os pontos numerados e deixe todo o resto idêntico. Não acrescente nada além do que as correções pedem.
+
+REGRAS DO DESENHO (valem para todas as artes):
+- Cada mão do Hórus tem quatro dedos e um polegar, cada um com uma garra cinza-violeta escura na ponta. Dedo escondido fica claramente atrás de outro.
+- O bico tem parte de cima, com um gancho só, e parte de baixo separada, visível.
+- O arame da coroa é vermelho do começo ao fim.
+- O manto é roxo por fora, vermelho por dentro, com a borda dourada contínua.
+- O boneco tem mãos de madeira sem garras, e todas as juntas são um disco redondo com pino no centro.
+- Toda corda sai de um furo da cruzeta e termina amarrada em alguma coisa.
+
+ARTE: Vantagem (horus-hud-vantagem.png).
+
+CORREÇÕES, com o mesmo número do print:
+1. Erro: A corda do boneco está presa no bico do Hórus: vai do focinho do boneco até o contorno do bico. Correção: Apague essa corda e reconstrua o fundo coral e o contorno do bico.
+2. Erro: A mão do boneco não é uma mão: é um dedo em cima de um bloco com um gancho quadrado. Correção: Redesenhe como mão de madeira simples: indicador levantado no focinho, outros dedos dobrados e polegar.
+3. Erro: O segundo braço do boneco é um toco solto atrás do pulso. Correção: Remova o toco e reconstrua o que está atrás dele.
+4. Erro: As garras dos dedos dobrados estão no lugar errado: uma está dentro do dedo, outra no lado, e um dedo termina sem garra. Correção: Redesenhe cada dedo dobrado terminando na sua garra, na ponta.
+5. Erro: A garra do dedo levantado é metade marfim. Correção: Pinte a garra inteira no mesmo cinza-violeta escuro das outras.
+6. Erro: Falta a parte de baixo do bico: há só uma mancha violeta que some na garganta. Correção: Desenhe a parte de baixo do bico com contorno próprio, separada da garganta.
+7. Erro: Uma tira branca acompanha a borda de fora do bico, como recorte malfeito. Correção: Remova a tira branca; o contorno do bico encosta no fundo coral.
+8. Erro: Um pedaço do forro vermelho está rosa-claro, como se faltasse pintar. Correção: Pinte com o mesmo vermelho do resto do forro.
+9. Erro: O quadro coral é mais baixo que o das outras quatro artes: começa em y 390, e nas outras em torno de y 290. Correção: Suba a borda de cima do quadro coral para y 290, sem mover o personagem.
+
+Antes de entregar, confira: conte os dedos e as garras de cada mão, siga cada corda do começo ao fim, confira se as marcas azuis sumiram e se nada fora dos pontos numerados mudou. Entregue no mesmo tamanho da original.

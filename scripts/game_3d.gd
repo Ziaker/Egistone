@@ -42,6 +42,7 @@ const GHOST_SHADER = preload("res://prototypes/egistone/stone_ghost.gdshader")
 const GHOST_RAW_SHADER = preload("res://prototypes/egistone/ghost_raw.gdshader")
 const STONE_NOISE = preload("res://assets/art/vfx/vfx_erosion.png")   # break / crack noise (no sin-hash)
 const OUTLINE_SHADER = preload("res://prototypes/egistone/ink_outline.gdshader")
+const TowerAlarm = preload("res://scripts/fx/tower_alarm.gd")
 const ROCK_SHADER = preload("res://prototypes/egistone/well_rock.gdshader")
 const SAND_SHADER = preload("res://prototypes/egistone/well_sand.gdshader")
 const SAND_FRONT_SHADER = preload("res://prototypes/egistone/sand_front.gdshader")
@@ -259,6 +260,7 @@ var seq_timer := 0.0             # seconds left to make the next matching move
 var seq_forgiven := false        # Echo Sistrum: this Sequence already used its second chance
 var seq_pop := 0.0               # HUD bump after each sequence step
 var danger := 0.0
+var tower_alarm: TowerAlarm         # a tall tower, told by the stone of the well (scripts/fx/tower_alarm.gd)
 var time := 0.0
 var run_time := 0.0
 var stall_time := 0.0
@@ -1449,6 +1451,8 @@ func _build_well() -> void:
 	flames_mat.set_shader_parameter("opacity", 0.52)
 	flames.material_override = flames_mat
 	world.add_child(flames)
+	tower_alarm = TowerAlarm.new()
+	world.add_child(tower_alarm)
 	await _breathe()
 	_build_soot_fx()
 	await _breathe()
@@ -2690,10 +2694,11 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 		var k: float = clampf(b.pop / Board.POP_TIME, 0.0, 1.0) * (0.45 if b.sp == "metal" and state != Board.S.CLEAR else 1.0)
 		sc.x *= 1.0 + 0.24 * k * k
 		sc.y *= 1.0 - 0.18 * k * k
-	_ip(mi, "alarm", danger if r <= 2 else 0.0)
-	if danger > 0.05 and r <= 2 and state == Board.S.IDLE:
-		pos.x += sin(time * 41.0 + c * 3.1) * 0.025 * danger
-		pos.y += cos(time * 37.0 + c) * 0.02 * danger
+	_ip(mi, "alarm", tower_alarm.level if r <= 2 else 0.0)
+	if r <= 2 and state == Board.S.IDLE:
+		var shiver := tower_alarm.shiver(r, c)
+		pos.x += shiver.x
+		pos.y += shiver.y
 	if b.sp == "scale":
 		# cracks grow with each tap on the rock
 		_ip(mi, "crack", 0.15 + 0.75 * float(b.get("hits", 0)) / float(board.rock_hits) if int(b.get("hits", 0)) > 0 else 0.0)
@@ -4133,7 +4138,7 @@ func _recompute_relic_mods() -> void:
 	relic_mods = {"score_mult": 0.0, "combo_mult": 0.0, "chain_mult": 0.0, "power_mult": 0.0, "rise_mult": 1.0,
 		"rise_curse": 0.0, "coin_chain": 0, "coin_mult": 0.0, "double_power": false,
 		"ink_bonus": 0.0, "sun_cols": 0, "seq_bonus": 0.0, "stop_time": 0.0, "chain_bonus_mult": 1.0,
-		"no_stop": false, "rock_hits": 0, "echo_sistrum": false, "coin_rate": 0}
+		"no_stop": false, "rock_hits": 0, "echo_sistrum": false, "coin_rate": 0, "grace_bonus": 0.0}
 	var add := func(m: Dictionary) -> void:
 		for k in m:
 			if k == "rise_mult" or k == "chain_bonus_mult":
@@ -4161,6 +4166,7 @@ func _recompute_relic_mods() -> void:
 		board.no_stop = bool(relic_mods.no_stop)
 		board.rock_hits = int(relic_mods.rock_hits) if int(relic_mods.rock_hits) > 0 else Board.ROCK_HITS
 		board.coin_every = COIN_EVERY[clampi(int(relic_mods.coin_rate), 0, COIN_EVERY.size() - 1)]
+		board.grace_time = Board.GRACE_TIME + float(relic_mods.grace_bonus)
 	if shop != null:
 		shop.apply()
 
@@ -9898,7 +9904,8 @@ func _process(delta: float) -> void:
 	if UiSfx.stroke_active() and not UiSfx.stroke_releasing() and not (spells.aiming_spell != "" and aim_drawing):
 		UiSfx.stroke_stop()   # safety net: any path that ends the gesture without a release (pause, game over, modal)
 	if not paused and not choosing_upgrade and not intro_active:
-		danger = move_toward(danger, 1.0 if board.in_danger() else 0.0, delta * 2.0)
+		danger = move_toward(danger, 1.0 if board.in_danger() and not board.top_wrap else 0.0, delta * 2.0)
+	tower_alarm.update(delta, board, game_over, paused or choosing_upgrade, hour)
 	if collapse:
 		if mummy_fx != null:
 			mummy_fx.clear()

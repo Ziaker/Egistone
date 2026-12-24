@@ -1,0 +1,30 @@
+Você vai corrigir erros de desenho numa ilustração pronta. Envio duas imagens: (1) a arte original, que é a que deve ser corrigida, e (2) o print com os locais numerados em azul. Os retângulos e números azuis são só guia e não podem aparecer no resultado.
+
+PERSONAGEM: Hórus, o Marionetista. Deus-falcão com penas marfim, bico cinza-violeta, olho amarelo, marca preta de falcão embaixo do olho, coroa dupla egípcia vermelha e marfim com um arame enrolado, manto roxo com borda dourada e forro vermelho, mãos marfim com garras escuras. O boneco é uma marionete de madeira de Set: vermelho, focinho longo, duas orelhas retas, membros ocre com juntas de pino redondo, cauda vermelha.
+
+NÃO MUDE: pose, expressão, enquadramento, tamanho da imagem, cores, traço a nanquim, hachuras, textura de papel e fundo. Corrija somente os pontos numerados e deixe todo o resto idêntico. Não acrescente nada além do que as correções pedem.
+
+REGRAS DO DESENHO (valem para todas as artes):
+- Cada mão do Hórus tem quatro dedos e um polegar, cada um com uma garra cinza-violeta escura na ponta. Dedo escondido fica claramente atrás de outro.
+- O bico tem parte de cima, com um gancho só, e parte de baixo separada, visível.
+- O arame da coroa é vermelho do começo ao fim.
+- O manto é roxo por fora, vermelho por dentro, com a borda dourada contínua.
+- O boneco tem mãos de madeira sem garras, e todas as juntas são um disco redondo com pino no centro.
+- Toda corda sai de um furo da cruzeta e termina amarrada em alguma coisa.
+
+ARTE: Corpo inteiro (Horus-Marionetista-Hachuras-4x.png), a figura grande da esquerda.
+
+CORREÇÕES, com o mesmo número do print:
+1. Erro: O antebraço da mão que segura o manto nasce do nada: termina numa ponta de penas solta em cima do pano, como um braço cortado. Correção: Desenhe a abertura da manga, com borda, interior escuro e sombra cobrindo o fim do antebraço, para o braço sair de dentro do manto.
+2. Erro: Essa mão não tem garras, os dedos estão confusos e há um caroço marfim solto entre eles. Correção: Redesenhe como um punho fechado no tecido, com dedos separados, polegar legível e garras escuras iguais às da outra mão. Remova o caroço.
+3. Erro: Um toco marrom sem forma aparece embaixo do primeiro dedo da mão levantada. Correção: Transforme o toco num polegar completo, com garra, segurando a cruzeta.
+4. Erro: A trave da frente da cruzeta está quebrada: as duas metades têm inclinações diferentes. Correção: Redesenhe como uma barra única e reta, cruzando a de trás no centro, na mesma perspectiva.
+5. Erro: No centro da cruzeta há um bloco e uma tábua escura que não pertencem a nada, e os dedos não seguram. Correção: Deixe só as duas traves cruzadas e um pino central, com os dedos fechados em volta dele.
+6. Erro: Uma corda cruza o antebraço do boneco e acaba no ar. Correção: Apague esta corda; o cotovelo do mesmo braço já tem uma.
+7. Erro: A mesma corda entra na mão do boneco, sai por baixo e vai até o pé. Correção: Separe em duas cordas: uma termina na mão e a outra vai da cruzeta ao pé sem passar pela mão.
+8. Erro: As cordas saem de lugares sem furo, e o número de furos não bate com o de cordas. Correção: Faça um furo na trave exatamente onde cada corda sai.
+9. Erro: Os dois pés do boneco são diferentes: este é uma pá lisa sem pino no tornozelo, o outro tem dedos e pino. Correção: Faça este pé igual ao outro, com os mesmos dedos entalhados e o pino redondo no tornozelo.
+10. Erro: Rabiscos parecidos com letras na cintura do boneco. Correção: Limpe e deixe só o veio da madeira e um pino redondo.
+11. Erro: A corda dourada começa de repente no peito, e sobra uma mancha dourada solta embaixo do pulso. Correção: Faça a corda sair de trás da borda do manto e remova a mancha.
+
+Antes de entregar, confira: conte os dedos e as garras de cada mão, siga cada corda do começo ao fim, confira se as marcas azuis sumiram e se nada fora dos pontos numerados mudou. Entregue no mesmo tamanho da original.

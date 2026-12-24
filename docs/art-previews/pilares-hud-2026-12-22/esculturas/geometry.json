@@ -1,0 +1,38 @@
+{
+  "canopos_L": {
+    "figure_sculpt": 138940,
+    "figure_tris": 2897,
+    "unchanged_tris": 6997,
+    "pillar_tris": 9894,
+    "pillar_vertices": 7122,
+    "top": -9.556516647338867,
+    "bottom": -11.095447540283203
+  },
+  "canopos_R": {
+    "figure_sculpt": 138940,
+    "figure_tris": 6200,
+    "unchanged_tris": 3694,
+    "pillar_tris": 9894,
+    "pillar_vertices": 6709,
+    "top": -9.555671691894531,
+    "bottom": -11.095355033874512
+  },
+  "nilometro_L": {
+    "figure_sculpt": 133752,
+    "figure_tris": 3270,
+    "unchanged_tris": 6624,
+    "pillar_tris": 9894,
+    "pillar_vertices": 6906,
+    "top": -9.834371566772461,
+    "bottom": -11.122775077819824
+  },
+  "nilometro_R": {
+    "figure_sculpt": 133752,
+    "figure_tris": 5181,
+    "unchanged_tris": 4713,
+    "pillar_tris": 9894,
+    "pillar_vertices": 6638,
+    "top": -9.836292266845703,
+    "bottom": -11.119354248046875
+  }
+}

@@ -1,0 +1,120 @@
+extends SceneTree
+## Films the "tall tower" options in the real game (main.tscn + the debug console of tools/debug): the tower rises with its own push and falls
+## with a real match.   -- JOBS.json
+##   each job: {"out": name, "opt": option, "set": console commands, "plan": [[t, what, value]], "sec": length, "stills": [[t, file]]}
+
+var kit
+var mount
+var jobs: Array = []
+var dot: Control
+var dot_at := Vector2.ZERO
+var dot_k := 0.0
+var down := false
+
+
+func _initialize() -> void:
+	_go.call_deferred()
+
+
+func _go() -> void:
+	await process_frame
+	jobs = JSON.parse_string(FileAccess.get_file_as_string(OS.get_cmdline_user_args()[0]))
+	for j in jobs:                     # an error in an option ends the run right here
+		if j.opt != "" and not (load("res://prototypes/pilha-alta/%s.gd" % j.opt) as GDScript).can_instantiate():
+			print("ERROR %s does not compile" % j.opt)
+			quit(1)
+			return
+	kit = load("res://tools/debug/kit.gd").new()
+	kit.name = "Debug"
+	root.add_child(kit)
+	await kit.begin(PackedStringArray())
+	mount = load("res://prototypes/pilha-alta/mount.gd").new()
+	root.add_child(mount)
+	var top := CanvasLayer.new()
+	top.layer = 120
+	root.add_child(top)
+	dot = preload("res://scripts/draw_box.gd").new(func(ci: Control) -> void:
+		ci.draw_circle(dot_at, 30.0 - 6.0 * dot_k, Color(1, 1, 1, 0.30 * dot_k), true, -1.0, true)
+		ci.draw_arc(dot_at, 31.0 - 6.0 * dot_k, 0, TAU, 40, Color(1, 1, 1, 0.85 * dot_k), 2.6, true), Vector2(720, 1600))
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(dot)
+	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
+	process_frame.connect(func():
+		dot_k = move_toward(dot_k, 1.0 if down else 0.0, 0.16)
+		dot.queue_redraw())
+	for j in jobs:
+		await _film(j)
+	for f in 6:
+		await process_frame
+	quit()
+
+
+func _film(j: Dictionary) -> void:
+	mount.opt = ""
+	print(await kit.run(j.get("set", "")))
+	while mount.game == null or not mount.game.board.running:
+		await process_frame
+	mount.opt = j.opt
+	mount.bare = j.get("bare", true)
+	for i in 12 + int(60.0 * float(j.get("wait", 0.0))):
+		await process_frame
+	print("MARK start %s %d" % [j.out, Engine.get_process_frames()])
+	var t := 0.0
+	var plan: Array = j.get("plan", []).duplicate()
+	var stills: Array = j.get("stills", []).duplicate()
+	while t < float(j.sec):
+		while not plan.is_empty() and t >= float(plan[0][0]):
+			_act(plan.pop_front())
+		while not stills.is_empty() and t >= float(stills[0][0]):
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(stills.pop_front()[1])
+		await process_frame
+		t += 1.0 / 60.0
+	print("MARK end %s %d  gpu %.2f ms" % [j.out, Engine.get_process_frames(), RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid())])
+
+
+func _act(p: Array) -> void:
+	var b = mount.game.board if mount.game != null else null
+	match String(p[1]):
+		"cmd":
+			kit.run(p[2])
+		"up":                          # one push, with the row that comes in given by the film
+			if p.size() > 2 and String(p[2]) != "":
+				b.next_row = Array(String(p[2]).split("")).map(func(x): return int(x))
+			b.raise_now()
+			b.rise_pause = 1e9
+		"swap":                        # a finger that drags the stone to its right neighbour
+			_drag(int(p[2][0]), int(p[2][1]), int(p[2][2]) if p[2].size() > 2 else 1)
+
+
+func _drag(c: int, r: int, to: int) -> void:
+	var b = mount.game.board
+	var o: Vector2 = b.position + Vector2(40, 40)
+	var a := o + Vector2(c, r) * 80.0
+	var z := a + Vector2(80.0 * to, 0)
+	dot_at = a
+	down = true
+	for i in 7:
+		await process_frame
+	_mouse(a, true)
+	for i in 14:
+		await process_frame
+		dot_at = a.lerp(z, smoothstep(0.0, 1.0, (i + 1) / 14.0))
+		var m := InputEventMouseMotion.new()
+		m.position = dot_at
+		m.global_position = dot_at
+		m.button_mask = MOUSE_BUTTON_MASK_LEFT
+		root.push_input(m, true)
+	await process_frame
+	_mouse(z, false)
+	down = false
+
+
+func _mouse(p: Vector2, press: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = press
+	e.position = p
+	e.global_position = p
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT if press else 0
+	root.push_input(e, true)

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Egistone · Base dos pilares</title>
+<style>
+:root{color-scheme:dark;--ink:#faf0de;--dim:#bbbaca;--gold:#f4bc76;--edge:#3d3d51;--navy:#171824;--panel:#1e202f}
+*{box-sizing:border-box}body{margin:0;background:var(--navy);color:var(--ink);font:15px/1.48 'Segoe UI',sans-serif}
+main{max-width:1700px;margin:auto;padding:26px clamp(16px,3.8vw,66px) 72px}
+header,.row,nav,.head,footer,.ctrl{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header,.row,footer,.head{justify-content:space-between}
+header{padding:0 0 16px;border-bottom:1px solid var(--edge)}.brand{display:flex;align-items:center;gap:12px;letter-spacing:.24em;font-weight:bold;font-size:14px}
+svg{stroke:var(--gold);fill:none;stroke-width:1.6}a{color:var(--gold);text-decoration:underline;text-underline-offset:4px}h1,h2,h3,p{margin:0}h1,h2,h3{font:normal 1em/1.05 Georgia,serif}h1{font-size:clamp(36px,4.3vw,70px);letter-spacing:-.04em}h2{font-size:clamp(23px,2vw,34px)}
+.hero{margin:26px 0 22px}.hero p{margin-top:9px;color:var(--dim)}small,.num,.data{font:600 12px/1.5 'Segoe UI',sans-serif;letter-spacing:.055em;color:var(--dim);font-variant-numeric:tabular-nums}
+button,.act{background:transparent;color:var(--ink);border:1px solid var(--edge);border-radius:6px;cursor:pointer;padding:9px 14px;font:600 14px 'Segoe UI',sans-serif;text-decoration:none}
+button:hover,.act:hover{border-color:var(--gold)}button[aria-pressed=true]{background:var(--gold);color:#291f20;border-color:var(--gold)}:focus-visible{outline:3px solid #77ddda;outline-offset:3px}
+nav{gap:5px}nav button{padding:8px 12px}.controls{border-top:1px solid var(--edge);padding:15px 0 20px}.ctrl{gap:10px}input{width:clamp(112px,16vw,280px);accent-color:var(--gold)}
+#grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 18px}
+article{min-width:0;overflow:hidden;background:var(--panel);border:1px solid var(--edge);border-radius:10px}
+.head{padding:14px 16px;gap:5px 10px;align-items:baseline}.num{color:var(--gold);font-size:12px;letter-spacing:.11em;text-transform:uppercase}
+.media{padding:0;border:0;width:100%;display:block;position:relative;overflow:hidden;border-radius:0;background:#101320;aspect-ratio:720/206}
+.media:focus-visible{outline-offset:-3px}
+.media video,.media img{width:100%;height:100%;object-fit:cover;object-position:center bottom;display:block;position:absolute;inset:0}
+[hidden]{display:none!important}.media span{position:absolute;top:7px;right:8px;color:white;opacity:0;background:#101020bd;padding:2px 9px;border-radius:4px;font-size:18px}.media:hover span,.media:focus-visible span{opacity:1}
+[data-mode="1"] .media,[data-mode="3"] .media,[data-mode="4"] .media{aspect-ratio:9/16;max-height:64vh}
+[data-mode="1"] .media video,[data-mode="3"] .media img,[data-mode="4"] .media img{object-fit:contain}
+[data-mode="2"] .media{aspect-ratio:16/9}[data-mode="5"] .media{aspect-ratio:2}
+.meta{padding:12px 16px 14px}.data{display:flex;align-items:center;gap:10px;flex-wrap:wrap;letter-spacing:0;font-size:13px}.data b{color:var(--ink)}
+.bar{flex:1;height:4px;background:#454353;min-width:25px;border-radius:4px}.bar i{display:block;background:var(--hue);height:100%;border-radius:4px}
+summary{cursor:pointer;color:var(--gold);font-weight:600;padding-top:10px;font-size:14px}details p{margin:10px 0;color:#ddd8dc;font-size:14px}details b{color:var(--ink)}
+footer{margin-top:25px;border-top:1px solid var(--edge);padding-top:17px;color:var(--dim);font-size:14px}footer a{margin-right:10px}
+dialog{padding:15px;background:var(--panel);color:inherit;border:1px solid var(--edge);border-radius:12px;max-width:96vw;width:1050px}dialog::backdrop{background:#0a0911dd}
+dialog .row{margin:0 0 12px}dialog img,dialog video{object-fit:contain;width:100%;max-height:70vh;display:block}dialog h2{font-size:26px}dialog nav{margin-top:12px}
+@media(max-width:1080px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:660px){#grid{grid-template-columns:1fr}.hero{margin:18px 0}main{padding-top:15px}.head{padding:12px}nav button,button,.act{font-size:13px;padding:8px 9px}.controls{gap:12px}header small{display:none}input{width:130px}.media span{opacity:.8}}
+</style>
+<main>
+<header><div class="brand"><svg viewBox="0 0 46 34" width="46" height="34" aria-hidden="true"><path d="M2 22H44M6 18L18 4L29 18ZM23 10L29 4L41 18H33M2 27Q7 23 12 27T22 27T32 27T42 27M2 32Q7 28 12 32T22 32T32 32T42 32"/></svg>EGISTONE</div><small>ESTUDO DE MATERIAIS &nbsp; / &nbsp; 22 DEZ 2026</small><a class="act" href="base-pilares.blend" download>Baixar .blend ↓</a></header>
+<section class="row hero"><div><h1>Base dos pilares</h1><p>Seis superfícies em movimento. Clique em uma cena para ampliar.</p></div><small>720 × 1280 &nbsp; · &nbsp; 4 S &nbsp; · &nbsp; 30 FPS &nbsp; · &nbsp; 120 QUADROS</small></section>
+<div class="row controls"><nav id="modes" aria-label="Enquadramento"></nav><div class="ctrl"><button id="toggle">Pausar</button><input id="range" type="range" min="0" max="119" step="1" value="0" aria-label="Quadro dos seis vídeos"><output class="data" id="clock">000 / 119</output></div></div>
+<div id="grid" data-mode="0"></div>
+<footer><span>Contagem da faixa sem o cenário comum. Meta de 1.200 a 2.000 triângulos · teto de 3.000.</span><span><a href="geometry.json">Geometria</a><a href="video.json">Vídeos</a></span></footer>
+<details><summary>Como a comparação foi feita</summary><p>As seis cenas usam os pilares de well.glb, uma fileira dos seis modelos de pedra e a pintura do Nilo. O enquadramento de 120 mm reproduz o deslocamento atual de 60 px do tabuleiro. A vista Faixa amplia o rodapé do próprio vídeo. O close é uma segunda câmera baixa no quadro 30. A vista 20:9 mostra os 360 px inferiores de uma tela de 720 × 1600 no quadro 60.</p><p>A borda opaca fica em Z = −11,50 junto aos blocos. O ensaio da tela alta estende Y abaixo de −1,50. O quadro 120 repete o 0 e fica fora do vídeo. As estimativas de adaptação descrevem o trabalho de implementação, sem medições de desempenho em aparelhos.</p></details>
+</main>
+<dialog id="focus"><div class="row"><h2></h2><button id="dismiss" aria-label="Fechar">Fechar ×</button></div><video playsinline loop muted controls></video><img hidden alt=""><nav></nav></dialog>
+<script>
+const entries=[
+['Nilo espelhado','Água',928,1742,'#77c9e2','As frentes de onda contornam obstáculos por difração. As cristas se curvam junto aos pés de pedra e formam uma orla de espuma creme.','Duke · difração','https://webhome.phy.duke.edu/~lee/P142/Notes/wavop2.pdf','Uma superfície opaca. Combinar ondas transversais, distância aos dois pilares e uma máscara para a espuma e a névoa.'],
+['Lótus e juncos','Água',1240,1994,'#71cbb1','O papiro e o lótus remetem às margens do Nilo. As folhas oscilam com a lâmina rasa e pequenas perturbações se espalham em círculos.','Met · papiro no Egito','https://www.metmuseum.org/essays/papyrus-in-ancient-egypt','Dois grupos de malhas. Usar o mesmo tempo na água e na folhagem, com pesos por vértice para flexionar os juncos.',['UCLA · ondas','https://dbauer.physics.ucla.edu/5b/18-traveling-waves/']],
+['Areia basáltica','Areia',928,1742,'#b4bede','O basalto dá origem a sedimentos escuros. O vento redistribui os grãos em cristas assimétricas. Pontos de mica marcam a passagem das rajadas.','NPS · sedimentos','https://www.nps.gov/articles/coastal-sediments-parent-material.htm','Uma superfície. Reaproveitar as cristas do shader de areia e acrescentar uma máscara de rajadas e pontos frios esparsos.',['Ondulações eólicas','https://arxiv.org/pdf/cond-mat/9807006']],
+['Terra Vermelha','Areia',928,1742,'#e58e5f','A hematita tinge os grãos de ocre e vermelho. A areia se acumula junto às rochas, com a face de sotavento mais íngreme.','NPS · óxidos de ferro','https://www.nps.gov/zion/learn/nature/navajo-colors.htm','Uma superfície. Gravar o acúmulo lateral na malha e calcular o perfil assimétrico e os veios a partir da direção do vento.',['Deposição junto a obstáculos','https://home.nps.gov/slbe/learn/nature/sand-dune-geology.htm']],
+['Cais de pedra','Templo',999,1714,'#e1bd88','Escavações em Karnak revelaram um cais de arenito com escadas em diferentes níveis. O pulso da água expõe e recobre as juntas dos degraus.','Boraik · escavações em Karnak','https://fundacionieae.es/wp-content/uploads/2024/09/K2196-BORAIK.pdf','Lajes estáticas com variação de cor por vértice e uma lâmina móvel opaca. Compartilhar a altura da água para escurecer as bordas molhadas.'],
+['Obsidiana do Duat','Duat',928,1742,'#c49cdd','A obsidiana se forma pelo resfriamento rápido de lava viscosa. As dobras vêm da analogia com lavas encordoadas. Veios de ouro e turquesa e névoa evocam o Duat.','USGS · obsidiana','https://www.usgs.gov/observatories/yvo/news/yellowstones-tool-making-lava-flows','Uma superfície. Deformar as dobras nos vértices e combinar duas máscaras de névoa e uma de veios no material opaco.',['USGS · dobras','https://pubs.usgs.gov/ds/2007/293/data/i2759pamphlet.pdf']]
+];
+
+const $=s=>document.querySelector(s),grid=$('#grid'),modal=$('dialog'),mv=$('dialog video'),mi=$('dialog img'),range=$('#range');
+const modes=['Faixa','Partida','Close baixo','Quadro 0','Quadro 60','20:9'],suffix=['','','close','f000','f060','tall'];
+let active=0,mode=0,playing=false,restore=false;
+const cache=[];function file(i,m){if(m<2&&cache[i])return cache[i];return 'media/'+(i+1)+(m<2?'.mp4':'-'+suffix[m]+'.png')}
+function source(label,url){return '<a href="'+url+'" target="_blank" rel="noopener">'+label+' ↗</a>'}
+const fmt=n=>n.toLocaleString('pt-BR');
+entries.forEach(([name,family,v,t,hue,ref,label,href,cost,extra],i)=>{
+ const article=document.createElement('article');article.style.setProperty('--hue',hue);
+ article.innerHTML='<div class="head"><h2>'+name+'</h2><span class="num" style="color:'+hue+'">0'+(i+1)+' / '+family+'</span></div>'+
+ '<button class="media" aria-label="Ampliar '+name+'"><video muted loop playsinline preload="auto" poster="'+file(i,3)+'" src="'+file(i,1)+'"></video><img alt="'+name+'" hidden><span>⤢</span></button>'+
+ '<div class="meta"><div class="data"><b>'+fmt(t)+' tris</b><div class="bar" title="Teto de 3.000 triângulos"><i style="width:'+t/30+'%"></i></div>'+fmt(v)+' vértices</div>'+
+ '<details><summary>Referência e custo no Godot</summary><p>'+ref+'</p><p>'+source(label,href)+(extra?' · '+source(...extra):'')+'</p><p><b>Adaptação</b> — '+cost+'</p><a href="'+file(i,1)+'" download>Baixar MP4</a> · <a href="'+file(i,3)+'" download>Still principal</a></details></div>';
+ article.querySelector('button').onclick=()=>openDetail(i);
+ grid.append(article)
+});
+const videos=[...grid.querySelectorAll('video')],images=[...grid.querySelectorAll('img')];
+function frame(n){range.value=n;$('#clock').textContent=String(n).padStart(3,'0')+' / 119'}
+function sync(n){videos.forEach(v=>{if(v.readyState>=1)v.currentTime=n/30});frame(n)}
+function play(on){
+ playing=on;
+ for(const v of videos){if(on)v.play().catch(()=>{});else v.pause()}
+ $('#toggle').textContent=on?'Pausar':'Reproduzir';
+}
+function paint(){
+ if(playing){
+  const t=videos[0].currentTime;frame(Math.min(119,Math.floor(t*30)));
+  for(let v of videos.slice(1)){const d=Math.abs(t-v.currentTime);if(!v.seeking&&v.readyState>1&&Math.min(d,4-d)>.09)v.currentTime=t}
+ }
+ requestAnimationFrame(paint)
+}
+function selectMode(m){
+ mode=m;grid.dataset.mode=m;
+ for(let i=0;i<6;i++){videos[i].hidden=m>1;images[i].hidden=m<2;if(m>1)images[i].src=file(i,m)}
+ document.querySelectorAll('#modes button').forEach((b,i)=>b.setAttribute('aria-pressed',i===m));
+ $('.ctrl').hidden=m>1;
+ if(m>1)play(false);else play(true)
+}
+function buttons(parent,action,start=0){
+ modes.forEach((title,m)=>{if(m<start)return;const b=document.createElement('button');b.textContent=title;b.onclick=()=>action(m);parent.append(b)})
+}
+function detail(m){
+ mv.pause();mv.hidden=m>1;mi.hidden=m<2;
+ if(m===1){mv.src=file(active,1);mv.currentTime=Number(range.value)/30;mv.play().catch(()=>{})}
+ else {mi.src=file(active,m);mi.alt=entries[active][0]+' · '+modes[m]}
+ $('dialog a').href=file(active,m);
+ document.querySelectorAll('dialog nav button').forEach((b,i)=>b.setAttribute('aria-pressed',i+1===m))
+}
+function openDetail(i){
+ restore=playing;play(false);active=i;$('dialog h2').textContent=entries[i][0];modal.showModal();detail(Math.max(1,mode))
+}
+modal.onclose=()=>{mv.pause();if(restore)play(true)};
+$('#dismiss').onclick=()=>modal.close();modal.onclick=e=>{if(e.target===modal)modal.close()};
+buttons($('#modes'),selectMode);buttons($('dialog nav'),detail,1);
+const down=document.createElement('a');down.download='';down.textContent='Baixar arquivo ↓';$('dialog nav').append(down);
+range.oninput=()=>{play(false);sync(Number(range.value))};
+$('#toggle').onclick=()=>{if(!playing)sync(Number(range.value));play(!playing)};
+async function start(){
+ if(location.protocol.startsWith('http')){
+  await Promise.all(videos.map(async(v,i)=>{
+   try{
+    const reply=await fetch(file(i,1));
+    if(!reply.ok)return;
+    const url=URL.createObjectURL(await reply.blob());
+    cache[i]=url;v.src=url;
+    await new Promise(resolve=>{v.onloadeddata=resolve;v.onerror=resolve});
+   }catch{}
+  }))
+ }
+ selectMode(0);paint()
+}
+start();
+</script></html>

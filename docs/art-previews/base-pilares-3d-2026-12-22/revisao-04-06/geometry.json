@@ -1,0 +1,32 @@
+[
+  {
+    "name": "04 Terra Vermelha",
+    "vertices": 1284,
+    "triangles": 1916,
+    "frames": 121,
+    "seamError": 0,
+    "maxBoard": -11.5,
+    "maxSide": -11.364367485046387,
+    "low": -12.010000228881836,
+    "stretch": 9.745955249569707,
+    "loopError": 0.0,
+    "travel": 0.4616832733154297,
+    "stepMax": 0.1726388931274414,
+    "stepSeam": 0.060278892517089844
+  },
+  {
+    "name": "06 Obsidiana do Duat",
+    "vertices": 1027,
+    "triangles": 1930,
+    "frames": 121,
+    "seamError": 0,
+    "maxBoard": -11.5,
+    "maxSide": -11.354622840881348,
+    "low": -12.010000228881836,
+    "stretch": 9.745955249569707,
+    "loopError": 0.0,
+    "travel": 0.33522891998291016,
+    "stepMax": 0.04107666015625,
+    "stepSeam": 0.031630516052246094
+  }
+]

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hórus · Artes corrigidas</title>
+<style>
+:root{color-scheme:dark;--bg:#171520;--panel:#211d2c;--ink:#faf0de;--dim:#beb8cc;--gold:#f4bc76;--edge:#433852}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1320px;margin:auto;padding:24px 18px 64px}
+h1{font:normal clamp(28px,3.6vw,48px)/1.05 Georgia,serif;margin:0 0 8px}
+h2{font:normal 24px/1.1 Georgia,serif;margin:0}
+.sub{color:var(--dim);margin:0 0 22px}
+nav{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:24px;padding-bottom:14px;border-bottom:1px solid var(--edge)}
+nav a{color:var(--gold);text-decoration:none;border:1px solid var(--edge);border-radius:6px;padding:6px 12px;font-size:14px}
+nav a:hover{border-color:var(--gold)}
+section{background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:18px;margin-bottom:22px}
+.head{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.badge{font:600 12px/1.2 system-ui,sans-serif;padding:4px 8px;border-radius:4px;background:#2e4a3d;color:#a5f0c5}
+.badge.warn{background:#4d3822;color:#ffd08a}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+figure{margin:0;background:#12101a;border-radius:8px;overflow:hidden;border:1px solid var(--edge)}
+figure img{width:100%;height:auto;display:block;object-fit:contain;max-height:70vh;background:#fff}
+figcaption{padding:8px 10px;font-size:13px;color:var(--dim);text-align:center}
+.note{margin-top:12px;color:#ded8e8;font-size:14px}
+.note b{color:var(--gold)}
+@media(max-width:720px){.pair{grid-template-columns:1fr}}
+</style>
+<main>
+<h1>Hórus — 7 artes corrigidas</h1>
+<p class="sub">Comparação lado a lado (original do jogo × versão corrigida). Arquivos de produção em <code>assets/ui/</code> ainda intactos até aprovação.</p>
+<nav><a href="#corpo">Corpo inteiro</a><a href="#retrato">Retrato</a><a href="#vantagem">Vantagem</a><a href="#perigo">Perigo</a><a href="#vitoria">Vitória</a><a href="#derrota">Derrota</a><a href="#magia">Magia</a></nav>
+
+<section id="corpo"><div class="head"><h2>Corpo inteiro</h2><span class="badge warn">9/11 aplicadas · 2 pendentes (503)</span></div>
+<div class="pair"><figure><img src="../../../../assets/ui/nilo/full_horus.webp" alt="Corpo inteiro original"><figcaption>Original (full_horus.webp)</figcaption></figure><figure><img src="corpo.jpg" alt="Corpo inteiro corrigido"><figcaption>Corrigida (corpo.jpg)</figcaption></figure></div>
+<p class="note"><b>Aplicadas:</b> 1, 4, 5, 6, 7, 8, 9, 10, 11. <b>Pendentes (HTTP 503 no 2º passe):</b> #2 (mão fechada segurando o manto com garras e polegar) e #3 (polegar completo com garra na mão levantada).</p></section>
+
+<section id="retrato"><div class="head"><h2>Retrato normal</h2><span class="badge">4/4 aplicadas</span></div>
+<div class="pair"><figure><img src="../../../../assets/ui/hud_b/portrait_horus.png" alt="Retrato original"><figcaption>Original (portrait_horus.png)</figcaption></figure><figure><img src="retrato.jpg" alt="Retrato corrigido"><figcaption>Corrigida (retrato.jpg)</figcaption></figure></div>
+<p class="note"><b>Aplicadas:</b> garra escura no indicador, mão completa com 5 dedos e garras, parte de baixo do bico contornada e ponta da pena direita estendida além da moldura.</p></section>
+
+<section id="vantagem"><div class="head"><h2>Vantagem</h2><span class="badge warn">8/9 aplicadas · 1 pendente (503)</span></div>
+<div class="pair"><figure><img src="../../../../assets/ui/hud_b/reactions/horus_vantagem.png" alt="Vantagem original"><figcaption>Original (horus_vantagem.png)</figcaption></figure><figure><img src="vantagem.png" alt="Vantagem corrigida"><figcaption>Corrigida (vantagem.png)</figcaption></figure></div>
+<p class="note"><b>Aplicadas:</b> 1–8. <b>Pendente (HTTP 503 no 2º passe):</b> #9 (subir a borda superior do quadro coral para y≈290).</p></section>
+
+<section id="perigo"><div class="head"><h2>Perigo</h2><span class="badge">7/7 aplicadas</span></div>
+<div class="pair"><figure><img src="../../../../assets/ui/hud_b/reactions/horus_perigo.png" alt="Perigo original"><figcaption>Original (horus_perigo.png)</figcaption></figure><figure><img src="perigo.png" alt="Perigo corrigida"><figcaption>Corrigida (perigo.png)</figcaption></figure></div>
+<p class="note"><b>Aplicadas:</b> bico aberto único com língua, orelhas preenchidas, cauda limpa em ponta, pés iguais, juntas de disco com pino, forro direito vermelho e triângulo solto removido.</p></section>
+
+<section id="vitoria"><div class="head"><h2>Vitória</h2><span class="badge">8/8 aplicadas</span></div>
+<div class="pair"><figure><img src="../../../../assets/ui/hud_b/reactions/horus_vitoria.png" alt="Vitória original"><figcaption>Original (horus_vitoria.png)</figcaption></figure><figure><img src="vitoria.jpg" alt="Vitória corrigida"><figcaption>Corrigida (vitoria.jpg)</figcaption></figure></div>
+<p class="note"><b>Aplicadas:</b> mão com 4 dedos + polegar, antebraço/pulso/manga corrigidos, bico inferior, borda dourada contínua, faixas rosadas pintadas de roxo, mãos de madeira sem pinças, aba vermelha atrás da cabeça do boneco e discos com pino nos dois quadris.</p></section>
+
+<section id="derrota"><div class="head"><h2>Derrota</h2><span class="badge warn">Parcial (503 no 2º passe)</span></div>
+<div class="pair"><figure><img src="../../../../assets/ui/hud_b/reactions/horus_derrota.png" alt="Derrota original"><figcaption>Original (horus_derrota.png)</figcaption></figure><figure><img src="derrota.png" alt="Derrota corrigida"><figcaption>Corrigida (derrota.png)</figcaption></figure></div>
+<p class="note"><b>Aplicadas:</b> arame vermelho, mão com 5 dedos, bico único, fios marfim removidos, mãos de madeira sem garras, marca preta no olho e cordas amarradas nos pulsos. <b>Restam (HTTP 503):</b> 3ª corda extra à direita atrás do boneco, 2 riscos rosados no manto e furos mais nítidos na cruzeta.</p></section>
+
+<section id="magia"><div class="head"><h2>Magia</h2><span class="badge warn">6/7 aplicadas · detalhe #4 (503)</span></div>
+<div class="pair"><figure><img src="../../../../assets/ui/hud_b/reactions/horus_magia.png" alt="Magia original"><figcaption>Original (horus_magia.png)</figcaption></figure><figure><img src="magia.png" alt="Magia corrigida"><figcaption>Corrigida (magia.png)</figcaption></figure></div>
+<p class="note"><b>Aplicadas:</b> 1, 2, 3, 5, 6, 7 e mãos de madeira sem garras. <b>Resta (HTTP 503 no 2º passe):</b> trocar os anéis cilíndricos das juntas do boneco pelos discos redondos com pino (#4).</p></section>
+</main></html>

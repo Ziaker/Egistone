@@ -1,0 +1,103 @@
+# The invisible reflex timer at the top of the tower: Board.grace and the tower alarm that shows how high the stack has reached.
+# 1. A low stack (highest stone in row 9): no alarm, and the default 2 s of grace.
+run ra 5; waves off; stops off
+board ....../....../....../....../....../....../....../....../....../012345/234501/450123
+rise off
+expect board.grace_time == 2.0
+expect board.grace == 0.0
+expect game.tower_alarm.target == 0.0
+expect game.tower_alarm.level == 0.0
+# 2. The highest stone in row 2, then row 1, then row 0: target 0.4 / 0.65 / 1.0, settled after 1 s; row 0 before the 2 s end.
+run ra 5; waves off; stops off
+board ....../....../450123/012345/234501/450123/012345/234501/450123/012345/234501/450123
+rise off
+expect game.tower_alarm.target > 0.39 and game.tower_alarm.target < 0.41
+ff 1
+expect game.tower_alarm.level > 0.35 and game.tower_alarm.level < 0.45
+board ....../234501/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123
+rise off
+expect game.tower_alarm.target > 0.64 and game.tower_alarm.target < 0.66
+ff 1
+expect game.tower_alarm.level > 0.60 and game.tower_alarm.level < 0.70
+board 012345/234501/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123
+rise on
+expect game.tower_alarm.target > 0.99 and game.tower_alarm.target < 1.01
+ff 1
+expect game.tower_alarm.level > 0.95
+expect board.grace > 0.9 and board.grace < 1.1
+expect not board.over
+# 3. Top row occupied: the run is alive 0.4 s before the limit and lost 0.6 s after.
+run ra 5; waves off; stops off
+board 012345/234501/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123
+rise on
+ff 1.6
+expect not board.over
+ff 0.6
+expect board.over
+# 4. Relic shen_ring once, twice, three times: 3, 4 and 5 s of grace, alive 0.4 s before the limit; lost 0.6 s after.
+run ra 5; waves off; stops off
+relic shen_ring
+board 012345/234501/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123
+expect board.grace_time == 3.0
+rise on
+ff 2.6
+expect not board.over
+ff 0.6
+expect board.over
+run ra 5; waves off; stops off
+relic shen_ring
+relic shen_ring
+board 012345/234501/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123
+expect board.grace_time == 4.0
+rise on
+ff 3.6
+expect not board.over
+ff 0.6
+expect board.over
+run ra 5; waves off; stops off
+relic shen_ring
+relic shen_ring
+relic shen_ring
+board 012345/234501/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123
+expect board.grace_time == 5.0
+rise on
+ff 4.6
+expect not board.over
+ff 0.6
+expect board.over
+# 5. Top row emptied before the limit (a new board without row 0): run alive, grace 0, alarm falls to row 1 (0.65); with a low board the alarm returns to 0.0.
+run ra 5; waves off; stops off
+board 012345/234501/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123
+rise on
+ff 1
+expect not board.over
+expect game.tower_alarm.target > 0.99
+expect game.tower_alarm.level > 0.95
+board ....../234501/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123
+rise off
+expect board.grace == 0.0
+expect not board.over
+expect game.tower_alarm.target > 0.64 and game.tower_alarm.target < 0.66
+ff 1.5
+expect board.grace == 0.0
+expect not board.over
+expect game.tower_alarm.level > 0.60 and game.tower_alarm.level < 0.70
+board ....../....../....../....../....../....../....../....../....../012345/234501/450123
+rise off
+expect game.tower_alarm.target == 0.0
+ff 1.5
+expect game.tower_alarm.level == 0.0
+# 6. Anubis's linen wrap over an occupied top row: 4 s pass with no loss, grace stays 0 and the alarm stays off.
+run anubis 5; waves off; stops off
+board 012345/234501/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123
+rise on
+ff 1
+expect board.grace > 0.5
+expect not board.over
+cast linen_wrap
+ff 4
+expect spells.is_wrap_active()
+expect board.top_wrap
+expect not board.over
+expect board.grace == 0.0
+expect game.tower_alarm.target == 0.0

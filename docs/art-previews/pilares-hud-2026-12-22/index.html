@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pilares em volta do HUD</title>
+<style>
+:root{--bg:#1b1424;--panel:#271d33;--line:#443451;--ink:#f6e8cf;--dim:#c0aebc;--sun:#f0a94c;--teal:#5ccfc8;--red:#e0603f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Georgia,"Times New Roman",serif}
+main{max-width:1240px;margin:0 auto;padding:28px 18px 80px}
+h1{font-size:clamp(28px,4.4vw,46px);line-height:1.08;margin:0 0 10px;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:27px;margin:58px 0 6px}
+h3{font-size:22px;margin:0}
+p{margin:0 0 12px;max-width:72ch;color:var(--dim)}
+a{color:var(--teal)}
+button{font:600 15px/1 system-ui,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:11px 14px;cursor:pointer}
+button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#25140a}
+button:focus-visible,a:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:12px 0;background:linear-gradient(var(--bg) 82%,transparent)}
+.set{display:flex;gap:6px;flex-wrap:wrap}
+input[type=range]{flex:1 1 180px;accent-color:var(--sun);min-width:150px}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.card video{display:block;width:100%;border-radius:8px;background:#000}
+.card header{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 8px}
+.card header span{color:var(--sun);font:600 14px system-ui,sans-serif}
+.card p{margin:10px 0 0;font-size:15.5px}
+.close{display:none;grid-template-columns:1fr 1fr;gap:6px;height:min(118vh,1240px)}
+.close div{overflow:hidden;position:relative;border-radius:8px;background:#000}
+.zoom .close{display:grid}.zoom .full{display:none!important}
+.close video{position:absolute;height:auto;width:537%;max-width:none;top:-11%}
+.close .l video{left:0}.close .r video{right:0}
+table{border-collapse:collapse;width:100%;font-size:15.5px}
+th,td{text-align:left;vertical-align:top;padding:11px 12px 11px 0;border-bottom:1px solid var(--line)}
+th{color:var(--sun);font-weight:600}
+td:first-child{font-weight:600;min-width:128px}
+.scroll{overflow-x:auto}
+.gal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 26px}
+.gal img{width:100%;display:block;border-radius:6px}
+.gal figure{margin:0}.gal figcaption{font-size:14.5px;color:var(--dim);padding-top:5px}
+.tabs{margin-top:14px}
+ul{color:var(--dim);max-width:80ch;padding-left:20px}li{margin:5px 0}
+@media(max-width:760px){.trio{grid-template-columns:1fr}.gal{gap:6px}.close{height:150vw}}
+</style>
+</head>
+<body>
+<main>
+<h1>Três pares de pilares esculpidos em volta do HUD</h1>
+<p><a href="esculturas/index.html">Ver o leão e o sapo refeitos à mão em 23/12</a> · As gravações e capturas abaixo documentam a primeira versão.</p>
+<p>Refeitos do zero. Cada abertura foi cortada nas medidas reais de <code>game_3d.gd</code>: quatro magias com seus níveis à esquerda; conquista, slider, alça e SUBIR à direita. Tudo abaixo é o jogo rodando no Godot com o HUD de verdade. Aguarda o seu julgamento.</p>
+
+<div class="bar">
+  <div class="set" role="group" aria-label="Reprodução"><button id="play">Pausar</button><button id="snd" aria-pressed="false">Som</button></div>
+  <div class="set" role="group" aria-label="Hora"><button data-when="" aria-pressed="true">Dia</button><button data-when="-noite" aria-pressed="false">Noite</button></div>
+  <div class="set" role="group" aria-label="Enquadramento"><button data-zoom="0" aria-pressed="true">Partida</button><button data-zoom="1" aria-pressed="false">Pilares de perto</button></div>
+  <div class="set" role="group" aria-label="Momento"><button data-t="1.2">Magias enchendo</button><button data-t="5.5">Slider</button><button data-t="9.6">Conquista</button></div>
+  <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posição do vídeo">
+</div>
+<section class="trio" id="trio"></section>
+
+<h2>Onde cada peça do HUD se apoia</h2>
+<div class="scroll"><table>
+<tr><th>HUD</th><th>01 Nilômetro</th><th>02 Naos</th><th>03 Canopos</th></tr>
+<tr><td>4 magias</td><td>Bacias de calcário. A água em volta sobe com a carga e brilha quando a magia fica pronta.</td><td>Quatro capelas empilhadas, cada uma com cornija e sol. O ouro acende quando a magia fica pronta.</td><td>Quatro vasos canopos. A carta é o rótulo do bojo e o alabastro se ilumina por dentro com a carga.</td></tr>
+<tr><td>Níveis</td><td>Fundo escuro da bacia</td><td>Soleira de ébano</td><td>Faixa de lápis no pé do vaso</td></tr>
+<tr><td>Conquista</td><td>Estela em branco. A cheia desce, entalha o nome e a água fica nas letras.</td><td>Folha de ouro lisa. O nome é batido por trás e recebe lápis-lazúli.</td><td>Placa de alabastro. A lamparina acende e revela o nome pintado por dentro.</td></tr>
+<tr><td>Slider</td><td>Régua do Nilo em côvados e palmos. A pedra molha até a altura da alça.</td><td>Fenda entre amuletos djed e tyet, que acendem quando a alça passa.</td><td>Lâmpada com colunas de hieróglifos, que ilumina até a altura da alça.</td></tr>
+<tr><td>Alça e SUBIR</td><td colspan="3">Encaixe redondo na posição de descanso e moldura própria para SUBIR.</td></tr>
+<tr><td>Espaço livre</td><td>Khnum, carrancas de leão e a rã Heqet</td><td>Anúbis no santuário e o chacal de guarda</td><td>Sol alado, os quatro filhos de Hórus e o leão deitado</td></tr>
+</table></div>
+
+<h2>Estados conferidos</h2>
+<div class="set tabs" id="tabs"></div>
+<div class="gal" id="gal"></div>
+
+<h2>Dados</h2>
+<div class="scroll"><table id="data">
+<tr><th>Par</th><th>Triângulos E / D</th><th>Textura do par</th></tr>
+</table></div>
+<ul>
+<li>Teto do projeto: 10.000 triângulos por pilar. A escultura original tem de 58 mil a 175 mil; o detalhe foi para o mapa de normais.</li>
+<li>As 888 conquistas cabem nas três placas, em português e inglês. A menor letra ficou com 14 px (o teste do projeto pede 13).</li>
+<li>Os vídeos carregam as magias por roteiro para mostrar todos os estados; o resto é a partida normal.</li>
+<li>Na magia Amarras de Linho, as faixas cobrem o topo dos pilares por alguns segundos, como nos pilares atuais.</li>
+<li>O desempenho em celular fraco ainda não foi medido. O shader usa três texturas e nenhuma luz a mais.</li>
+</ul>
+
+<h2>Referências</h2>
+<ul>
+<li>Nilômetro: <a href="https://www.wikipedia.org/wiki/Nilometer">medição das cheias</a> e o <a href="https://madainproject.com/nilometer_of_satet_temple_(elephantine)">nilômetro de Elefantina</a>; <a href="https://www.metmuseum.org/art/collection/search/543904">azulejos azuis de Djoser, Met 48.160.1</a>.</li>
+<li>Naos: <a href="https://tutankhamun.griffith.ox.ac.uk/">santuários dourados de Tutancâmon, Griffith Institute</a> (ferrolhos de ébano, djed e tyet sobre faiança) e o <a href="https://www.wikipedia.org/wiki/Anubis_shrine">santuário de Anúbis</a>.</li>
+<li>Canopos: vasos do Met <a href="https://www.metmuseum.org/art/collection/search/550886">30.8.125</a>, <a href="https://www.metmuseum.org/art/collection/search/550883">10.178.1</a>, <a href="https://www.metmuseum.org/art/collection/search/550885">30.8.126</a>, <a href="https://metmuseum.org/art/collection/search/550884">10.178.2</a>; <a href="https://globalegyptianmuseum.org/record.aspx?id=15110">lâmpada de calcita cuja pintura só aparece acesa</a>.</li>
+<li>Hieróglifos: Noto Sans Egyptian Hieroglyphs (licença OFL).</li>
+</ul>
+</main>
+<script>
+const P=[["nilometro","01 Nilômetro","greywacke, faiança e água","A cheia do Nilo sobe junto com a pilha de blocos."],["naos","02 Naos","ébano e ouro","Um santuário dourado para cada magia."],["canopos","03 Canopos","alabastro aceso","Os quatro filhos de Hórus guardam as quatro magias."]];
+const S=[["mix","Magias e slider"],["raise","Slider empurrado"],["ach","Conquista"],["ready","Magias prontas"],["cool","Recarga"],["seal","Magias seladas"],["noite","Noite"],["alta","Tela 20:9"],["linho","Amarras de Linho"],["boss","Luta de boss"]];
+const D={nilometro:["9.900 / 9.900"],naos:["9.900 / 9.900"],canopos:["9.899 / 9.900"]};
+const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
+let when="";
+$("#trio").innerHTML=P.map(([k,n,m,t])=>`<article class="card"><header><h3>${n}</h3><span>${m}</span></header>
+<video class="full" data-k="${k}" muted loop playsinline preload="auto" poster="media/${k}-mix.png"></video>
+<div class="close"><div class="l"><video data-k="${k}" muted loop playsinline preload="metadata"></video></div><div class="r"><video data-k="${k}" muted loop playsinline preload="metadata"></video></div></div>
+<p>${t}</p></article>`).join("");
+P.forEach(([k,n])=>$("#data").insertAdjacentHTML("beforeend",`<tr><td>${n}</td><td>${D[k][0]}</td><td>3 × 512 × 2048</td></tr>`));
+const V=()=>all("video").filter(v=>v.offsetParent),lead=()=>V()[0];
+let playing=true;
+function load(t=0){all("video").forEach(v=>{v.src=`media/${v.dataset.k}${when}.mp4`;v.addEventListener("loadedmetadata",()=>{v.currentTime=t;if(playing&&v.offsetParent)v.play().catch(()=>{})},{once:true})})}
+function sync(t){V().forEach(v=>{v.currentTime=t})}
+function press(g,b){all(g).forEach(x=>x.setAttribute("aria-pressed",x===b))}
+$("#play").onclick=()=>{playing=!playing;V().forEach(v=>playing?v.play():v.pause());$("#play").textContent=playing?"Pausar":"Tocar"};
+$("#snd").onclick=e=>{const on=e.target.getAttribute("aria-pressed")!=="true";e.target.setAttribute("aria-pressed",on);all("video").forEach(v=>v.muted=true);if(on)lead().muted=false};
+all("[data-when]").forEach(b=>b.onclick=()=>{const t=lead().currentTime;when=b.dataset.when;press("[data-when]",b);load(t)});
+all("[data-zoom]").forEach(b=>b.onclick=()=>{const t=lead().currentTime;document.body.classList.toggle("zoom",b.dataset.zoom==="1");press("[data-zoom]",b);all("video").forEach(v=>v.pause());sync(t);if(playing)V().forEach(v=>v.play())});
+all("[data-t]").forEach(b=>b.onclick=()=>sync(+b.dataset.t));
+$("#seek").oninput=e=>sync(e.target.value/1000*(lead().duration||1));
+setInterval(()=>{const l=lead();if(!l||!l.duration)return;if(document.activeElement!==$("#seek"))$("#seek").value=l.currentTime/l.duration*1000;if(playing)V().forEach(v=>{if(v!==l&&Math.abs(v.currentTime-l.currentTime)>.12)v.currentTime=l.currentTime})},400);
+$("#tabs").innerHTML=S.map(([k,n],i)=>`<button data-s="${k}" aria-pressed="${!i}">${n}</button>`).join("");
+function gal(s){$("#gal").innerHTML=P.map(([k,n])=>`<figure><a href="media/${k}-${s}.png"><img src="media/${k}-${s}.png" alt="${n}, ${S.find(x=>x[0]===s)[1]}"></a><figcaption>${n}</figcaption></figure>`).join("")}
+all("[data-s]").forEach(b=>b.onclick=()=>{press("[data-s]",b);gal(b.dataset.s)});
+gal("mix");load();
+</script>
+</body>
+</html>

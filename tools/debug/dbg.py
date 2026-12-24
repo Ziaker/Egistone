@@ -72,7 +72,7 @@ def clean(text):
 def game(name, cmds, show=False, real=False, timeout=240):
     """One game from start to end. -> (exit code, what it said, seconds)"""
     d = folder(name)
-    with turn(name, 1300 if show else 900):
+    with turn(name, 700 if show else 400):
         t = time.time()
         try:
             p = engine.run(command(name, show, real, ["--do", cmds, "--quit"]), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=REPO, env=env(name), timeout=timeout)
@@ -146,7 +146,7 @@ def script(args):
     cmd = [engine.exe(), "--path", str(REPO)] + ([] if show else ["--headless"]) + more + ["-s", args[0], "--", *own]
     if show:
         cmd = engine.windowed(cmd)
-    with turn(args[0], 1300 if show else 900):
+    with turn(args[0], 700 if show else 400):
         try:
             p = engine.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=REPO, env=env("script"), timeout=limit)
             code, text = p.returncode, p.stdout.decode("utf-8", "replace")
@@ -215,7 +215,7 @@ def start(args):
         if f.is_file():
             f.unlink()
     (b / "appdata").mkdir(exist_ok=True)
-    with turn(name, 1300 if show else 900, stays=True):
+    with turn(name, 700 if show else 400, stays=True):
         return opened(name, b, show, real)
 
 

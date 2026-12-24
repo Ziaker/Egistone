@@ -1,0 +1,20 @@
+MOTION LENS 1.0.0 - diagnostico priorizado
+Armature: Movimento 6 (rig: custom) | Action: 06 Obsidiana do Duat · base_ML_Polida_03 | Perfil: STYLIZED_CARTOON
+Frames: 0..120 (121) | 30.000 FPS | 4.033 s | Cache: cold
+SCORE GERAL: 97.8 / 100.0
+Pilares: Timing & Spacing: 93 | Arcos & Overlap: 100 | Contatos & Peso: 100 | Higiene do Rig: 100
+Ossos nao resolvidos: Hips, Head, LeftHand, RightHand, LeftFoot, RightFoot, LeftArm, LeftForeArm, RightArm, RightForeArm, LeftUpLeg, LeftLeg, RightUpLeg, RightLeg
+Ossos extras: Crest=ausente, Tail1=ausente, Tail2=ausente, Tail3=ausente, Tail4=ausente
+
+FRAMES SUSPEITOS (ordenados por relevancia; sao alertas, nao julgamento artistico)
+  [BAIXO] f1..120   pausa           Body         energia quase zero por 120 frames
+
+RESUMO POR JUNTA
+
+CONTATO (histerese com rastreio de drift por apoio)
+
+CONTRATO
+  Nenhuma violacao objetiva detectada.
+  Nota: Nenhum contrato carregado.
+
+LIMITES: estes dados detectam descontinuidades e riscos mensuraveis; nao avaliam peso percebido, ritmo, intencao, silhueta subjetiva ou gosto.
