@@ -73,9 +73,9 @@ static func stars_for(st: Dictionary, seconds: float, scales: int) -> int:
 		if scales >= 2 * int(goal.scales):
 			return 3
 		return 2 if scales >= int(goal.scales) else 1
-	if seconds <= float(st.par):
+	if seconds <= float(st.par) + 0.001:
 		return 3
-	return 2 if seconds <= float(st.par) * 1.5 else 1
+	return 2 if seconds <= float(st.par) * 1.5 + 0.001 else 1
 
 
 ## What each star asks, as the results show it.

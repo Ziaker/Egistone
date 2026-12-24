@@ -1,0 +1,28 @@
+# BUG 38: a second tap on ENTER must not buy card 1 under the entrance curtain.
+run ra 1; waves off; rise off; stops off; coins 500; set game.run_coins 0
+open fair
+until shop.visit_ui.fx._started 10
+wait 1
+expect shop.visit_ui.ui.state == "gate"
+expect shop.visit_ui.ui.coins == 500
+tap 360 836
+expect shop.visit_ui.ui.state == "shop"
+wait 0.32
+tap 360 836
+wait 0.2
+expect shop.visit_ui.ui.coins == 500
+expect shop.visit_ui.ui.offers[1]["sold"] == false
+
+# BUG 41: a double tap on RE-SORTEAR must charge 40 only once.
+run ra 1; waves off; rise off; stops off; coins 500; set game.run_coins 0
+open fair
+until shop.visit_ui.fx._started 10
+wait 1
+tap 360 836
+wait 1
+expect shop.visit_ui.ui.state == "shop"
+expect shop.visit_ui.ui.coins == 500
+tap 260 980
+expect shop.visit_ui.ui.coins == 460
+tap 260 980
+expect shop.visit_ui.ui.coins == 460

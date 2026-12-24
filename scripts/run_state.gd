@@ -68,7 +68,7 @@ static func serialize(game) -> Dictionary:
 		"mummy_timer": game.mummy_timer, "mummy_interval": game.mummy_interval,
 		"mummy_next_count": game.mummy_next_count,
 		"ink_next_count": game.ink_next_count, "ink_clock": game.board.ink_clock,
-		"boss_last_curse": game.boss_last_curse, "boss_last_drawn": game.boss_last_drawn, "doom_armed": game.board.doom_armed, "doom_left": game.board.doom_left,
+		"boss_last_curse": game.boss_last_curse, "boss_last_drawn": game.boss_last_drawn, "doom_armed": game.board.doom_armed, "doom_left": game.board.doom_left, "doom_t": game.board.doom_t,
 	}
 	for list in [COUNTER_I, COUNTER_F, COUNTER_B]:
 		for k in list:
@@ -86,7 +86,7 @@ static func serialize(game) -> Dictionary:
 		"next_row": game.board.next_row.duplicate(), "next_seeds": game.board.next_seeds.duplicate(),
 		"types": game.board.types, "rise_offset": game.board.rise_offset,
 		"next_coin_col": game.board.next_coin_col, "coin_gap": game.board.coin_gap,
-		"rise_pause": game.board.rise_pause, "walk_stop": game.board.walk_stop, "grace": game.board.grace, "chain": game.board.chain,
+		"rise_pause": game.board.rise_pause, "walk_stop": game.board.walk_stop, "walk_window": game.board.walk_window, "grace": game.board.grace, "chain": game.board.chain,
 		"board_rng": [str(game.board.rng.seed), str(game.board.rng.state)],
 		"relic_rng": [str(game.rng_relics.seed), str(game.rng_relics.state)],
 		"coin_rng": [str(game.rng_coins.seed), str(game.rng_coins.state)],
@@ -149,6 +149,7 @@ static func restore(game, d: Dictionary) -> void:
 	game.board.rise_offset = float(d.get("rise_offset", 0.0))
 	game.board.rise_pause = float(d.get("rise_pause", 0.0))
 	game.board.walk_stop = float(d.get("walk_stop", 0.0))
+	game.board.walk_window = float(d.get("walk_window", 0.0))
 	game.board.grace = float(d.get("grace", 0.0))
 	game.board.chain = maxi(1, int(d.get("chain", 1)))
 	var hist = d.get("history", [])
@@ -188,6 +189,7 @@ static func restore(game, d: Dictionary) -> void:
 		game.boss_last_drawn = String(ct.get("boss_last_drawn", game.boss_last_curse))
 		game.board.doom_armed = bool(ct.get("doom_armed", false))
 		game.board.doom_left = int(ct.get("doom_left", 0))
+		game.board.doom_t = float(ct.get("doom_t", 0.0))
 		for k in BOARD_RA:
 			game.board.set(k, type_convert(ct.get(k, BOARD_RA[k]), typeof(BOARD_RA[k])))
 	var fair = d.get("shop", {})

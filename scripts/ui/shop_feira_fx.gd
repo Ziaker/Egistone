@@ -90,7 +90,7 @@ var _prev_deny_n := 0
 var _pad := 0.0                 # spare screen above and below the 1280 layout (ShopUi.pad)
 var _prev_sold := [false, false, false]
 var _reveal_epoch_seen := 0.0
-var _prev_reroll_spin := 0.0
+var _prev_reroll_seq := 0
 
 # --- layers ---
 var _bg: Control                # ambient background life (top sky strip + bottom Nile strip), above ShopUi's bg
@@ -394,9 +394,9 @@ func _start() -> void:
 		r.position.y = -_pad
 		r.size.y = H + _pad * 2.0
 	_reveal_epoch_seen = float(shop.reveal_epoch)
-	_prev_reroll_spin = 0.0
+	_prev_reroll_seq = int(shop.reroll_seq)
 	for i in 3:
-		_prev_sold[i] = false
+		_prev_sold[i] = i < shop.offers.size() and bool(shop.offers[i].sold)
 		_sel_anim[i] = 0.0
 		_sel_t[i] = 0.0
 		_sel_fired[i] = false
@@ -430,7 +430,7 @@ func _on_enter_shop() -> void:
 		_sel_anim[i] = 0.0
 		_sel_t[i] = 0.0
 		_sel_fired[i] = false
-		_prev_sold[i] = false
+		_prev_sold[i] = i < shop.offers.size() and bool(shop.offers[i].sold)
 
 
 func _on_bought(i: int) -> void:
@@ -550,10 +550,9 @@ func _update_shop(delta: float) -> void:
 		_prev_sold[i] = sold_now
 
 	# --- reroll success ---
-	var rs := float(shop.reroll_spin)
-	if rs >= 0.92 and _prev_reroll_spin < 0.5:
+	if int(shop.reroll_seq) != _prev_reroll_seq:
+		_prev_reroll_seq = int(shop.reroll_seq)
 		_on_reroll()
-	_prev_reroll_spin = rs
 
 	# --- refusal: ShopUi counts them ---
 	if int(shop.deny_n) != _prev_deny_n:
@@ -828,11 +827,12 @@ func _diamond(p: Vector2, r: float, col: Color, rot := 0.0) -> void:
 func _update_focus() -> void:
 	var best := -1
 	var best_a := 0.0
-	for i in 3:
+	for i in mini(3, shop.offers.size()):
 		if float(_sel_anim[i]) > best_a:
 			best_a = float(_sel_anim[i])
 			best = i
-	var show := best >= 0 and best_a > 0.005 and not _exiting and _veil_mode == "" and int(shop.style) == 2
+	var n := mini(3, shop.offers.size())
+	var show := best >= 0 and best < n and best_a > 0.005 and not _exiting and _veil_mode == "" and int(shop.style) == 2
 	_focus.visible = show
 	if not show:
 		return
@@ -851,7 +851,7 @@ func _draw_ink() -> void:
 	if int(shop.style) != 2:
 		return
 	# 1. selection ink frame (above the focus veil; under the bursts)
-	for i in 3:
+	for i in mini(3, shop.offers.size()):
 		var a := float(_sel_anim[i])
 		if a > 0.01:
 			_draw_selection(i, a)
@@ -875,6 +875,8 @@ func _draw_ink() -> void:
 
 
 func _draw_selection(i: int, a: float) -> void:
+	if i >= shop.offers.size():
+		return
 	var o: Dictionary = shop.offers[i]
 	var ci: Dictionary = Catalog.color_of(o.card)
 	var cat: Color = ci.base

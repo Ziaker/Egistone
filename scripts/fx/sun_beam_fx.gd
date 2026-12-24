@@ -29,6 +29,14 @@ var col := 2.0           # centre of the burned span, in columns (x = col)
 var target_col := 2.0
 var spin := 0.6
 var _t := 0.0
+var _waiting: Array = []
+
+
+func _when_unpaused(fn: Callable) -> void:
+	if game != null and bool(game.paused):
+		_waiting.append(fn)
+		return
+	fn.call()
 
 
 func _charge_db() -> float:
@@ -113,6 +121,12 @@ func _process(delta: float) -> void:
 		circle2.rotation.z += rd * spin * 0.45
 	if is_instance_valid(lane):
 		lane.position.x = col
+	if not _waiting.is_empty() and game != null and not bool(game.paused):
+		var pending: Array = _waiting
+		_waiting = []
+		for fn in pending:
+			var f: Callable = fn
+			f.call()
 
 
 func aim_show(c: int, cols := 1) -> void:
@@ -191,10 +205,11 @@ func fire(cols: Array, bottom_row: bool, on_impact: Callable) -> void:
 	burst(origin, 26, {"kind": "glow", "radius": 1.6, "v0": 0.0, "v1": 0.0, "radial": -14.0, "gravity": Vector3.ZERO,
 		"damp": 0.0, "life": charge, "explosiveness": 0.6, "grad": CORE, "size": 0.16, "shape": ParticleProcessMaterial.EMISSION_SHAPE_SPHERE_SURFACE})
 	later(charge, func() -> void:
-		core_pt.queue_free()
-		if is_instance_valid(c_lane):
-			c_lane.queue_free()
-		_climax(origin, cols, bottom_row, on_impact, c_circle, c_circle2))
+		_when_unpaused(func() -> void:
+			core_pt.queue_free()
+			if is_instance_valid(c_lane):
+				c_lane.queue_free()
+			_climax(origin, cols, bottom_row, on_impact, c_circle, c_circle2)))
 
 
 ## The laser travels: its head runs down the column (DESCEND), every stone breaks as the head passes it, the
@@ -272,17 +287,18 @@ func _climax(origin: Vector3, cols: Array, bottom_row: bool, on_impact: Callable
 	, 0.0, Tween.EASE_IN, Tween.TRANS_LINEAR)
 	# the head hits the floor: hit-stop, shake, shockwave
 	later(DESCEND, func() -> void:
-		game._hitstop(0.06)
-		game._shake(0.6)
-		game._sfx("sun_beam_impact", 1.0, -1.0)   # chosen Option A: light explosion on the floor
-		anim(0.2, func(k: float) -> void:
-			head.scale = Vector3.ONE * lerpf(1.6, 0.0, k)
-			head_fl.scale = Vector3(lerpf(1.6, 0.2, k), lerpf(1.4, 0.2, k), 1.0))
-		free_after(head, 0.25)
-		free_after(head_fl, 0.25)
-		_floor_hit(Vector3(x, FLOOR + 0.35, Z + 0.7), x, width)
-		if bottom_row:
-			_floor_sweep(cols))
+		_when_unpaused(func() -> void:
+			game._hitstop(0.06)
+			game._shake(0.6)
+			game._sfx("sun_beam_impact", 1.0, -1.0)   # chosen Option A: light explosion on the floor
+			anim(0.2, func(k: float) -> void:
+				head.scale = Vector3.ONE * lerpf(1.6, 0.0, k)
+				head_fl.scale = Vector3(lerpf(1.6, 0.2, k), lerpf(1.4, 0.2, k), 1.0))
+			free_after(head, 0.25)
+			free_after(head_fl, 0.25)
+			_floor_hit(Vector3(x, FLOOR + 0.35, Z + 0.7), x, width)
+			if bottom_row:
+				_floor_sweep(cols)))
 	# burning at full width, the beam throbs
 	anim(DESCEND + HOLD, func(k: float) -> void:
 		var w := 1.0 + 0.12 * sin(k * 40.0) * (1.0 - k)

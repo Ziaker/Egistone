@@ -1167,3 +1167,46 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Regra:** com a relíquia, uma troca errada não apaga a sequência, uma vez por sequência. O nível fica e o tempo continua correndo; a segunda
   troca errada apaga. Sequência nova, chance nova. O fim do tempo sempre encerra.
 - **Teste:** `tests/test_relics_new.gd` e a cena `sistrum` de `tools/debug/checks/`.
+
+## 38. Um Godot por vez para os agentes (criador, 2026-12-24)
+
+- **Pedido:** "Mesmo que demore mais tem como fazer os agentes não gastarem tanto da memória ram fazendo milhões de godots pra tarefas
+  constantes? A obrigação de usarem o debug nao parece suficiente, atualize o gdd e mate as outras aplicações do Godot agora pra forçar eles a ler".
+- **Regra:** no topo do `docs/GDD.md`. Nenhum agente chama o executável do Godot direto; tudo passa por `tools/debug/dbg.py`.
+- **Trava:** `tools/debug/turn.py`, uma fila só para o computador inteiro, um jogo aberto por vez. `DEBUG.bat` e `JOGAR.bat` do criador ficam fora.
+
+## 39. Missões diárias e semanais (criador, 2026-12-23 e 24)
+
+- **Pedido:** missões diárias "simples e rápidas de fazer no modo infinito" e semanais "que duram a semana inteira de domingo a domingo", grandes, para a
+  semana toda "ou 2 ou 3 dias para os mais aptos". Ícone abaixo do ouro no título, "com uma faixa bem animada", e um quadro de "papiro antigo e
+  murais/fóruns, algo mais verde e branco".
+- **Números (criador):** 3 diárias trocadas à meia-noite, "entre 150 a 300" de ouro cada conforme a dificuldade, só no Infinito. 8 semanais cujo total é
+  1.000 + (1 a 5) × 100, de domingo a domingo, em todos os modos. O jogador recebe com um toque.
+- **Metas semanais:** calibradas com jogadores simulados para umas duas horas de jogo comum (tabela `TEMPLATES`). Missão concluída e não recebida é paga
+  na virada, com aviso. O sorteio sai da data: iguais para todos.
+- **Faixa (criador):** "aprovo a bandeira verde, delete as outras 2".
+- **Cores (criador):** "voce deixou o verde e branco abundante demais a ponto de machucar a vista, ter mais tonalidades de verde escuro ajudaria,
+  inclusive implemente a versão noite". A noite segue a meia-lua do jogo (§32).
+- **"Receber" (criador, 2026-12-24):** "eu mudaria o design desses laços nesta hud"; entre cartucho, selo de lótus e placa: "escolho a opção do losango
+  dourado descarte as outras 2" (`scripts/ui/missions_claim.gd`).
+- **Arquivos:** `scripts/modes/missions.gd`, `scripts/ui/missions_board.gd`, `missions_ribbon.gd`, `missions_claim.gd`, `tools/art/missions_board.py`.
+  Debug: `go missions`, `missions fill|claim|new`, `date`. Testes: `test_missions`, `test_missions_menu`, cena `missoes`.
+- **Recebidas (criador, 2026-12-24):** "deixe 20% mais escuro os que foram concluídos". Vale para a linha com o selo de lótus, papiro incluído.
+- **Aprovado (criador, 2026-12-24):** "de resto aprovo a implementação e commit". Página: `docs/art-previews/missoes-2026-12-23/index.html`.
+
+## 40. Auditoria de bugs pelo DeepSeek Flash (criador, 2026-12-23 e 24)
+
+- **Pedido:** "use o deepseek flash como agentes", "auditoria completa em busca de bugs no sistema". O jogo foi lido em 40 partes: 69 suspeitas, cada
+  uma contestada por outro agente. As confirmadas foram corrigidas por ele, menos as quatro abaixo.
+- **Prova:** cenas `auditoria_*` em `tools/debug/checks/` e testes `tests/test_audit_*.gd`; falham no código antigo e passam no novo.
+- **Áreas:** pausa e interrupções, sequência na retomada, subida durante o Eclipse, blocos ainda no ar, salvamento, Altar e Feira (cobrança dupla, sorteio
+  pago sem carta), menus, evento diário, estrelas da Jornada, maldições de Rá e tela de resultado.
+- **Esperam o criador, nada mudou:** as múmias andam uns 0,4 s a mais depois da parada de um match de 4 ou mais; "CHAIN" e "COMBO" em inglês no jogo em
+  português; a frase "better drawings, more points!" também; e o tema do deus na tela de título (a §13 dizia que ali não toca).
+
+## 41. Trabalho na nuvem (criador, 2026-12-24)
+
+- **Decisão:** "se prepare para trabalhar apenas em nuvem para questões que não envolvam assets e animações usando o blender MCP". Assets e animações
+  com o Blender MCP continuam no computador do criador; o resto passa para a nuvem, a partir do GitHub.
+- **Preparação:** `bash tools/cloud/setup.sh` põe o Godot e importa o projeto; as ferramentas de `tools/debug/` também funcionam em Linux
+  (`docs/debug-tools.md`).

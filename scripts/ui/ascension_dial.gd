@@ -86,6 +86,8 @@ func choose(n: int) -> void:
 	if _hint != null:
 		_hint.kill()
 		_hint = null
+	_shake = 0.0
+	queue_redraw()
 	_say(effect_text(n))
 	if n == level:
 		return

@@ -1,0 +1,30 @@
+# BUG 47: modifier 15 never turns a plain cell into a wildcard that closes a line by itself.
+run ra 1; waves off; rise off; stops off
+mods 15
+board g1 g1 0 m1 m2 m3
+freeze on
+expect game.modifiers._plain_cells().size() == 1
+expect game.modifiers._wild_closes(game.modifiers._plain_cells()[0])
+set game.modifiers.casts 1
+set game.modifiers.cast_t 10
+get game.modifiers._answer_casts(0.0)
+expect game.modifiers.jobs.is_empty()
+# BUG 47: on a board with a safe plain cell the waiting wildcard is still placed.
+board 012345
+get game.modifiers.jobs.clear()
+freeze on
+expect game.modifiers._plain_cells().size() == 6
+expect !game.modifiers._wild_closes(game.modifiers._plain_cells()[0])
+set game.modifiers.casts 1
+set game.modifiers.cast_t 10
+get game.modifiers._answer_casts(0.0)
+expect game.modifiers.jobs.size() == 1 and game.modifiers.jobs[0]["to"] == "wild"
+
+# BUG 54: a timed star shows the rounded clock, so par + 0.5 ms earns 3 stars.
+stage ra_1; waves off; stops off
+freeze on
+get Save.journey.clear()
+set game.run_time 90.0005
+set game.score 1500
+get game._stage_won()
+expect Save.journey["ra_1"] == 3

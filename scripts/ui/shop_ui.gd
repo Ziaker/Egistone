@@ -46,6 +46,7 @@ var hover_gate := ""
 var toast := ""
 var toast_t := 0.0
 var reroll_spin := 0.0
+var reroll_seq := 0
 var btn_shake := 0.0
 ## Inside a run (scripts/modes/shop_effects.gd): which cards may be offered, the free draw by ad, the spare screen above and
 ## below the 1280 layout, and `locked` while something else owns the input.
@@ -168,6 +169,13 @@ func _roll_offers() -> void:
 	reveal_epoch = shop_t
 
 
+func _has_rollable() -> bool:
+	for c in Catalog.CARDS:
+		if int(owned.get(c.id, 0)) < Catalog.max_tier(c) and (not can_offer.is_valid() or bool(can_offer.call(c.id))):
+			return true
+	return false
+
+
 func _set_toast(text: String) -> void:
 	toast = text
 	toast_t = 2.1
@@ -223,7 +231,7 @@ func _try_buy(i: int) -> void:
 
 
 func _try_reroll() -> void:
-	if state != "shop" or locked:
+	if state != "shop" or locked or reroll_spin > 0.0:
 		return
 	if coins < Catalog.REROLL_COST:
 		_set_toast(tr("SHOP_MISSING_REROLL") % (Catalog.REROLL_COST - coins))
@@ -231,8 +239,14 @@ func _try_reroll() -> void:
 		deny_kind = "reroll"
 		btn_shake = 1.0
 		return
+	if not _has_rollable():
+		deny_n += 1
+		deny_kind = "reroll"
+		btn_shake = 1.0
+		return
 	coins -= Catalog.REROLL_COST
 	reroll_spin = 1.0
+	reroll_seq += 1
 	_roll_offers()
 	hover_card = -1
 	_set_toast(tr("SHOP_REROLLED") % Catalog.REROLL_COST)
@@ -240,7 +254,7 @@ func _try_reroll() -> void:
 
 
 func _try_ad() -> void:
-	if state == "shop" and ad_ready and not locked:
+	if state == "shop" and ad_ready and not locked and _has_rollable():
 		ad_requested.emit()
 
 
@@ -248,8 +262,14 @@ func _try_ad() -> void:
 func free_reroll() -> void:
 	if state != "shop" or not ad_ready:
 		return
+	if not _has_rollable():
+		deny_n += 1
+		deny_kind = "reroll"
+		btn_shake = 1.0
+		return
 	ad_ready = false
 	reroll_spin = 1.0
+	reroll_seq += 1
 	_roll_offers()
 	hover_card = -1
 	_set_toast(tr("SHOP_REROLLED_AD"))
@@ -295,6 +315,8 @@ func _gui_input(event: InputEvent) -> void:
 			elif CONTINUE_RECT.has_point(event.position):
 				_close_shop()
 		elif state == "shop":
+			if shop_t < 0.5:
+				return
 			if hover_card >= 0:
 				_try_buy(hover_card)
 			elif reroll_rect().has_point(event.position):

@@ -9,6 +9,10 @@ signal lesson_pressed(god_id: String)
 signal stage_pressed(stage_id: String, god_id: String)
 
 
+const Missions = preload("res://scripts/modes/missions.gd")
+const MissionsRibbon = preload("res://scripts/ui/missions_ribbon.gd")
+const MissionsBoard = preload("res://scripts/ui/missions_board.gd")
+const SWEEP := preload("res://scripts/ui/missions_sweep.gdshader")
 const TitleAlive = preload("res://scripts/ui/title_alive.gd")
 const TitleRibbons = preload("res://scripts/ui/title_ribbons.gd")
 const DrawBox = preload("res://scripts/draw_box.gd")
@@ -54,6 +58,7 @@ var screen: Control
 var stack: Array = []
 var wipe: Polygon2D
 var _cut_tw: Tween
+var _pending_push := ""            # screen open() added to the stack; its cut has not swapped yet
 var _confirm := {}
 var _rebuilding := false
 var archive_tab := "achievements"   # the scribe's archive: achievements | codex | stats
@@ -62,6 +67,7 @@ var ach_filter := "all"
 var ach_list: VBoxContainer
 var altar_last := ""
 var altar_won_id := ""   # the relic just won at the Altar: its tablet greets the player once in the collection
+var _altar_busy := false
 ## Living title (scripts/ui/title_alive.gd) of the gods that have one; the others keep the still painting.
 var alive: TitleAlive
 var _title_ribbons: Array = []  # the ribbons on the title, and the footer that stays over whatever happens to them
@@ -197,6 +203,8 @@ func _build(name: String) -> Control:
 			return _build_gods()
 		"event":
 			return _build_event()
+		"missions":
+			return _build_missions()
 		"journey":
 			return _build_journey()
 		"duat":
@@ -221,28 +229,59 @@ func _build(name: String) -> Control:
 func open(name: String) -> void:
 	if not stack.is_empty() and stack.back() == name:
 		return             # the second tap of a double tap
+	if _pending_push != "":
+		# dois toques no mesmo frame, antes da varredura andar: a primeira tela nunca trocou, sai da pilha
+		if absf(wipe.position.x + W + 300.0) < 1.0 and not stack.is_empty() and stack.back() == _pending_push:
+			stack.pop_back()
+		_pending_push = ""
 	stack.append(name)
 	archive_tab = "achievements"
 	if name != "title" and name != "gods":
 		_theme_leave(THEME_LEAVE_FADE)
-	_cut(func(): _show(_build(name)), "forward")
+	if name == "missions" and not Settings.reduce_motion():
+		MissionsBoard.warm()
+		_sweep(_swap_in.bind(name), false, name)
+		return
+	_cut(_swap_in.bind(name), "forward", name)
+
+
+## The screen swap after the cut: the pushed screen is real from here on.
+func _swap_in(name: String) -> void:
+	if _pending_push == name:
+		_pending_push = ""
+	_show(_build(name))
 
 
 func back() -> bool:
+	if _pending_push != "":
+		if not stack.is_empty() and stack.back() == _pending_push:
+			stack.pop_back()
+		_pending_push = ""
+		_cancel_cut()
+		if stack.is_empty():
+			_theme_set_god(selected, THEME_CROSSFADE)
+		return true
 	if stack.is_empty():
 		return false
-	stack.pop_back()
+	var left: String = stack.pop_back()
 	var name: String = stack.back() if not stack.is_empty() else "title"
 	if name == "title":
 		_theme_set_god(selected, THEME_CROSSFADE)
 	elif name != "gods":
 		_theme_leave(THEME_LEAVE_FADE)
+	if left == "missions" and not Settings.reduce_motion():
+		_sweep(func(): _show(_build(name)), true)
+		return true
 	_cut(func(): _show(_build(name)), "back")
 	return true
 
 
 func _show(c: Control, animate: bool = true) -> void:
 	_backdrop(stack.back() if not stack.is_empty() else "title")
+	if not _rebuilding and has_node("RunBox"):
+		var rb := get_node("RunBox")
+		remove_child(rb)
+		rb.queue_free()
 	if screen != null:
 		screen.queue_free()
 	screen = c
@@ -256,7 +295,8 @@ func _show(c: Control, animate: bool = true) -> void:
 			StoneUi.engrave_all(n)
 	if not stack.is_empty():
 		screen.set_meta("of", stack.back())
-		Night.dress(c)
+		if stack.back() != "missions":         # the board paints its own night
+			Night.dress(c)
 	move_child(wipe, -1)
 	if not animate:
 		for n in c.find_children("*", "", true, false):
@@ -296,7 +336,21 @@ func _scrolls() -> Array:
 
 ## A screen change is a "cut": an ink parallelogram sweeps across, the screen swaps under it.
 ## With --ui-motion=a|b|c the pilot's own transition language runs instead (scripts/ui/ui_motion.gd).
-func _cut(swap: Callable, dir := "forward") -> void:
+func _cancel_cut() -> void:
+	if _cut_tw != null:
+		_cut_tw.kill()
+		_cut_tw = null
+	if has_node("Sweep"):
+		get_node("Sweep").free()
+	wipe.visible = false
+
+
+func _cut(swap: Callable, dir := "forward", pending := "") -> void:
+	if _pending_push != "" and _pending_push != pending:
+		_pending_push = ""
+	_cancel_cut()
+	if pending != "":
+		_pending_push = pending
 	if Motion.active():
 		Motion.transition(self, swap, dir)
 		return
@@ -306,8 +360,6 @@ func _cut(swap: Callable, dir := "forward") -> void:
 	wipe.polygon = PackedVector2Array([Vector2(-200, 0), Vector2(W + 40, 0), Vector2(W + 240, H + safe_top + safe_bottom), Vector2(0, H + safe_top + safe_bottom)])
 	wipe.position = Vector2(-W - 300, 0)
 	wipe.visible = true
-	if _cut_tw != null:
-		_cut_tw.kill()         # two buttons in a row: only the last one sweeps
 	var tw := create_tween()
 	_cut_tw = tw
 	tw.tween_property(wipe, "position:x", 0.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -565,6 +617,7 @@ func _build_title() -> Control:
 		Settings.haptic(12, 0.3)
 		open("curiosities"))
 	r.add_child(cur_btn)
+	_missions_ribbon(r)
 	var modes := [["MENU_JOURNEY", "carnelian", "mountains", func(): open("journey")],
 		["MENU_ENDLESS", "lapis", "infinity", func():
 			_ask_suspended(false, func():
@@ -641,6 +694,68 @@ func _build_title() -> Control:
 			"bg": bg, "title_shade": title_shade,
 		})
 	return r
+
+
+## The living ribbon under the gold that leads to the missions.
+func _missions_ribbon(r: Control) -> void:
+	_missions_sync()
+	var b := MissionsRibbon.new()
+	b.name = "Missions"
+	b.setup(self, Missions.claimable())
+	r.add_child(b)
+
+
+## What was finished and not collected before its day or week ended is paid here, and told.
+func _missions_sync() -> void:
+	var paid := Missions.sync()
+	if paid > 0:
+		_toast.call_deferred(tr("MISSIONS_AUTO_PAID") % StoneUi.group(paid))
+
+
+func _build_missions() -> Control:
+	_missions_sync()                       # midnight may have passed on the title
+	var r := _root()
+	var s: Control = MissionsBoard.new()
+	r.add_child(s)
+	s.setup(self)
+	return r
+
+
+## Title <-> missions: the cloth of the ribbon crosses the whole screen, and the board is behind it.
+func _sweep(swap: Callable, coming_back: bool, pending := "") -> void:
+	if _pending_push != "" and _pending_push != pending:
+		_pending_push = ""
+	_cancel_cut()
+	if pending != "":
+		_pending_push = pending
+	var d: Dictionary = MissionsRibbon.LOOK
+	var c := ColorRect.new()
+	c.name = "Sweep"
+	c.size = Vector2(W, H + safe_top + safe_bottom)
+	c.z_index = 10
+	c.mouse_filter = Control.MOUSE_FILTER_STOP      # no taps on what is leaving
+	var m := ShaderMaterial.new()
+	m.shader = SWEEP
+	for k in ["dye", "deep", "thread"]:
+		m.set_shader_parameter(k, d[k])
+	var dark := 1 if Night.on() else 0
+	m.set_shader_parameter("dye", MissionsRibbon.SWEEP_DYE[dark])
+	m.set_shader_parameter("deep", MissionsRibbon.SWEEP_DEEP[dark])
+	m.set_shader_parameter("size", c.size)
+	m.set_shader_parameter("flip", coming_back)
+	c.material = m
+	if has_node("Sweep"):
+		get_node("Sweep").free()
+	add_child(c)
+	var tw := c.create_tween()
+	var run := func(v: float, key: String, base: float):
+		m.set_shader_parameter(key, v)
+		m.set_shader_parameter("clock", base + v * 0.4)
+	tw.tween_method(run.bind("lead", 0.0), 0.0, 1.0, 0.40).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(swap)
+	tw.tween_interval(0.05)
+	tw.tween_method(run.bind("tail", 0.45), 0.0, 1.0, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(c.queue_free)
 
 
 func _daily_hint_text() -> String:
@@ -833,7 +948,14 @@ func _build_gods() -> Control:
 			Save.selected_god = g
 			Save.save_data()
 			_apply_god()
-			_show(_build_gods(), false))
+			_show(_build_gods(), false)
+			var again: Button = null
+			for ch in screen.get_children():
+				if ch is Button:
+					again = ch   # arrows first, the action ribbon last
+			if again != null:
+				again.mouse_filter = Control.MOUSE_FILTER_IGNORE   # the second tap of a double tap on Choose is not Play
+				again.create_tween().set_ignore_time_scale(true).tween_callback(again.set_mouse_filter.bind(Control.MOUSE_FILTER_STOP)).set_delay(EventScreen.BLIND))
 	r.add_child(act)
 	return r
 
@@ -924,6 +1046,7 @@ func _build_altar() -> Control:
 	# The Altar in carved stone (creator, 2026-12-12: the old text list was "extremamente mal feito"): an offering
 	# slab with the odds as three coloured stones and one big gold spin slab, then the collection as a grid of relic
 	# tablets coloured by rarity (dulled with a "?" until found). Tapping a tablet shows what the relic does.
+	_altar_busy = false
 	var r := _root()
 	_stone_header(r, tr("MENU_ALTAR"), tr("MENU_GOLD") % Achievements.group_digits(Save.coins), "lapis")
 	var shrine := StoneUi.panel("sand", Vector2(24, 196), Vector2(672, 368))
@@ -955,10 +1078,14 @@ func _build_altar() -> Control:
 	if spin.disabled:
 		spin.modulate = Color(0.62, 0.58, 0.54)
 	spin.pressed.connect(func():
+		if _altar_busy:
+			return
+		_altar_busy = true
 		var rng := RandomNumberGenerator.new()
 		rng.randomize()
 		var res := Save.spin_altar(rng)
 		if not res.ok:
+			_altar_busy = false
 			return
 		altar_won_id = "" if res.repeat else String(res.id)
 		if res.repeat:
@@ -1382,6 +1509,10 @@ func _build_settings() -> Control:
 	_note(vb, "SET_CLOUD_PLACEHOLDER")
 	_danger(vb, "SET_RESET_PROGRESS", func():
 		Save.reset_progress()
+		selected = Save.selected_god
+		if not (selected in Data.ACTIVE_GOD_IDS) or not Save.is_god_unlocked(selected):
+			selected = Data.ACTIVE_GOD_IDS[0]
+		_apply_god()
 		_toast(tr("SET_RESET_DONE")))
 	_danger(vb, "SET_DELETE_DATA", func():
 		Save.delete_all_local_data()
@@ -1724,6 +1855,8 @@ func _build_license(id: String) -> Control:
 func _ask_suspended(is_stage: bool, start: Callable, more := "") -> void:
 	var d: Dictionary = Save.read_json(Save.stage_run_path() if is_stage else Save.run_path)
 	if d.is_empty() or (is_stage and Journey.stage(String(d.get("stage", ""))).is_empty()):
+		if is_stage and not d.is_empty():
+			Save.clear_run(true)
 		start.call()
 		return
 	if has_node("RunBox"):
@@ -1820,6 +1953,12 @@ func _quit_confirm() -> void:
 	shade.color = Color("160f23b9")
 	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(shade)
+	var behind := screen
+	if behind != null:
+		behind.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED   # Tab stays in the question
+		shade.tree_exited.connect(func():
+			if is_instance_valid(behind):
+				behind.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED)
 	var sheet := PanelContainer.new()
 	sheet.add_theme_stylebox_override("panel", Nilo.modal_style())
 	sheet.draw.connect(func(): Nilo.modal_frame(sheet))

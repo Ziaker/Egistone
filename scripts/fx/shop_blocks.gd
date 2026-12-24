@@ -122,7 +122,7 @@ func tick(delta: float) -> void:
 	if _order != game.spells.order:
 		_new_emblems()
 	var want := 1.0 if shop.eclipse_left > 0.25 else 0.0
-	if dark != want:
+	if dark != want or dark > 0.0:
 		dark = move_toward(dark, want, delta * (DARK_IN if want > dark else DARK_OUT))
 		_light()
 	ask = move_toward(ask, 1.0 if not shop.ink_choice.is_empty() else 0.0, delta * 5.0)

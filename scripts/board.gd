@@ -502,7 +502,8 @@ func _process(delta: float) -> void:
 func step(delta: float) -> void:
 	if over:
 		return
-	_update_push(delta)
+	if not time_stop and not rise_held:
+		_update_push(delta)
 	_update_swaps(delta)
 	_update_clears(delta)
 	_update_gravity(delta)
@@ -539,6 +540,10 @@ func _update_push(delta: float) -> void:
 	var e := 1.0 + c3 * m * m * m + c1 * m * m
 	rise_offset = push_from + CELL * e
 	if k >= 1.0:
+		if row_occupied(0):
+			push_active = false
+			rise_offset = push_from
+			return
 		push_active = false
 		_shift_up()
 
@@ -1335,7 +1340,7 @@ func _shift_up() -> void:
 ## Manual raise (swipe on a pillar): starts a smooth one-row transition. If the previous row is still
 ## sliding when a raise is requested, that push is landed first so a held pillar can chain rows.
 func raise_now() -> bool:
-	if over or not running or row_occupied(0) or any_clearing():
+	if over or not running or time_stop or rise_held or row_occupied(0) or any_clearing():
 		return false
 	if push_active:
 		_update_push(PUSH_TIME)
@@ -1738,8 +1743,11 @@ func destroy_cells(cells: Array, arg2 = false, arg3 = "") -> int:
 		blocks_cleared.emit(valid.size(), 1, not is_true_match, center, sym)
 		cells_destroyed.emit(valid.size(), tally.symbol_counts, tally.radiant_counts, source_spell, is_true_match, center)
 	if not tally.diag_bursts.is_empty():
-		last_bursts = tally.bursts
-		destroy_cells(tally.diag_bursts, "light_burst", false)
+		if silent:
+			destroy_cells(tally.diag_bursts, true, "")
+		else:
+			last_bursts = tally.bursts
+			destroy_cells(tally.diag_bursts, "light_burst", false)
 	return valid.size()
 
 
@@ -1873,7 +1881,7 @@ func tap_rock(cell: Vector2i) -> bool:
 	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS:
 		return false
 	var b = grid[cell.y][cell.x]
-	if b == null or b.sp != "scale" or b.s != S.IDLE or _arriving(cell.y, cell.x):
+	if b == null or b.sp != "scale" or b.s != S.IDLE or (bool(b.get("sky", false)) and b.fy < 0.0) or _arriving(cell.y, cell.x):
 		return false
 	b.hits = int(b.get("hits", 0)) + 1
 	b.pop = POP_TIME * 0.7
@@ -2621,13 +2629,13 @@ func tap_mummy(cell: Vector2i) -> bool:
 	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS:
 		return false
 	var b = grid[cell.y][cell.x]
-	if b == null or b.sp != "mummy" or b.s != S.IDLE or _arriving(cell.y, cell.x):
+	if b == null or b.sp != "mummy" or b.s != S.IDLE or (bool(b.get("sky", false)) and b.fy < 0.0) or _arriving(cell.y, cell.x):
 		return false
 	b.hits = int(b.get("hits", 0)) + 1
 	b.pop = POP_TIME * 0.7
 	if b.hits >= mummy_hits:
+		_remember_destroyed(b)
 		grid[cell.y][cell.x] = null
-		special_gone.emit("mummyblue" if bool(b.get("fire", false)) else "mummy")
 		b.mummy_t = 0.0
 		mummy_hit.emit(cell, b.hits, true)
 		mummies_removed.emit([cell], "tap")
@@ -3288,7 +3296,7 @@ func press(pos: Vector2) -> void:
 		return
 	if _arriving(cell.y, cell.x):
 		return
-	if b.s == S.FALL:
+	if b.s == S.FALL or (bool(b.get("sky", false)) and b.fy < 0.0):
 		_buf_active = true
 		_buf_pos = pos
 		_buf_t = INPUT_BUFFER

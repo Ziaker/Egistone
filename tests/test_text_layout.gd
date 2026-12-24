@@ -10,7 +10,7 @@ const TIMEOUT_S := 240.0
 const WIDTH := 720
 const HEIGHTS := [1280, 1560]
 const LOCALES := ["en", "pt_BR"]
-const MENU_SCREENS := ["gods", "journey", "duat", "achievements", "altar", "settings", "credits"]
+const MENU_SCREENS := ["gods", "journey", "duat", "achievements", "altar", "settings", "credits", "missions"]
 const BANNERS := [
 	["game/banner_apep", "BANNER_APEP_ATTACK", "apep", false],
 	["game/banner_mummy", "BANNER_RED_MUMMY_ATTACK", "mummy", false],

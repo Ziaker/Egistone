@@ -1,0 +1,78 @@
+# Missões diárias e semanais: o quadro, preencher e receber, partida real, virada do dia e da semana.
+go missions; until menu != null and menu.stack.has("missions") 3; expect menu.stack.back() == "missions"
+
+# Preencher não paga; receber paga o prêmio exato uma vez.
+date 2026-12-24 13:00; missions new; coins 0; missions fill daily
+expect Save.coins == 0
+expect Missions.list("daily")[0].done and Missions.list("daily")[1].done and Missions.list("daily")[2].done
+expect Missions.list("daily")[0].progress == Missions.missions("daily")[0].goal
+expect Missions.claimable() == 3
+missions claim daily 0
+expect Save.coins == Missions.missions("daily")[0].reward
+expect Missions.list("daily")[0].claimed
+missions claim daily 0
+expect Save.coins == Missions.missions("daily")[0].reward
+missions fill weekly
+expect Save.coins == Missions.missions("daily")[0].reward
+expect Missions.claimable() == 10
+missions claim weekly 0
+expect Save.coins == Missions.missions("daily")[0].reward + Missions.missions("weekly")[0].reward
+expect Missions.list("weekly")[0].claimed
+missions claim weekly 0
+expect Save.coins == Missions.missions("daily")[0].reward + Missions.missions("weekly")[0].reward
+date 2026-12-24 13:00; missions new; coins 0; missions fill daily 50
+expect Save.coins == 0
+expect Missions.list("daily")[0].progress > 0 and Missions.list("daily")[0].progress < Missions.list("daily")[0].goal
+expect Missions.list("daily")[1].progress > 0 and Missions.list("daily")[1].progress < Missions.list("daily")[1].goal
+expect Missions.list("daily")[2].progress > 0 and Missions.list("daily")[2].progress < Missions.list("daily")[2].goal
+expect Missions.claimable() == 0
+
+# Uma partida real no Infinito conta para a diária e para a semanal.
+date 2026-12-24 13:00; missions new; coins 0
+run ra; waves off; stops off; rise off
+expect Missions.list("daily")[0].progress+Missions.list("daily")[1].progress+Missions.list("daily")[2].progress == 0
+expect Missions.list("weekly")[0].progress == 0
+board match3; swap 2 10
+until board.any_clearing() 2
+until Missions.list("daily")[0].progress+Missions.list("daily")[1].progress+Missions.list("daily")[2].progress > 0 3
+until Missions.list("weekly")[0].progress > 0 3
+expect Missions.list("daily")[0].progress+Missions.list("daily")[1].progress+Missions.list("daily")[2].progress > 0
+expect Missions.list("weekly")[0].progress > 0
+
+# A mesma partida na Jornada conta só para a semanal.
+go title; wait 1
+date 2026-12-24 13:00; missions new; coins 0
+stage ra_1; waves off; stops off; rise off
+expect Missions.list("daily")[0].progress+Missions.list("daily")[1].progress+Missions.list("daily")[2].progress == 0
+expect Missions.list("weekly")[0].progress == 0
+board match3; swap 2 10
+until board.any_clearing() 2
+until Missions.list("weekly")[0].progress > 0 3
+wait 0.3
+expect Missions.list("daily")[0].progress+Missions.list("daily")[1].progress+Missions.list("daily")[2].progress == 0
+expect Missions.list("weekly")[0].progress > 0
+
+# O dia muda com date e as missões feitas e não recebidas são pagas.
+date 2026-12-24 13:00; missions new; coins 0; missions fill daily
+expect Save.coins == 0
+date 2026-12-25 13:00
+expect Missions.day_id() == 20261225
+expect Missions.list("daily")[0].progress == 0
+expect Missions.sync() == Missions.missions("daily", 20261224)[0].reward + Missions.missions("daily", 20261224)[1].reward + Missions.missions("daily", 20261224)[2].reward
+expect Save.coins == Missions.missions("daily", 20261224)[0].reward + Missions.missions("daily", 20261224)[1].reward + Missions.missions("daily", 20261224)[2].reward
+expect Missions.sync() == 0
+expect Missions.list("daily")[0].claimed == false
+
+# O domingo vira a semana e paga as semanais feitas e não recebidas.
+date 2026-12-26 13:00; missions new; coins 0; missions fill weekly
+expect Save.coins == 0
+expect Save.missions["weekly"].has("20261220")
+date 2026-12-27 13:00
+expect Missions.week_id() == 20261227
+expect Save.missions["weekly"].has("20261220")
+expect (not Save.missions["weekly"].has("20261227"))
+expect Missions.list("weekly")[0].progress == 0
+expect Missions.sync() == Missions.missions("weekly", 20261220)[0].reward + Missions.missions("weekly", 20261220)[1].reward + Missions.missions("weekly", 20261220)[2].reward + Missions.missions("weekly", 20261220)[3].reward + Missions.missions("weekly", 20261220)[4].reward + Missions.missions("weekly", 20261220)[5].reward + Missions.missions("weekly", 20261220)[6].reward + Missions.missions("weekly", 20261220)[7].reward
+expect Save.coins == Missions.missions("weekly", 20261220)[0].reward + Missions.missions("weekly", 20261220)[1].reward + Missions.missions("weekly", 20261220)[2].reward + Missions.missions("weekly", 20261220)[3].reward + Missions.missions("weekly", 20261220)[4].reward + Missions.missions("weekly", 20261220)[5].reward + Missions.missions("weekly", 20261220)[6].reward + Missions.missions("weekly", 20261220)[7].reward
+expect Missions.sync() == 0
+date now

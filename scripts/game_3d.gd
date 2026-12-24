@@ -261,6 +261,7 @@ var seq_pop := 0.0               # HUD bump after each sequence step
 var danger := 0.0
 var time := 0.0
 var run_time := 0.0
+var stall_time := 0.0
 var time_logged := 0.0       # the part of run_time that Save.stats already counts
 var run_id := 0              # this run in Save.history, also after it is resumed
 var ascension := 0           # Ascension of this run (GDD §8.1): the level chosen when it started, Endless only
@@ -735,6 +736,9 @@ func _exit_tree() -> void:
 
 func _notification(what: int) -> void:
 	if staged:
+		if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+			if not (probe_lock or live_mode or game_over or _in_choice() or Engine.get_write_movie_path() != ""):
+				pause_after_intro = true
 		return             # still behind the loading screen: nothing to save or to pause
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if shop.visiting():
@@ -760,7 +764,7 @@ func _on_interrupted() -> void:
 ## Free runs and Journey stages are both kept (separate files). Nothing is written while a relic / upgrade choice is
 ## open: the last save still holds the pending choice, so an app killed there offers it again.
 func _save_run() -> void:
-	if probe_lock or game_over or finalized or _in_choice() or spells.ankh_phase != "":
+	if probe_lock or game_over or finalized or _in_choice() or spells.ankh_phase != "" or board.move_pending() or not spells._paid.is_empty():
 		return
 	Save.save_run(RunState.serialize(self))
 
@@ -1328,6 +1332,7 @@ func _build_world() -> void:
 	await _breathe()
 	coin_fx = CoinFx.new()
 	world.add_child(coin_fx)
+	coin_fx.game = self
 	await _breathe()
 	metal_fx = MetalFx.new()
 	world.add_child(metal_fx)
@@ -1592,6 +1597,14 @@ func _base_moves() -> bool:
 	return Settings.gfx("gfx_ambient") and not Settings.reduce_motion()
 
 
+## Sand spindrift blows only while the ground may move; the pause holds it with the rest of the FX.
+func _refresh_spindrifts() -> void:
+	var on: bool = _base_moves() and not paused and _map_style() == "deserto" and not scenery_hidden
+	for sd in spindrifts:
+		(sd as GPUParticles3D).visible = on
+		(sd as GPUParticles3D).emitting = on
+
+
 ## Public hook to switch between the surfaces of BaseSurfaceLoader.IDS, or "" for the original sand_front.glb.
 func set_base_surface(id: String) -> bool:
 	if id == "":
@@ -1645,10 +1658,7 @@ func _build_map() -> void:
 	var desert := style == "deserto"
 	if sand_front_node != null:
 		(sand_front_node as Node3D).visible = desert
-	var amb := Settings.gfx("gfx_ambient")
-	for sd in spindrifts:
-		(sd as GPUParticles3D).visible = desert and amb
-		(sd as GPUParticles3D).emitting = desert and amb
+	_refresh_spindrifts()
 	if nile_bg != null:
 		nile_bg.texture = Nilo.tex("bg_game.webp") if (desert or style == "nilo") else load("res://assets/art/maps/sky_clean.webp")
 	if desert:
@@ -1760,6 +1770,7 @@ func _apply_gfx(key: String) -> void:
 		if sand_front_mat != null:
 			sand_front_mat.set_shader_parameter("wind", moves)
 		BaseSurfaceLoader.set_param(base_surface_mats, "wind", moves)
+		_refresh_spindrifts()
 	if not (key == "" or key.begins_with("gfx_")):
 		return
 	if world != null and (key == "" or key == "gfx_detail"):
@@ -1768,10 +1779,7 @@ func _apply_gfx(key: String) -> void:
 		sun_light.shadow_enabled = Settings.gfx("gfx_shadows")
 	if env != null:
 		env.glow_enabled = Settings.gfx("gfx_glow")
-	var amb := Settings.gfx("gfx_ambient")
-	for sd in spindrifts:
-		(sd as GPUParticles3D).emitting = amb and _map_style() == "deserto"
-		(sd as GPUParticles3D).visible = amb and _map_style() == "deserto"
+	_refresh_spindrifts()
 
 
 func _spindrift(at: Vector3) -> GPUParticles3D:
@@ -2073,6 +2081,7 @@ func _collect_throws() -> void:
 			"to_sc": Vector2(Pt.sc.x, Pt.sc.y),
 		})
 	if mummy_fx != null:
+		mummy_fx.frozen = paused or choosing_upgrade or game_over or spells.ankh_phase != ""
 		mummy_fx.set_throws(_frame_throws)
 
 
@@ -2565,7 +2574,7 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 	if state != P.state:
 		if state == Board.S.SWAP:
 			if board.move_pending():
-				last_move = time   # only the player's swap: a mummy moving by itself never delays the hint
+				last_move = time - stall_time   # only the player's swap: a mummy moving by itself never delays the hint
 			hint_cells.clear()
 		if state == Board.S.SWAP and (b.sx0 < 0.0 or b.sy0 < 0.0):
 			_sfx("swap", randf_range(0.95, 1.08), -4.0, 0.03)
@@ -2945,6 +2954,10 @@ func _piece_gone(P: Dictionary, uid: int = -1) -> void:
 		mi.visible = false
 		free_mis.append(mi)
 		return
+	if not ankh_fx.is_empty() and uid == int(ankh_fx.get("uid", -1)):
+		_ankh_fx_zero(mi)
+		_ipc.erase(mi.get_instance_id())
+		ankh_fx = {}
 	if metal_fx != null and metal_fx.take(uid, P):
 		return   # crushed by a metal block: metal_fx presses this same piece under it and returns the mesh to the pool
 	var plan: Dictionary = break_plan.get(cell, {})
@@ -3573,15 +3586,18 @@ func _end_intro_option() -> void:
 
 ## The 3-2-1 over the board, then `done`. The pause menu makes it wait and start again (_toggle_pause).
 func _count_in(done: Callable, gain_db := 0.0, disc := true) -> void:
-	count_layer = load("res://scripts/ui/start_countdown.gd").new()
-	count_layer.gain_db = gain_db
-	count_layer.disc = disc
-	add_child(count_layer)
+	var layer: CanvasLayer = load("res://scripts/ui/start_countdown.gd").new()
+	count_layer = layer
+	layer.gain_db = gain_db
+	layer.disc = disc
+	add_child(layer)
 	counting = true
-	count_layer.finished.connect(func():
-		count_layer = null
+	layer.finished.connect(func() -> void:
 		counting = false
 		done.call())
+	layer.tree_exited.connect(func() -> void:
+		if count_layer == layer:
+			count_layer = null)
 
 
 ## Tall phones (creator, 2026-12-21, option B): half of the free height goes above the board and half becomes sand.
@@ -3757,6 +3773,7 @@ func _on_cleared(count: int, chain_level: int, from_power: bool, center: Vector2
 			if not seq_open:
 				seq_forgiven = false
 		Save.stat_max("seq_best", seq_level)
+		run_tally.report_best("seq", seq_level)
 		seq_timer = _seq_window()
 		seq_pop = 1.0
 		seq_mult = Data.seq_mult(seq_level)
@@ -3835,6 +3852,7 @@ func _on_cells_destroyed(_count: int, symbol_counts: Dictionary, radiant_counts:
 	for sym in symbol_counts:
 		if sym >= 0 and sym < Data.SYMBOLS.size():
 			Save.stat_add("cleared_" + Data.SYMBOLS[sym], int(symbol_counts[sym]))
+			run_tally.symbol_cleared(Data.SYMBOLS[sym], int(symbol_counts[sym]))
 			if not stage.is_empty() and stage.goal.type == "symbol" and int(stage.goal.symbol) == sym:
 				stage_symbols += int(symbol_counts[sym])
 	var gained := spells.add_charge_from_clear(symbol_counts, radiant_counts, source_spell, is_true_match)
@@ -3882,6 +3900,7 @@ func _on_coins_cleared(cells: Array) -> void:
 		var n: int = shop.coins_paid(rng_coins.randi_range(COIN_MIN, COIN_MAX))
 		run_coins += n
 		Save.stat_add("coin_blocks", 1)
+		run_tally.report("coins", 1)
 		var at_px := BOARD_POS + Vector2(cell.x * Board.CELL + 40.0, cell.y * Board.CELL + 40.0 - board.rise_offset)
 		var from := _coin_fx_world(at_px + Vector2(0.0, layout_y))
 		_sfx(_coin_sfx_name("ching"), randf_range(0.98, 1.03), -3.0)
@@ -4016,6 +4035,10 @@ func _check_upgrade_milestone() -> void:
 		return
 	if choosing_upgrade or game_over or relic_offers_pending > 0 or phase_hold > 0.0:
 		return
+	if spells.ankh_phase != "":
+		if score >= spells.next_upgrade_score and not spells.eligible_upgrades().is_empty():
+			upgrade_due = true
+		return
 	var words := maxf(banner_left, callout_left)
 	if words > 0.0 and score >= spells.next_upgrade_score and not spells.eligible_upgrades().is_empty():
 		upgrade_due = true
@@ -4031,6 +4054,8 @@ func _check_upgrade_milestone() -> void:
 func _open_choice(data: Dictionary, taken: Callable) -> ChoiceBoard:
 	choosing_upgrade = true
 	board.running = false
+	right_pillar.set_meta("y0", -1.0)
+	rp_y = -1.0
 	Engine.time_scale = 1.0
 	data.home = _choice_home
 	var layer := ChoiceBoard.new()
@@ -4064,7 +4089,7 @@ func _back_to_board() -> void:
 
 func _play_on() -> void:
 	choosing_upgrade = false
-	last_move = time
+	last_move = time - stall_time
 	board.running = not paused and not game_over
 	_resume_aim()
 
@@ -4240,6 +4265,7 @@ func _open_relic_modal(offer: Array) -> void:
 		relic_layer = null
 		relics.append(id)
 		Save.stat_add("relics_picked")
+		run_tally.report("relics", 1)
 		Save.stat_max("relic_seen_" + id, 1)
 		var m: Dictionary = Data.relic(id).mods
 		if m.has("power_now"):
@@ -4553,6 +4579,7 @@ func _award_drawing_grade(grade: String, at: Vector2, show_callout: bool = true,
 		return
 	if grade == SpellCtrl.GRADE_PERFECT:
 		Save.stat_add("drawings_perfect")
+		run_tally.report("perfect", 1)
 	score += pts
 	_gain(pts)
 	_popup(pts, at)
@@ -6950,7 +6977,7 @@ func _show_results() -> void:
 		ach_shelf.panel_at = Vector2(56, ResultsBoard.SHELF_Y - 318.0)
 		results.add_child(ach_shelf)
 		ach_shelf.setup(run_achievements, results)
-		ach_shelf.appear(poster.shelf_time())
+		poster.when(poster.shelf_time(), ach_shelf._appear_now)
 	if event_run != null:
 		event_run.finish_poster(poster)
 		return
@@ -7599,6 +7626,8 @@ func _seq_fraction() -> float:
 
 
 func _update_sequence(rdelta: float) -> void:
+	if intro_active or counting:
+		return
 	if seq_level <= 0:
 		return
 	# The countdown waits while the player's next swap settles: the move counts if it was made in time.
@@ -7660,7 +7689,7 @@ func _threat_wave_live(key: String) -> bool:
 		"apep":
 			return stage.has("apep") if not stage.is_empty() else phase >= Data.APEP_FIRST_LEVEL
 		"mummy":
-			return Data.mummy_wave_active(phase, time)
+			return Data.mummy_wave_active(phase, time - stall_time)
 		"sand":
 			return Data.sand_wave_active(phase, time)
 		"seal":
@@ -9151,12 +9180,13 @@ func _open_quick_settings(parent: Control) -> void:
 			var tw := s.create_tween()
 			tw.set_ignore_time_scale(true)
 			tw.tween_interval((0.8 + i * 0.08) / sp)
-			tw.tween_property(s, "value", target, 0.8 / sp).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-			tw.tween_callback(func():
-				# connected only after the entrance animation: the scripted fill is silent
-				s.value_changed.connect(func(v):
-					UiSfx.control()
-					Settings.set_value(r[1], v)))
+			tw.tween_method(func(v): s.set_value_no_signal(float(v)), 0.0, target, 0.8 / sp).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+			# connected before the entrance animation: a drag kills the silent scripted fill
+			s.value_changed.connect(func(v):
+				if tw.is_valid() and tw.is_running():
+					tw.kill()
+				UiSfx.control()
+				Settings.set_value(r[1], v))
 		else:
 			var choices: Array = r[2]
 			var b := StoneUi.button("", "lapis", 24)
@@ -9188,11 +9218,14 @@ func _toggle_pause() -> void:
 	if intro_active:
 		return   # an option intro owns the input until it ends (tap skips it; it never pauses the game)
 	paused = not paused
-	board.running = not paused and not choosing_upgrade and not game_over and not counting
+	board.running = not paused and not choosing_upgrade and not game_over and not counting and spells.ankh_phase == ""
+	_refresh_spindrifts()
 	callouts.process_mode = Node.PROCESS_MODE_DISABLED if paused else Node.PROCESS_MODE_INHERIT   # a ribbon under the pause goes on after it
 	if count_layer != null:
 		count_layer.hold(paused)
 	if paused:
+		right_pillar.set_meta("y0", -1.0)
+		rp_y = -1.0
 		Engine.time_scale = 1.0
 		spell_fx.sun_charge_stop()   # the Sun Beam charge bed never keeps playing under the pause slab
 		UiSfx.stroke_stop(true)
@@ -9278,7 +9311,7 @@ func _update_hint(delta: float) -> void:
 	if paused or game_over or choosing_upgrade or intro_active or spells.aiming_spell != "" or board.drag_active:
 		hint_cells.clear()
 		return
-	if time - last_move < 5.5:
+	if time - stall_time - last_move < 5.5:
 		hint_cells.clear()
 		return
 	hint_check -= delta
@@ -9629,6 +9662,8 @@ func _banner_leave(root: Control, tw: Tween = null) -> void:
 func _process(delta: float) -> void:
 	var real_delta := delta / maxf(0.05, Engine.time_scale)
 	time += delta
+	if paused or intro_active or counting or game_over or choosing_upgrade or collapse or (spells != null and spells.ankh_phase != ""):
+		stall_time += delta
 	if not base_surface_mats.is_empty():
 		if base_surface_locked_t >= 0.0:
 			base_surface_clock = base_surface_locked_t
@@ -9748,7 +9783,7 @@ func _process(delta: float) -> void:
 
 		# Red mummy waves: the forecast widget announces the exact count that drops on this wave; same
 		# pause / modal guard as Apep (this whole block only runs while the board is live).
-		if waves_on and Data.mummy_wave_active(phase, time) and not ankh_freeze:
+		if waves_on and Data.mummy_wave_active(phase, time - stall_time) and not ankh_freeze:
 			mummy_timer = _wave_clock(mummy_timer, delta)
 			if mummy_timer <= 0.0:
 				mummy_interval = Data.mummy_interval_for_phase(phase)
@@ -9862,13 +9897,14 @@ func _process(delta: float) -> void:
 	_flush_chain_end()
 	if UiSfx.stroke_active() and not UiSfx.stroke_releasing() and not (spells.aiming_spell != "" and aim_drawing):
 		UiSfx.stroke_stop()   # safety net: any path that ends the gesture without a release (pause, game over, modal)
-	danger = move_toward(danger, 1.0 if board.in_danger() else 0.0, delta * 2.0)
+	if not paused and not choosing_upgrade and not intro_active:
+		danger = move_toward(danger, 1.0 if board.in_danger() else 0.0, delta * 2.0)
 	if collapse:
 		if mummy_fx != null:
 			mummy_fx.clear()
 		_collapse_step(delta)
 	else:
-		_sync_pieces(delta)
+		_sync_pieces(0.0 if paused else delta)
 		# the clock of the survive goal and of the stars: it stops with the board (entrance, 3-2-1, pause, choices, Ankh)
 		if not intro_active and not counting and not game_over and not paused and not choosing_upgrade and spells.ankh_phase == "":
 			run_time += delta
@@ -9910,7 +9946,8 @@ func _process(delta: float) -> void:
 	ink_widget.queue_redraw()
 	metal_widget.queue_redraw()
 	chameleon_widget.queue_redraw()
-	_update_ink_shots(real_delta)
+	if not paused and not counting:
+		_update_ink_shots(real_delta)
 	seal_deny_t = maxf(0.0, seal_deny_t - real_delta)
 	_threat_recoil_step(real_delta)
 
@@ -9922,7 +9959,7 @@ func _process(delta: float) -> void:
 	fov_kick = move_toward(fov_kick, 0.0, delta * 9.0)
 	_place_camera()
 
-	if danger > 0.5 and not game_over:
+	if danger > 0.5 and not game_over and not paused and not choosing_upgrade and not intro_active:
 		heart_t -= delta
 		if heart_t <= 0.0:
 			heart_t = lerpf(1.0, 0.62, danger)
@@ -9934,7 +9971,8 @@ func _process(delta: float) -> void:
 	(vignette.material as ShaderMaterial).set_shader_parameter("danger", danger)
 	(vignette.material as ShaderMaterial).set_shader_parameter("t", time)
 	(vignette.material as ShaderMaterial).set_shader_parameter("beat", beat)
-	beat = maxf(0.0, beat - delta * 3.0)
+	if not paused and not choosing_upgrade and not intro_active:
+		beat = maxf(0.0, beat - delta * 3.0)
 
 	duck = maxf(0.0, duck - delta * 1.6)
 	if music_players.size() == 2:
@@ -11053,7 +11091,7 @@ func probe_scenario(name: String, probe) -> void:
 				demo_reset(11, 5)
 				_showcase_caption("FASE 9: A CARTA AVISA NOS ÚLTIMOS 10 s")
 				time = 40.0
-				last_move = time   # no idle hint: the glow is not part of this block
+				last_move = time - stall_time   # no idle hint: the glow is not part of this block
 				phase = 9
 				metal_timer = 4.3
 				await _real_wait(4.2)
@@ -11096,7 +11134,7 @@ func probe_scenario(name: String, probe) -> void:
 			if mb_part in [0, 5]:
 				demo_reset(23, 6)
 				time = 40.0
-				last_move = time
+				last_move = time - stall_time
 				phase = 13
 				metal_next_count = 3
 				metal_timer = 1.6
@@ -11114,7 +11152,7 @@ func probe_scenario(name: String, probe) -> void:
 				ip_s.volume_db = -60.0
 			_showcase_caption("ANÚNCIO: ENXURRADA")
 			time = 40.0
-			last_move = time
+			last_move = time - stall_time
 			phase = 8
 			ink_next_count = 1
 			ink_timer = 0.02
@@ -11143,7 +11181,7 @@ func probe_scenario(name: String, probe) -> void:
 			get_viewport().gui_disable_input = true
 			demo_reset(23, 6)
 			time = 40.0
-			last_move = time
+			last_move = time - stall_time
 			phase = 13
 			metal_next_count = 3
 			metal_timer = 7.4

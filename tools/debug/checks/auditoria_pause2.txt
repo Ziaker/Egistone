@@ -1,0 +1,25 @@
+# Audit pause fixes: spindrift, mummy scraps, metal speed lines and coin ribbons hold on pause.
+run ra 3; waves off; stops off; rise off; freeze on
+set opt.reduce_motion false
+expect game.spindrifts.size() == 2
+expect game.spindrifts[0].emitting and game.spindrifts[0].visible
+set opt.reduce_motion true
+expect not game.spindrifts[0].emitting and not game.spindrifts[0].visible
+set opt.reduce_motion false
+expect game.spindrifts[0].emitting and game.spindrifts[0].visible
+open pause
+expect game.paused and not game.spindrifts[0].emitting and not game.spindrifts[0].visible
+open pause
+expect not game.paused and game.spindrifts[0].emitting and game.spindrifts[0].visible
+set game.mummy_fx._t 0
+get game.mummy_fx.release_at(Vector2(0.5, 0.5), Vector2(1.5, 0.5))
+expect game.mummy_fx._t == 0.0 and game.mummy_fx._tatters.size() == 7
+get game.metal_fx.falling(99, Vector3(0, 0, 0), 0.05, false)
+expect game.metal_fx.streaks.size() == 3
+get game._on_coins_cleared([Vector2i(0, 11)])
+expect game.coin_fx.ribbons.size() > 0 and game.coin_fx.ribbons[0].t == 0.0
+open pause
+step 60
+expect game.mummy_fx._t == 0.0 and game.mummy_fx._tatters.size() == 7
+expect game.metal_fx.streaks.size() == 3 and game.metal_fx.streaks[0].t == 0.0
+expect game.coin_fx.ribbons.size() > 0 and game.coin_fx.ribbons[0].t == 0.0

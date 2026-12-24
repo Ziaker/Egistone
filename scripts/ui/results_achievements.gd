@@ -186,7 +186,7 @@ class ArrowButton extends Control:
 	var _hover := false
 
 	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_STOP
+		mouse_filter = Control.MOUSE_FILTER_STOP if modulate.a > 0.0 else Control.MOUSE_FILTER_IGNORE
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		mouse_entered.connect(func(): _hover = true)
 		mouse_exited.connect(func(): _hover = false)
@@ -348,6 +348,7 @@ func setup(p_defs: Array, results_root: Control) -> void:
 		_arrow.pressed.connect(_toggle)
 		_arrow.modulate.a = 0.0
 		add_child(_arrow)
+		_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_count_lbl = StoneUi.engraved(tr("ACH_RESULT_COUNT") % defs.size(), 15, "body")
 		_count_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_count_lbl.position = Vector2(34.0, 397.0)
@@ -378,6 +379,9 @@ func _appear_now() -> void:
 			tw.tween_property(_arrow, "modulate:a", 1.0, 0.2)
 		if _count_lbl != null:
 			tw.tween_property(_count_lbl, "modulate:a", 1.0, 0.2)
+		if _arrow != null:
+			tw.set_parallel(false)
+			tw.tween_callback(_arrow.set_mouse_filter.bind(Control.MOUSE_FILTER_STOP))
 		return
 	_front.position.y += 16.0
 	tw.tween_property(_front, "position:y", 343.0, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -390,6 +394,7 @@ func _appear_now() -> void:
 		_arrow.scale = Vector2(0.5, 0.5)
 		tw.tween_property(_arrow, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.parallel().tween_property(_arrow, "modulate:a", 1.0, 0.16)
+		tw.tween_callback(_arrow.set_mouse_filter.bind(Control.MOUSE_FILTER_STOP))
 	if _count_lbl != null:
 		_count_lbl.position.y += 8.0
 		tw.tween_property(_count_lbl, "modulate:a", 1.0, 0.18)

@@ -1,0 +1,12 @@
+# BUG 64: releasing Sun Beam and pausing in its 0.28 s anticipation must not resolve the cast, sounds or hit-stop under the pause.
+run ra 3; waves off; rise off; stops off; level sun_beam 1; charge all 100
+cast sun_beam 2; open pause; ff 0.5
+expect game.paused; expect game.break_plan.size() == 0; expect !game.sfx_last.has("sun_beam_fire")
+open pause; wait 0.2
+expect game.sfx_last.has("sun_beam_fire")
+# BUG 64 (beam already out): pausing during the DESCEND must not play the floor impact and hit-stop under the pause.
+run ra 3; waves off; rise off; stops off; level sun_beam 1; charge all 100
+cast sun_beam 2; ff 0.25; open pause; ff 0.5
+expect game.paused; expect !game.sfx_last.has("sun_beam_impact")
+open pause; wait 0.2
+expect game.sfx_last.has("sun_beam_impact")

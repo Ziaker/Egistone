@@ -165,7 +165,7 @@ func _land_falcon(sid: String, bird: Control) -> void:
 	var i: int = game.spells.order.find(sid)
 	fight._call_out()
 	game._sfx("sun_beam_impact", 1.35, -5.0)
-	if game.spells.aiming_spell == sid or float(st.charge) <= 0.0:
+	if game.spells.aiming_spell == sid or float(st.charge) <= STEAL_MIN:
 		game._shake(0.12)      # cast in time, or being drawn right now: there is nothing on the card to take
 		return
 	st.charge = float(st.charge) * (1.0 - STEAL)
@@ -270,7 +270,7 @@ func _process(delta: float) -> void:
 ## 0..1: how much the dusk of the cast stays over the scene while the curse works.
 func dusk() -> float:
 	var b = game.board
-	return 0.62 if b.zenith_col >= 0 or b.eye_left > 0.0 or b.sunrise_t > 0.0 else 0.0
+	return 0.62 if b.zenith_col >= 0 or b.eye_left > 0.0 or b.sunrise_t > 0.0 or b.sunrise_wait > 0.0 else 0.0
 
 
 func _open_eye() -> void:
