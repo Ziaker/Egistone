@@ -38,6 +38,7 @@ func _audit(shop, tag: String) -> int:
 
 
 func _run() -> void:
+	root.get_node("Locale").apply("pt_BR")
 	# catalogue
 	check(Catalog.CARDS.size() == 11, "catalogue has 11 shop cards")
 	check(Catalog.REROLL_COST == 40, "reroll costs 40 shop coins")
