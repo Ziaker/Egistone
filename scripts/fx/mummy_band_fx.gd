@@ -70,6 +70,7 @@ var _items: Array = []
 var _prev_p := {}
 var _tatters: Array = []
 var _t := 0.0
+var frozen := false
 var _buf := Buf.new()
 
 
@@ -137,6 +138,8 @@ func release_at(from_xy: Vector2, to_xy: Vector2, blue := false) -> void:
 
 
 func _process(delta: float) -> void:
+	if frozen:
+		return
 	_t += delta
 	if _tatters.is_empty():
 		return

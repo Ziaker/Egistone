@@ -1,0 +1,26 @@
+# BUG 60: Ra's dusk veil stays while the sunrise waits for room at the top.
+boss anubis; stops off; waves off; freeze on; set game.boss_curse_t 99
+board 012345/123450/012345/123450/012345/123450/012345/123450/012345/123450/012345
+set board.running true
+get board.sunrise()
+ff 1.7
+expect board.sunrise_wait > 0.0
+expect boss.ra.dusk() > 0.0
+
+# BUG 61: the falcon finds nothing in slot 0 when its charge is below STEAL_MIN.
+boss anubis; stops off; waves off; freeze on; set game.boss_curse_t 99; set boss.enter_t 99
+charge all 0
+set spells.spells.mummy_path.charge 8
+curse falcon
+ff 2
+expect spells.spells.mummy_path.charge > 7.5
+
+# BUG 67: the eclipse darkness survives a sky-hour change while it is still active.
+run ra; stops off; waves off; rise off; freeze on; hour 0
+set game.shop.eclipse_left 3.0
+ff 0.3
+expect game.shop.blocks.dark > 0.99
+set game.hour 0.05
+ff 0.1
+expect game.shop.eclipse_left > 0.25
+expect game.sun_light.light_energy < 0.9

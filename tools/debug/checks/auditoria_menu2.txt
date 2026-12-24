@@ -1,0 +1,22 @@
+# Auditoria menu 2: BUG 37 (QuitBox prende o foco) e BUG 35 (dois toques no altar compram dois giros).
+lang pt; set opt.reduce_motion off
+
+# BUG 37: voltar no título abre a pergunta de sair e prende o foco atrás dela; "Ficar" fecha e devolve o foco.
+go title; wait 0.5
+back
+wait 0.1
+expect menu.has_node("QuitBox")
+expect menu.screen.focus_behavior_recursive == 1
+tap "Ficar"
+wait 0.2
+expect not menu.has_node("QuitBox")
+expect menu.screen.focus_behavior_recursive == 0
+
+# BUG 35: dois toques seguidos no giro do altar (dentro do corte de 0,16 s) cobram e sorteiam uma vez só.
+profile new; coins 200
+go altar; wait 0.8
+expect Save.stat("altar_spins") == 0
+tap "Girar o altar"
+tap "Girar o altar"
+wait 0.8
+expect Save.stat("altar_spins") == 1

@@ -46,7 +46,7 @@ func open(p_game, p_shop) -> void:
 	_note()
 	shop.commit()
 	if bool(v.level):
-		ui.state = "shop"
+		ui._enter_shop()
 		_ask_level()
 
 

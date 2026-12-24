@@ -195,6 +195,8 @@ func _streak(uid: int, x: float, y: float, length: float, width: float, life: fl
 ## White vertical speed lines above and beside a falling metal block; called every frame while it really moves.
 ## The lines are dragged along by the block (they fall at a fraction of its speed), so they stay over and around it.
 func falling(uid: int, at: Vector3, delta: float, sinking: bool) -> void:
+	if game != null and game.paused:
+		return
 	if Settings.reduce_motion() or delta <= 0.0:
 		return
 	if _fall_y.has(uid):
@@ -276,6 +278,8 @@ func _powder(key: String, b: Dictionary) -> Color:
 
 
 func update(delta: float) -> void:
+	if game != null and game.paused:
+		return
 	pending.clear()
 	_update_victims(delta)
 	_update_streaks(delta)

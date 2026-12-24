@@ -376,6 +376,7 @@ func _set_u_from_x(x: float) -> void:
 func _begin_contact() -> void:
 	if _b == null or not is_instance_valid(_b) or _b.disabled or _reduce_motion():
 		return
+	_restore_originals()
 	if not _ensure_capture():
 		return
 	_t_ms = 0.0

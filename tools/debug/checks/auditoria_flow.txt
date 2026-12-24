@@ -1,0 +1,27 @@
+# Ankh picker open, pause (focus loss / back) and resume: the board stays frozen.
+run anubis 2; waves off; rise off; stops off
+board match3; match
+until board.destroyed_history.size() >= 3 8
+cast ankh_return
+expect spells.ankh_phase == "choose"
+back
+expect game.paused
+open pause
+expect !game.paused
+expect !board.running
+
+# Upgrade milestone earned by the Ankh drawing waits for the Ankh picker to end.
+run anubis 2; waves off; rise off; stops on
+board match3; match
+until board.destroyed_history.size() >= 3 8
+until game.banner_left == 0 and game.callout_left == 0 and game.phase_hold == 0 15
+score 4500
+cast ankh_return
+expect game.score >= 5500
+expect spells.ankh_phase == "choose"
+expect !game.choosing_upgrade
+expect game.upgrade_due
+until game.choosing_upgrade 10
+expect game.spells.next_upgrade_score >= 10000
+pick 0
+until !game.choosing_upgrade 15

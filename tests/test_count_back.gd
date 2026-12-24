@@ -96,7 +96,7 @@ func _test_count() -> void:
 	check(g.board.rise_offset == 20.0 and g.seq_timer == 1.2 and g.mummy_timer == 9.0 and g.spells.divine_light_left == 5.0 and g.run_time == time0,
 		"nothing of the run moved: rise, sequence, waves, spell, clock")
 	_tick(g, 0.2)
-	check(not g.counting and not g.choosing_upgrade and g.board.running and g.count_layer == null, "3 s: the run goes on")
+	check(not g.counting and not g.choosing_upgrade and g.board.running and (g.count_layer == null or not g.count_layer.visible), "3 s: the run goes on")
 	_tick(g, 0.5)
 	check(g.mummy_timer < 9.0 and g.seq_timer < 1.2 and g.spells.divine_light_left < 5.0 and g.run_time > time0, "and everything moves again")
 	g.spells.divine_light_left = 0.0

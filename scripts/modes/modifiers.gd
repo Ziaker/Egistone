@@ -311,6 +311,8 @@ func _answer_casts(delta: float) -> void:
 			five = _scramble(g)
 			if not had or _after(five):
 				break
+		if had and not _after(five):
+			five = []
 		for i in five.size():
 			_plan(five[i][0], "any:" + String(five[i][1]), WARN + SWEEP * i, false, int(five[i][2]))
 	if 15 in ids:
@@ -318,9 +320,8 @@ func _answer_casts(delta: float) -> void:
 		var g := _die(15)
 		var pool := _plain_cells()
 		var kept := pool.filter(func(p): return not _wild_closes(p))
-		var from: Array = pool if kept.is_empty() else kept
-		if not from.is_empty():
-			_plan(from[g.randi_range(0, from.size() - 1)], "wild", 0.0)
+		if not kept.is_empty():
+			_plan(kept[g.randi_range(0, kept.size() - 1)], "wild", 0.0)
 
 
 ## Modifier 4: five blocks and what each becomes, [cell, kind, symbol].

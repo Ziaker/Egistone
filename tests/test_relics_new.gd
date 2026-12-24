@@ -190,6 +190,8 @@ func _test_echo_sistrum() -> void:
 	game.seq_level = 2
 	game.seq_timer = 0.4
 	game.seq_forgiven = false
+	game.intro_active = false
+	game.counting = false
 	game._update_sequence(10.0)
 	check(game.seq_level == 0 and not game.seq_forgiven,
 		"echo_sistrum: the window running out ends the Sequence even with the chance unused (%d)" % game.seq_level)

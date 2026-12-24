@@ -1,0 +1,13 @@
+# BUG 28: a red mummy tapped to death is recorded in destroyed_history (Ankh do Retorno).
+run ra 1; waves off; stops off; rise off; board empty; freeze on
+set board.running true
+set board.over false
+put m2 2 10
+expect board.destroyed_history.size() == 0
+get board.press(board.cell_center(Vector2i(2, 10)))
+get board.press(board.cell_center(Vector2i(2, 10)))
+get board.press(board.cell_center(Vector2i(2, 10)))
+get board.press(board.cell_center(Vector2i(2, 10)))
+get board.press(board.cell_center(Vector2i(2, 10)))
+expect board.grid[10][2] == null
+expect board.destroyed_history.size() == 1

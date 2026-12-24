@@ -1,0 +1,10 @@
+# BUG 48: resume keeps the walking-mummy window opened by a match.
+run anubis 1; waves off; board match3; match; ff 0.1; expect board.walk_window > 0.3; snap walkwin; load walkwin; expect board.walk_window > 0.25
+# BUG 49: resume keeps the Doom curse delay before the red mummies fall.
+run anubis 1; waves off; board match3; set board.doom_armed true; match; ff 0.2; expect board.doom_left > 0; expect board.doom_t > 0.3; snap doomt; load doomt; expect board.doom_left > 0; expect board.doom_t > 0.2
+# BUG 50: a pause taken while a swap is still gliding does not save the pending move; once it settles the next save is written.
+run ra 1; waves off; stops off; board match3; get Save.clear_all_runs(); swap 0 11; open pause; expect Save.load_run().is_empty()
+open pause; wait 0.2; get game._save_run(); expect !Save.load_run().is_empty()
+# BUG 52: pausing (or any save) during the cast anticipation keeps the saved 100% charge instead of storing 0 with no pending cast.
+run ra 3; waves off; stops off; level sun_beam 1; charge all 100; get Save.clear_all_runs(); get game._save_run(); expect float(Save.load_run()["spells"]["spells"]["sun_beam"]["charge"]) > 99.0
+cast sun_beam 2; get game._save_run(); expect float(Save.load_run()["spells"]["spells"]["sun_beam"]["charge"]) > 99.0; open pause; expect float(Save.load_run()["spells"]["spells"]["sun_beam"]["charge"]) > 99.0

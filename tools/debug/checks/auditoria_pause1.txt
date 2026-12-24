@@ -1,0 +1,11 @@
+# Pause (and a choice modal) freezes pose timers, ink charge/drops, heartbeat and the live clock.
+# BUG 2: spawn and landing pose timers stand still under the pause slab.
+run ra 1; wait 0.1; open pause; set game.pieces.values()[0].born 0.3; set game.pieces.values()[0].land 0.2; wait 1; expect game.pieces.values()[0].born > 0.25; expect game.pieces.values()[0].land > 0.15; back; until !game.paused 5
+# BUG 3: ink charge and pigment drops stand still under the pause slab.
+run ra 1; wait 0.1; put 2 0 0; get game._on_ink_charging([Vector2i(1, 0)]); open pause; wait 1; expect game.ink_charge_left > 0.2; expect game.ink_shots.size() > 0 and game.ink_shots[0].t < 0.5; back; until !game.paused 5
+# BUG 16: the danger heartbeat, its timer and the vignette beat stop during pause and while a choice is open.
+run ra 1; wait 0.1; put 2 0 2; open pause; set game.danger 1.0; set game.heart_t 2.0; set game.beat 1.0; wait 1; expect game.heart_t > 1.5; expect game.beat > 0.5; back; until !game.paused 5
+run ra 1; wait 0.1; put 2 0 2; open upgrade; set game.danger 1.0; set game.heart_t 2.0; set game.beat 1.0; wait 1; expect game.heart_t > 1.5; expect game.beat > 0.5
+# BUG 17: pause time does not arm the red mummy 20 s bypass nor the idle hint at phase 1.
+run ra 1; wait 0.1; set game.mummy_timer 100.0; open pause; ff 21; back; until !game.paused 5; ff 0.5; expect game.mummy_timer > 99.8
+run ra 1; board match3; match; wait 0.1; open pause; ff 6; back; until !game.paused 5; expect game.time - game.stall_time - game.last_move < 5.0; expect game.time - game.last_move > 5.0

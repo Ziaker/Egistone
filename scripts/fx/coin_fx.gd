@@ -20,6 +20,7 @@ const LOOKS := ["a", "b", "c"]
 const GOLD_STREAK := [Color("6e2404"), Color("d96a0e"), Color("ffab24"), Color("ffe08c")]
 
 var look := "c"
+var game
 var reduce := false
 var ribbons: Array = []
 var _rng := RandomNumberGenerator.new()
@@ -318,6 +319,8 @@ func _sample_bezier(p1: Vector3, p2: Vector3, p0: Vector3, p3: Vector3) -> Packe
 
 
 func _process(delta: float) -> void:
+	if game != null and game.paused:
+		return
 	var keep: Array = []
 	for R in ribbons:
 		R.t += delta

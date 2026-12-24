@@ -4,6 +4,7 @@ extends Node
 
 const Cli = preload("res://scripts/util/cli.gd")
 signal stats_changed
+signal mission_done(kind: String, index: int)
 
 const VERSION := 3
 ## Revision of the achievements list: an older profile is caught up once, silently (Achievements.check).
@@ -40,6 +41,8 @@ var daily_last_day := 0
 var daily_streak := 0
 ## Daily event id -> attempts and best results (scripts/modes/daily_book.gd).
 var daily_events := {}
+## Missions: daily and weekly records by period id (scripts/modes/missions.gd).
+var missions := {}
 ## Journey: stage id -> best stars (0..3).
 var journey := {}
 var selected_god := "ra"
@@ -94,6 +97,7 @@ func _reset_fields() -> void:
 	daily_last_day = 0
 	daily_streak = 0
 	daily_events = {}
+	missions = {}
 	journey = {}
 	selected_god = "ra"
 	unlocked_filters = []
@@ -151,6 +155,7 @@ func load_data() -> void:
 	var de = d.get("daily_events", {})
 	if de is Dictionary:
 		daily_events = de
+	missions = _clean_missions(d.get("missions", {}))
 	var j = d.get("journey", {})
 	if j is Dictionary:
 		journey = j
@@ -257,13 +262,66 @@ func _seed_statistics() -> void:
 		stat_max("gold_spent", Data.STARTING_COINS + stat("gold_total") - coins)
 
 
+## Hostile or damaged profile fields: never crash, drop what cannot be read and clamp what is out of range.
+func _safe_int(v) -> int:
+	if v is bool:
+		return 1 if v else 0
+	if v is int:
+		return v
+	if v is float:
+		return 0 if is_nan(v) or is_inf(v) else int(clampf(v, -1000000000.0, 1000000000.0))
+	if v is String:
+		if v.is_valid_int():
+			return clampi(v.to_int(), -1000000000, 1000000000)
+		if v.is_valid_float():
+			var f: float = v.to_float()
+			return 0 if is_nan(f) or is_inf(f) else int(clampf(f, -1000000000.0, 1000000000.0))
+	return 0
+
+
+## Missions from disk: only daily/weekly, numeric ids and records with p/c arrays of the right size; extra slots padded,
+## negative or unreadable progress clamped to zero, claimed is 0 or 1.
+func _clean_missions(raw) -> Dictionary:
+	if not raw is Dictionary:
+		return {}
+	var out := {}
+	for kind in ["daily", "weekly"]:
+		if not raw.has(kind):
+			continue
+		var per = raw[kind]
+		if not per is Dictionary:
+			out[kind] = {}
+			continue
+		var slots := 3 if kind == "daily" else 8
+		var clean := {}
+		for k in per:
+			var ks := String(k)
+			if not ks.is_valid_int() or ks.to_int() <= 0:
+				continue
+			var rec = per[k]
+			if not rec is Dictionary:
+				continue
+			var p: Array = []
+			var c: Array = []
+			var rp = rec.get("p", [])
+			var rc = rec.get("c", [])
+			for i in slots:
+				var pv = rp[i] if rp is Array and i < rp.size() else 0
+				p.append(clampi(_safe_int(pv), 0, 1000000000))
+				var cv = rc[i] if rc is Array and i < rc.size() else 0
+				c.append(clampi(_safe_int(cv), 0, 1))
+			clean[ks] = {"p": p, "c": c}
+		out[kind] = clean
+	return out
+
+
 func to_dict() -> Dictionary:
 	return {"version": VERSION, "coins": coins, "shop_coins": shop_coins, "shop_ledger": shop_ledger, "best": best, "best_daily": best_daily,
 		"unlocked": unlocked, "runs": runs, "best_level": best_level, "best_chain": best_chain,
 		"total_score": total_score, "history": history, "ascension": ascension,
 		"ascension_unlocked": ascension_unlocked, "stats": stats, "achievements": achievements, "ach_rev": ach_rev,
 		"tutorial_done": tutorial_done, "daily_last_day": daily_last_day, "daily_streak": daily_streak,
-		"daily_events": daily_events,
+		"daily_events": daily_events, "missions": missions,
 		"journey": journey, "selected_god": selected_god,
 		"unlocked_filters": unlocked_filters, "active_filter": active_filter,
 		"unlocked_transitions": unlocked_transitions, "active_transition": active_transition,
@@ -539,6 +597,8 @@ func record_stage(stage_id: String, stars: int, score: int, level: int, god_id: 
 		stat_add("runs_journey")
 	_log_run({"score": score, "level": level, "god": god_id, "chain": chain, "seed": seed, "daily": false,
 		"mode": "journey", "stage": stage_id, "stars": stars}, run)
+	if stars > 0:
+		load("res://scripts/modes/missions.gd").report("stages", 1, "journey")
 	save_data()
 
 

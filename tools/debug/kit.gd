@@ -8,12 +8,13 @@ const RunState = preload("res://scripts/run_state.gd")
 const RunRewards = preload("res://scripts/modes/run_rewards.gd")
 const Modifiers = preload("res://scripts/modes/modifiers.gd")
 const DailyEvent = preload("res://scripts/modes/daily_event.gd")
+const Missions = preload("res://scripts/modes/missions.gd")
 const Guard = preload("res://scripts/ui/text_guard.gd")
 const Facts = preload("res://scripts/transitions/facts_data.gd")
 
 ## name: [group, arguments, what it does]
 const HELP := {
-	"go": ["Ir para", "TELA", "abre uma tela do menu: title gods event journey duat achievements altar settings settings_sound credits curiosities"],
+	"go": ["Ir para", "TELA", "abre uma tela do menu: title missions gods event journey duat achievements altar settings settings_sound credits curiosities"],
 	"run": ["Ir para", "[ra|anubis] [FASE]", "partida infinita, já no tabuleiro"],
 	"stage": ["Ir para", "ID [deus]", "fase da Jornada (ra_1 ... anubis_trial, duat_belly)"],
 	"boss": ["Ir para", "[ra|anubis]", "a luta do deus contra o outro"],
@@ -64,11 +65,12 @@ const HELP := {
 	"wait": ["Tempo", "S", "espera S segundos"],
 	"until": ["Tempo", "EXPR [s]", "espera a expressão ficar verdadeira (padrão 30 s)"],
 	"seed": ["Tempo", "N", "fixa o acaso: as próximas partidas nascem iguais"],
-	"date": ["Tempo", "AAAA-MM-DD [HH:MM] | now", "finge que é essa data (evento diário)"],
+	"date": ["Tempo", "AAAA-MM-DD [HH:MM] | now", "finge que é essa data (evento diário e missões)"],
 	"snap": ["Estado", "[nome]", "guarda a partida inteira"],
 	"load": ["Estado", "[nome]", "volta à partida guardada (nome ou arquivo)"],
 	"rewind": ["Estado", "[S]", "volta S segundos na partida (padrão 5)"],
 	"profile": ["Estado", "new|mid|max|mine", "perfil do jogador: novo, meio do jogo, tudo aberto, ou uma cópia do seu"],
+	"missions": ["Missões", "fill daily|weekly|all [0-100] | claim daily|weekly N | new", "as missões do dia e da semana: lista, preenche, recebe ou apaga o progresso"],
 	"state": ["Ver", "", "resumo da partida"],
 	"get": ["Ver", "EXPR", "valor de qualquer coisa: game.score, board.types, spells.get_level(\"sun_beam\")"],
 	"expect": ["Ver", "EXPR", "confere; se for falso, a execução termina com erro"],
@@ -264,7 +266,7 @@ func _eval(text: String) -> Variant:
 	var g = game
 	var names := {"game": g, "board": g.board if g != null else null, "spells": g.spells if g != null else null, "shop": g.shop if g != null else null,
 		"boss": g.boss if g != null else null, "main": main, "menu": menu, "kit": self, "Save": Save, "Data": Data, "Settings": Settings, "opt": Settings.values,
-		"Locale": Locale, "Achievements": Achievements, "Engine": Engine, "DisplayServer": DisplayServer, "tree": get_tree()}
+		"Locale": Locale, "Missions": Missions, "Achievements": Achievements, "Engine": Engine, "DisplayServer": DisplayServer, "tree": get_tree()}
 	var e := Expression.new()
 	if e.parse(text, PackedStringArray(names.keys())) != OK:
 		fail(e.get_error_text())
@@ -282,7 +284,7 @@ func _eval(text: String) -> Variant:
 
 func c_go(a: Array) -> String:
 	var s: String = a[0] if not a.is_empty() else "title"
-	if not s in ["title", "gods", "event", "journey", "duat", "achievements", "altar", "settings", "settings_sound", "credits", "curiosities"]:
+	if not s in ["title", "missions", "gods", "event", "journey", "duat", "achievements", "altar", "settings", "settings_sound", "credits", "curiosities"]:
 		return fail("tela desconhecida: " + s)
 	var way := {"title": [], "duat": ["journey", "duat"], "settings_sound": ["settings", "settings_sound"], "credits": ["settings", "credits"]}
 	normal()
@@ -1204,6 +1206,7 @@ func c_seed(a: Array) -> String:
 
 
 func c_date(a: Array) -> String:
+	Missions.forced_now = -1
 	if a.is_empty() or a[0] == "now":
 		DailyEvent.forced_now = -1
 		return ""
@@ -1317,6 +1320,57 @@ func c_profile(a: Array) -> String:
 	if menu != null:
 		return await c_go(["title"])
 	return ""
+
+
+func c_missions(a: Array) -> String:
+	var sub: String = String(a[0]).to_lower() if not a.is_empty() else "list"
+	if sub == "new":
+		Save.missions = {}
+		Save.save_data()
+		return "progresso apagado"
+	if sub == "fill":
+		if a.size() < 2 or not (String(a[1]).to_lower() in ["daily", "weekly", "all"]):
+			return fail("missions fill daily|weekly|all [0-100]")
+		var kind := String(a[1]).to_lower()
+		var pct := 100
+		if a.size() > 2:
+			if not String(a[2]).is_valid_int():
+				return fail("missions fill daily|weekly|all [0-100]")
+			pct = clampi(String(a[2]).to_int(), 0, 100)
+		var kinds: Array = [Missions.DAILY, Missions.WEEKLY] if kind == "all" else [kind]
+		for k in kinds:
+			var id: int = Missions._current_id(k)
+			var ms: Array = Missions.missions(k, id)
+			var rec: Dictionary = Missions._open(k, id, ms.size())
+			var p: Array = rec["p"]
+			for i in ms.size():
+				var goal := int(ms[i].goal)
+				p[i] = clampi(floori(float(goal) * pct / 100.0), 0, goal)
+		Save.save_data()
+		return "missões a %d%%" % pct
+	if sub == "claim":
+		if a.size() < 3 or not (String(a[1]).to_lower() in [Missions.DAILY, Missions.WEEKLY]):
+			return fail("missions claim daily|weekly N")
+		var kind := String(a[1]).to_lower()
+		if not String(a[2]).is_valid_int():
+			return fail("missions claim daily|weekly N")
+		var idx := String(a[2]).to_int()
+		var ms: Array = Missions.missions(kind)
+		if idx < 0 or idx >= ms.size():
+			return fail("missão %d não existe" % idx)
+		var paid: int = Missions.claim(kind, idx)
+		return ("%d de ouro" % paid) if paid > 0 else "nada a receber"
+	if sub != "list" and not a.is_empty():
+		return fail("missions [fill daily|weekly|all [0-100] | claim daily|weekly N | new]")
+	var lines: Array = []
+	for k in [Missions.DAILY, Missions.WEEKLY]:
+		var ms: Array = Missions.list(k)
+		var title := ("diárias" if k == Missions.DAILY else "semanais")
+		lines.append("%s (%d):" % [title, ms.size()])
+		for m in ms:
+			lines.append("   %d  %d/%d  %d de ouro  %s, %s  %s" % [int(m.index), int(m.progress), int(m.goal), int(m.reward),
+				"feita" if bool(m.done) else "pendente", "paga" if bool(m.claimed) else "não paga", Missions.text(m)])
+	return "\n" + "\n".join(lines)
 
 
 # =====================================================================================================

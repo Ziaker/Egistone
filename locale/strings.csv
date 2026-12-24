@@ -1009,3 +1009,35 @@ ASC_OPENED,Ascension %d unlocked!,Ascensão %d liberada!
 ASC_OPENED_MANY,Ascension unlocked up to level %d!,Ascensão liberada até o nível %d!
 BASE_TERRA,Red Earth,Terra Vermelha
 BASE_OBSIDIANA,Duat Obsidian,Obsidiana do Duat
+MENU_MISSIONS,Missions,Missões
+MISSIONS_DAILY,Daily,Diárias
+MISSIONS_WEEKLY,Weekly,Semanais
+MISSIONS_RENEW,New in %s,Trocam em %s
+MISSIONS_WHERE,Endless mode only,Só no modo Infinito
+MISSIONS_TOTAL,%s in all,%s no total
+MISSIONS_CLAIM,Collect %s,Receber %s
+MISSIONS_AUTO_PAID,Missions you had finished paid %s gold.,As missões que você tinha concluído renderam %s de ouro.
+MISSION_MATCHES,Make %s matches,Faça %s matches
+MISSION_BLOCKS,Break %s blocks,Quebre %s blocos
+MISSION_SYMBOL,Break %s blocks of %s,Quebre %s blocos de %s
+MISSION_SYMBOL2,Break %s blocks of %s,Quebre %s blocos de %s
+MISSION_SCORE,Score %s points,Faça %s pontos
+MISSION_PHASE,Reach phase %s in a run,Chegue à fase %s numa partida
+MISSION_CHAIN,Make a ×%s chain,Faça uma chain ×%s
+MISSION_SEQ,Make a ×%s sequence,Faça uma sequência ×%s
+MISSION_SPELLS,Cast %s spells,Lance %s magias
+MISSION_COINS,Break %s coin blocks,Quebre %s blocos de moeda
+MISSION_PERFECT,Draw %s perfect strokes,Acerte %s desenhos perfeitos
+MISSION_RELICS,Pick %s relics,Escolha %s relíquias
+MISSION_PHASES,Move up %s phases,Passe de fase %s vezes
+MISSION_STAGES,Win %s Journey stages,Vença %s fases da Jornada
+MISSION_DAILIES,Complete %s daily missions,Cumpra %s missões diárias
+MISSION_SYM_SUN,Sun of Ra,Sol de Rá
+MISSION_SYM_PYRAMID,Pyramid,Pirâmide
+MISSION_SYM_SCARAB,Scarab,Escaravelho
+MISSION_SYM_ANKH,Ankh,Ankh
+MISSION_SYM_EYE,Eye of Horus,Olho de Hórus
+MISSION_SYM_LOTUS,Lotus,Lótus
+MISSION_COINS_ONE,Break a coin block,Quebre 1 bloco de moeda
+MISSION_PERFECT_ONE,Draw a perfect stroke,Acerte 1 desenho perfeito
+MISSION_RELICS_ONE,Pick a relic,Escolha 1 relíquia

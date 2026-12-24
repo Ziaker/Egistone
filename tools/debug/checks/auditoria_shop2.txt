@@ -1,0 +1,22 @@
+# BUG 42: a kept offer from a resumed visit must not replay the purchase FX when the fair is entered.
+run ra 1; waves off; stops off; coins 500; open fair
+until shop.visit_ui.fx._started 10
+wait 0.3
+set shop.visit_ui.ui.offers[0].kept true
+tap 360 836
+wait 0.8
+expect shop.visit_ui.ui.state == "shop"
+expect shop.visit_ui.ui.offers[0].sold
+expect shop.visit_ui.fx.plays.get("buy", 0) == 0
+expect shop.visit_ui.fx.plays.get("tick", 0) == 0
+
+# BUG 44: a selection decaying on slot 2 must not index a shorter offer list.
+run ra 1; waves off; stops off; coins 500; open fair
+until shop.visit_ui.fx._started 10
+wait 0.3; tap 360 836; wait 0.7
+expect shop.visit_ui.ui.state == "shop"
+set shop.visit_ui.ui.offers [shop.visit_ui.ui.offers[0], shop.visit_ui.ui.offers[1]]
+set shop.visit_ui.fx._sel_anim [0.0, 0.0, 100.0]
+wait 0.05
+expect shop.visit_ui.ui.offers.size() <= 2
+expect shop.visit_ui.fx._focus.visible == false

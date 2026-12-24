@@ -1,0 +1,51 @@
+# BUG 21: manual raise must not advance while Eclipse stops time.
+run ra 1; waves off; stops off; rise off; board empty; freeze on
+set shop.eclipse_left 0
+set board.time_stop false
+set board.rise_held false
+set board.push_active false
+set board.rise_offset 0
+expect board.raise_now()
+expect board.push_active
+set shop.eclipse_left 5
+step 1
+expect board.time_stop
+expect !board.raise_now()
+set board.rows_in 5
+step 20
+expect board.rows_in == 5
+expect board.push_active
+
+# BUG 21: manual raise must not advance while the phase banner holds the rise.
+run ra 1; waves off; stops off; rise off; board empty; freeze on
+set game.phase_hold 0
+set game.phase_banner_due false
+set board.time_stop false
+set board.rise_held false
+set board.push_active false
+set board.rise_offset 0
+expect board.raise_now()
+expect board.push_active
+set game.phase_hold 5
+step 1
+expect board.rise_held
+set board.rows_in 5
+step 20
+expect board.rows_in == 5
+expect board.push_active
+set board.push_active false
+expect !board.raise_now()
+
+# BUG 22: a block swapped into the empty top row during the 0.2 s push is not overwritten.
+run ra 1; waves off; stops off; rise off; board empty; freeze on
+set board.grace_time 999
+put 3 2 1
+set board.allow_vertical_swap true
+rise now
+expect board.push_active
+expect board.try_swap_vertical(1, 2, -1)
+expect board.grid[0][2] != null
+step 20
+expect board.grid[0][2] != null
+expect board.grid[0][2].t == 3
+expect board.grid[0][2].sp == ""

@@ -16,6 +16,18 @@
 > one possible reading — value, name, colour, shape, motion, scope, target, cost, default, "recommendation" —
 > **ask the creator before deciding or implementing**, one question per decision; never assume.
 
+> **Rule for every agent (creator, 2026-12-24): one game at a time.** This computer has 8 GB of memory, and agents opening many copies of
+> Godot fill it. It is fine for the work to take longer.
+> - **Never call the Godot executable directly**, and never write a script that does. Every game goes through
+>   `python tools/debug/dbg.py`, which keeps one queue for the whole computer and opens the next game only when the last one has closed.
+> - Tests: `dbg.py test NAME`. Scenes: `dbg.py check NAME`. Commands: `dbg.py run "..."`. Any other script, probe or prototype:
+>   `dbg.py script res://PATH.gd [--show] [--godot "ARGS"] [-- ARGS]`.
+> - Run only what the change can reach (`dbg.py test` alone already picks those). The whole suite is for a delivery, not for each edit.
+> - Ask many things of one open game (several commands in one `run`) before opening another. Close with `dbg.py stop` what `dbg.py start`
+>   opened: after 2 minutes unused it is closed for whoever waits.
+> - A message saying the command is in the queue is not a failure: wait. Do not start a second copy.
+> - A copy of the project made before this rule has the old tools: bring `tools/debug/` up to date before running anything in it.
+
 ## 1. Premise
 
 On a nameless desert planet, the gods of Egypt sleep inside colossal stone heads half buried in the dunes.
@@ -558,6 +570,17 @@ Everything is scaled by the Settings (screen shake, flash mode, reduce motion).
 `scripts/ui/boss_defeat.gd`, curse rules in `scripts/board.gd`; test `tests/test_boss_fight.gd`) and **switched off**
 (`Journey.boss_trials = false`) until the creator judges it. `-- --boss` on the command line opens it directly.
 
+### 8.5 Daily and weekly missions (creator, 2026-12-23)
+
+- **Daily:** three missions, renewed at local midnight, counted in Endless only; 150–200, 210–250 or 260–300 gold by difficulty.
+- **Weekly:** eight missions from Sunday 00:00 to the next Sunday 00:00, counted in every mode; together they pay 1,000 + (1 to 5) × 100 gold, split by
+  weight. Points and "complete 9 daily missions" are always there; the other six are drawn. Goals ask about two hours of ordinary play.
+- **Same for everyone:** missions, goals and rewards come from the date. Progress is kept per period in `Save.missions`; moving the clock pays nothing twice.
+- **Collecting:** a touch on the plaque; the lotus seal stamps the row and the gold flies to the purse. Finished and uncollected missions are paid at the
+  turn of the day or week, with a notice.
+- **Where:** a green flag under the gold on the title, with the count of rewards waiting; the board is a papyrus mural, day and night (the game's half moon).
+- Rules in `scripts/modes/missions.gd`, look in `scripts/ui/missions_*.gd`.
+
 ## 9. Meta and progression
 
 - **Gold** (`Save.coins`, single currency): earned in runs, Journey wins, achievements; starting balance 80.
@@ -695,8 +718,8 @@ Each has a placeholder entry point where applicable so wiring it later does not 
 - **Data-driven:** every user-facing string is a key in `locale/strings.csv` (EN + pt_BR); `tests/test_meta.gd`
   fails if a key is missing or a `tr("KEY")` has no row. Every visual effect follows
   [tile-effects-rule.md](tile-effects-rule.md).
-- **Tests:** headless suites in `tests/test_*.gd` (run with `--headless --path . -s res://tests/<test>.gd --
-  --fresh`) and visual probes `tests/probe*.gd`; the delivery checklist and commands are in
+- **Tests:** headless suites in `tests/test_*.gd` (`python tools/debug/dbg.py test <name>`) and visual probes
+  `tests/probe*.gd` (`dbg.py script res://tests/<probe>.gd --show`), always one game at a time (rule at the top); the delivery checklist and commands are in
   [decisions.md](decisions.md) §1 and §5. Visual deliveries require a real video + stills embedded in a
   review page in `docs/art-previews/` and opened in the Browser; the creator validates the visual.
 - **2D purge (2026-12-20):** `scripts/game.gd`, `scripts/sky_item.gd`, `scripts/tile_fx.gd`, the 2D canvas

@@ -1,0 +1,22 @@
+# BUG 4: the Sequence window does not run during the entrance of a run.
+intro on
+run ra 5; waves off; stops off; rise off
+until game.intro_active 3
+seq 2
+expect game.seq_level == 2
+ff 0.5
+expect game.intro_active
+expect game.seq_level == 2
+expect game.seq_timer == game._seq_window()
+
+# BUG 15: the quick-settings slider takes the player's drag during the entrance fill and keeps it.
+set opt.volume_master 0.25
+intro off
+run ra 5; waves off; stops off; rise off; open pause
+expect game.paused
+expect game._open_quick_settings(game.pause_layer) == null
+set game.pause_layer.get_child(game.pause_layer.get_child_count()-1).get_child(2).get_child(1).value 0.7
+expect abs(float(Settings.get_value("volume_master")) - 0.7) < 0.01
+ff 1.2
+expect abs(float(Settings.get_value("volume_master")) - 0.7) < 0.01
+expect abs(float(game.pause_layer.get_child(game.pause_layer.get_child_count()-1).get_child(2).get_child(1).value) - 0.7) < 0.01

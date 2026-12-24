@@ -63,9 +63,15 @@ func _ready() -> void:
 
 ## Under the pause menu it waits out of sight, and starts again from 3 when the player is back.
 func hold(on: bool) -> void:
-	if _done or on == _held:
+	if on == _held:
 		return
 	_held = on
+	if _done:
+		if _player != null:
+			_player.stop()
+		if on:
+			queue_free()
+		return
 	visible = not on
 	if on:
 		if _player != null:

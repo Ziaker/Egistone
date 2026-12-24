@@ -19,8 +19,10 @@ static func _open_record(id: int) -> Dictionary:
 		Save.daily_events[k] = {}
 		var ids: Array = Save.daily_events.keys()
 		ids.sort()
-		while ids.size() > KEEP and ids[0] != k:
-			Save.daily_events.erase(ids.pop_front())
+		while ids.size() > KEEP:
+			var evict: String = String(ids[1] if ids[0] == k else ids[0])
+			Save.daily_events.erase(evict)
+			ids.erase(evict)
 	return Save.daily_events[k]
 
 

@@ -1,0 +1,28 @@
+# BUG 31: two different screens tapped inside the 0.16 s wipe: the first swap never ran and its screen must not stay in the stack.
+screen phone; wait 0.2
+go title; until menu != null and menu.stack.is_empty() and not main.transition_host.is_busy() 8; wait 0.4
+get menu.open("achievements"); get menu.open("altar")
+wait 0.7
+expect menu.stack.size() == 1
+expect menu.stack[0] == "altar"
+expect menu.screen.get_meta("of", "") == "altar"
+back; wait 0.7
+expect menu.stack.is_empty()
+expect menu.screen.get_meta("of", "") == ""
+
+# BUG 32: a double tap on Choose on the Gods screen does not start a run; after the blind window the Play ribbon works.
+go gods; until menu != null and menu.stack.size() == 1 and menu.stack[0] == "gods" and not main.transition_host.is_busy() 8; wait 0.4
+set Save.best_level 3; set Save.selected_god "ra"; get Save.clear_all_runs()
+set menu.selected "ra"; set menu.gods_view "anubis"
+get menu._show(menu._build_gods(), false)
+wait 0.2
+expect menu.selected == "ra" and menu.gods_view == "anubis"
+tap 360 1204; wait 0.05; tap 360 1204
+wait 0.1
+expect game == null
+expect !main.transition_host.is_busy()
+expect menu != null and menu.stack.back() == "gods" and menu.selected == "anubis"
+wait 0.5
+tap 360 1204
+until game != null 12
+expect game.god_id == "anubis"
