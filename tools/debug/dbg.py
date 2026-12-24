@@ -11,6 +11,7 @@
   python tools/debug/dbg.py matrix "COMMANDS" [--lang pt,en] [--text 0,2] [--screen phone,tall]
                                                            the same screen in every combination, in one picture
   python tools/debug/dbg.py golden save|check [WORD ...]   pictures of the screens listed in tools/debug/golden.txt, compared with the kept ones
+  python tools/debug/dbg.py pillars [SCENE ...] [PILLAR ...] [--numbers] [--with "COMMANDS"]   every pillar in every scene of tools/debug/pillars.txt, compared by itself
   python tools/debug/dbg.py diff A.png B.png               where two pictures differ
   python tools/debug/dbg.py fuzz [SECONDS] [--games N] [--seed S] [--monkey]    random runs (or random taps), one game after the other
   python tools/debug/dbg.py test ...                       the test suite (tools/debug/suite.py)
@@ -472,6 +473,9 @@ def main():
     if cmd == "test":
         import suite
         return suite.run(args)
+    if cmd == "pillars":
+        import pillars
+        return pillars.run(args, sys.modules[__name__])
     known = {"play": play, "run": run, "start": start, "send": send, "stop": stop, "check": check, "matrix": matrix, "golden": golden, "diff": diff, "fuzz": fuzz, "script": script, "import": import_new, "help": helped}
     if cmd not in known:
         print(__doc__)

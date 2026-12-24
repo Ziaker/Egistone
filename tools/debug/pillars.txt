@@ -1,0 +1,14 @@
+# Cenas de `dbg pillars`: cada uma é vista com todos os pilares de PILLAR_STYLES, sem precisar escrever o nome deles.
+# Efeito novo perto dos pilares = uma linha nova aqui.
+# NOME | COMO MONTAR A CENA (uma vez) | O QUE REPETIR DEPOIS DE CADA TROCA DE PILAR (vazio: step 2) | NÓS DO EFEITO, que somem na foto de comparação
+# Antes de cada cena o verificador volta ao padrão: tela de celular, mapa deserto, dia, ondas e paradas desligadas, pilha parada.
+repouso   | board ....../....../....../....../....../012345/234501/450123/012345/234501/450123/012345; charge all 60; ff 1 | |
+noite     | board ....../....../....../....../....../012345/234501/450123/012345/234501/450123/012345; hour 1; ff 1 | |
+alta      | screen tall; board ....../....../....../....../....../012345/234501/450123/012345/234501/450123/012345; ff 1 | |
+magias    | board ....../....../....../....../....../012345/234501/450123/012345/234501/450123/012345; ff 1 | charge all 100; ff 1.5 |
+conquista | board ....../....../....../....../....../012345/234501/450123/012345/234501/450123/012345; ff 1 | get game._on_achievement(Achievements.get_def("scales_3")); freeze off; wait 2.4; freeze on | game.wall_carving
+apep_3    | board ....../....../450123/012345/234501/450123/012345/234501/450123/012345/234501/450123; ff 4 | | game.apep_alarm game.apep_alarm.sheet
+apep_2    | board ....../234501/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123; ff 4 | | game.apep_alarm game.apep_alarm.sheet
+apep_topo | set game.board.grace_time 9999; board ..2.../234501/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123; ff 4 | | game.apep_alarm game.apep_alarm.sheet
+apep_noite | hour 1; set game.board.grace_time 9999; board ....5./234501/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123; ff 4 | | game.apep_alarm game.apep_alarm.sheet
+apep_mapa3d | set opt.map_style piramide; run ra 5; lang pt; waves off; stops off; rise off; god on; hour 0; set game.board.grace_time 9999; board ..2.../234501/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123; ff 4 | | game.apep_alarm game.apep_alarm.sheet

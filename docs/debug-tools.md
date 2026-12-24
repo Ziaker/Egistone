@@ -41,6 +41,7 @@ Opens the game with a panel beside it. The tabs are buttons for the common comma
 | `start` / `send "cmds"` / `stop` | a game that stays open: the next question does not pay for the start again |
 | `matrix "cmds"` | one screen in every language, text size and screen, in one picture (`--lang --text --screen`) |
 | `golden save` / `golden check` | pictures of the screens in `tools/debug/golden.txt` before and after a change |
+| `pillars [scene] [pillar]` | every pillar in every scene of `tools/debug/pillars.txt`, about a minute and a half, one game. See "Pillars" below |
 | `diff A.png B.png` | where two pictures differ |
 | `script res://tests/probe_x.gd [--show] [--godot "ARGS"] [-- ARGS]` | any other script, in the queue. Never call the Godot executable directly |
 | `import` | imports new or changed art, sounds and shaders. Run it after adding a file: until then, a script that preloads it does not compile |
@@ -73,6 +74,20 @@ hot on                             a shader or strings.csv saved on disk changes
 
 A board cell is `.`, a symbol `0`-`5`, or a letter and the symbol under it: `r` rock, `m` mummy, `b` blue mummy, `s` sand, `l` seal, `i` ink,
 `t` metal, `c` chameleon, `$` coin, `*` radiant, `g` gold, `e` eclipse, `v` vessel, `k` living ink, `w` wild.
+
+## Pillars
+
+`python tools/debug/dbg.py pillars` finds what is wrong with a pillar, or with an effect near the pillars, without anyone going through all of them.
+
+- **New pillar:** nothing to write. It is checked as soon as it is in `PILLAR_STYLES`. While it is being made: `pillars NAME`.
+- **New effect near the pillars:** one line in `tools/debug/pillars.txt` (scene, setup, the nodes of the effect). While it is being made: `pillars SCENE`. An effect on the real clock
+  (the achievement plate) needs `freeze off; wait S; freeze on` before its picture.
+- **What it checks:** triangles (10,000); shop, achievement plate and translated name; the pillar over the stones or into the well; pillar missing behind the
+  cards, the rail or `SUBIR`; drawing missing (a texture that did not load); HUD that fades into the pillar or the effect; an effect that disappears on
+  one pillar or covers the stones.
+- **What it does not judge:** beauty. It leaves one sheet per scene, with every pillar side by side, in `captures/debug/pillars`.
+- `--numbers` shows the measures; `--with "COMMANDS"` breaks the pillar on purpose, to see that the checker notices. The limits are at the top of
+  `tools/debug/pillars.py`, set with the nine pillars of 2026-12-24.
 
 ## Watchers
 

@@ -1282,3 +1282,13 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Regra:** o título que não cabe em uma linha fica na primeira, e o objeto ou lugar vai para a segunda. Nos contos em capítulos, o nome do conto
   fica em cima e o capítulo embaixo. O que cabe em uma linha continua como era.
 - **Código:** `_curiosity_button` em `scripts/menu.gd`. **Página:** `docs/art-previews/curiosidades-2026-12-24/index.html`.
+
+## 46. Verificador de pilares (criador, 2026-12-24)
+
+- **Pedido:** "como pilares novos vão ser feitos e outros efeitos relacionados a eles ou com eles presentes vão vir posteriormente, tem como criar um módulo que
+  checa se não dá erros visuais ou problemas quanto aos pilares? para não ter que SEMPRE testar com todos".
+- **Comando:** `python tools/debug/dbg.py pillars`, cerca de um minuto e meio, um jogo só. Pilar novo entra sozinho; efeito novo perto dos pilares ganha uma linha em
+  `tools/debug/pillars.txt`. Guia em `docs/debug-tools.md`, seção "Pillars".
+- **O que ele não faz:** julgar beleza. Isso é do criador, com as folhas que ele deixa em `captures/debug/pillars`.
+- **Prova:** pilar dentro do poço, na frente das pedras, estreito, sem modelo, sem textura, com triângulos demais ou fora da loja, das placas e dos textos; efeito
+  escondido ou em cima das pedras; HUD apagado. Cada defeito foi posto de propósito e apontado; os nove pilares de hoje passam nas dez cenas.

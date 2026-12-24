@@ -76,6 +76,8 @@ const HELP := {
 	"expect": ["Ver", "EXPR", "confere; se for falso, a execução termina com erro"],
 	"shot": ["Ver", "NOME", "foto da tela"],
 	"strip": ["Ver", "NOME N DT", "N fotos a cada DT segundos, numa imagem só"],
+	"pillar": ["Ver", "NOME", "troca os pilares da partida, também os que o perfil não comprou"],
+	"layers": ["Ver", "NOME [NÓ ...]", "fotos cruas da mesma cena com tudo, sem o HUD dos pilares e depois sem o efeito (os nós) ou, se não há nó, sem a sombra e sem os pilares; é o que dbg pillars compara"],
 	"info": ["Ver", "[on|off]", "números da partida por cima do jogo"],
 	"grid": ["Ver", "[on|off]", "casas do tabuleiro, com o estado de cada peça"],
 	"perf": ["Vigias", "S", "tempo dos quadros por S segundos"],
@@ -1441,6 +1443,102 @@ func c_shot(a: Array) -> String:
 	last_shot = out.path_join((a[0] if not a.is_empty() else "shot").validate_filename() + ".png")
 	(await picture()).save_png(last_shot)
 	return last_shot
+
+
+func c_pillar(a: Array) -> String:
+	if not _in_run():
+		return ""
+	var id: String = a[0] if not a.is_empty() else ""
+	if not id in game.PILLAR_STYLES:
+		return fail("pilar desconhecido: %s. Há: %s" % [id, " ".join(game.PILLAR_STYLES)])
+	if not Save.has_pillar(id):
+		Save.unlocked_pillars.append(id)
+	Settings.set_value("pillar_style", id)
+	await frames(2)
+	return "" if game.pillar_key.begins_with(id + "_") else fail("o jogo não trocou para " + id)
+
+
+## The nodes that are drawn under `n`, the first ones of each branch: a plain Node (scripts/fx/apep_alarm.gd) has nothing to hide itself.
+func _drawn(n: Node) -> Array:
+	if n is CanvasItem or n is Node3D or n is CanvasLayer:
+		return [n]
+	var all: Array = []
+	for ch in n.get_children():
+		all.append_array(_drawn(ch))
+	return all
+
+
+## One frozen moment seen in layers. Nothing moves between the pictures, so what differs from one to the other is the layer that left.
+func c_layers(a: Array) -> String:
+	if DisplayServer.get_name() == "headless":
+		return fail("sem janela não há foto (tire o --headless)")
+	if not _in_run():
+		return ""
+	var g = game
+	var id: String = a[0].validate_filename()
+	var fx: Array = []
+	for text in a.slice(1):
+		var n = _eval(text)
+		if _err != "":
+			return ""
+		if n is Node:
+			fx.append_array(_drawn(n))
+	var held := frozen
+	c_freeze(["on"])
+	var clock := Engine.time_scale
+	Engine.time_scale = 0.0                 # the shaders and the particles too
+	var walls: Array = [g.pillar_root] if g.pillar_root != null else g.well_rocks
+	var hidden: Array = []
+	var size := Vector2i.ZERO
+	var steps := [["tudo", []], ["sem_hud", [g.left_pillar, g.right_pillar]]]
+	steps.append_array([["sem_efeito", fx]] if not fx.is_empty() else [["sem_sombra", []], ["sem_pilar", walls]])
+	var shadows: bool = g.sun_light.shadow_enabled
+	for step in steps:
+		if step[0] == "sem_sombra":            # the shadow of a pillar on the stones is not the pillar over them
+			g.sun_light.shadow_enabled = false
+		for n in step[1]:
+			if n.visible:
+				n.visible = false
+				hidden.append(n)
+		await frames(3)
+		var im: Image = await picture()
+		im.convert(Image.FORMAT_RGB8)
+		size = im.get_size()
+		var f := FileAccess.open(out.path_join("%s.%s.rgb" % [id, step[0]]), FileAccess.WRITE)      # raw: a PNG takes ten times longer
+		f.store_buffer(im.get_data())
+		f.close()
+	for n in hidden:
+		n.visible = true
+	g.sun_light.shadow_enabled = shadows
+	Engine.time_scale = clock
+	c_freeze(["on" if held else "off"])
+	var at := func(c: Control, x: float, y: float, w: float, h: float) -> Array:
+		var o: Vector2 = c.get_global_transform_with_canvas() * Vector2(x, y)
+		return [o.x - w * 0.5, o.y - h * 0.5, w, h]
+	var hud := {}
+	for i in 4:
+		hud["carta %d" % (i + 1)] = at.call(g.left_pillar, g.SPELL_X, g.SPELL_Y0 + g.SPELL_DY * i, 84.0, 84.0)
+	hud["seta de subir"] = at.call(g.right_pillar, g.RP_X, g.RP_TOP - 40.0, 40.0, 44.0)
+	hud["trilho"] = at.call(g.right_pillar, g.RP_X, (g.RP_TOP + g.RP_BOT) * 0.5, 40.0, g.RP_BOT - g.RP_TOP)
+	hud["SUBIR"] = at.call(g.right_pillar, g.RP_X, g.RP_BOT + g.RP_R + 32.0, 72.0, 36.0)
+	var corner: Vector2 = g.board.get_global_transform_with_canvas() * Vector2.ZERO
+	var tops: Array = []
+	for c in Board.COLS:
+		var r: int = 0
+		while r < Board.ROWS and (g.board.grid[r][c] == null or g.board.grid[r][c].is_empty()):
+			r += 1
+		tops.append(corner.y + r * 80.0 - g.board.rise_offset)
+	var tris := {}
+	for n in walls:
+		for mi in ([n] if n is MeshInstance3D else []) + n.find_children("*", "MeshInstance3D", true, false):
+			var side := "esquerdo" if (mi.global_transform * mi.get_aabb()).get_center().x < 3.0 else "direito"
+			for k in mi.mesh.get_surface_count():
+				var arr: Array = mi.mesh.surface_get_arrays(k)
+				tris[side] = int(tris.get(side, 0)) + (arr[Mesh.ARRAY_INDEX].size() if arr[Mesh.ARRAY_INDEX] != null else arr[Mesh.ARRAY_VERTEX].size()) / 3
+	_put(out.path_join(id + ".json"), JSON.stringify({"size": [size.x, size.y], "hud": hud, "board": [corner.x, corner.y], "tops": tops, "tris": tris, "fx": fx.size(), "hour": g.hour,
+		"styles": g.PILLAR_STYLES, "sold": Save.PILLAR_IDS, "plates": g.wall_carving.LOOKS.keys(),
+		"named": g.PILLAR_STYLES.filter(func(st): return tr("SET_PILLAR_" + st.to_upper()) != "SET_PILLAR_" + st.to_upper())}))
+	return "%d nós de efeito" % fx.size()
 
 
 func c_strip(a: Array) -> String:

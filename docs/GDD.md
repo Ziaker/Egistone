@@ -108,6 +108,9 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
   cards/level dots on the left, and the achievement plaque, raise slider, handle and `SUBIR` label on the right.
   References: [pilares-hud-2026-12-22](art-previews/pilares-hud-2026-12-22/index.html) and
   [sculptures before/after](art-previews/pilares-hud-2026-12-22/esculturas/index.html). Implemented in production (`assets/art/pillars/{nilometro,naos,canopos}*`, `scripts/fx/pillar_hud.gdshader`, `scripts/ui/wall_carving.gd` `LOOKS`, Settings `SET_PILLAR_STYLE`, `locale/strings.csv`); `rock` remains the free classic base, while `papiro`, `pilone`, `djed`, `nilometro`, `naos` and `canopos` unlock in the **Altar** for **2,000 gold** (`Save.PILLAR_UNLOCK_COST`); Settings lists only owned pillars. Verified by `test_wall_carving.gd`, `test_tall_screen.gd` and real screenshots in [pilares-hud-jogo-2026-12-23](art-previews/pilares-hud-jogo-2026-12-23/) (see [decisions.md §27](decisions.md#27-pilares-novos-precisam-nascer-em-volta-do-hud-criador-2026-12-22)).
+- **Every pillar is checked by itself (creator, 2026-12-24):** `python tools/debug/dbg.py pillars` shows each pillar in every scene that touches them
+  (rest, night, tall screen, spells, achievement plate, Apep) and points out visual errors. Run it for every new pillar and every new effect near
+  them; a new effect adds its scene to `tools/debug/pillars.txt` ([debug tools](debug-tools.md)).
 - **God pillar pairs (creator, 2026-12-23) — implemented in production:** **Anubis** (`anubis`: obsidian, linen and Duat blue
   fire; lantern, linen rolls and Ankh seal at the foot) and **Ra** (`ra`: sandstone, feathers and red sun; solar brazier, feather
   fan and collar at the foot), with iconic objects and no 3D busts. Each has its own pillar shader
