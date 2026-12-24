@@ -1,0 +1,5 @@
+# The four spells of Ra, from level 1 to 3.
+run ra 5; waves off; rise off; stops off
+level all 1; cast 1; wait 3; cast 2; wait 4; cast 3; wait 4; cast 4; wait 3
+height 8; level all 3; cast 1; wait 3; cast 2; wait 4; cast 3; wait 4; cast 4; wait 3
+expect spells.aiming_spell == ""

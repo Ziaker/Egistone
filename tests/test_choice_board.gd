@@ -3,8 +3,22 @@ extends SceneTree
 ## run, it cannot be taken by accident, a finger may change its mind, the pick does what the card says and gives the run back, every text fits and every sound of the kit is there.
 ## Run: godot --headless --path . -s res://tests/test_choice_board.gd -- --fresh
 
-const PARTS := ["open", "god", "title", "card_1", "card_2", "card_3", "curse", "touch", "back", "pick", "away", "level", "close"]
-const KIT := "res://docs/art-previews/escolha-carta-2026-12-22/audio/choice_%s.wav"
+## choice_<part>.wav, frozen: the kit on the review page the creator has (docs/decisions.md §28). Another pick of his changes this table.
+const KIT_MD5 := {
+	"open": "a9709b797f94a301dc69125c51688a11",
+	"god": "bba08d2899bfef4387236ab932600975",
+	"title": "4529870c068d0b59674a64a7fd7c8c76",
+	"card_1": "256ca813af65cb79e1b2534e3d4ea327",
+	"card_2": "ace18f282ba288fe6b999f2754ede5b8",
+	"card_3": "281fc71ca62aee9a2bc8b2368c77486f",
+	"curse": "50e6b2f5b36ea52a5e492f6cb59dd50e",
+	"touch": "15f4329d59cb929fe1e62e87aa24f09c",
+	"back": "965d2e358a5428c83966b11a0b089519",
+	"pick": "345aa128481b29b8b916b3ff7807e88d",
+	"away": "0ad58d12b43b6360a3f3af1497de8bc5",
+	"level": "0c4832794e7ab538a608f6c526eded7f",
+	"close": "ab8a01a08537eedfc63ed571e6db4bf3",
+}
 
 var fails := 0
 var passes := 0
@@ -94,12 +108,12 @@ func _run() -> void:
 
 func _kit() -> void:
 	var bad := []
-	for n in PARTS:
-		if not game.sfx.has("choice_" + n) or FileAccess.get_md5("res://assets/audio/duat/choice_%s.wav" % n) != FileAccess.get_md5(KIT % n):
+	for n in KIT_MD5:
+		if not game.sfx.has("choice_" + n) or FileAccess.get_md5("res://assets/audio/duat/choice_%s.wav" % n) != KIT_MD5[n]:
 			bad.append(n)
 		if load("res://scripts/sound_mix.gd").sfx_channel("choice_" + n) != "ui_cards":
 			bad.append(n + " (slider)")
-	check(bad.is_empty(), "kit: the game plays the sounds of the review page, on the slider of the cards %s" % [bad])
+	check(bad.is_empty(), "kit: the game plays the sounds of the kit, on the slider of the cards %s" % [bad])
 
 
 ## The entrance over a live board (creator, 2026-12-23: it must not snap to the choice nor startle): the board darkens first, the sheet

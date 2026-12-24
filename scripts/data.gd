@@ -21,7 +21,7 @@ func symbol_name(t: int) -> String:
 ## The gods that have approved art. `accent` is the god's single UI signature color.
 ## Only ACTIVE_GOD_IDS are playable for now; the others stay in the gallery as upcoming.
 ## Texts: GOD_<ID>_NAME/_TITLE.
-const GOD_IDS := ["ra", "isis", "anubis", "set", "sobek"]
+const GOD_IDS := ["ra", "isis", "anubis", "set", "sobek", "horus"]
 ## Currently playable gods in the 3D mode.
 const ACTIVE_GOD_IDS := ["ra", "anubis"]
 const SPELL_SLOWMO_TIME := 4.0
@@ -117,6 +117,7 @@ var GODS := [
 	{"id": "anubis", "accent": Color("8a6bd1"), "region": "anubis"},
 	{"id": "set", "accent": Color("b5392c"), "region": "set"},
 	{"id": "sobek", "accent": Color("3f8f7a"), "region": "sobek"},
+	{"id": "horus", "accent": Color("fce4c6"), "region": "horus"},   # the ivory of his feathers: no other god has it
 ]
 
 ## Phase (Endless) the player must have reached once to unlock each god, until the Journey frees them.
@@ -158,7 +159,7 @@ const SEQ_WINDOW_MAX := 5.0
 const SEQ_MULT_MAX := 16
 
 
-## Multiplier of a Sequence of `level` consecutive matching moves: 2^(level - 1), up to SEQ_MULT_MAX.
+## Multiplier of a Sequence of `level` consecutive matches: 2^(level - 1), up to SEQ_MULT_MAX.
 func seq_mult(level: int) -> int:
 	return mini(SEQ_MULT_MAX, 1 << clampi(level - 1, 0, 29))
 

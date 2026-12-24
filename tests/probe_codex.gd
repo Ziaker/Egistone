@@ -33,8 +33,8 @@ func _mouse(at: Vector2, down: bool) -> void:
 	var ev := InputEventMouseButton.new()
 	ev.button_index = MOUSE_BUTTON_LEFT
 	ev.pressed = down
-	ev.position = at
-	ev.global_position = at
+	ev.position = root.get_final_transform() * at      # the desktop may give a window smaller than the screen
+	ev.global_position = ev.position
 	Input.parse_input_event(ev)
 	await process_frame
 
@@ -53,7 +53,7 @@ func _swipe(from: Vector2, to: Vector2) -> void:
 	for k in 8:
 		var ev := InputEventMouseMotion.new()
 		ev.button_mask = MOUSE_BUTTON_MASK_LEFT
-		ev.position = from.lerp(to, (k + 1) / 8.0)
+		ev.position = root.get_final_transform() * from.lerp(to, (k + 1) / 8.0)
 		ev.global_position = ev.position
 		ev.relative = (to - from) / 8.0
 		Input.parse_input_event(ev)
@@ -110,6 +110,12 @@ func _profile() -> void:
 
 func _run() -> void:
 	await process_frame
+	if DisplayServer.get_name() != "headless":      # the desktop shortens a window with a frame
+		var want := Vector2i(720, 1600 if "--tall" in OS.get_cmdline_user_args() else 1280)
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
+		DisplayServer.window_set_size(want)
+		root.size = want
+		await process_frame
 	save = root.get_node("Save")
 	var settings: Node = root.get_node("Settings")
 	settings.set_value("language", lang)

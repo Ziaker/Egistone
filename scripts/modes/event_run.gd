@@ -10,11 +10,11 @@ const RIBBON_HOLD := 1.6                   # s the choices of the phase wait mor
 const RIBBON_STILL := 1.05
 const RULES_X := 26.0                      # start of the run: the rules of the day, right above the 3-2-1
 const RULES_W := 668.0
-const RULES_TOP := 176.0                   # under the portrait
+const RULES_TOP := 236.0                   # under the portrait, which stays at the top of the screen
 const RULES_GAP := 6.0
 const COUNT_R := 116.0                     # half of the 3-2-1, which is in the middle of the screen
 const RULES_HOLD := 2.75                   # s they stay: they leave with the last number of the start
-const STAR_ROW_Y := 938.0                  # results: the row of stars between the numbers and the buttons
+const STAR_ROW_Y := 944.0                  # results: the row of stars between the numbers and the buttons
 
 var game
 var event := {}
@@ -60,13 +60,16 @@ func announce_rules() -> void:
 	var foot: float = game.get_viewport().get_visible_rect().size.y * 0.5 - COUNT_R - game.layout_y
 	var lines := []
 	var total := 0.0
-	for px in [21, 19, 0]:                     # smaller lines when three rules need two each; extra large text: only the names
+	var k := Ui.fs(100) / 100.0
+	# [name, line]: smaller lines when three rules need two each; larger text goes back to the size of the normal one before it
+	# loses the line
+	for px in [[30, 21], [30, 19], [roundi(30.0 / k), roundi(21.0 / k)], [roundi(30.0 / k), floori(19.0 / k)], [30, 0]]:
 		lines = game.event_mods.map(func(id):
-			var nh := Kit.text_h(Kit.mod_name(id), 30, "head", w)
-			var dh := Kit.text_h(Kit.mod_desc(id, String(event.boss) != ""), px, "body", w) if px > 0 else 0.0
-			return [int(id), nh, dh, maxf(76.0, nh + dh + 8.0), px])
+			var nh := Kit.text_h(Kit.mod_name(id), px[0], "head", w)
+			var dh := Kit.text_h(Kit.mod_desc(id, String(event.boss) != ""), px[1], "body", w) if px[1] > 0 else 0.0
+			return [int(id), nh, dh, maxf(76.0, nh + dh + 14.0), px])
 		total = lines.reduce(func(sum, l): return sum + float(l[3]) + RULES_GAP, 0.0)
-		if foot - total >= RULES_TOP:
+		if foot - total >= RULES_TOP + game.safe_top - game.layout_y:   # the papers go down with the board
 			break
 	var y := foot - total
 	for i in lines.size():
@@ -79,9 +82,9 @@ func announce_rules() -> void:
 		var o := Vector2(Kit.PAD, Kit.PAD)
 		Kit.stamp(q, Rect2(o + Vector2(16, (h - 68.0) * 0.5), Vector2(72, 68)), m, [-3.0, 2.5, -2.0][i % 3])
 		var top := (h - nh - dh) * 0.5
-		Kit.label(q, Kit.mod_name(m), 30, "head", Nilo.BROWN, Rect2(o.x + 108, o.y + top - 2.0, w, nh))
+		Kit.label(q, Kit.mod_name(m), int(lines[i][4][0]), "head", Nilo.BROWN, Rect2(o.x + 108, o.y + top - 2.0, w, nh))
 		if dh > 0.0:
-			Kit.label(q, Kit.mod_desc(m, String(event.boss) != ""), int(lines[i][4]), "body", Nilo.BROWN, Rect2(o.x + 108, o.y + top + nh - 2.0, w, dh), HORIZONTAL_ALIGNMENT_LEFT, true)
+			Kit.label(q, Kit.mod_desc(m, String(event.boss) != ""), int(lines[i][4][1]), "body", Nilo.BROWN, Rect2(o.x + 108, o.y + top + nh - 2.0, w, dh), HORIZONTAL_ALIGNMENT_LEFT, true)
 		StoneUi.drop(q, 0.09 * i)
 		y += h + RULES_GAP
 		var out := q.create_tween().set_ignore_time_scale(true)
@@ -228,7 +231,7 @@ func star_row(poster) -> void:
 		box.set_meta("event_star_row", i < have)
 		game.results.add_child(box)
 		Kit.star(box, Vector2(44, 40), 27.0, i < have, float(i) * 1.7)
-		var l := Kit.label(box, texts[i], 29, "num", poster.GOLD if i < have else poster.DULL, Rect2(84, 14, 124, 52))
+		var l := Kit.label(box, texts[i], 29, "num", poster.GOLD if i < have else poster.DULL, Rect2(94, 14, 114, 52))
 		l.add_theme_color_override("font_shadow_color", Color(0.05, 0.03, 0.06, 0.75))
 		l.add_theme_constant_override("shadow_offset_y", 3)
 		box.visible = false
@@ -265,8 +268,10 @@ func _again() -> void:
 ## The pause sheet of the event: the portrait steps aside and the rules of the day are written under the title. Changes the
 ## Restart item (it costs an attempt) and returns where the buttons start and their step.
 func fit_pause(sheet: Control, title: Label, items: Array) -> Vector2:
-	const STEP := 106.0
 	const HEAD := 190.0
+	const GOAL_H := 134.0                  # the goal and the stars of a stage (stage_goal.gd)
+	const TALLEST := 1232.0
+	var step := 106.0
 	var head: Control = sheet.get_child(0)
 	var col := Rect2(118, 0, 500, 0)
 	var rows := []
@@ -276,15 +281,24 @@ func fit_pause(sheet: Control, title: Label, items: Array) -> Vector2:
 		var dh := Kit.text_h(Kit.mod_desc(m, String(event.boss) != ""), 20, "body", col.size.x)
 		rows.append([m, nh, dh, maxf(74.0, nh + dh + 12.0)])
 		total += float(rows[-1][3])
-	var h := HEAD + total + 24.0 + STEP * 4 + 92.0 + 40.0
+	var goal := GOAL_H if String(event.boss) != "" and game.goal_ui != null else 0.0
+	var h := HEAD + goal + total + 24.0 + step * 4 + 92.0 + 40.0
+	if h > TALLEST:                        # extra large text: the buttons come closer
+		step -= (h - TALLEST) / 4.0
+		h = TALLEST
 	sheet.size.y = h
-	sheet.position.y = maxf(36.0, 632.0 - h * 0.5)
+	sheet.position.y = maxf(24.0, 632.0 - h * 0.5)
 	head.scale = Vector2.ONE * 0.66
 	head.position = Vector2(44, 30)
-	title.position = Vector2(186, 58)
+	title.position = Vector2(186, 46)
 	title.size = Vector2(420, 90)
 	StoneUi.fit(title, 420)
-	var y := HEAD
+	var n := _attempts()                   # what the number of Restart counts
+	var left := Kit.label(sheet, tr("EVENT_LEFT_NONE") if n <= 0 else (tr("EVENT_LEFT_ONE") if n == 1 else tr("EVENT_LEFT") % n), 24, "num", Nilo.RULE,
+		Rect2(186, 133, 420, 36), HORIZONTAL_ALIGNMENT_CENTER)
+	if goal > 0.0:
+		game.goal_ui.pause_lines(sheet, HEAD - 6.0)
+	var y := HEAD + goal
 	for r in rows:
 		Kit.stamp(sheet, Rect2(38, y + 4, 62, 62), r[0], -3.0 if int(r[0]) % 2 == 0 else 2.5)
 		Kit.label(sheet, Kit.mod_name(r[0]), 27, "head", Nilo.BROWN, Rect2(118, y, 500, r[1]))
@@ -296,11 +310,12 @@ func fit_pause(sheet: Control, title: Label, items: Array) -> Vector2:
 			var off: Button = sheet.get_parent().find_children("*", "Button", true, false)[1]
 			off.text = tr("EVENT_PAUSE_RESTART") % 0
 			off.disabled = true
+			left.text = tr("EVENT_LEFT_NONE")
 			return
 		Engine.time_scale = 1.0
 		game._finalize_run()
 		game.play_again.emit(game.god_id, true)
-	return Vector2(sheet.position.y + y + 24.0, STEP)
+	return Vector2(sheet.position.y + y + 24.0, step)
 
 
 ## Attempts of this event a restart can use.

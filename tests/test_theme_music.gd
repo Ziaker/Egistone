@@ -55,6 +55,27 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+## Opens a menu screen and waits until it replaced the old one: the swap happens in the middle of the wipe, and the title
+## already plays the theme of the god, so the theme alone does not tell that the new screen is there.
+func _open_screen(screen_name: String) -> bool:
+	var old: int = menu.screen.get_instance_id()
+	menu.open(screen_name)
+	return await _until(func() -> bool:
+		return menu.screen.get_instance_id() != old and not menu.wipe.visible, 3.0)
+
+
+## Steps the fade of a player to its middle by hand and lets it go on; returns the gain there, -1 with no fade running. The fades
+## follow the wall clock, so one slow frame of a busy PC can be as long as a whole fade and polling would never see it.
+func _half_fade(i: int, dur: float) -> float:
+	var tw: Tween = menu._theme_tweens[i] if i >= 0 else null
+	if tw == null:
+		return -1.0
+	tw.pause()
+	tw.custom_step(dur * 0.5)
+	tw.play()
+	return float(menu._theme_gain[i])
+
+
 func _path_of(p: AudioStreamPlayer) -> String:
 	if p == null or p.stream == null:
 		return ""
@@ -119,8 +140,8 @@ func _run() -> void:
 	var title_pos0: float = ptitle.get_playback_position() if ptitle != null else -1.0
 
 	# 3. opening the gods screen keeps the selected god's theme (Ra) playing seamlessly without restart
-	menu.open("gods")
-	var opened: bool = await _until(func() -> bool:
+	var swapped: bool = await _open_screen("gods")
+	var opened: bool = swapped and await _until(func() -> bool:
 		return menu.stack.back() == "gods" and menu._theme_god == "ra" and menu._theme_active >= 0 \
 			and (menu._themes[menu._theme_active] as AudioStreamPlayer).playing \
 			and absf((menu._themes[menu._theme_active] as AudioStreamPlayer).volume_db) < 0.05, 3.0)
@@ -158,22 +179,10 @@ func _run() -> void:
 	check(pan != null and pan.playing and _path_of(pan) == PATH_ANUBIS, "Anubis theme starts from the beginning")
 	check(pra != null and pra.playing, "Ra theme keeps playing at the start of the crossfade (no hard cut)")
 	check(pan != null and pan.volume_db < -30.0, "Anubis theme starts near silence (%.2f dB)" % (pan.volume_db if pan != null else 0.0))
-	var saw_mid := false
-	if pra != null and pan != null and an_idx >= 0 and ra_idx >= 0:
-		for i in 60:
-			await _wait(0.02)
-			var g_in: float = float(menu._theme_gain[an_idx])
-			var g_out: float = float(menu._theme_gain[ra_idx])
-			if not pra.playing:
-				break
-			if pan.playing and pra.playing and g_in > 0.05 and g_in < 0.95 and g_out > 0.05 and g_out < 0.95:
-				saw_mid = true
-				check(pra.volume_db < -0.5 and pra.volume_db > -40.0,
-					"mid-crossfade Ra is fading down (%.2f dB)" % pra.volume_db)
-				check(pan.volume_db < -0.5 and pan.volume_db > -40.0,
-					"mid-crossfade Anubis is fading up (%.2f dB)" % pan.volume_db)
-				break
-	check(saw_mid, "crossfade passes through a moment with both players sounding (Anubis rising, Ra falling)")
+	var g_out := _half_fade(ra_idx, MenuScript.THEME_CROSSFADE)
+	var g_in := _half_fade(an_idx, MenuScript.THEME_CROSSFADE)
+	check(absf(g_out - 0.5) < 0.01 and pra.playing and absf(pra.volume_db - linear_to_db(0.5)) < 0.2, "mid-crossfade Ra is fading down (gain %.2f)" % g_out)
+	check(absf(g_in - 0.5) < 0.01 and pan.playing and absf(pan.volume_db - linear_to_db(0.5)) < 0.2, "mid-crossfade Anubis is fading up (gain %.2f)" % g_in)
 	var settled: bool = await _until(func() -> bool:
 		return pan != null and pan.playing and absf(pan.volume_db) < 0.05 and pra != null and not pra.playing, 2.5)
 	check(settled, "Anubis reaches full theme gain and Ra's player stops within 2.5 s")
@@ -183,9 +192,8 @@ func _run() -> void:
 	menu.gods_view = "isis"
 	menu._show(menu._build_gods(), false)
 	check(menu._theme_god == "isis" and not menu._theme_god in MenuScript.THEMES, "highlighting Isis loads no theme")
-	var fading: bool = await _until(func() -> bool:
-		return pan != null and pan.playing and float(menu._theme_gain[an_idx]) < 0.9, 1.5)
-	check(fading and pan != null and pan.volume_db < -0.5,
+	var g_isis := _half_fade(an_idx, MenuScript.THEME_CROSSFADE)
+	check(absf(g_isis - 0.5) < 0.01 and pan.playing and pan.volume_db < -0.5,
 		"Anubis theme is fading out on switching to Isis (%.2f dB)" % (pan.volume_db if pan != null else 0.0))
 	var silent: bool = await _until(func() -> bool:
 		return not _theme_playing() and float(menu._theme_gain[0]) == 0.0 and float(menu._theme_gain[1]) == 0.0, 2.5)
@@ -249,12 +257,9 @@ func _run() -> void:
 		return menu.stack.is_empty() and menu._theme_god == "ra" and menu._theme_active == bi \
 			and prb.playing and prb.get_playback_position() > pos_back + 0.05, 2.5)
 	check(kept_on_title, "back from gods to title keeps Ra's theme playing without restart")
-	var g0: float = float(menu._theme_gain[bi])
 	menu.open("settings")
 	check(menu._theme_god == "", "opening settings releases the theme state immediately")
-	var fade_started: bool = await _until(func() -> bool:
-		return float(menu._theme_gain[bi]) < g0 and prb.playing, 1.0)
-	check(fade_started, "opening settings starts the fade-out immediately (player still sounding)")
+	check(absf(_half_fade(bi, MenuScript.THEME_LEAVE_FADE) - 0.5) < 0.01 and prb.playing, "opening settings starts the fade-out immediately (player still sounding)")
 	var stopped: bool = await _until(func() -> bool:
 		return not prb.playing and float(menu._theme_gain[bi]) == 0.0, 2.5)
 	check(stopped, "theme is stopped after opening settings")
@@ -266,8 +271,8 @@ func _run() -> void:
 	check(back_title_on, "returning from settings to title fades Ra's theme back in")
 
 	# 11. confirming the highlighted god (Play as Ra) fades out during the screen wipe
-	menu.open("gods")
-	var reopened: bool = await _until(func() -> bool:
+	swapped = await _open_screen("gods")
+	var reopened: bool = swapped and await _until(func() -> bool:
 		return menu.stack.back() == "gods" and menu._theme_god == "ra" and menu._theme_active >= 0 \
 			and (menu._themes[menu._theme_active] as AudioStreamPlayer).playing \
 			and absf((menu._themes[menu._theme_active] as AudioStreamPlayer).volume_db) < 0.05, 3.0)

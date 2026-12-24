@@ -1,0 +1,3 @@
+# Both fights: every curse, then the last points.
+boss ra; god on; bot on; curse scorch; wait 3; curse doom; wait 3; near; until game.game_over 60
+boss anubis; god on; bot on; curse zenith; wait 3; curse falcon; wait 3; near; until game.game_over 60

@@ -5,7 +5,9 @@ extends RefCounted
 signal spent(spell_id: String)
 
 ## Core state machine for the gods' 4 spells: symbol-driven charging, radiant bonuses, 4s slow-mo aiming,
-## 10s fail cooldown (preserving 100% charge), levels 1-3, and 5,000-point guaranteed upgrades.
+## 10s fail cooldown (preserving 100% charge) for gestures left empty, levels 1-3, and 5,000-point guaranteed
+## upgrades. A stencil drawing spell is never refused and never gets a cooldown: it casts and a miss costs
+## GRADE_MISS_PENALTY points (creator, 2026-12-24).
 ## Ra (default) and Anubis share this state machine; each god has its own spell list in data.gd.
 
 const DataScript = preload("res://scripts/data.gd")
@@ -21,6 +23,7 @@ const RADIANT_HEART_MAX_STACKS := 3
 const RADIANT_HEART_STACK_BONUS := 1.0
 ## Drawing spells (divine_light triangle, light_burst X): the stencil is also the grading guide. A wrong or
 ## incomplete drawing still casts the spell; the drawing earns a grade and adds bonus points (creator, 2026-12-16).
+## A missed drawing is never refused and never gets a cooldown: it casts and costs GRADE_MISS_PENALTY points (creator, 2026-12-24).
 const STENCIL_TOL := 30.0          # px (720x1280 layout) a stroke may stray from the stencil and still count
 const STENCIL_TRIANGLE := [Vector2(0, -110), Vector2(110, 90), Vector2(-110, 90)]   # relative to the board center
 const STENCIL_X := [[Vector2(-95, -95), Vector2(95, 95)], [Vector2(95, -95), Vector2(-95, 95)]]
@@ -33,6 +36,7 @@ const GRADE_NICE_MIN := 0.25
 const GRADE_GOOD_MIN := 0.5
 const GRADE_PERFECT_MIN := 0.9
 const GRADE_POINTS := {"nice": 100, "good": 500, "perfect": 1000}
+const GRADE_MISS_PENALTY := 250    # points lost on a missed drawing (TRY_AGAIN): the spell still casts, no cooldown
 const DRAW_STROKE_MIN := 24.0      # px: shorter strokes are taps and ignored
 const DRAW_CAST_MIN := 90.0        # px of drawing needed before a drawing spell casts (same threshold as before)
 const DRAW_PAUSE_CAST := 0.9       # s: after the first stroke of the 2-stroke X, wait this long for the second
@@ -193,7 +197,8 @@ static func drawing_correctness(spell_id: String, strokes: Array, mid: Vector2) 
 
 
 ## Grades a drawing: PERFECT (~100% correct), GOOD (~50%), NICE (~25%), or TRY_AGAIN when the drawing did not
-## attempt the stencil (< 25% correct). Every grade still lets the spell cast; TRY_AGAIN earns no bonus points.
+## attempt the stencil (< 25% correct). Every grade still lets the spell cast with no cooldown; TRY_AGAIN loses
+## GRADE_MISS_PENALTY points instead of earning bonus points (creator, 2026-12-24).
 static func grade_drawing(spell_id: String, strokes: Array, mid: Vector2) -> String:
 	if stencil_segments(spell_id).is_empty():
 		return GRADE_TRY_AGAIN
@@ -372,7 +377,8 @@ func tick(real_delta: float, game_delta: float) -> String:
 	return ""
 
 
-## Fails the gesture: keeps 100% charge intact and starts the 10-second cooldown.
+## Fails an aim that drew nothing (or a spell without a drawing stencil): keeps 100% charge intact and starts the
+## 10-second cooldown. A stencil drawing spell with something drawn always casts, so it never gets here (creator, 2026-12-24).
 func fail_aim() -> String:
 	if aiming_spell == "":
 		return ""

@@ -1,11 +1,11 @@
 extends SceneTree
-## The 888 achievements (docs/settings-and-app-basics.md §5): the table of families, each one reached by its own stat, the
+## The 936 achievements (888 until Horus, 2026-12-23) (docs/settings-and-app-basics.md §5): the table of families, each one reached by its own stat, the
 ## counters written by a real run (scripts/modes/run_tally.gd), old profiles, bursts, and the list drawn on demand.
 ## Run:
 ##   godot --headless --path . -s res://tests/test_achievements_888.gd -- --fresh
 
-const TABLE := {"score_endless": 60, "score_daily": 60, "score_total": 24, "chain": 40, "combo": 30, "cleared": 72, "stars": 15,
-	"stages": 9, "scales": 16, "relics_distinct": 10, "relics_picked": 16, "phase": 50, "streak": 12, "daily_played": 12,
+const TABLE := {"score_endless": 72, "score_daily": 72, "score_total": 24, "chain": 48, "combo": 36, "cleared": 72, "stars": 15,
+	"stages": 9, "scales": 16, "relics_distinct": 10, "relics_picked": 16, "phase": 60, "streak": 12, "daily_played": 12,
 	"runs": 20, "gold": 20, "altar": 10, "ascension": 12,
 	"blocks": 105, "spell": 80, "drawings": 10, "sequence": 9, "matches": 12, "chain_mode": 18, "boss": 8, "boss_god": 12,
 	"boss_endless": 6, "boss_clean": 6, "daily_star": 3, "daily_stars": 10, "daily_perfect": 5, "daily_boss": 6, "modifier": 15,
@@ -69,8 +69,8 @@ func _test_table() -> void:
 		if int(by.get(f, 0)) != TABLE[f]:
 			wrong.append("%s %d" % [f, by.get(f, 0)])
 	check(wrong.is_empty() and by.size() == TABLE.size(), "every family has the count of the table %s" % str(wrong))
-	check(ach.defs.size() == 888 and ach.TOTAL == 888, "888 in all (%d)" % ach.defs.size())
-	check(idle == 144 and ach.available_defs().size() == 744, "144 wait for the gods nobody can play yet")
+	check(ach.defs.size() == 936 and ach.TOTAL == 936, "936 in all (%d)" % ach.defs.size())
+	check(idle == 192 and ach.available_defs().size() == 744, "192 wait for the gods nobody can play yet")
 	var ids := {}
 	var names := {}
 	var twice := []
@@ -83,7 +83,7 @@ func _test_table() -> void:
 			if names.has(both) or both.contains("ACH_") or both.contains("MOD_") or both.contains("%"):
 				twice.append(both)
 			names[both] = true
-	check(ids.size() == 888 and twice.is_empty(), "no two alike, no raw key, in both languages %s" % str(twice.slice(0, 4)))
+	check(ids.size() == 936 and twice.is_empty(), "no two alike, no raw key, in both languages %s" % str(twice.slice(0, 4)))
 	# tiers climb, and gold follows 10 + 5 * tier
 	var bad := []
 	for st in ach._by_stat:

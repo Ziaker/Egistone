@@ -205,6 +205,20 @@ func _run() -> void:
 	check(not game.board.top_wrap and not game.wrap_overlay.visible and not game.spells.is_wrap_active(), "when the wrap ends the top unlocks and the overlay hides")
 	game.spells.add_charge_from_clear({5: 3}, {}, "", true)
 	check(game.spells.get_charge("linen_wrap") > 0.0, "Linen Bindings recharges again after it ends")
+	# the full infinity loop never lifted casts at once, long before the aim time ends (creator, 2026-12-24)
+	_reset_board()
+	await _wait(0.05)
+	_charge("linen_wrap")
+	game.score = 0
+	game._begin_spell_aim("linen_wrap")
+	await _wait(0.05)
+	var inf_pts: Array = _infinity_stroke()
+	game._on_aim_input(_btn(inf_pts[0], true))
+	for i in range(1, inf_pts.size()):
+		game._on_aim_input(_motion(inf_pts[i]))
+	await _wait(0.15)
+	check(game.spells.aiming_spell == "" and game.spells.is_wrap_active(), "full infinity loop never lifted casts Linen Bindings at once")
+	check(game.score == 1000, "PERFECT infinity loop never lifted adds 1000 points (%d)" % game.score)
 
 	# ---------------- Spell 3: Ankh of Return ----------------
 	_reset_board()

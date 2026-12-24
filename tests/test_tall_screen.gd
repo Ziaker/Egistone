@@ -109,10 +109,16 @@ func _test_game() -> void:
 	var walls := func() -> Array: return g.world.find_children("*", "MeshInstance3D", true, false).filter(func(m) -> bool:
 		return m.visible and m.mesh != null and m.material_override is ShaderMaterial and m.material_override.shader == g.ROCK_SHADER)
 	var rock_n: int = walls.call().size()
+	var save: Node = root.get_node("Save")
+	var had_papiro: bool = "papiro" in save.unlocked_pillars
+	if not had_papiro:
+		save.unlocked_pillars.append("papiro")
 	st.set_value("pillar_style", "papiro")
 	g._build_pillars()
 	check(rock_n > 0 and walls.call().is_empty(), "another pillar: no piece of the rock wall stays over it (%d, %d)" % [rock_n, walls.call().size()])
 	st.set_value("pillar_style", style)
+	if not had_papiro:
+		save.unlocked_pillars.erase("papiro")
 	g._build_pillars()
 	check(walls.call().size() == rock_n, "and the rock wall comes back whole")
 

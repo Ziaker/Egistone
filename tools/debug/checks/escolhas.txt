@@ -1,0 +1,9 @@
+# Upgrade, relic, cursed relic and fair open, answer and give the run back.
+run ra 4; waves off; rise off
+open upgrade; pick 1; until !game.choosing_upgrade 15
+open relic; pick 0; until !game.choosing_upgrade 15
+expect game.relics.size() == 1
+open cursed; pick 2; until !game.choosing_upgrade 15
+expect game.relics.size() == 2
+open fair; wait 1; back; until !game.choosing_upgrade 15
+until board.running 8

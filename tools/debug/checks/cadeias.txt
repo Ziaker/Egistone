@@ -1,0 +1,8 @@
+# Every ready board does what its name says.
+run ra 5; waves off; stops off
+board match3; swap 2 10; until board.any_clearing() 2
+board line4; swap 0 10; until board.any_clearing() 2
+board line5; swap 0 9; until board.any_clearing() 2
+board chain2; swap 2 11; until board.chain>=2 4
+board chain3; swap 2 11; until board.chain>=3 6
+expect game.score > 19000

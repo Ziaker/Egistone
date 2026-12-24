@@ -992,11 +992,30 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
     [esculturas refeitas (leão e sapo)](art-previews/pilares-hud-2026-12-22/esculturas/index.html).
   - Arquivos: `docs/art-previews/pilares-hud-2026-12-22/pilares-hud.blend`, `esculturas/bichos.blend` e protótipo isolado em
     `prototypes/pilares-hud/` (`nilometro.glb` e `canopos.glb` com 9.894 tris/pilar; `naos.glb` ≤ 9.900 tris/pilar).
-  - Integração no jogo em produção pendente. Prompt de implementação:
-    `docs/art-previews/pilares-hud-2026-12-22/prompt-implementacao.md`.
-  - **Pendências a perguntar ao criador antes de ligar em produção (não presumir):** custo/regra de desbloqueio e
-    seletor no Altar para cada novo par de pilares, se aparecem no sorteio aleatório e qual é o comportamento das
-    Amarras de Linho e das entradas de `LOOKS` em `scripts/ui/wall_carving.gd` para cada um.
+  - **Implementados em produção (2026-12-23):** assets em `assets/art/pillars/{nilometro,naos,canopos}*`, shaders em
+    `scripts/fx/{pillar_hud,wall_flood,wall_repousse,wall_lamp}.gdshader`, registrados em `PILLAR_STYLES` / `HUD_PILLARS`
+    (`scripts/game_3d.gd`), em `LOOKS` (`scripts/ui/wall_carving.gd`), no seletor `SET_PILLAR_STYLE`
+    (`scripts/menu.gd`) e em `locale/strings.csv` (PT/EN).
+  - **Testes:** `test_wall_carving.gd` (30 ok, 0 falhas) e `test_tall_screen.gd` (53 ok, 0 falhas).
+  - **Imagens reais de produção (sem vídeo):** `docs/art-previews/pilares-hud-jogo-2026-12-23/`.
+  - **Preço e desbloqueio no Altar (criador, 2026-12-23):** `rock` (pilares clássicos) é a base gratuita. Todos os outros
+    (`papiro`, `pilone`, `djed`, `nilometro`, `naos`, `canopos`) custam **2.000 ouros** (`Save.PILLAR_UNLOCK_COST := 2000`,
+    `Save.unlocked_pillars`, `Save.buy_pillar()`) na seção **Pilares 3D** do Altar; Configurações só lista pilares já liberados.
+- **Proibição de figuras/bustos 3D na base dos pilares (criador, 2026-12-23):**
+  "reprovo as figuras 3D no inicio dos pilares, não faça mais nenhuma apartir de agora, remova elas e troque por algum objeto que representa o personagem".
+  Os próximos pilares (e a revisão dos pilares **Anúbis** e **Rá** em `docs/art-previews/pilares-deuses-2026-12-23/`)
+  não usam bustos/animais/personagens 3D no nicho da base — apenas **objetos icônicos** que representam o deus/tema.
+- **Aprovados para implementação (criador, 2026-12-23: "aprovo"):** **Anúbis** (lanterna do Duat com fogo azul, rolos de
+  linho e selo Ankh na base; 9.900 / 9.899 tris) e **Rá** (braseiro solar dourado com disco/raios, penas em leque e colar
+  na base; 9.899 / 9.900 tris). Referências: `docs/art-previews/pilares-deuses-2026-12-23/index.html` e
+  `prototypes/pilares-deuses/`. Regra de preço (§27): **2.000 ouros** no Altar.
+  - **Implementados em produção (2026-12-23):** `anubis` e `ra` em `assets/art/pillars/`, shaders
+    `scripts/fx/{pillar_anubis,pillar_ra,wall_duat,wall_sunrise}.gdshader`, `PILLAR_STYLES` / `HUD_PILLARS`, `LOOKS`,
+    `Save.PILLAR_IDS`, seção **Pilares 3D** do Altar, seletor de Configurações e `locale/strings.csv` (nomes "Anúbis" e "Rá").
+    Texturas importadas com mipmaps, como no protótipo aprovado.
+  - **Testes:** `test_wall_carving.gd` (66 ok, 0 falhas; todas as 936 conquistas em EN e PT-BR) e `test_tall_screen.gd`
+    (53 ok, 0 falhas).
+  - **Imagens reais de produção (sem vídeo):** `docs/art-previews/pilares-deuses-jogo-2026-12-23/`. O julgamento visual é do criador.
 
 ## 28. Escolha de carta: o cartaz (criador, 2026-12-22 e 23)
 
@@ -1051,9 +1070,44 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   recomeçar. Um anúncio assistido sempre paga a tentativa, no evento que estiver aberto.
 - **Nenhuma luta impossível:** simulado em 2026-12-23 com uma jogada a cada 1,2 s. Os pares mais pesados vencem 100 % com 7.000
   pontos; dos dez trios mais pesados, nove vencem 100 % com 8.000 e o pior (4 + 5 + 12) vence 66 %.
+- **Dia comum, simulado (2026-12-23, jogador mediano, 12 partidas por linha, pontos em 9 min contra um dia sem regra):** Cheia do Nilo
+  189 %; Símbolos inquietos, Escada, Diagonal, Múmias ligeiras e em fúria, Emprestadas, Eco, Matéria e Dádiva 102 a 112 %; Céu carregado
+  95 %; Passos de Anúbis 89 %; Faixas vermelhas 79 %; Toque de ferro 76 %; Fileira de ferro 64 %. Pior trio (5 + 6 + 7): 48 %, e 41 % das
+  partidas chegam à fase 4. Nenhum valor foi mudado.
+- **Revisão de 2026-12-23 (telas, som, código), já no jogo:** toque duplo não pula a tela nem começa um evento que o jogador não viu; a
+  pausa da luta mostra meta, estrelas e tentativas; as três regras sempre trazem a explicação na largada; a sorte de todas as regras não
+  depende do tabuleiro de cada um; a dica não aponta bloco enfaixado nem par que deixou de combinar; a busca de jogadas é de 4 a 7 vezes
+  mais rápida, com o mesmo resultado em 1.000 tabuleiros; dois controles novos nos Ajustes de som (Contagem 3-2-1, Transição de tela).
 - **O evento não libera o deus gratuito** (fase 3 do Infinito) e a luta não conta como fase.
 - **Aguardando o criador:** o visual inteiro (tela do evento, papéis da largada, os 15 efeitos, dia de boss). Página:
   `docs/art-previews/evento-diario-2026-12-23/index.html` (`tests/probe_daily_event.gd`, `tests/probe_modifiers.gd`).
+
+## 30. Limpeza de 2026-12-23
+
+- **Pedido (criador, 2026-12-23):** apagar "todos arquivos temporarios não aprovados que nao estão no jogo".
+- **Saíram:** as páginas de opções já decididas em `docs/art-previews/`, os protótipos `transicoes` e `linha-tempo`, sondas e geradores de uso
+  único. Links antigos deste arquivo para essas páginas não abrem mais. O que estava no git volta com `git show 26f75e4:<caminho>`.
+- **Guardados:** `tools/art/prep_photos.py` (fotos das transições) e `tools/art/title_alive/parts2.py`, `parts3.py` (imagens da tela de título).
+
+## 31. Hórus, o Marionetista, entra na lista (criador, 2026-12-23)
+
+- **Pedido:** "novo personagem para colocar na lista", com a arte `Horus-Marionetista-HUD.zip`. Hórus volta ao jogo (tinha saído na purga
+  de 2026-12-20, §11) como **"em breve"**, depois de Sobek, na tela Deuses e no Códice.
+- **Título (criador):** "O Marionetista" / "The Puppeteer".
+- **Conquistas (criador):** "Subir para 936". As 48 dele ficam fora da lista até ele ser jogável; dá para ganhar 744 hoje.
+- **Códice (criador):** "Trono do egito mas seth? não é set?". Texto: "Filho de Ísis e Osíris, disputou com Set o trono do Egito e venceu."
+- **Cor de assinatura (criador):** "uma cor não presente ainda em maior abundancia, que encaixe com o personagem". Entrou o marfim das
+  penas, `#fce4c6`, lido em `horus-hud-vantagem.png`: nenhum outro deus usa marfim como cor de assinatura.
+- **Arte:** só recortada e reduzida (`tools/art/horus_assets.py`): figura, retrato e as cinco reações do HUD (vantagem, perigo, vitória,
+  derrota, magia). As reações estão prontas em `assets/ui/hud_b/reactions/`, sem uso até ele ter partida.
+- **Ícone principal, mudança pendente (criador, 2026-12-23):** "esta arte é a que deve ser usada como seu icone principal não a da art
+  commpleta do personagem". É a arte `horus-hud-vantagem.png` (dedo no bico, com o boneco). **Só trocar quando o criador entregar a versão
+  corrigida.** Aí ela substitui o retrato tirado da folha do corpo inteiro em `head_horus.webp` e `portrait_horus.png`
+  (`tools/art/horus_assets.py`). Correções pedidas: `docs/art-previews/horus-correcoes-2026-12-23/index.html`.
+- **Reação de vantagem (criador, 2026-12-23):** "vou fazer outra então". A arte do dedo no bico fica só como ícone principal; a de vantagem
+  será uma nova, feita pelo criador.
+- **Tela Deuses:** o espaço entre os retratos caiu de 12 para 7 px, para os seis caberem inteiros.
+- **Em aberto (perguntar):** magias, música, voz e paleta de loading de Hórus; trocar "Seth" por "Set" nos outros textos em português.
 
 ## 32. Conquistas em cores e modo noite (criador, 2026-12-23)
 
@@ -1068,3 +1122,48 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   avisos por cima delas. Na Jornada, só cabeçalho e faixas. Título, Duat, mapa da Jornada e as telas de dentro da partida não mudam.
 - **Arquivos:** `scripts/ui/night.gd`, `scripts/ui/ach_page.gd`, `scripts/ui/ach_rows.gd`. Arte da noite: `tools/art/night_assets.py`; rodar
   `gods` de novo quando a arte de um deus mudar (inclusive o ícone novo de Hórus). Teste: `tests/test_night_mode.gd`.
+
+## 33. Desenho mal feito perde 250 pontos (criador, 2026-12-24)
+
+- **Pedido:** "eu volto atrás com esta ideia, mude as decisões, um desenho mal feito PERDE 250 pontos ao invés de negar a magia e botar um
+  cooldown". **Substitui** a regra antiga, em que o desenho incompleto no fim da mira era negado e a magia descansava 10 s.
+- **Mal feito:** menos de 25% certo (a nota que já mostrava "better drawings, more points!"). A magia sai mesmo assim, sem espera. Vale para
+  Luz Divina, Explosão de Luz, Amarras de Linho, Ankh do Retorno e Chamas do Duat.
+- **Fim da mira com algo desenhado,** mesmo com o dedo na tela: a magia sai e o desenho recebe a nota dele.
+- **Desenho pronto sai na hora (criador):** "eu já finalizei diversos desenhos e ainda tive que esperar o tempo acabar pq não computava". O
+  jogo só avaliava ao soltar o dedo. Agora, com a forma completa (90%, a mesma medida do PERFECT), a magia sai com o dedo ainda na tela.
+- **Muitos traços (criador):** "Não conta como desenho mal feito caso o jogador tenha feito muitos traços." Mais traços do que o guia pede (2
+  ou mais no triângulo e no infinito; 3 ou mais no X, no ankh e na balança) nunca perde os 250.
+- **Corte Solar está certo, não mexer nem perguntar de novo (criador):** "NÃO TEM PROBLEMA NENHUM, O JOGO FUNCIONA DO JEITO QUE DEVIA QUANTO A
+  ESSA MAGIA". Nos níveis 2 e 3, com um traço só, ele espera o fim da mira (§22, 2026-12-22). A regra dos 250 não vale para ele.
+- **Sem desenho nem alvo (criador):** "Mantém os 10 s de espera", com a carga guardada.
+- **Piso (criador):** "Para em zero". A fase já alcançada não volta.
+- **Aviso (criador):** "Só a frase atual". Nenhum "−250" na tela.
+- **Teste:** `tests/test_drawing.gd`.
+
+## 34. Match natural conta na sequência; debug obrigatório (criador, 2026-12-24)
+
+- **Pedido:** "certos combos de sequencias NÃO contam para a sequencia mesmo devendo, como fazer um match de 3 e imediatamente depois fazer um
+  match de 3 natural (no caso de um bloco cair no meio ou no lado de outros 2 iguais e equivalentes com blocos negativos)".
+- **Regra nova, substitui "cascatas nunca avançam a sequência":** com a sequência aberta, todo match natural conta como o próximo: sobe um nível,
+  renova o tempo e leva o multiplicador. Quem abre a sequência continua sendo o match da jogada. Magias não contam.
+- **Jogada que fecha linha com um bloco recém-caído** conta como acerto; antes era dada como falha e apagava a sequência.
+- **Debug obrigatório (criador):** "registre a OBRIGAÇÃO de sempre usar o debug para agilizar entregas". Regra em `AGENTS.md`.
+- **Testes:** `tests/test_sequence_natural.gd` e a cena `sequencia` de `tools/debug/checks/`.
+
+## 35. Bloco que ainda cai do céu não ocupa a casa (criador, 2026-12-24)
+
+- **Pedido:** "corrija isso de blocos negativos estarem impedindo o movimento de blocos ANTES MESMO de chegarem (no caso de virem caindo) até o
+  local onde bloqueariam".
+- **Regra:** a casa de destino fica livre até o desenho do bloco chegar nela. Se uma pedra entrar ali antes, o bloco cai em cima da pedra, sem
+  pulo no desenho; o metal esmaga essa pedra. O bloco no céu não pode ser trocado, arrastado nem tocado. Sem espaço acima, a troca é negada.
+- **Vale para** as sete ondas: pedra de Apep, múmia, areia, selo, tinta, metal e camaleão. Depois de chegar, cada um bloqueia como antes.
+- **Arquivos:** `scripts/board.gd` (`_arriving`, `_player_swap`). Teste: `tests/test_arriving_blocks.gd` e a cena `bloqueio` de `tools/debug/checks/`.
+
+## 36. Sistrum do Eco: segunda chance (criador, 2026-12-24)
+
+- **Pedido:** o efeito antigo ("uma chain mantém a janela da Sequência aberta") ficou sem função com a §34. Entre cinco opções, o criador
+  escolheu "Segunda chance".
+- **Regra:** com a relíquia, uma troca errada não apaga a sequência, uma vez por sequência. O nível fica e o tempo continua correndo; a segunda
+  troca errada apaga. Sequência nova, chance nova. O fim do tempo sempre encerra.
+- **Teste:** `tests/test_relics_new.gd` e a cena `sistrum` de `tools/debug/checks/`.

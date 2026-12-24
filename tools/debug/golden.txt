@@ -1,0 +1,16 @@
+# Pictures for `dbg golden save|check`: NAME [how much of it may change, in %] | COMMANDS
+# The kept pictures live in captures/debug/golden, on this computer only.
+titulo 0.5 | wait 1
+deuses 0.2 | go gods; wait 1.5
+jornada 0.2 | go journey; wait 1.5
+altar 0.7 | profile mid; go altar; wait 1.5
+conquistas 0.2 | profile mid; go achievements; wait 1.5
+ajustes 0.2 | go settings; wait 1.5
+creditos 0.2 | go credits; wait 1.5
+partida_ra 1 | run ra 5; rise off; waves off; wait 0.5
+partida_anubis 1 | run anubis 5; rise off; waves off; wait 0.5
+especiais 3 | run ra 5; waves off; board specials; wait 0.5
+pausa 0.2 | run ra 3; open pause; wait 1.5
+reliquia 0.5 | run ra 4; open relic; wait 2
+melhoria 0.2 | run ra 4; open upgrade; wait 2
+resultado 1.5 | run ra 6; open over; wait 4

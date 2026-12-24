@@ -54,6 +54,7 @@ func _run() -> void:
 	_test_numbers_from_data()
 	_test_unseen_rule()
 	await _test_tabs_and_empty_stats()
+	await _test_finger_and_pictures()
 	print("RESULT: %d ok, %d failures" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -166,4 +167,62 @@ func _test_tabs_and_empty_stats() -> void:
 	arch.show_tab("achievements")
 	await process_frame
 	check(menu.archive_tab == "achievements", "switched back to Achievements tab")
+	menu.free()
+
+
+func _press(at: Vector2, down: bool) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = down
+	ev.position = at
+	ev.global_position = at
+	root.push_input(ev, true)
+
+
+## The tags answer to a finger where they are seen, a sideways swipe turns the page (and a scroll does not), the back button
+## leaves, and the crayon cards keep the papers they paint (a texture nobody holds is painted as a white square).
+func _test_finger_and_pictures() -> void:
+	_reset_save()
+	root.size = Vector2i(720, 1280)
+	root.get_node("Settings").values["reduce_motion"] = "on"
+	var save = root.get_node("Save")
+	for k in ["boss_seen_anubis", "block_seen_scale"]:
+		save.stats[k] = 1
+	var menu = load("res://scripts/menu.gd").new()
+	root.add_child(menu)
+	await process_frame
+	menu.stack = ["achievements"]
+	menu._show(menu._build("achievements"), false)
+	await process_frame
+	for id in ["codex", "stats", "achievements", "codex"]:
+		var b: Control = menu.screen.get_node("Archive/Tab_" + id)
+		var at := b.get_global_rect().get_center() + Vector2(0, 14)
+		_press(at, true)
+		_press(at, false)
+		await process_frame
+		await process_frame
+		check(menu.archive_tab == id, "a tap on the tag opens %s" % id)
+	for move in [[Vector2(560, 800), Vector2(180, 815), "stats"], [Vector2(360, 1000), Vector2(330, 500), "stats"], [Vector2(180, 800), Vector2(560, 790), "codex"]]:
+		_press(move[0], true)
+		for k in 6:
+			var ev := InputEventMouseMotion.new()
+			ev.button_mask = MOUSE_BUTTON_MASK_LEFT
+			ev.position = (move[0] as Vector2).lerp(move[1], (k + 1) / 6.0)
+			ev.global_position = ev.position
+			root.push_input(ev, true)
+		_press(move[1], false)
+		await process_frame
+		await process_frame
+		check(menu.archive_tab == move[2], "%s to %s leaves %s open" % [move[0], move[1], move[2]])
+	var cards := 0
+	var held := 0
+	for g in ["spells", "enemies"]:
+		menu.codex_group = g
+		menu._show(menu._build("achievements"), false)
+		await process_frame
+		for n in menu.screen.find_children("*", "Control", true, false):
+			if n.has_meta("papers"):
+				cards += 1
+				held += 1 if (n.get_meta("papers") as Dictionary).size() >= 3 else 0
+	check(cards == 9 and held == cards, "the 8 spells and Apep hold the papers of their cards (%d of %d)" % [held, cards])
 	menu.free()

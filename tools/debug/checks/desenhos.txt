@@ -1,0 +1,5 @@
+# A drawing spell casts as soon as the guide is complete with the finger held; a small lifted part casts when the 4 s aim runs out, with no cooldown.
+run ra 5; waves off; rise off; stops off
+trace 3 hold; wait 1; expect spells.aiming_spell == ""; expect spells.get_charge("divine_light") == 0.0; trace 4 hold; wait 1; expect spells.aiming_spell == ""; expect spells.get_charge("light_burst") == 0.0; trace 3 0.08 lift; wait 5; expect spells.aiming_spell == ""; expect spells.get_charge("divine_light") == 0.0; expect spells.get_cooldown("divine_light") == 0.0
+run anubis 5; waves off; rise off; stops off
+trace 2 hold; wait 1; expect spells.aiming_spell == ""; expect spells.get_charge("linen_wrap") == 0.0; trace 3 hold; wait 6; expect spells.get_charge("ankh_return") == 0.0; expect spells.aiming_spell == ""; expect spells.ankh_phase == ""; trace 4 hold; wait 1; expect spells.aiming_spell == ""; expect spells.get_charge("duat_flames") == 0.0

@@ -68,7 +68,7 @@ RELIC_STILL_WATER_DESC,Combos and chains stop the rise 25% longer.,Combos e chai
 RELIC_MASONS_CHISEL_NAME,Mason's Chisel,Cinzel do Pedreiro
 RELIC_MASONS_CHISEL_DESC,Apep's rock breaks in 6 taps instead of 10.,A rocha de Apep quebra em 6 toques em vez de 10.
 RELIC_ECHO_SISTRUM_NAME,Echo Sistrum,Sistrum do Eco
-RELIC_ECHO_SISTRUM_DESC,A chain keeps the Sequence window open (restarts it).,Uma chain mantém a janela da Sequência aberta (a reinicia).
+RELIC_ECHO_SISTRUM_DESC,"Once per Sequence, a wrong swap does not end it.","Uma vez por Sequência, uma troca errada não a apaga."
 RELIC_RESTLESS_SANDS_NAME,Restless Sands,Areias Inquietas
 RELIC_RESTLESS_SANDS_DESC,"Chain bonus doubled, but combos and chains give no stop time.","Bônus de chain dobrado, mas combos e chains não param a subida."
 ACH_HIDDEN_DESC,A secret of the sands. Keep playing.,Um segredo das areias. Continue jogando.
@@ -294,6 +294,15 @@ SET_PILLAR_ROCK,Desert rock,Rocha do deserto
 SET_PILLAR_PAPIRO,Papyrus column,Coluna de papiro
 SET_PILLAR_PILONE,Temple pier,Pilar de templo
 SET_PILLAR_DJED,Djed pillar,Pilar Djed
+SET_PILLAR_NILOMETRO,Nilometer,Nilômetro
+SET_PILLAR_NAOS,Golden Naos,Naos dourado
+SET_PILLAR_CANOPOS,Canopic jars,Vasos canopos
+SET_PILLAR_ANUBIS,Anubis,Anúbis
+SET_PILLAR_RA,Ra,Rá
+PILLAR_TITLE,3D pillars,Pilares 3D
+PILLAR_USE,Equip,Equipar
+PILLAR_ACTIVE,Equipped,Equipado
+PILLAR_UNLOCKED_MSG,%s unlocked!,%s liberado!
 SET_MAP_STYLE,Map (test),Mapa (teste)
 SET_MAP_DESERTO,Desert sand,Areia do deserto
 SET_MAP_NILO,Nile landing,Cais do Nilo
@@ -344,7 +353,7 @@ SPELL_HOW_divine_light,"For 5 seconds, every stone that can make a match with on
 SPELL_HOW_light_burst,"Marks a stone near the bottom with light. When it breaks in a match, it also breaks all 8 stones around it.","Marca com luz uma pedra perto do fundo. Quando ela se quebra numa combinação, também quebra as 8 pedras ao redor dela."
 SPELL_HOW_NEXT,Next level: %s,Próximo nível: %s
 SPELL_HOW_MAX,Maximum level.,Nível máximo.
-SPELL_HOW_RULES,"Each spell charges when you match its symbol (shown on the left). Ankh and lotus charge all spells a little. Radiant stones charge 1.5x. When a spell is full, tap it: time slows for %d seconds so you can aim. If you miss, it keeps its charge but rests for %d seconds. Every %s points you pick one spell to raise a level.","Cada magia carrega quando você combina o símbolo dela (mostrado à esquerda). Ankh e lótus carregam um pouco todas as magias. Pedras radiantes carregam 1,5x. Quando a magia estiver cheia, toque nela: o tempo desacelera por %d segundos para você mirar. Se errar, ela mantém a carga mas descansa por %d segundos. A cada %s pontos você escolhe uma magia para subir de nível."
+SPELL_HOW_RULES,"Each spell charges when you match its symbol (shown on the left). Ankh and lotus charge all spells a little. Radiant stones charge 1.5x. When a spell is full, tap it: time slows for %d seconds so you can aim. If the time runs out without a drawing or a target, it keeps its charge but rests for %d seconds. A bad drawing still casts the spell, but costs 250 points. Every %s points you pick one spell to raise a level.","Cada magia carrega quando você combina o símbolo dela (mostrado à esquerda). Ankh e lótus carregam um pouco todas as magias. Pedras radiantes carregam 1,5x. Quando a magia estiver cheia, toque nela: o tempo desacelera por %d segundos para você mirar. Se o tempo acabar sem desenho nem alvo, ela mantém a carga mas descansa por %d segundos. Um desenho mal feito ainda solta a magia, mas custa 250 pontos. A cada %s pontos você escolhe uma magia para subir de nível."
 RELIC_PICK_TITLE,Phase %s: a relic,Fase %s: uma relíquia
 RELIC_PICK_SUB,Pick one for this run,Escolha uma para esta partida
 RELIC_ACQUIRED,Relic acquired,Relíquia adquirida
@@ -415,6 +424,8 @@ SND_UI_PAUSE,Pause,Pausa
 SND_UI_RESUME,Resume,Continuar
 SND_UI_SETTINGS,Pause settings,Ajustes da pausa
 SND_UI_CONTROL,Control tap,Toque de controle
+SND_COUNTDOWN,3-2-1 countdown,Contagem 3-2-1
+SND_TRANSITION,Screen transition,Transição de tela
 SND_SHOP_OPEN,Shop gate arrives,Abertura da loja
 SND_SHOP_ENTER,Entering the shop,Entrar na loja
 SND_SHOP_CARD,Card reveal,Revelar cartas
@@ -434,7 +445,7 @@ SPELL_DUAT_FLAMES_NAME,Duat Flames,Chamas do Duat
 SPELL_HOW_mummy_path,Pick a block: it becomes a mummy in its own colour and walks by itself to the nearest match. A wildcard becomes a white universal mummy; coins and negative blocks cannot be picked.,Escolha um bloco: ele vira uma múmia da própria cor e anda sozinha até o match mais próximo. Um coringa vira uma múmia universal branca; moedas e blocos negativos não podem ser escolhidos.
 SPELL_NEXT_mummy_path_2,Lv.2: pick 2 blocks.,Nv.2: escolha 2 blocos.
 SPELL_NEXT_mummy_path_3,Lv.3: pick 3 blocks; up to 3 negative blocks on the board also become white universal mummies.,Nv.3: escolha 3 blocos; até 3 blocos negativos no tabuleiro também viram múmias universais brancas.
-SPELL_HOW_linen_wrap,"Draw three loops together: linen wraps the top for 5 s, locking the rise there so reaching the top never ends the run. It only recharges after the wraps end.","Desenhe três laços juntos: faixas de linho envolvem o topo por 5 s, travando a subida ali para que encostar no topo não termine a partida. Só recarrega depois que as faixas acabam."
+SPELL_HOW_linen_wrap,"Draw the infinity sign in one stroke: linen wraps the top for 5 s, locking the rise there so reaching the top never ends the run. It only recharges after the wraps end.","Desenhe o sinal do infinito num só traço: faixas de linho envolvem o topo por 5 s, travando a subida ali para que encostar no topo não termine a partida. Só recarrega depois que as faixas acabam."
 SPELL_NEXT_linen_wrap_2,Lv.2: 10 seconds.,Nv.2: 10 segundos.
 SPELL_NEXT_linen_wrap_3,Lv.3: 15 seconds.,Nv.3: 15 segundos.
 SPELL_HOW_ankh_return,"Draw an ankh: within 3 s pick one of the last 3 destroyed blocks, then tap a board block to replace it with it.",Desenhe um ankh: em até 3 s escolha um dos últimos 3 blocos destruídos e toque num bloco do tabuleiro para colocá-lo no lugar.
@@ -443,13 +454,15 @@ SPELL_NEXT_ankh_return_3,"Lv.3: last 5 destroyed blocks, special blocks included
 SPELL_HOW_duat_flames,Draw a scale: dark flames burn 1 bottom block. Matching a burned block detonates every block of its symbol on the board.,Desenhe uma balança: chamas escuras queimam 1 bloco no fundo. Fazer match com um bloco queimado detona todos os blocos do mesmo símbolo no tabuleiro.
 SPELL_NEXT_duat_flames_2,Lv.2: 2 burned blocks.,Nv.2: 2 blocos queimados.
 SPELL_NEXT_duat_flames_3,Lv.3: 3 burned blocks.,Nv.3: 3 blocos queimados.
-SPELL_HOW_RULES_ANUBIS,"Each spell charges when you match its symbol (shown on the left): scarab, lotus, ankh and eye. Sun and pyramid charge all spells a little. When a spell is full, tap it: time slows for %d seconds to draw its glyph or pick its targets. If you fail, it keeps its charge but rests for %d seconds. Every %s points you pick one spell to raise a level.","Cada magia carrega quando você combina o símbolo dela (mostrado à esquerda): escaravelho, lótus, ankh e olho. Sol e pirâmide carregam um pouco todas as magias. Quando a magia estiver cheia, toque nela: o tempo desacelera por %d segundos para desenhar o glifo ou escolher os alvos. Se errar, ela mantém a carga mas descansa por %d segundos. A cada %s pontos você escolhe uma magia para subir de nível."
+SPELL_HOW_RULES_ANUBIS,"Each spell charges when you match its symbol (shown on the left): scarab, lotus, ankh and eye. Sun and pyramid charge all spells a little. When a spell is full, tap it: time slows for %d seconds to draw its glyph or pick its targets. If the time runs out without a drawing or a target, it keeps its charge but rests for %d seconds. A bad drawing still casts the spell, but costs 250 points. Every %s points you pick one spell to raise a level.","Cada magia carrega quando você combina o símbolo dela (mostrado à esquerda): escaravelho, lótus, ankh e olho. Sol e pirâmide carregam um pouco todas as magias. Quando a magia estiver cheia, toque nela: o tempo desacelera por %d segundos para desenhar o glifo ou escolher os alvos. Se o tempo acabar sem desenho nem alvo, ela mantém a carga mas descansa por %d segundos. Um desenho mal feito ainda solta a magia, mas custa 250 pontos. A cada %s pontos você escolhe uma magia para subir de nível."
 SPELL_ANKH_PICK,Pick a destroyed block,Escolha um bloco destruído
 SPELL_ANKH_PLACE,Tap a block to replace it,Toque num bloco para substituí-lo
 SPELL_ANKH_NONE,No recent block,Nenhum bloco recente
 SPELL_ANKH_LOST,Charge lost!,Carga perdida!
 GOD_SOBEK_NAME,Sobek,Sobek
 GOD_SOBEK_TITLE,Lord of the Nile,Senhor do Nilo
+GOD_HORUS_NAME,Horus,Hórus
+GOD_HORUS_TITLE,The Puppeteer,O Marionetista
 GODS_SOON,Coming in a future update.,Em breve.
 RUNBOX_ASK,You have a run in progress,Você tem uma partida em andamento
 RUNBOX_ASK_STAGE,You have a stage in progress,Você tem uma fase em andamento
@@ -595,12 +608,13 @@ CODEX_LORE_GOD_ISIS,She gathered the body of Osiris and raised Horus hidden in t
 CODEX_LORE_GOD_ANUBIS,"Lord of the embalmers. When the heart is weighed, he is the one who steadies the scales.","Senhor dos embalsamadores. Na pesagem do coração, é ele quem cuida da balança."
 CODEX_LORE_GOD_SET,"God of deserts and storms. At the bow of Ra's boat, he is the one who spears Apep.","Deus dos desertos e das tempestades. Na proa da barca de Rá, é ele quem fere Apep com a lança."
 CODEX_LORE_GOD_SOBEK,"The crocodile god of the Nile, worshipped in the Faiyum and at Kom Ombo.","O deus-crocodilo do Nilo, adorado no Faium e em Kom Ombo."
+CODEX_LORE_GOD_HORUS,"Son of Isis and Osiris, he fought Set for the throne of Egypt and won.","Filho de Ísis e Osíris, disputou com Set o trono do Egito e venceu."
 CODEX_SPELL_LINE_CUT,"Draw a line of ink: every stone it touches breaks. At level %d, %d strokes and %d%% more ink.","Desenhe um traço de tinta: toda pedra que ele tocar se quebra. No nível %d, %d traços e %d%% mais tinta."
 CODEX_SPELL_SUN_BEAM,"Tap a column and the sun burns it whole. At level %d, %d columns and the bottom row too.","Toque numa coluna e o sol a queima inteira. No nível %d, %d colunas e também a fileira do fundo."
 CODEX_SPELL_DIVINE_LIGHT,"Draw a triangle: for %d s, the stones one swap away from a match light up and are worth more.","Desenhe um triângulo: por %d s, as pedras a uma troca de um match se acendem e valem mais."
 CODEX_SPELL_LIGHT_BURST,"Draw an X: marks %d stone, up to %d at level %d. When it breaks in a match, the %d around it go too.","Desenhe um X: marca %d pedra, até %d no nível %d. Ao quebrar num match, leva junto as %d em volta."
 CODEX_SPELL_MUMMY_PATH,"Pick %d block, up to %d at level %d: it becomes a mummy and walks by itself to a match.","Escolha %d bloco, até %d no nível %d: ele vira múmia e anda sozinho até um match."
-CODEX_SPELL_LINEN_WRAP,"Draw three loops: linen holds the top for %d s, %d s at level %d. Touching the top does not end the run.","Desenhe três laços: o linho segura o topo por %d s, %d s no nível %d. Encostar nele não encerra a partida."
+CODEX_SPELL_LINEN_WRAP,"Draw the infinity sign in one stroke: linen holds the top for %d s, %d s at level %d. Touching the top does not end the run.","Desenhe o sinal do infinito num só traço: o linho segura o topo por %d s, %d s no nível %d. Encostar nele não encerra a partida."
 CODEX_SPELL_ANKH_RETURN,"Draw an ankh: within %d s, bring back one of the last %d broken blocks, or of the last %d at level %d.","Desenhe um ankh: em %d s, traga de volta um dos últimos %d blocos quebrados, ou dos últimos %d no nível %d."
 CODEX_SPELL_DUAT_FLAMES,"Draw a scale: burns %d block at the bottom, up to %d at level %d. Match it and its whole symbol blows up.","Desenhe uma balança: queima %d bloco do fundo, até %d no nível %d. Combine-o e o símbolo inteiro explode."
 CODEX_LORE_LINE_CUT,"Khepri was the rising sun. His name comes from the verb ""to come into being"".","Khepri era o sol que nasce. Seu nome vem do verbo ""vir a ser""."
@@ -858,8 +872,8 @@ EVENT_AGAIN,Try again (%d),Tentar de novo (%d)
 EVENT_NEW,See today's event,Ver o evento novo
 EVENT_PAUSE_RESTART,Restart (%d),Recomeçar (%d)
 EVENT_BOSS_WON,FIGHT WON,LUTA VENCIDA
-SPELL_HOW_RULES_MIX,"Each spell charges when you match its symbol (shown on the left). A symbol without a spell charges all of them a little. When a spell is full, tap it: time slows for %d seconds to aim or draw. If you fail, it keeps its charge but rests for %d seconds. Every %s points you pick one spell to raise a level. Today the four spells change at every phase; charge and level stay.","Cada magia carrega quando você combina o símbolo dela (mostrado à esquerda). Um símbolo sem magia carrega um pouco todas. Quando a magia estiver cheia, toque nela: o tempo desacelera por %d segundos para mirar ou desenhar. Se falhar, ela mantém a carga mas descansa por %d segundos. A cada %s pontos você escolhe uma magia para subir de nível. Hoje as quatro magias mudam a cada fase; carga e nível ficam."
-SPELL_HOW_RULES_MIX_BOSS,"Each spell charges when you match its symbol (shown on the left). A symbol without a spell charges all of them a little. When a spell is full, tap it: time slows for %d seconds to aim or draw. If you fail, it keeps its charge but rests for %d seconds. Every %s points you pick one spell to raise a level. Today the four spells are drawn among all the gods.","Cada magia carrega quando você combina o símbolo dela (mostrado à esquerda). Um símbolo sem magia carrega um pouco todas. Quando a magia estiver cheia, toque nela: o tempo desacelera por %d segundos para mirar ou desenhar. Se falhar, ela mantém a carga mas descansa por %d segundos. A cada %s pontos você escolhe uma magia para subir de nível. Hoje as quatro magias são sorteadas entre todos os deuses."
+SPELL_HOW_RULES_MIX,"Each spell charges when you match its symbol (shown on the left). A symbol without a spell charges all of them a little. When a spell is full, tap it: time slows for %d seconds to aim or draw. If the time runs out without a drawing or a target, it keeps its charge but rests for %d seconds. A bad drawing still casts the spell, but costs 250 points. Every %s points you pick one spell to raise a level. Today the four spells change at every phase; charge and level stay.","Cada magia carrega quando você combina o símbolo dela (mostrado à esquerda). Um símbolo sem magia carrega um pouco todas. Quando a magia estiver cheia, toque nela: o tempo desacelera por %d segundos para mirar ou desenhar. Se o tempo acabar sem desenho nem alvo, ela mantém a carga mas descansa por %d segundos. Um desenho mal feito ainda solta a magia, mas custa 250 pontos. A cada %s pontos você escolhe uma magia para subir de nível. Hoje as quatro magias mudam a cada fase; carga e nível ficam."
+SPELL_HOW_RULES_MIX_BOSS,"Each spell charges when you match its symbol (shown on the left). A symbol without a spell charges all of them a little. When a spell is full, tap it: time slows for %d seconds to aim or draw. If the time runs out without a drawing or a target, it keeps its charge but rests for %d seconds. A bad drawing still casts the spell, but costs 250 points. Every %s points you pick one spell to raise a level. Today the four spells are drawn among all the gods.","Cada magia carrega quando você combina o símbolo dela (mostrado à esquerda). Um símbolo sem magia carrega um pouco todas. Quando a magia estiver cheia, toque nela: o tempo desacelera por %d segundos para mirar ou desenhar. Se o tempo acabar sem desenho nem alvo, ela mantém a carga mas descansa por %d segundos. Um desenho mal feito ainda solta a magia, mas custa 250 pontos. A cada %s pontos você escolhe uma magia para subir de nível. Hoje as quatro magias são sorteadas entre todos os deuses."
 ACH_CAT_PHASE,Phases,Fases
 ACH_CAT_BLOCKS,Blocks,Blocos
 ACH_CAT_SPELLS,Spells,Magias

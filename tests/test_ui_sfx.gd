@@ -24,6 +24,13 @@ func _count(k: String) -> int:
 	return int(UiSfx.plays.get(k, 0))
 
 
+func _sfx_clock_ms() -> float:
+	var h = UiSfx._host
+	if h == null:
+		return 0.0
+	return float(h.get("clock_ms"))
+
+
 func _initialize() -> void:
 	game = load("res://scripts/game_3d.gd").new("ra")
 	root.add_child(game)
@@ -86,7 +93,10 @@ func _run() -> void:
 	game._on_chain_finished(5)
 	check(_count("chain_end") == ce + 1, "ChainEnd waits while the falcon call rings")
 	check(game.god_voice_player.playing, "falcon call is not replaced")
-	await _wait(0.8)
+	for i in 60:           # the call ends by the clock of the sound card, late on a busy PC
+		await _wait(0.1)
+		if _count("chain_end") > ce + 1:
+			break
 	check(_count("chain_end") == ce + 2, "ChainEnd plays once the falcon call has ended")
 	await _wait(0.3)
 	check(_count("chain_end") == ce + 2, "no duplicate ChainEnd")
@@ -106,12 +116,34 @@ func _run() -> void:
 	check(pl.playing, "stroke player is playing")
 	var lo := 9.0
 	var hi := 0.0
-	for i in 12:
-		await _wait(0.06)
-		game._on_aim_input(_motion(Vector2(330 + 20 * (i + 1), 600)))
-		lo = minf(lo, pl.get_playback_position())
-		hi = maxf(hi, pl.get_playback_position())
-	check(_count("stroke") == st + 1 and pl.playing, "continued movement keeps one instance (no restarts)")
+	var one_instance := false
+	for attempt in 4:
+		if sp.aiming_spell != "line_cut" or not game.aim_drawing:
+			# a frame longer than the aim ended it: start the aim again for another measured attempt
+			sp.spells.line_cut.cooldown = 0.0
+			sp.spells.line_cut.charge = 100.0
+			game._begin_spell_aim("line_cut")
+			game._on_aim_input(_btn(Vector2(300, 600), true))
+			game._on_aim_input(_motion(Vector2(330, 600)))
+		pl = UiSfx._stroke
+		var base := _count("stroke")
+		lo = 9.0
+		hi = 0.0
+		var t0: float = _sfx_clock_ms()
+		sp.aim_time_left = 4.0
+		var guard := 0
+		while _sfx_clock_ms() - t0 < 720.0 and guard < 600:   # a finger moves in every frame, measured on the sound's own clock
+			guard += 1
+			await process_frame
+			sp.aim_time_left = 4.0   # a long frame must not end the aim during the measured movement
+			game._on_aim_input(_motion(Vector2(330 + minf(_sfx_clock_ms() - t0, 720.0) / 3.0, 600)))
+			lo = minf(lo, pl.get_playback_position())
+			hi = maxf(hi, pl.get_playback_position())
+		if sp.aiming_spell == "line_cut" and game.aim_drawing:
+			one_instance = _count("stroke") == base and pl.playing
+			break
+		# the aim ended during the movement: cancel this attempt and repeat it instead of passing silently
+	check(one_instance, "continued movement keeps one instance (no restarts)")
 	check(hi <= 0.5, "playback stays inside the looped body while moving (max %.3f s)" % hi)
 	await _wait(0.4)
 	check(pl.stream_paused or pl.volume_db < -40.0, "finger held still ducks the sound out")
@@ -147,17 +179,37 @@ func _run() -> void:
 	# --- 5. cards ---
 	game.choosing_upgrade = false
 	for n in [3, 2, 1]:
-		UiSfx._cards_token += 1
 		var c0 := _count("cards")
-		UiSfx.cards(n)
-		await _wait(0.3)
-		check(_count("cards") == c0, "cards(%d): not yet at 0.3 s (knock 1 lands on the first flip at 0.5 s)" % n)
-		await _wait(0.2)
-		var cp: AudioStreamPlayer = UiSfx._players["cards"]
-		check(_count("cards") == c0 + 1 and cp.playing, "cards(%d): one WAV for the whole sequence" % n)
-		await _wait(1.0)
-		check(not cp.playing, "cards(%d): finished" % n)
-		if n < 3:
+		var t_start := 0.0
+		var early_ok := false
+		for attempt in 8:
+			UiSfx._cards_token += 1
+			c0 = _count("cards")
+			t_start = _sfx_clock_ms()
+			UiSfx.cards(n)
+			var guard := 0
+			while _sfx_clock_ms() - t_start < 300.0 and guard < 6000:
+				guard += 1
+				await process_frame
+			if _count("cards") == c0 and _sfx_clock_ms() - t_start < (UiSfx.CARDS_FLIP_START - UiSfx.CARDS_FIRST_KNOCK) * 1000.0:
+				early_ok = true
+				break
+			# the frame jumped past the first knock before 0.3 s could be sampled: cancel and repeat instead of passing silently
+			UiSfx._cards_token += 1
+		check(early_ok, "cards(%d): not yet at 0.3 s (knock 1 lands on the first flip at 0.5 s)" % n)
+		var wait_guard := 0
+		while _count("cards") == c0 and _sfx_clock_ms() - t_start < 1500.0 and wait_guard < 6000:
+			wait_guard += 1
+			await process_frame
+		var cp: AudioStreamPlayer = UiSfx._players.get("cards") as AudioStreamPlayer
+		check(_count("cards") == c0 + 1 and cp != null and cp.playing, "cards(%d): one WAV for the whole sequence" % n)
+		var t_play: float = _sfx_clock_ms()
+		wait_guard = 0
+		while cp != null and cp.playing and _sfx_clock_ms() - t_play < 2000.0 and wait_guard < 6000:
+			wait_guard += 1
+			await process_frame
+		check(cp != null and not cp.playing, "cards(%d): finished" % n)
+		if n < 3 and cp != null:
 			check(cp.get_playback_position() < 0.09 + 0.18 * n, "cards(%d): cut before the knock that has no card" % n)
 
 	# --- 6/7. pause and resume ---

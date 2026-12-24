@@ -127,10 +127,11 @@ func _test_steps_advance_correctly() -> void:
 	_settle_to_next(tut)
 	check(tut.step == tut.RAISE and tut.playing, "advances to RAISE step")
 	check(tut.can_raise(), "pillar allowed during RAISE step")
+	for i in tut.RAISES - 1:
+		tut.raised()
+	check(tut.playing and tut.raises == tut.RAISES - 1, "one row less is not enough yet")
 	tut.raised()
-	check(tut.playing and tut.raises == 1, "one raise is not enough yet")
-	tut.raised()
-	check(not tut.playing and not tut.can_raise(), "two raises finish RAISE step and lock pillar")
+	check(not tut.playing and not tut.can_raise(), "the last row finishes RAISE step and locks pillar")
 
 	# Enter SEQUENCE
 	_settle_to_next(tut)
@@ -279,6 +280,7 @@ func _test_every_swap(god: String) -> void:
 	var tried := 0
 	var no_move := []
 	var also := []
+	var hidden := []
 	for step in range(tut.MATCH, tut.MUMMY + 1):
 		var offered := []
 		for r in Board.ROWS:
@@ -296,6 +298,9 @@ func _test_every_swap(god: String) -> void:
 							continue
 					if offered.is_empty():
 						offered = tut.lit_pair()
+						for p in offered:
+							if p.y >= Board.ROWS - 1:
+								hidden.append(step)
 						if offered.size() != 2 and step in [tut.MATCH, tut.CHAIN, tut.SEQUENCE, tut.MUMMY]:
 							no_move.append(step)
 					if g.board.grid[r][c] == null or g.board.grid[r][c].sp == "mummy" or not g.board.can_swap(r, mini(c, to)):
@@ -320,6 +325,7 @@ func _test_every_swap(god: String) -> void:
 	print("other swaps that also teach the step (%s): %s" % [god, also])
 	check(tried > 60, "%s: every swap of every step was tried (%d)" % [god, tried])
 	check(no_move.is_empty(), "%s: every step with a move lights it %s" % [god, no_move])
+	check(hidden.is_empty(), "%s: no move is on the bottom row, half under the river %s" % [god, hidden])
 	check(stuck.is_empty(), "%s: a swap ends its step or the same board comes back %s" % [god, stuck.slice(0, 6)])
 	g.free()
 

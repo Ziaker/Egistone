@@ -1,5 +1,5 @@
 extends SceneTree
-## Meta tests: achievements (exactly 888), localization, settings, save migration, Apep's scales.
+## Meta tests: achievements (exactly 936), localization, settings, save migration, Apep's scales.
 ## Run:
 ## godot --headless --path . -s res://tests/test_meta.gd -- --fresh
 
@@ -42,7 +42,7 @@ func _run() -> void:
 # ---------------- achievements ----------------
 
 func test_achievements(ach, loc, data) -> void:
-	check(ach.defs.size() == 888, "exactly 888 achievements (%d)" % ach.defs.size())
+	check(ach.defs.size() == 936, "exactly 936 achievements (%d)" % ach.defs.size())
 	var ids := {}
 	var dup := 0
 	for d in ach.defs:
@@ -124,7 +124,7 @@ func test_achievements(ach, loc, data) -> void:
 		away += int(idle)
 		if idle == (d in shown):
 			wrong.append(d.id)
-	check(wrong.is_empty() and away == 144, "only what a playable god can earn is listed: %d of %d %s" % [shown.size(), ach.defs.size(), wrong.slice(0, 5)])
+	check(wrong.is_empty() and away == 192, "only what a playable god can earn is listed: %d of %d %s" % [shown.size(), ach.defs.size(), wrong.slice(0, 5)])
 	check(shown.filter(func(d): return d.family == "ascension").size() == 12, "the 12 of Ascension stay listed")
 	var isis: Dictionary = ach.defs.filter(func(d): return d.god == "isis")[0]
 	save.stats[isis.stat] = int(isis.target)
@@ -171,8 +171,8 @@ func test_locale(loc) -> void:
 	# data-driven keys (gods, relics, symbols)
 	var data = root.get_node("Data")
 	var data_keys := []
-	check(data.GOD_IDS == ["ra", "isis", "anubis", "set", "sobek"] and data.ACTIVE_GOD_IDS == ["ra", "anubis"],
-		"five gods with art remain; Ra and Anubis are the playable ones")
+	check(data.GOD_IDS == ["ra", "isis", "anubis", "set", "sobek", "horus"] and data.ACTIVE_GOD_IDS == ["ra", "anubis"],
+		"six gods have art; Ra and Anubis are the playable ones")
 	for g in data.GOD_IDS:
 		data_keys.append("GOD_%s_NAME" % g.to_upper())
 		data_keys.append("GOD_%s_TITLE" % g.to_upper())

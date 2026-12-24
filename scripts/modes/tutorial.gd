@@ -21,27 +21,28 @@ const DISC := preload("res://assets/art/vfx/vfx_disc.png")
 enum { MATCH, CHAIN, RAISE, SEQUENCE, SPELL, MUMMY }
 
 ## Boards from the top row down, resting on the floor; "." empty, "m" the red mummy. Each one is what the right move of the
-## step before leaves, plus stones that drop on it, so the board flows from step to step.
+## step before leaves, plus stones that drop on it, so the board flows from step to step. No move is on the bottom row: the
+## river covers half of it.
 const BOARDS := {
 	MATCH: ["....4.", "332422", "224104"],
 	CHAIN: [".00...", "2022..", "33414.", "224104"],
 	RAISE: ["33414.", "224104"],
-	SEQUENCE: ["33414.", "224104", "223231", "001141"],
-	SPELL: ["...3..", "1..00.", "33.144", "224101", "004334"],
-	MUMMY: ["....4.", "1..m0.", "33.044", "224301", "004134"],
+	SEQUENCE: ["33414.", "224104", "223231", "001141", "310420"],
+	SPELL: ["...3..", "1..00.", "33.144", "224101", "004334", "310420"],
+	MUMMY: ["....4.", "1..m0.", "33.044", "224301", "004134", "310420"],
 }
-const MUMMY_FULL := ["...3..", "2..3m.", "1.300.", "330144", "224101", "004334"]   # after a spell that breaks no stone
-const NEXT_ROWS := [[2, 2, 3, 2, 3, 1], [0, 0, 1, 1, 4, 1], [3, 1, 0, 4, 2, 0]]   # what the pillar brings up
-const RAISES := 2                      # rows to raise with the pillar
+const MUMMY_FULL := ["...3..", "2..3m.", "1.300.", "330144", "224101", "004334", "310420"]   # after a spell that breaks no stone
+const NEXT_ROWS := [[2, 2, 3, 2, 3, 1], [0, 0, 1, 1, 4, 1], [3, 1, 0, 4, 2, 0], [2, 0, 3, 1, 0, 3]]   # what the pillar brings up
+const RAISES := 3                      # rows to raise with the pillar
 ## The move of a step: the stone, where it goes (column, row from the floor) and the two it joins.
 const MOVES := {
 	MATCH: [Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1), Vector2i(5, 1)],
 	CHAIN: [Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2)],
-	SEQUENCE: [Vector2i(3, 1), Vector2i(2, 1), Vector2i(1, 1), Vector2i(0, 1)],
-	MUMMY: [Vector2i(3, 2), Vector2i(4, 2), Vector2i(4, 1), Vector2i(4, 3)],
+	SEQUENCE: [Vector2i(3, 2), Vector2i(2, 2), Vector2i(1, 2), Vector2i(0, 2)],
+	MUMMY: [Vector2i(3, 3), Vector2i(4, 3), Vector2i(4, 2), Vector2i(4, 4)],
 }
-const SECOND := [Vector2i(5, 0), Vector2i(4, 0), Vector2i(3, 0), Vector2i(2, 0)]   # the other match of the sequence
-const MOVE_FULL := [Vector2i(2, 3), Vector2i(3, 3), Vector2i(3, 4), Vector2i(3, 5)]
+const SECOND := [Vector2i(5, 1), Vector2i(4, 1), Vector2i(3, 1), Vector2i(2, 1)]   # the other match of the sequence
+const MOVE_FULL := [Vector2i(2, 4), Vector2i(3, 4), Vector2i(3, 5), Vector2i(3, 6)]
 const SPELLS := {"ra": "sun_beam", "anubis": "linen_wrap"}
 const SUN_COL := 3                     # the tall column the light points to
 const TEXTS := {MATCH: "LESSON_MATCH", CHAIN: "LESSON_CHAIN", RAISE: "LESSON_RAISE", SEQUENCE: "LESSON_SEQUENCE",

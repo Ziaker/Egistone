@@ -5,7 +5,8 @@ extends Node
 ## tremble, turn and take the new material). `--mods=1,5` on the command line switches them on in any run.
 ##
 ## Luck: each modifier draws from its own generator, seeded with the board of the run. The n-th match of the event has the same
-## luck for everyone, and the rows that rise are the same with any set.
+## luck for everyone (what is drawn out of the blocks of the player spends a die of its own: `_die`), and the rows that rise are
+## the same with any set.
 
 const Cli = preload("res://scripts/util/cli.gd")
 const Fx = preload("res://scripts/fx/modifier_fx.gd")
@@ -123,6 +124,14 @@ func _rng(id: int) -> RandomNumberGenerator:
 	return rngs[id]
 
 
+## A die for one answer of this modifier. How many times it is thrown depends on the board of each player; the luck of the
+## next match or cast does not.
+func _die(id: int) -> RandomNumberGenerator:
+	var g := RandomNumberGenerator.new()
+	g.seed = hash([RNG_SALT, _rng(id).randi()])
+	return g
+
+
 # =====================================================================================================
 # Clock (called by game_3d only while the run is live: it stops in the pause, the choices and the Ankh)
 # =====================================================================================================
@@ -146,8 +155,10 @@ func _tick_clocks(delta: float) -> void:
 		var before := metal_clock
 		metal_clock += delta
 		if before < METAL_EVERY - WARN and metal_clock >= METAL_EVERY - WARN:
-			var one := _pick_plain(1, _rng(1), "metal")
+			var luck: int = _rng(1).state
+			var one := _pick_plain(1, _die(1), "metal")
 			if one.is_empty():
+				_rng(1).state = luck                # the next try is still this one
 				metal_clock = METAL_EVERY - WARN - RETRY
 			for p in one:
 				_plan(p, "metal", METAL_EVERY - metal_clock)
@@ -157,8 +168,10 @@ func _tick_clocks(delta: float) -> void:
 		var before := row_clock
 		row_clock += delta
 		if before < ROW_EVERY - WARN and row_clock >= ROW_EVERY - WARN:
-			var r := _pick_row(_rng(5), "metal")
+			var luck: int = _rng(5).state
+			var r := _pick_row(_die(5), "metal")
 			if r < 0:
+				_rng(5).state = luck
 				row_clock = ROW_EVERY - WARN - RETRY
 			for p in _row_cells(r, "metal"):
 				_plan(p, "metal", ROW_EVERY - row_clock + SWEEP * p.x, false)
@@ -185,7 +198,7 @@ func _on_cleared(_count: int, chain_level: int, from_power: bool, _center: Vecto
 		raises += 1
 	for id in [8, 9]:
 		if id in ids and _rng(id).randf() < MATCH_CHANCE:
-			for p in _pick_plain(1, _rng(id), "mummy" if id == 9 else ""):
+			for p in _pick_plain(1, _die(id), "mummy" if id == 9 else ""):
 				if id == 8:
 					board.make_walk_mummy(p)
 				else:
@@ -214,13 +227,14 @@ func _shuffle_types() -> void:
 	if not shuffle_due or game.seq_level > 0 or board.any_clearing() or board.push_active or board._board_settling():
 		return
 	shuffle_due = false
+	var g := _die(2)
 	var cells := _plain_cells()
 	if cells.is_empty():
 		return
 	var old := []
 	for p in cells:
 		old.append(int(board.grid[p.y][p.x].t))
-	if not _find_shuffle(cells, old, true) and not _find_shuffle(cells, old, false):
+	if not _find_shuffle(cells, old, true, g) and not _find_shuffle(cells, old, false, g):
 		for i in cells.size():
 			board.grid[cells[i].y][cells[i].x].t = old[i]
 		return
@@ -234,8 +248,7 @@ func _shuffle_types() -> void:
 
 
 ## Gives every cell a random symbol and repairs the ready lines one block at a time. `all_new`: never the symbol it had.
-func _find_shuffle(cells: Array, old: Array, all_new: bool) -> bool:
-	var g := _rng(2)
+func _find_shuffle(cells: Array, old: Array, all_new: bool, g: RandomNumberGenerator) -> bool:
 	var index := {}
 	for i in cells.size():
 		index[cells[i]] = i
@@ -282,7 +295,7 @@ func _answer_casts(delta: float) -> void:
 	casts -= 1
 	cast_t = 0.0
 	if 12 in ids:                      # before 4, whose five blocks are then drawn outside this row
-		var g := _rng(12)
+		var g := _die(12)
 		var to: String = ["metal", "sand"][g.randi_range(0, 1)]
 		var r := _pick_row(g, to, true)
 		if r < 0 and to == "metal":
@@ -292,20 +305,22 @@ func _answer_casts(delta: float) -> void:
 			_plan(p, to, WARN + SWEEP * p.x, false)
 	if 4 in ids:
 		var five := []
+		var g := _die(4)
 		var had := _after([])
 		for attempt in 12:             # a set of five that would leave no move is drawn again
-			five = _scramble(_rng(4))
+			five = _scramble(g)
 			if not had or _after(five):
 				break
 		for i in five.size():
 			_plan(five[i][0], "any:" + String(five[i][1]), WARN + SWEEP * i, false, int(five[i][2]))
 	if 15 in ids:
 		# a wildcard that would close a line by itself is spent before the player sees it: the others come first
+		var g := _die(15)
 		var pool := _plain_cells()
 		var kept := pool.filter(func(p): return not _wild_closes(p))
 		var from: Array = pool if kept.is_empty() else kept
 		if not from.is_empty():
-			_plan(from[_rng(15).randi_range(0, from.size() - 1)], "wild", 0.0)
+			_plan(from[g.randi_range(0, from.size() - 1)], "wild", 0.0)
 
 
 ## Modifier 4: five blocks and what each becomes, [cell, kind, symbol].
@@ -391,6 +406,10 @@ func _change(p: Vector2i, b: Dictionary, to: String, sym: int) -> void:
 		fx.turned(p)
 	else:
 		fx.forged(p, nb, sp)
+		if sp == "sand" and was.sp != "":
+			fx.turn(nb, was)       # a block with a shape of its own turns into the sand block; the veil alone only suits a plain one
+	if sp == "seal" and game.spells.aiming_spell != "":
+		game._drop_aim()                        # sealed: as when the wave of seals falls during an aim
 
 
 # =====================================================================================================
@@ -607,12 +626,7 @@ func _row_keeps_move(r: int, to: String) -> bool:
 func hint_pair() -> Array:
 	if not (10 in ids or 11 in ids):
 		return []
-	var pair: Array = board.find_player_move()
-	for p in pair:
-		var b = board.grid[p.y][p.x]
-		if int(b.walk) != 0 or int(b.wrap_to) != 0:
-			return []
-	return pair
+	return board.find_player_move(true)
 
 
 func draw_drag_marks(ci: Control, breathe: float) -> void:

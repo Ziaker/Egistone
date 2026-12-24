@@ -3,6 +3,26 @@ extends SceneTree
 ## show their content at rest, a tap skips the show, the record is celebrated only when it falls, nothing covers a line of text.
 ## Run: godot --headless --path . -s res://tests/test_results.gd -- --fresh
 
+## res_<part>.wav, frozen: kit C "Harpa do Nilo", the creator's pick (2026-12-22).
+const KIT_MD5 := {
+	"slam": "8d03154b90e992b9b37c9a2a38d7d035",
+	"title": "c333b0d864b47c84d299bac1afddee97",
+	"star_1": "eb8626040cbe48c4cc2f9a72942d9554",
+	"star_2": "735503268deb882a8f5f0e1eb7578aed",
+	"star_3": "21db204386f113c53eb2840ce67185b9",
+	"count_0": "691e49dd0245054680fcbbd5c6b81a1f",
+	"count_1": "03ab4e9aabbffa0052d6a0403e512a60",
+	"count_2": "d3ec7acede057b61d6bbd1c0a7ae3d05",
+	"pass": "257aba3edb88ef40cfbdcb4bd6427f43",
+	"record": "f2efc2f9274ee2cec5d77a96c14113d2",
+	"freed": "123674edfd4c1c3a5d749438c14efe25",
+	"gold_0": "a55b6fd10bd7700229bafb27910a46ca",
+	"gold_1": "f3e24c16b3faa725b6241e83294999c2",
+	"gold_2": "d58c4e4c356609bb08aad5ed903a6c26",
+	"coin": "35400970b56176d7bed6de3e0efbfb4f",
+	"sand": "d982cdd0727c17a20eb8988dfe4e2ba3",
+}
+
 var Poster                                 # by path: both need the autoloads
 var J
 var fails := 0
@@ -274,9 +294,9 @@ func _kit() -> void:
 		var path := "res://assets/audio/duat/res_%s.wav" % n
 		if not game.sfx.has("res_" + n) or game.sfx["res_" + n].get_length() < 0.1:
 			bad += " %s not loaded" % n
-		if FileAccess.get_md5(path) != FileAccess.get_md5("res://docs/art-previews/resultados-sons-2026-12-22/audio/c_%s.wav" % n):
+		if FileAccess.get_md5(path) != KIT_MD5.get(n, "no such part"):
 			bad += " %s is not kit C" % n
-	check(parts.size() == 16 and bad == "", "kit: %d sounds, all in the game%s" % [parts.size(), bad])
+	check(parts.size() == KIT_MD5.size() and bad == "", "kit: %d sounds, all in the game%s" % [parts.size(), bad])
 	check(load("res://scripts/sound_mix.gd").sfx_channel("res_gold_0") == "gameover", "kit: on the slider of the end of a run")
 
 

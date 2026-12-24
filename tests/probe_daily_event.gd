@@ -227,6 +227,8 @@ func _film_start() -> void:
 	root.add_child(g)
 	await _playing(g)
 	await _wait(1.0)
+	g._toggle_pause()
+	await _wait(2.4)
 
 
 func _film_boss() -> void:

@@ -1,7 +1,7 @@
 extends SceneTree
 ## Sequence mechanic (scripts/board.gd + scripts/game_3d.gd), creator 2026-12-16: a match made by the player's move
-## opens a 2 s window; the next move that makes a match doubles the points (x2, x4, ...); the sequence ends when the
-## window runs out or when a move makes no match. Run:
+## opens a 2 s window; the next match in it, natural cascades included, doubles the points (x2, x4, ...); the sequence
+## ends when the window runs out or when a move makes no match. Run:
 ## godot --headless --path . -s res://tests/test_sequence.gd -- --fresh
 
 var fails := 0
@@ -158,7 +158,7 @@ func _run() -> void:
 	game.game_over = false
 	game._end_sequence()
 
-	# --- powers and cascades never advance the sequence nor take its multiplier ---
+	# --- powers never advance the sequence; natural cascades count while it is open ---
 	game.demo_reset(11, 8)
 	b = game.board
 	await _wait(0.2)
@@ -176,20 +176,21 @@ func _run() -> void:
 	var power_raw := float(cleared * 10)
 	if cleared > 3:
 		power_raw += float((cleared - 3) * 30)
-	var power_pts: int = int(round(power_raw * Data.UNIT_DESTROY_SCORE_MULT))
+	var power_pts: int = int(round(power_raw * root.get_node("Data").UNIT_DESTROY_SCORE_MULT))
 	check(game.score - s5 == power_pts, "spell clear scores the normal power points (%d vs %d)" % [game.score - s5, power_pts])
-	# A chain (cascade) clear while a sequence is open: chain points only, no multiplier, level untouched.
+	# A chain (cascade) clear while a sequence is open counts as the next match: level 3, its multiplier, window reset.
 	game.seq_level = 2
 	game.seq_timer = 1.5
 	b.last_clear_from_move = false
-	var n02_saved: float = float(game.sfx_last.get("note_02", -1.0))
+	b.last_clear_same_move = false
+	var n04_saved: float = float(game.sfx_last.get("note_04", -1.0))
 	var s6: int = game.score
 	game._on_cleared(3, 2, false, Vector2(300, 600), 0)
 	await _wait(0.15)
-	check(game.score - s6 == 230, "chain clear keeps its chain points without the sequence multiplier (%d)" % (game.score - s6))
-	check(float(game.sfx_last.get("note_02", -1.0)) > n02_saved, "chain ×2 still plays its own ladder note_02")
-	check(game.seq_level == 2, "chain clear does not advance the sequence (%d)" % game.seq_level)
-	check(game.seq_timer <= 1.5 and game.seq_timer > 1.0, "chain clear does not reset the timeline (%.2f s)" % game.seq_timer)
+	check(game.score - s6 == 230 * root.get_node("Data").seq_mult(3), "chain clear takes the sequence multiplier (%d)" % (game.score - s6))
+	check(float(game.sfx_last.get("note_04", -1.0)) > n04_saved, "chain clear on sequence 3 climbs to note_04")
+	check(game.seq_level == 3, "chain clear advances the sequence (%d)" % game.seq_level)
+	check(game.seq_timer > 1.7, "chain clear resets the timeline (%.2f s)" % game.seq_timer)
 
 	await _test_clepsydra()
 

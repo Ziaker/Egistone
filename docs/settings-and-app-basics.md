@@ -88,7 +88,11 @@
   `.bak`, rename); a missing or corrupted file is read back from the temp or `.bak` copy. Run state saved every 3 s
   while playing, on pause, on quitting and on focus loss. Test: `tests/test_interruption.gd`.
 
-## 5. Achievements — 488 implemented today; official target 888 by 1.0 (creator, 2026-12-20)
+## 5. Achievements — 936 implemented (creator, 2026-12-23)
+
+> **2026-12-23:** the total is **936**: the 888 plus the 48 of Horus (12 + 12 score, 8 chain, 6 combo, 10 phases). 744 can be earned
+> today; 192 wait for the four gods not playable yet. The count by family is pinned in `tests/test_achievements_888.gd`; the table
+> below is the older list of 488.
 
 - Data-driven generator (`scripts/achievements.gd`) builds the list from families × tiers; **count is pinned
   by the test** (551 after the 2D purge of 2026-12-20 removed the 4 gods without art, the item/power families

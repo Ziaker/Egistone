@@ -46,7 +46,9 @@ func _run() -> void:
 	game.demo_reset(5, 6)
 	game.board.running = false
 	await _wait(0.2)
-	_test_game_playback()
+	await _test_game_playback()
+	await _test_voices()
+	await _test_modifier_sounds()
 	await _test_ui_playback()
 	await _test_menu_screen()
 	settings.reset_to_defaults()
@@ -102,6 +104,11 @@ func _test_catalog() -> void:
 	check(SoundMix.sfx_channel("note_07") == "match_notes" and SoundMix.sfx_channel("coin_a1_ching") == "coin_ching"
 		and SoundMix.sfx_channel("coin_clink_3") == "coin_clink" and SoundMix.sfx_channel("grade_miss") == "grade_miss",
 		"families map to their channel (notes, coin ching/clink, grade)")
+	var silent := []
+	for key in settings.DEFAULTS:
+		if String(key).begins_with("snd_") and not String(key).trim_prefix("snd_") in ids:
+			silent.append(key)
+	check(silent.is_empty(), "every volume in Settings has its slider %s" % str(silent))
 	check(SoundMix.ui_channel("chain_end") == "ui_chain_end", "UiSfx keys map to ui_ channels")
 
 
@@ -214,6 +221,81 @@ func _test_game_playback() -> void:
 		"Sun Beam charge slider 50%% lowers the charge bed (%.2f dB)" % game.spell_fx.sun_beam_fx.charge_player.volume_db)
 	game.spell_fx.sun_beam_fx.charge_stop(0.0)
 	settings.set_value("snd_sun_beam_charge", 1.0)
+
+
+## Every voice busy: the sound closest to its end gives its voice; the note of the match keeps its own.
+func _test_voices() -> void:
+	_stop_players()
+	await process_frame
+	var n: int = game.sfx_players.size()
+	game._sfx("swap")
+	await _wait(0.06)
+	for i in n - 1:
+		game._sfx("res_star_1")
+	await process_frame
+	game._sfx("note_00")
+	check(_playing_stream(game.sfx["swap"]) == null and _count(game.sfx["res_star_1"]) == n - 1 and _count(game.sfx["note_00"]) == 1,
+		"busy voices: the note takes the one closest to its end")
+	for i in n * 3:
+		game._sfx("res_star_2")
+	check(_count(game.sfx["note_00"]) == 1, "%d more sounds in the frame of the note do not cut it" % (n * 3))
+	await process_frame
+	_stop_players()
+	await process_frame
+	game._sfx("sand_crumble")
+	for i in n - 1:
+		game._sfx("res_star_1")
+	check(game._sfx("note_01") != null and _count(game.sfx["note_01"]) == 1, "a note that comes last in a full frame is heard too")
+	# blocks that break together share one sound
+	for ev in [["sand_crumble", func(): game._on_sand_crumbled([Vector2i(0, 9), Vector2i(1, 9), Vector2i(2, 9)], "match")],
+			["metal_crush", func(): for c in 3: game._metal_sfx("crush", 1.0, 0.0, 0.08)]]:
+		_stop_players()
+		game.sfx_last.erase(ev[0])
+		(ev[1] as Callable).call()
+		check(_count(game.sfx[ev[0]]) == 1, "three blocks in one frame: one %s (%d)" % [ev[0], _count(game.sfx[ev[0]])])
+	_stop_players()
+
+
+func _count(stream: AudioStream) -> int:
+	return game.sfx_players.filter(func(p): return p.playing and p.stream == stream).size()
+
+
+## Daily modifiers: the linen goes quiet with a block that left; reduced motion keeps the sound of the changed spells.
+func _test_modifier_sounds() -> void:
+	var fx = load("res://scripts/fx/modifier_fx.gd").new()
+	fx.setup(game)
+	game.add_child(fx)
+	var wrap: AudioStream = game.sfx["anubis_mummy_wrap"]
+	var cells := []
+	for c in game.board.COLS:
+		if game.board.grid[game.board.ROWS - 1][c] != null and cells.size() < 2:
+			cells.append(Vector2i(c, game.board.ROWS - 1))
+	for p in cells:
+		fx.wrapped(p)
+	await _wait(0.2)
+	check(cells.size() == 2 and _count(wrap) == 2, "two linens closing: two sounds")
+	game.board.grid[cells[0].y][cells[0].x] = null
+	await _wait(0.2)
+	check(_count(wrap) == 1 and fx.linen.size() == 1, "a block that left takes the sound of its linen along, the other goes on (%d)" % _count(wrap))
+	var voice: AudioStreamPlayer = fx.linen[0].voice
+	voice.stop()
+	voice.stream = game.sfx["note_00"]
+	voice.volume_db = -5.0
+	voice.play()
+	game.sfx_used[voice] = [-5, "note_00"]
+	game.board.grid[cells[1].y][cells[1].x] = null
+	await _wait(0.1)
+	check(voice.playing and voice.volume_db == -5.0 and fx.linen.is_empty(), "a voice that went to another sound is left alone")
+	_stop_players()
+	settings.set_value("reduce_motion", "on")
+	var seated := [false]
+	fx.flip_cards(func(): seated[0] = true)
+	check(_count(game.sfx["card_pick"]) == 1, "reduced motion: the new spells have their sound at once")
+	fx.flip.custom_step(1.0)
+	check(seated[0], "reduced motion: and they are seated when the fade ends")
+	settings.set_value("reduce_motion", "auto")
+	_stop_players()
+	fx.free()
 
 
 func _test_ui_playback() -> void:

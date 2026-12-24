@@ -1,13 +1,14 @@
 extends Node
-## The 888 achievements of the 1.0 release (creator's target; 488 until 2026-12-22, the other 400 came with the daily event,
-## the bosses, the shop, the new blocks and the cosmetics). 144 belong to the three gods that cannot be played yet.
+## The 936 achievements of the 1.0 release (creator's target: 888, then 936 with Horus, 2026-12-23; 400 of them came on
+## 2026-12-22 with the daily event, the bosses, the shop, the new blocks and the cosmetics). 192 belong to the four gods that
+## cannot be played yet.
 ## Generated from families × tiers (docs/settings-and-app-basics.md §5). Each one reads a lifetime stat from Save.stats
 ## (or a value computed from the profile, see value()); unlocking credits gold at once and emits `unlocked`.
 ## Texts: ACH_<FAMILY>_NAME / ACH_<FAMILY>_DESC with format args; an arg starting with "@" is a translation key.
 
 signal unlocked(def: Dictionary)
 
-const TOTAL := 888
+const TOTAL := 936
 const ROMAN := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV",
 	"XV", "XVI", "XVII", "XVIII", "XIX", "XX", "XXI", "XXII", "XXIII", "XXIV", "XXV", "XXVI", "XXVII",
 	"XXVIII", "XXIX", "XXX", "XXXI", "XXXII", "XXXIII"]

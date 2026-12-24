@@ -39,7 +39,7 @@ func _run() -> void:
 
 func _test_intruders() -> void:
 	var bad: Array = []
-	for d in ["res://docs", "res://tests", "res://tools", "res://captures", "res://prototypes/transicoes", "res://prototypes/linha-tempo"]:
+	for d in ["res://docs", "res://tests", "res://tools", "res://captures", "res://prototypes/transicoes", "res://prototypes/linha-tempo", "res://prototypes/pilares-hud"]:
 		if not ResourceLoader.list_directory(d).is_empty():
 			bad.append(d)
 	check(bad.is_empty(), "no docs, tests, tools or captures in the pack %s" % str(bad))
@@ -84,6 +84,9 @@ func _test_resources() -> void:
 	facts.prefetch("memnon")
 	var photo: ImageTexture = facts.photo("memnon")
 	check(photo != null and photo.get_width() > 100 and photo.get_image().has_mipmaps() 		and ResourceLoader.load_threaded_get_status("res://assets/art/curiosidades/memnon.png") == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE, "a photograph of a loading screen comes out of the pack, and its request is let go")
+	var entries: Array = load("res://scripts/transitions/facts_data.gd").ALL.filter(func(e): return e.photo != "")
+	bad = entries.filter(func(e): return not (facts.photo_at(e.photo).get_width() > 100 and facts.photo_at(e.photo).get_image().has_mipmaps())).map(func(e): return e.id)
+	check(entries.size() > 20 and bad.is_empty(), "the %d curiosities with a photograph show it %s" % [entries.size(), str(bad)])
 	var wavs: Array = Array(ResourceLoader.list_directory("res://assets/audio/duat")).filter(func(n): return n.ends_with(".wav"))
 	check(wavs.size() > 80, "%d Duat sounds listed" % wavs.size())
 

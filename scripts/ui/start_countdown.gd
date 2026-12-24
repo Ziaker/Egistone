@@ -84,8 +84,12 @@ func _process(delta: float) -> void:
 	var left := TOTAL_S - _elapsed
 	if left <= 0.0:
 		_done = true
+		visible = false
+		if _player != null and _player.playing:
+			_player.finished.connect(queue_free)   # the launch of the board (last 0.55 s of the clip) sounds over the first moment of the run
+		else:
+			queue_free()
 		finished.emit()
-		queue_free()
 		return
 	var num := int(ceil(left))
 	if num != _last_num and num >= 1 and num <= 3:

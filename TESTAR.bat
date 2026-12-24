@@ -2,7 +2,8 @@
 rem Roda todos os testes headless (tests\test_*.gd) com o Godot da pasta do projeto.
 rem Uso: TESTAR.bat            (todos)
 rem      TESTAR.bat mummy      (so os testes com "mummy" no nome)
-rem Logs em captures\test_logs\
+rem Com Python: varios testes ao mesmo tempo (tools\debug\suite.py), logs em captures\debug\tests\
+rem Sem Python: um de cada vez, logs em captures\test_logs\
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
 set GODOT=Godot_v4.7.2-stable_win64.exe
@@ -10,6 +11,13 @@ if not exist "%GODOT%" (
 	echo Nao achei %GODOT% nesta pasta.
 	pause
 	exit /b 1
+)
+python -c "import sys" >nul 2>nul
+if !errorlevel! equ 0 (
+	if "%~1"=="" (python tools\debug\dbg.py test all) else (python tools\debug\dbg.py test %*)
+	set SAIDA=!errorlevel!
+	pause
+	exit /b !SAIDA!
 )
 set FILTRO=%~1
 if "%FILTRO%"=="" set FILTRO=test_

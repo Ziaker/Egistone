@@ -45,6 +45,8 @@ func _mark(name: String) -> void:
 
 func _main() -> void:
 	root.gui_disable_input = true
+	# the window manager may shrink the window; the picture keeps the size asked with --size
+	root.size = Vector2i(ProjectSettings.get_setting("display/window/size/window_width_override", 720), ProjectSettings.get_setting("display/window/size/window_height_override", 1280))
 	root.get_node("Settings").values["reduce_motion"] = "off"
 	root.get_node("Settings").set_value("language", "pt_BR")
 	var save = root.get_node("Save")
@@ -152,8 +154,20 @@ func _run(id: String) -> void:
 			_hour((f - 150) / 150.0)
 		if f == 200:
 			g._pillar_raise()   # the buried row comes up from behind the ground
+		if g.choosing_upgrade and f % 15 == 0:
+			_take_card(g.hud)
 		await process_frame
 	_mark("end")
+
+
+func _take_card(node: Node) -> void:
+	for c in node.find_children("*", "", true, false):
+		if c.has_method("card_root") and c.can_pick():
+			var ev := InputEventMouseButton.new()
+			ev.button_index = MOUSE_BUTTON_LEFT
+			ev.pressed = true
+			(c.card_root(0) as Control).gui_input.emit(ev)
+			return
 
 
 func _press(menu: Node, text: String, nth := 0) -> void:

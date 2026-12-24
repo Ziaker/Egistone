@@ -57,6 +57,7 @@ func _run() -> void:
 	save.run_path = "user://test_run.json"
 	save._reset_fields()
 	save.clear_all_runs()
+	await _test_tail()   # the only one that waits for frames
 	_test_count()
 	_test_two()
 	_test_pause()
@@ -184,6 +185,31 @@ func _test_fair() -> void:
 	_tick(g, 3.1)
 	check(g.board.running and not g.choosing_upgrade, "and the run goes on")
 	g.free()
+
+
+## The launch of the board sounds in the last 0.55 s of the clip, after the run has started: nothing of the layer is left on screen,
+## and it goes away with the sound or with the run.
+func _test_tail() -> void:
+	for early in [false, true]:
+		var g = _game()
+		g._open_relic_modal(["feather_of_maat"])
+		_take(g.relic_layer, "feather_of_maat")
+		var cd = g.count_layer
+		var voice: AudioStreamPlayer = cd._player
+		cd.set_process(false)
+		voice.seek(3.0)
+		_tick(g, 3.1)
+		check(g.board.running and is_instance_valid(cd) and voice.playing and not cd.visible and cd.find_children("*", "Control", true, false).all(func(c): return not c.is_visible_in_tree()),
+			"3 s: the run goes on, the launch is still heard, nothing covers the board")
+		if early:
+			g.free()
+			check(not is_instance_valid(cd) and not is_instance_valid(voice), "a run left in that moment takes the sound along")
+			return
+		var t0 := Time.get_ticks_msec()
+		while is_instance_valid(cd) and Time.get_ticks_msec() - t0 < 3000:
+			await process_frame
+		check(not is_instance_valid(cd), "the layer goes away when the sound ends (%d ms)" % (Time.get_ticks_msec() - t0))
+		g.free()
 
 
 func _test_won() -> void:

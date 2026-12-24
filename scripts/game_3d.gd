@@ -145,7 +145,7 @@ const CHAIN_END_MIN_CHAIN := 2   # creator: the chain-finished sound plays for e
 const GOD_VOICE_DB := 0.0        # unattenuated; relative level vs. stone notes (-3 dB) still awaits the creator
 ## Base match note level: creator, 2026-12-19: 30% quieter than the old -3.0 dB (x0.70 amplitude = -3.1 dB).
 const MATCH_NOTE_DB := -6.1
-const SEQ_WINDOW := 2.0          # seconds to make the next matching move and keep the sequence (creator, 2026-12-16)
+const SEQ_WINDOW := 2.0          # seconds to make the next match and keep the sequence (creator, 2026-12-16)
 const AIM_SLOW := 0.25           # speed of the game while a spell is being aimed
 const RISE_SPR_P1 := 14.0        # seconds per row to rise at phase 1
 const RISE_SPR_P8 := 2.5         # seconds per row to rise at phase 8 and after
@@ -248,13 +248,15 @@ var hitstop_id := 0
 # run state
 var accent := Color("e07a2f")
 var score := 0
+var draw_misses := 0
 var shown_score := 0.0
 var phase := 1
 var chain_peak := 1
 var max_combo := 0
-# Sequence (creator, 2026-12-16): consecutive player moves that each make a match double the points (x1, x2, x4, ...).
-var seq_level := 0               # 0 = no sequence; n = consecutive matching moves; multiplier = Data.seq_mult(n)
+# Sequence (creator, 2026-12-16): consecutive matches in the window after the player's move double the points (x1, x2, x4, ...).
+var seq_level := 0               # 0 = no sequence; n = consecutive matches; multiplier = Data.seq_mult(n)
 var seq_timer := 0.0             # seconds left to make the next matching move
+var seq_forgiven := false        # Echo Sistrum: this Sequence already used its second chance
 var seq_pop := 0.0               # HUD bump after each sequence step
 var danger := 0.0
 var time := 0.0
@@ -417,7 +419,7 @@ var god_voice_streams: Array = []         # every approved variant for this god 
 var _spell_full := {}          # spell id -> was at 100% last frame (full-charge sound fires on the transition only)
 var _spell_cooling := {}       # spell id -> was in its failure cooldown last frame (ready sound fires when it ends)
 var _chain_end_pending := false   # ChainEnd waits for Ra's falcon call to finish (creator's order)
-var _sfx_rr := 0                # 19. round-robin steal when every sfx voice is busy
+var sfx_used := {}              # voice -> [frame, name] of the last sound it was given
 var heart_t := 0.0
 var beat := 0.0
 var music_players: Array = []
@@ -479,6 +481,7 @@ var aim_points: Array = []
 var aim_strokes: Array = []
 var aim_drawing := false
 var _draw_cast_t := -1.0   # light_burst: pause after the first stroke of the X before casting with one stroke
+var _draw_check_t := 0.0   # drawing spells: at least 0.1 s of real time between early perfect-drawing cast checks
 var sun_beam_col := 2
 var sun_drag_start := Vector2.ZERO
 var sun_dragging := false
@@ -632,6 +635,8 @@ func _build_run() -> void:
 		event_run = EventRun.new()
 		event_run.setup(self, pending_run)   # seed, modifiers and, on a boss day, the fight as a stage
 		add_child(event_run)
+	else:
+		Data.waves_dice([str(rng.randi())])   # not the dice an event left behind: those are the same for everyone
 	noise.seed = 7
 	noise.frequency = 0.9
 	await _fetch()
@@ -871,24 +876,36 @@ func _coin_sfx_name(part: String) -> String:
 	return "coin_" + part
 
 
-func _sfx(name: String, pitch := 1.0, db := 0.0, gap := 0.0) -> void:
+## Plays a sound of the run and gives back its voice (null: not played). With every voice busy it takes the one closest to its
+## end; a sound of this same frame only as the last resort, and never the note of a match.
+func _sfx(name: String, pitch := 1.0, db := 0.0, gap := 0.0) -> AudioStreamPlayer:
 	if not sfx.has(name):
-		return
+		return null
 	if gap > 0.0 and time - float(sfx_last.get(name, -10.0)) < gap:
-		return
-	sfx_last[name] = time
+		return null
 	var best: AudioStreamPlayer = null
-	for p in sfx_players:
+	var most := -2.0
+	var now := Engine.get_process_frames()
+	for p: AudioStreamPlayer in sfx_players:
 		if not p.playing:
 			best = p
 			break
+		var heard := p.get_playback_position() / p.stream.get_length()
+		var last: Array = sfx_used.get(p, [-1, ""])
+		if last[0] == now:
+			heard = -2.0 if String(last[1]).begins_with("note_") else -1.0
+		if heard > most:
+			most = heard
+			best = p
 	if best == null:
-		best = sfx_players[_sfx_rr % sfx_players.size()]
-		_sfx_rr += 1
+		return null
+	sfx_last[name] = time
+	sfx_used[best] = [now, name]
 	best.stream = sfx[name]
 	best.pitch_scale = pitch
 	best.volume_db = db + SoundMix.db(SoundMix.sfx_channel(name))
 	best.play()
+	return best
 
 
 # =====================================================================================================
@@ -1435,6 +1452,8 @@ func _build_well() -> void:
 		var sd := _spindrift(at)
 		spindrifts.append(sd)
 		world.add_child(sd)
+	# the ground was laid before its drifts existed: now they take its material
+	BaseSurfaceLoader.apply_particles(spindrifts, drift_mats, base_surface_id, smoothstep(0.15, 1.0, hour))
 	await _breathe()
 	_build_map()
 
@@ -1443,10 +1462,16 @@ func _build_well() -> void:
 ## "pilone" and "djed" are built in Blender by tools/art/pillars_nilo_blender.py, three levels of detail each (high
 ## <= 10,000 triangles per pillar, medium ~half, low ~a fifth) picked by Settings "gfx_detail" (the graphics preset).
 ## `--pillar=NAME` on the command line overrides the setting (probes).
-const PILLAR_STYLES := ["rock", "papiro", "pilone", "djed"]
+const PILLAR_STYLES := ["rock", "papiro", "pilone", "djed", "nilometro", "naos", "canopos", "anubis", "ra"]
+const HUD_PILLARS := ["nilometro", "naos", "canopos", "anubis", "ra"]
+## the god pairs have a shader each; the first three share pillar_hud, told apart by "kind" (their place in HUD_PILLARS)
+const GOD_PILLARS := ["anubis", "ra"]
 var well_rocks: Array = []
 var pillar_root: Node3D
 var pillar_mats: Array = []
+var pillar_hud_mat: ShaderMaterial
+var pillar_hud_ready := Vector4.ZERO
+var pillar_hud_t := 0.0
 var pillar_key := ""
 
 
@@ -1455,7 +1480,7 @@ func _pillar_style() -> String:
 		if a.begins_with("--pillar="):
 			return a.trim_prefix("--pillar=")
 	var st := String(Settings.get_value("pillar_style"))
-	return st if st in PILLAR_STYLES else "rock"
+	return st if (st in PILLAR_STYLES and Save.has_pillar(st)) else "rock"
 
 
 func _build_pillars() -> void:
@@ -1472,9 +1497,27 @@ func _build_pillars() -> void:
 		pillar_root.queue_free()
 		pillar_root = null
 	pillar_mats.clear()
+	pillar_hud_mat = null
 	for r in well_rocks:
 		(r as MeshInstance3D).visible = style == "rock"
 	if style == "rock":
+		return
+	if style in HUD_PILLARS:
+		pillar_root = (load("res://assets/art/pillars/%s.glb" % style) as PackedScene).instantiate()
+		world.add_child(pillar_root)
+		var sm := ShaderMaterial.new()
+		sm.shader = load("res://scripts/fx/pillar_%s.gdshader" % (style if style in GOD_PILLARS else "hud"))
+		for n in ["albedo", "normal", "fx"]:
+			sm.set_shader_parameter(n + "_tex", load("res://assets/art/pillars/%s_%s.png" % [style, n]))
+		if not (style in GOD_PILLARS):
+			sm.set_shader_parameter("kind", HUD_PILLARS.find(style))
+		pillar_hud_mat = sm
+		pillar_hud_ready = Vector4.ZERO
+		pillar_mats.append(sm)
+		for mi in pillar_root.find_children("*", "MeshInstance3D", true, false):
+			mi.material_override = sm
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		_apply_daylight(true)
 		return
 	pillar_root = (load("res://assets/art/pillars/%s_%s.glb" % [style, detail]) as PackedScene).instantiate()
 	world.add_child(pillar_root)
@@ -2059,7 +2102,7 @@ func _on_sand_crumbled(cells: Array, _reason: String) -> void:
 		var at := Vector3(p2.x / PX, -p2.y / PX, Z_PIECE)
 		_sand_burst(at, 18, 1.1)
 		_shake(0.12)
-		_sfx("sand_crumble", 1.0, -1.0)   # option B "Ampulheta" crumble (creator's pick, 2026-12-19)
+		_sfx("sand_crumble", 1.0, -1.0, 0.12)   # option B "Ampulheta" crumble (creator's pick, 2026-12-19); blocks that break together share it
 
 
 func _sand_grain(at: Vector3, v: Vector3, life: float, s: float) -> void:
@@ -2206,8 +2249,8 @@ const METAL_COL := Color("6b7684")   # card, banner and Ankh badge colour
 
 
 ## Sound of the metal block: kit B "Prensa de Ferro" (creator's pick, 2026-12-21), parts "wave" and "crush".
-func _metal_sfx(part: String, pitch := 1.0, db := 0.0) -> void:
-	_sfx("metal_" + part, pitch, db)
+func _metal_sfx(part: String, pitch := 1.0, db := 0.0, gap := 0.0) -> void:
+	_sfx("metal_" + part, pitch, db, gap)
 
 
 ## The block under a falling metal block is crushed: its piece goes to metal_fx, which presses it under the metal.
@@ -2218,7 +2261,7 @@ func _on_metal_crushed(cell: Vector2i, victim: Dictionary) -> void:
 		hint_cells.clear()   # the hinted block is gone: look for another pair
 	_shake(0.26)
 	Settings.haptic(26, 0.55)
-	_metal_sfx("crush", randf_range(0.97, 1.03))
+	_metal_sfx("crush", randf_range(0.97, 1.03), 0.0, 0.08)
 
 
 func _on_metal_landed(cell: Vector2i, crushed: bool) -> void:
@@ -2647,6 +2690,8 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 		_ip(mi, "crack", 0.15 + 0.75 * float(b.get("hits", 0)) / float(board.rock_hits) if int(b.get("hits", 0)) > 0 else 0.0)
 	elif b.crack_t > 0.0:
 		_ip(mi, "crack", clampf(1.0 - b.crack_t / Board.CRACK_TIME, 0.0, 1.0))
+	else:
+		_ip(mi, "crack", 0.0)   # a tapped rock that became another block leaves its cracks behind
 	if b.sp == "mummy":
 		# living wraps, tight inside the same square tile as every stone: slow breathing sway; warning half
 		# (2-4 s) adds the restless shiver before the automatic orthogonal swap
@@ -3584,15 +3629,16 @@ func _on_screen_resized() -> void:
 
 ## Pause, results and choice screens are laid out on 1280: on a taller screen they sit centred and their veil covers it all.
 func _fit_modal(n: Node) -> void:
-	var c := n as Control
-	if c == null:
+	if n is Control:
+		_fit_modal_late.call_deferred(n)   # a method, not a lambda: a queued lambda reads this node even after it is freed
+
+
+func _fit_modal_late(c) -> void:
+	if not is_instance_valid(c) or c.get_parent() != hud or c.anchor_bottom < 1.0 or c.anchor_right < 1.0 or c.has_meta("modal") or c == intro_blocker:
 		return
-	(func():
-		if not is_instance_valid(c) or c.get_parent() != hud or c.anchor_bottom < 1.0 or c.anchor_right < 1.0 or c.has_meta("modal") or c == intro_blocker:
-			return
-		c.set_meta("modal", 0.0)
-		c.child_entered_tree.connect(func(_ch): _place_modal.call_deferred(c))
-		_place_modal(c)).call_deferred()
+	c.set_meta("modal", 0.0)
+	c.child_entered_tree.connect(func(_ch): _place_modal.call_deferred(c))
+	_place_modal(c)
 
 
 func _place_modal(c: Control) -> void:
@@ -3701,20 +3747,19 @@ func _place_camera() -> void:
 
 func _on_cleared(count: int, chain_level: int, from_power: bool, center: Vector2, _symbol: int = 0) -> void:
 	var duat_blast: bool = board.last_duat_blast
-	# Sequence: only a match made by the player's own swap advances it; cascades and powers never do.
-	var seq_hit: bool = board.last_clear_from_move and not from_power
+	# Sequence: an open Sequence counts any non-power match; with none open only the player's swap opens it.
+	var seq_open := seq_level > 0 and seq_timer > 0.0
+	var seq_hit: bool = not from_power and (seq_open or board.last_clear_from_move)
 	var seq_mult := 1
 	if seq_hit:
-		var seq_open := seq_level > 0 and seq_timer > 0.0
 		if not (seq_open and board.last_clear_same_move):   # one drag is one move: its next matches keep the xN
 			seq_level = (seq_level + 1) if seq_open else 1
+			if not seq_open:
+				seq_forgiven = false
 		Save.stat_max("seq_best", seq_level)
 		seq_timer = _seq_window()
 		seq_pop = 1.0
 		seq_mult = Data.seq_mult(seq_level)
-	if chain_level >= 2 and seq_level > 0 and bool(relic_mods.get("echo_sistrum", false)):
-		seq_timer = _seq_window()
-		seq_pop = 1.0
 	if seq_hit and seq_level >= 4:
 		_portrait_trigger_emotion("advantage", 2.0)
 	# The stone note and the god's voice climb the chain ladder with the sequence too: the 1st match plays note_00,
@@ -4343,12 +4388,14 @@ func _on_aim_input(ev: InputEvent) -> void:
 					_cast_mummy_path()
 	else:
 		# Drawing spells: Ra's divine_light (triangle) / light_burst (X) and Anubis's linen_wrap (3 loops),
-		# ankh_return (ankh) and duat_flames (scales). Wrong or incomplete drawings still cast once the gesture
-		# reaches DRAW_CAST_MIN; the drawing is graded (NICE / GOOD / PERFECT) for bonus points.
+		# ankh_return (ankh) and duat_flames (scales). A drawing is never refused and never gets a cooldown: once the
+		# gesture reaches DRAW_CAST_MIN, or the aim time runs out with something drawn, it casts and is graded
+		# (NICE / GOOD / PERFECT add bonus points, TRY_AGAIN loses 250) (creator, 2026-12-24).
 		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
 			if ev.pressed:
 				aim_drawing = true
 				_draw_cast_t = -1.0
+				_draw_check_t = 0.0
 				aim_points = [ev.position]
 			elif aim_drawing:
 				aim_drawing = false
@@ -4359,7 +4406,7 @@ func _on_aim_input(ev: InputEvent) -> void:
 				if _strokes_length(aim_strokes) >= SpellCtrl.DRAW_CAST_MIN:
 					if aim_strokes.size() >= SpellCtrl.stencil_strokes(sid):
 						_cast_drawing_spell(sid)
-					elif SpellCtrl.stencil_strokes(sid) > 1 and aim_strokes.size() < SpellCtrl.stencil_strokes(sid):
+					elif not _try_draw_perfect_cast(sid) and SpellCtrl.stencil_strokes(sid) > 1 and aim_strokes.size() < SpellCtrl.stencil_strokes(sid):
 						# multi-stroke spell: give the player a moment to lift and draw the next stroke
 						_draw_cast_t = SpellCtrl.DRAW_PAUSE_CAST
 		elif ev is InputEventMouseMotion and aim_drawing:
@@ -4420,8 +4467,35 @@ func _strokes_length(strokes: Array) -> float:
 	return total
 
 
+## Board center used by the drawing stencil and grader.
+func _draw_mid() -> Vector2:
+	return BOARD_POS + Vector2(Board.COLS * Board.CELL * 0.5, Board.ROWS * Board.CELL * 0.5)
+
+
+## Casts right away when the drawing so far (finished strokes plus the open stroke under the finger) is already
+## PERFECT, so a finished drawing never waits for the finger to lift or the aim time to end (creator, 2026-12-24).
+func _try_draw_perfect_cast(sid: String) -> bool:
+	var strokes: Array = aim_strokes.duplicate(true)
+	if aim_drawing and aim_points.size() >= 2:
+		strokes.append(aim_points.duplicate())
+	if strokes.is_empty() or _strokes_length(strokes) < SpellCtrl.DRAW_CAST_MIN:
+		return false
+	if SpellCtrl.drawing_correctness(sid, strokes, _draw_mid()) < SpellCtrl.GRADE_PERFECT_MIN:
+		return false
+	if aim_drawing:
+		if aim_points.size() >= 2:
+			aim_strokes.append(aim_points.duplicate())
+		aim_points.clear()
+		aim_drawing = false
+		UiSfx.stroke_end()
+	_draw_cast_t = -1.0
+	_cast_drawing_spell(sid)
+	return true
+
+
 ## Casts a drawing spell (Ra's divine_light / light_burst, Anubis's linen_wrap / ankh_return / duat_flames) and
-## awards the drawing grade bonus (NICE 100, GOOD 500, PERFECT 1000). The spell always comes out.
+## awards the drawing grade (NICE +100, GOOD +500, PERFECT +1000; TRY_AGAIN -250). The spell always comes out:
+## never refused, no cooldown (creator, 2026-12-24).
 func _cast_drawing_spell(sid: String) -> void:
 	if spells.aiming_spell != sid:
 		return
@@ -4429,7 +4503,7 @@ func _cast_drawing_spell(sid: String) -> void:
 	aim_strokes.clear()
 	_draw_cast_t = -1.0
 	_spell_was_cast()
-	var mid := BOARD_POS + Vector2(Board.COLS * Board.CELL * 0.5, Board.ROWS * Board.CELL * 0.5)
+	var mid := _draw_mid()
 	var grade := SpellCtrl.grade_drawing(sid, strokes, mid)
 	if sid == "divine_light":
 		spells.cast_divine_light(board)
@@ -4458,12 +4532,17 @@ func _cast_drawing_spell(sid: String) -> void:
 	_portrait_trigger_emotion("spell", 1.5)
 	if sid == "ankh_return":
 		_begin_ankh_flow()
-	_award_drawing_grade(grade, mid, sid != "ankh_return")
+	_award_drawing_grade(grade, mid, sid != "ankh_return", strokes.size() > SpellCtrl.stencil_strokes(sid))
 	shop.on_drawing(sid, grade)
 
 
-func _award_drawing_grade(grade: String, at: Vector2, show_callout: bool = true) -> void:
+func _award_drawing_grade(grade: String, at: Vector2, show_callout: bool = true, many_strokes: bool = false) -> void:
 	if grade == SpellCtrl.GRADE_TRY_AGAIN:
+		if many_strokes:
+			return   # many strokes is never a bad drawing: no penalty, no miss callout and no miss sound (creator, 2026-12-24)
+		# a missed drawing loses points (creator, 2026-12-24): no gain label and no popup, the callout stays the same
+		score = maxi(0, score - SpellCtrl.GRADE_MISS_PENALTY)
+		draw_misses += 1
 		if show_callout:
 			_grade_callout(grade, at)
 		else:
@@ -4486,7 +4565,7 @@ func _award_drawing_grade(grade: String, at: Vector2, show_callout: bool = true)
 
 
 ## Rating slab for a graded spell drawing: NICE sandstone (+100), GOOD emerald (+500), PERFECT gold (+1000), and
-## TRY_AGAIN carnelian with its own failure sound (no bonus). The missed drawing still casts the spell.
+## TRY_AGAIN carnelian with its own failure sound (-250 points). The missed drawing still casts the spell, no cooldown.
 func _grade_callout(grade: String, at: Vector2) -> void:
 	var kind := "sand"
 	var word_font := "num"
@@ -7540,11 +7619,15 @@ func _end_sequence() -> void:
 	seq_level = 0
 	seq_timer = 0.0
 	seq_pop = 0.0
+	seq_forgiven = false
 
 
 func _on_move_failed() -> void:
 	if seq_level > 0:
-		_end_sequence()
+		if bool(relic_mods.get("echo_sistrum", false)) and not seq_forgiven and seq_timer > 0.0:
+			seq_forgiven = true
+		else:
+			_end_sequence()
 
 
 func _hud_phase_value() -> String:
@@ -9163,30 +9246,31 @@ func _clear_ach_toasts() -> void:
 
 ## Idle hint: the first horizontal swap of two idle plain stones that makes a match (bottom rows first).
 func _find_hint_pair() -> Array:
+	var keys: Array = board.line_keys()
 	for r in range(Board.ROWS - 1, -1, -1):
 		for c in Board.COLS - 1:
-			var a = board.grid[r][c]
-			var b = board.grid[r][c + 1]
-			if a == null or b == null or a.s != Board.S.IDLE or b.s != Board.S.IDLE:
-				continue
-			if a.sp == "scale" or a.sp == "mummy" or b.sp == "scale" or b.sp == "mummy":
-				continue
-			# no idle hint on bandaging blocks or walking mummies (they only move inside the rise stop of a match)
-			if int(a.get("walk", 0)) != 0 or int(b.get("walk", 0)) != 0 or int(a.get("wrap_to", 0)) != 0 or int(b.get("wrap_to", 0)) != 0:
-				continue
-			if a.sp == "metal" or b.sp == "metal":
-				continue   # a metal block never swaps with a block
-			board.grid[r][c] = b
-			board.grid[r][c + 1] = a
-			var ok: bool = not board.find_matches().is_empty()
-			board.grid[r][c] = a
-			board.grid[r][c + 1] = b
-			if ok:
-				return [Vector2i(c, r), Vector2i(c + 1, r)]
+			var pair := [Vector2i(c, r), Vector2i(c + 1, r)]
+			if _hint_holds(pair) and board.swap_closes(pair[0], pair[1], keys):
+				return pair
 	return modifiers.hint_pair() if modifiers != null else []
 
 
-## After 5.5 s without a move, keeps hint_cells on a valid pair (rechecked every 0.65 s).
+## Whether these two blocks can be the hint: both at rest and free to trade places.
+func _hint_holds(pair: Array) -> bool:
+	for p: Vector2i in pair:
+		var b = board.grid[p.y][p.x]
+		# no idle hint on bandaging blocks or walking mummies (they only move inside the rise stop of a match), and a metal
+		# block never swaps with a block
+		if b == null or b.s != Board.S.IDLE or b.sp in ["scale", "mummy", "metal"] or int(b.walk) != 0 or int(b.wrap_to) != 0 or float(b.bound) > 0.0:
+			return false
+	return true
+
+
+var hint_rows := 0              # board.rows_in when the hint was last looked at
+
+
+## After 5.5 s without a move, keeps hint_cells on a valid pair (rechecked every 0.65 s, and at once when a row comes in and
+## the blocks go up).
 func _update_hint(delta: float) -> void:
 	if tutorial != null:
 		hint_cells = tutorial.lit_pair()
@@ -9198,16 +9282,11 @@ func _update_hint(delta: float) -> void:
 		hint_cells.clear()
 		return
 	hint_check -= delta
-	if hint_check <= 0.0:
+	if hint_check <= 0.0 or hint_rows != board.rows_in:
 		hint_check = 0.65
-		if hint_cells.size() == 2:
-			var p0: Vector2i = hint_cells[0]
-			var p1: Vector2i = hint_cells[1]
-			var b0 = board.grid[p0.y][p0.x]
-			var b1 = board.grid[p1.y][p1.x]
-			if b0 == null or b1 == null or b0.s != Board.S.IDLE or b1.s != Board.S.IDLE:
-				hint_cells = _find_hint_pair()
-		else:
+		hint_rows = board.rows_in
+		# a pair whose blocks changed, or went up with the stack, is no hint any more
+		if hint_cells.size() != 2 or not _hint_holds(hint_cells) or not board.swap_closes(hint_cells[0], hint_cells[1], board.line_keys()):
 			hint_cells = _find_hint_pair()
 
 
@@ -9230,10 +9309,10 @@ func _draw_drag_marks(ci: Control) -> void:
 		var cc: int = c + dc
 		if cc < 0 or cc >= Board.COLS:
 			continue
-		var nb = board.grid[r][cc]
+		var nb = board._move_block(r, cc)
 		if nb != null and (nb.s != Board.S.IDLE or nb.sp == "scale" or nb.sp == "mummy"):
 			continue
-		var held = board.grid[r][c]
+		var held = board._move_block(r, c)
 		if (nb != null and nb.sp == "metal") or (held != null and held.sp == "metal" and not board.metal_can_move(r, c)):
 			continue   # the metal block only slides into an empty cell, with both sides empty
 		var focus := clampf(lean * float(dc), 0.0, 1.0) * (float(modifiers.side_focus()) if modifiers != null else 1.0)
@@ -9560,6 +9639,21 @@ func _process(delta: float) -> void:
 	if bg_fx_on and bg_fx_mat != null:
 		bg_fx_t += real_delta * bg_fx_speed
 		bg_fx_mat.set_shader_parameter("t", bg_fx_t)
+	if pillar_hud_mat != null and spells != null:
+		if not paused and not Settings.reduce_motion():
+			pillar_hud_t += real_delta
+		var ch := Vector4.ZERO
+		for i in 4:
+			var sid: String = spells.order[i]
+			ch[i] = spells.get_charge(sid) / 100.0 if not seal_blocking() and spells.get_cooldown(sid) <= 0.0 else 0.0
+			var want := 1.0 if spells.is_ready(sid) and not seal_blocking() else 0.0
+			pillar_hud_ready[i] = lerpf(pillar_hud_ready[i], want, clampf(real_delta * 5.0, 0.0, 1.0))
+		pillar_hud_mat.set_shader_parameter("charge", ch)
+		pillar_hud_mat.set_shader_parameter("ready", pillar_hud_ready)
+		pillar_hud_mat.set_shader_parameter("level", (210.0 - (220.0 + RP_BOT - rp_handle)) / PX)
+		pillar_hud_mat.set_shader_parameter("push", rp_pulse)
+		pillar_hud_mat.set_shader_parameter("dusk", smoothstep(0.15, 1.0, hour))
+		pillar_hud_mat.set_shader_parameter("t", pillar_hud_t)
 	pylon_glow = maxf(0.0, pylon_glow - real_delta * 2.5)
 	for i in spell_pulse.size():
 		spell_pulse[i] = maxf(0.0, spell_pulse[i] - real_delta * 3.0)
@@ -9586,8 +9680,24 @@ func _process(delta: float) -> void:
 			_draw_cast_t -= real_delta
 			if _draw_cast_t <= 0.0:
 				_cast_drawing_spell(spells.aiming_spell)
+		if spells.aiming_spell != "" and aim_drawing and not SpellCtrl.stencil_segments(spells.aiming_spell).is_empty():
+			_draw_check_t -= real_delta
+			if _draw_check_t <= 0.0:
+				_draw_check_t = 0.1
+				_try_draw_perfect_cast(spells.aiming_spell)
 		if spells.aiming_spell == "line_cut" and spells.aim_time_left <= real_delta and not aim_strokes.is_empty():
 			_finish_line_cut()   # level 2+: the time ended with one stroke drawn, and it cuts (creator, 2026-12-22)
+		elif spells.aiming_spell != "" and spells.aim_time_left <= real_delta and not SpellCtrl.stencil_segments(spells.aiming_spell).is_empty():
+			# A stencil drawing spell never fails on time (creator, 2026-12-24): with any finished stroke, or an open
+			# stroke of at least DRAW_STROKE_MIN, that stroke is included and the spell casts with its normal grade.
+			if aim_drawing:
+				if _stroke_length(aim_points) >= SpellCtrl.DRAW_STROKE_MIN:
+					UiSfx.stroke_end()
+					aim_strokes.append(aim_points.duplicate())
+				aim_points.clear()
+				aim_drawing = false
+			if not aim_strokes.is_empty():
+				_cast_drawing_spell(spells.aiming_spell)
 		var tick_res := spells.tick(real_delta, 0.0 if ankh_freeze else delta)
 		_spell_audio_watch()
 		if tick_res == "aim_failed":
@@ -9932,7 +10042,10 @@ func _apply_daylight(force := false) -> void:
 		var d_night: Color = dm.get_meta("night", Color(0.36, 0.26, 0.45))
 		dm.albedo_color = d_day.lerp(d_night, dusk)
 	for pm in pillar_mats:
-		(pm as StandardMaterial3D).albedo_color = Color.WHITE.lerp(Color(0.52, 0.46, 0.7), dusk)
+		if pm is ShaderMaterial:
+			(pm as ShaderMaterial).set_shader_parameter("dusk", dusk)
+		else:
+			(pm as StandardMaterial3D).albedo_color = Color.WHITE.lerp(Color(0.52, 0.46, 0.7), dusk)
 	for mm in map_mats:
 		if mm is ShaderMaterial:
 			(mm as ShaderMaterial).set_shader_parameter("dusk", dusk)
@@ -10526,7 +10639,7 @@ func probe_scenario(name: String, probe) -> void:
 			await _real_wait(1.3)
 			_finger = Vector2(-100, -100)
 			_finger_layer.queue_redraw()
-			# 4. Divine Light: wrong scribble far from the stencil = Try again! (no points, spell still casts)
+			# 4. Divine Light: wrong scribble far from the stencil = Try again! (loses 250 points, spell still casts)
 			demo_reset(11, 8)
 			score = 0
 			shown_score = 0.0

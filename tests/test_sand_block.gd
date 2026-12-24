@@ -9,6 +9,7 @@ const BoardScript = preload("res://scripts/board.gd")
 const DataScript = preload("res://scripts/data.gd")
 const ShopScript = preload("res://scripts/ui/shop_catalog.gd")
 const DT := 1.0 / 60.0
+const APPROVED_MD5 := {"sand_wear": "507dbf0e0b328f1a626d0c7770a0a96f", "sand_crumble": "87ef241523503c268b1536e2feae0e58"}
 
 var fails := 0
 var passes := 0
@@ -289,11 +290,13 @@ func test_shop_cards_untouched() -> void:
 	var ids := []
 	for c in shop.CARDS:
 		ids.append(c.id)
-	for id in ["rainbow", "eclipse", "vessel", "ink"]:
+	# The texts of the cards live in strings.csv since the fair works in a run.
+	var loc = root.get_node("Locale")
+	var says := {"rainbow": "coringa", "eclipse": "tempo para", "vessel": "restaurá-la", "ink": "troca"}
+	for id in says:
 		check(id in ids, "shop card %s still exists" % id)
-	check(shop.card("rainbow").desc.contains("coringa"), "shop rainbow card still summons its wild block")
-	check(shop.card("eclipse").desc.contains("tempo para"), "shop eclipse card untouched")
-	check(shop.card("ink").desc.contains("troca"), "shop ink card untouched")
+		var pt: String = loc.text_in("pt_BR", "SHOP_%s_DESC" % String(id).to_upper())
+		check(pt.contains("sobe de tempos em tempos") and pt.contains(says[id]), "shop card %s still summons its block (%s)" % [id, pt])
 
 
 func test_sand_wave_and_hud_texts() -> void:
@@ -346,9 +349,9 @@ func test_sand_wave_and_hud_texts() -> void:
 		check(ResourceLoader.exists("res://assets/audio/duat/" + wav), "sand SFX %s is imported" % wav)
 	var SM = load("res://scripts/sound_mix.gd")
 	check(SM.sfx_channel("sand_wear") == "swap" and SM.sfx_channel("sand_crumble") == "shatter", "sand SFX mapped to sound channels")
-	# option B "Ampulheta" (chosen): the shipped WAVs are the option B bytes
-	check(FileAccess.get_file_as_bytes("res://assets/audio/duat/sand_wear.wav").size() == FileAccess.get_file_as_bytes("res://docs/art-previews/areia-som-3-opcoes-2026-12-19/audio/b_wear.wav").size(), "sand_wear.wav is option B wear")
-	check(FileAccess.get_file_as_bytes("res://assets/audio/duat/sand_crumble.wav").size() == FileAccess.get_file_as_bytes("res://docs/art-previews/areia-som-3-opcoes-2026-12-19/audio/b_crumble.wav").size(), "sand_crumble.wav is option B crumble")
+	# option B "Ampulheta" (creator's pick, 2026-12-19): the shipped files are the ones he heard
+	for n in APPROVED_MD5:
+		check(FileAccess.get_md5("res://assets/audio/duat/%s.wav" % n) == APPROVED_MD5[n], "%s.wav is the approved option B" % n)
 
 
 func test_resume_keeps_moves() -> void:

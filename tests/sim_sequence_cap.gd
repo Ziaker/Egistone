@@ -80,10 +80,12 @@ func _n(v: int) -> String:
 	return s
 
 
-func _on_cleared(count: int, lvl: int, _power: bool, _c: Vector2, _s: int) -> void:
+func _on_cleared(count: int, lvl: int, power: bool, _c: Vector2, _s: int) -> void:
 	var pts := count * 10.0 + maxi(0, count - 3) * 30.0 + (50.0 * lvl * lvl if lvl >= 2 else 0.0)
-	if b.last_clear_from_move:
-		seq = seq + 1 if seq_t > 0.0 else 1
+	var open := seq > 0 and seq_t > 0.0
+	if not power and (open or b.last_clear_from_move):
+		if not (open and b.last_clear_same_move):
+			seq = seq + 1 if open else 1
 		seq_best = maxi(seq_best, seq)
 		seq_t = Game.SEQ_WINDOW
 		var mult := 1 << mini(seq - 1, 29)
