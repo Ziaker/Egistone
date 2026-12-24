@@ -199,6 +199,11 @@ SET_REDUCE_MOTION,Reduce motion,Reduzir movimento
 SET_HAPTICS,Vibration,Vibração
 SET_COLORBLIND,Colorblind-safe tiles,Peças para daltonismo
 SET_TEXT_SIZE,Text size,Tamanho do texto
+NIGHT_MODE,Night mode,Modo noite
+SET_NIGHT_COLOR,Night mode color,Cor do modo noite
+SET_NIGHT_PURPLE,Purple,Roxo
+SET_NIGHT_BLUE,Blue,Azul
+SET_NIGHT_BROWN,Brown,Marrom
 SET_TEXT_NORMAL,Normal,Normal
 SET_TEXT_LARGE,Large,Grande
 SET_TEXT_XL,Extra large,Extra grande
@@ -459,7 +464,9 @@ CUR_TITLE,Curiosities,Curiosidades
 CUR_EMPTY,Curiosities you see during loading will appear here.,As curiosidades que você vir no loading aparecerão aqui.
 CUR_SOURCES,Sources,Fontes
 CUR_SEEN_COUNT,%d / %d discovered,%d / %d descobertas
-LOAD_NEXT,Next,Outra
+LOAD_NEXT,Another curiosity,Outra curiosidade
+LOAD_SELF,Starts by itself,Entra sozinho
+LOAD_WAIT,Waits for you,Espera por você
 LOAD_SKIP,Skip,Pular
 SET_INFINITE_LOADING,Infinite loading (reading mode),Loading infinito (modo leitura)
 TRANS_TITLE,Screen transitions,Transições de tela

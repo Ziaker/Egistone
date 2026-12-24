@@ -34,6 +34,7 @@ func _word_inks() -> Array:
 
 
 func _place(half: Vector2, words_half: Vector2) -> void:
+	row_gap = 24.0
 	var top := (area.y - 1280.0) * 0.5
 	var c := Vector2(area.x * 0.5, top + 372.0)
 	put("photo_box", Vector4(c.x, c.y, half.x, half.y))

@@ -49,6 +49,7 @@
 | | Haptics / vibration | on | `Input.vibrate_handheld(ms, amplitude)` |
 | | Colorblind-safe tiles (stronger symbol contrast, patterns per symbol) | off | tile texture variant |
 | | Text size: Normal / Large / Extra large | Normal | theme font size multiplier 1.0 / 1.15 / 1.3 |
+| | Night mode colour: Purple / Blue / Brown | Purple | used while night mode is on; the half moon in the header of the paper screens turns it on and off (`night_mode`, off by default) |
 | **Performance** | Frame rate: 30 / 60 FPS | 60 | `Engine.max_fps` |
 | | Battery saver (30 FPS, fewer particles, no paper-grain shader) | off | |
 | | Keep screen awake during a run | on | `DisplayServer.screen_set_keep_on(true)` while playing |

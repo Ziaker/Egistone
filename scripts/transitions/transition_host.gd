@@ -18,6 +18,7 @@ const Cli = preload("res://scripts/util/cli.gd")
 
 enum Mode { IDLE, BOARD_LOAD, SHORT }
 enum Exit { NONE, WAKE, PANEL }   # WAKE: the run runs its first frames out of sight; PANEL: `to` runs and the board is built
+const CONTROLS_IN := 0.5       # and to come up, once the old panel is half gone
 const CONTROLS_OUT := 0.2      # seconds the row of controls takes to leave
 const BLEND := 0.15            # from the picture of the board to the board
 
@@ -208,7 +209,7 @@ func _build_controls() -> void:
 		_controls.queue_free()
 	_controls = ControlsScript.new()
 	var vp := get_viewport().get_visible_rect().size
-	_controls.setup(_tr_id, vp)
+	_controls.setup(_tr_id, vp, _god_id, _fx is FxCalm)
 	_controls.toggle_infinite.connect(_on_toggle_infinite)
 	_controls.next_pressed.connect(func(): _show_next_curiosity(true))
 	_controls.skip_pressed.connect(_begin_exit)
@@ -252,6 +253,8 @@ func _sync_controls() -> void:
 	if _controls == null:
 		return
 	_controls.refresh(_is_infinite(), _is_ready(), _load_k())
+	_controls.enter(clampf((_ti - _fx.in_len * 0.5) / CONTROLS_IN, 0.0, 1.0))
+	_fx.put("row_on", 0.0 if _controls.take_row(_fx.row_up, clampf((_fx.card_t - _fx.card_len) / 0.25, 0.0, 1.0)) else 1.0)
 
 
 ## How far the loading is, 0..1: it only gets to the end when nothing is missing.
