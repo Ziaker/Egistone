@@ -23,7 +23,6 @@ instance uniform float gilded : instance_index(5) = 0.0;    // gold special
 instance uniform float wild : instance_index(6) = 0.0;      // wild special: prismatic glyph
 instance uniform float crack : instance_index(7) = 0.0;     // Apep's scale breaking
 instance uniform float dissolve : instance_index(8) = 0.0;  // crumbling away
-instance uniform float alarm : instance_index(9) = 0.0;     // danger rows
 instance uniform float seed : instance_index(10) = 0.0;
 #ifndef GHOST
 instance uniform float wrap_anim : instance_index(11) = 0.0;   // Anubis walking-mummy bandaging progress (0..1)
@@ -582,7 +581,6 @@ void fragment() {
 	vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	float sky = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.5) * smoothstep(0.2, 0.8, wn.y);
 	vec3 e = glyph_light + sky_rim * sky * 0.35 + mix(gold * 1.4, vec3(0.20, 0.27, 0.36), step(0.5, steel)) * rim * hover + vec3(1.0, 0.92, 0.75) * flash * 0.45;
-	e += vec3(1.0, 0.18, 0.08) * rim * alarm * (0.6 + 0.4 * sin(TIME * 9.0));
 	// Apep's scale breaking: red light leaks through growing cracks
 	if (crack > 0.0) {
 		vec2 q = UV * 9.0 + seed * 3.0;

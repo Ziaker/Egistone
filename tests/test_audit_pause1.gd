@@ -105,22 +105,20 @@ func _test_heart() -> void:
 	g.board.grid[0][0] = g.board.new_block(2)
 	g.danger = 1.0
 	g.heart_t = 2.0
-	g.beat = 1.0
 	g.paused = true
 	g.board.running = false
 	g._process(1.0)
-	check(g.heart_t > 1.8 and g.beat > 0.5, "paused: the danger heartbeat and vignette beat freeze")
+	check(g.heart_t > 1.8, "paused: the danger heartbeat freezes")
 	g.free()
 	g = _game()
 	await _wait(0.1)
 	g.board.grid[0][0] = g.board.new_block(2)
 	g.danger = 1.0
 	g.heart_t = 2.0
-	g.beat = 1.0
 	g.choosing_upgrade = true
 	g.board.running = false
 	g._process(1.0)
-	check(g.heart_t > 1.8 and g.beat > 0.5, "choice: the danger heartbeat and vignette beat freeze")
+	check(g.heart_t > 1.8, "choice: the danger heartbeat freezes")
 	g.free()
 
 

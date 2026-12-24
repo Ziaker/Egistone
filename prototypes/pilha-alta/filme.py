@@ -20,6 +20,8 @@ jobs = [j for j in json.loads(Path(args[0]).read_text("utf-8")) if len(args) == 
 (OUT / "appdata").mkdir(parents=True, exist_ok=True)
 for j in jobs:
     j["stills"] = [[a, str(OUT / b)] for a, b in j.get("stills", [])]
+    if not photos:
+        j["reel"] = str(OUT / f"{j['out']}.mjpg")
 plan, avi = OUT / f"plano_{os.getpid()}.json", OUT / f"filme_{os.getpid()}.avi"
 plan.write_text(json.dumps(jobs), "utf-8")
 cmd = [engine.exe(), "--path", str(ROOT), "--resolution", "720x1280", "--position", "4000,40", *([] if photos else ["--write-movie", str(avi)]),
@@ -39,8 +41,11 @@ if avi.exists():
     for n, q in marks.items():
         if "end" in q:
             a, b = q["start"] / FPS, q["end"] / FPS
-            subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{a:.4f}", "-t", f"{b - a:.4f}", "-i", str(avi), "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
-                            "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(OUT / f"{n}.mp4")])
+            reel = OUT / f"{n}.mjpg"                  # the pictures from the game, the sound from the film of the engine
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "mjpeg", "-framerate", str(FPS), "-i", str(reel), "-ss", f"{a:.4f}", "-t", f"{b - a:.4f}", "-i", str(avi), "-map", "0:v", "-map", "1:a",
+                            "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+                            "-c:v", "libx264", "-threads", "4", "-preset", "medium", "-crf", "20", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(OUT / f"{n}.mp4")])
+            reel.unlink()
             print(OUT / f"{n}.mp4", f"{b - a:.1f} s")
     avi.unlink()
 plan.unlink()

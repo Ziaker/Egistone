@@ -111,7 +111,7 @@
 | Tiles cleared per symbol | 6 symbols | 12 (100 → 11,000) | 72 |
 | Journey stars | per region: Ra 6 (2 → 12 stars), Anubis 6 (2 → 12), Duat 3 (1 → 3) | 6 / 6 / 3 | 15 |
 | Journey stages cleared | global | 9 stages (one per stage) | 9 |
-| Apep scales cracked | global | 16 (10 → 15,000) | 16 |
+| Stones cracked | global | 16 (10 → 15,000) | 16 |
 | Relics collected (distinct) / picked (total) | global | 10 (3 → 28) + 16 (10 → 2,600) | 26 |
 | Phases reached in Endless | per god (5) | 10 (4 → 32) | 50 |
 | Daily run streak / daily runs played | global | 12 (3 → 180 days) + 12 (5 → 550) | 24 |

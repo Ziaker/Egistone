@@ -389,12 +389,13 @@ func _draw_mask(ci: Control, d: Dictionary, a: Dictionary, sz: Vector2) -> void:
 
 
 ## Wraps `text` in at most `rows` lines that fit `w`, shrinking the font from `sz` when needed.
+## A line may also end at the hyphen of a name (Quebra-/Pedras).
 func _wrap(text: String, font: Font, sz: int, w: float, rows: int) -> Dictionary:
 	while sz > 9:
 		var out: Array = [""]
 		var ok := true
-		for word in text.split(" "):
-			var cand: String = (String(out[-1]) + " " + word).strip_edges()
+		for word in text.replace("-", "- ").split(" "):
+			var cand: String = (String(out[-1]) + ("" if String(out[-1]).ends_with("-") else " ") + word).strip_edges()
 			if font.get_string_size(cand, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x <= w:
 				out[-1] = cand
 			else:

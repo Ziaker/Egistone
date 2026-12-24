@@ -180,8 +180,8 @@ func _test_gifts() -> void:
 
 	check(sim2.enqueue_gift("6"), "tier 6 enqueues")
 	check(sim2.enqueue_gift("6"), "tier 6 enqueues a second time")
-	check(announced2.size() == 4 and String(announced2[2][0]).contains("Apep") and String(announced2[3][0]).contains("Selo"),
-		"tier 6 alternates Apep scales and seal announcements")
+	check(announced2.size() == 4 and String(announced2[2][0]).contains("Pedra") and String(announced2[3][0]).contains("Selo"),
+		"tier 6 alternates stones and seal announcements")
 	check(not sim2.enqueue_gift("nope"), "unknown tier key is rejected")
 	sim2.free()
 	nb.free()

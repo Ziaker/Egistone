@@ -813,3 +813,28 @@ Creator: other options for the line, more different from each other. Each one li
 - **The screen is built on a picture of the stopped game:**
   [how games pause](https://kotaku.com/video-game-devs-explain-how-pausing-works-and-sometimes-it-gets-weird-2000686339).
 - Page `docs/art-previews/pausa-5-opcoes-2026-12-24/index.html`. Awaiting the creator's choice.
+
+## 38. Tall-tower warning: three prototypes - 2026-12-24 (`prototypes/pilha-alta/`)
+
+The first version (cracks in carmine ink on the pillars) was rejected by the creator. Each new option is cut from one real work, free to use;
+`prototypes/pilha-alta/arte.py` makes every picture from the museum's own file.
+
+- **Apep:** [Cat Killing a Serpent, tomb of Inherkhau](https://www.metmuseum.org/art/collection/search/548564), facsimile by Charles K. Wilkinson
+  (MET 30.4.1, CC0). The skin and the head are the painted ones; in the painting too the serpent hangs in long drops. The jaw, the inside of the
+  mouth, the fangs and the tongue are drawn over it, in its own ink.
+- **Os olhos:** [eye panel of the coffin of Khnumnakht](https://www.metmuseum.org/art/collection/search/544326) (MET 15.2.2a, b, ca. 1850-1750 BC,
+  public domain): eyes painted so that the dead could look out. The white is shaded with small red dots, a halftone of 3,800 years ago. The
+  lids are the stone of the pillar itself, read from the screen and folded back.
+- **Simum:** [Approach of the Simoon, Desert at Gizeh](https://www.clevelandart.org/art/2012.263), David Roberts and Louis Haghe, 1849 (Cleveland
+  2012.263, CC0). Its sky comes in over the sky of the game; its colours and the grain of its crayon tone the dust. The wall of dust is
+  built as a real [haboob](https://glossary.ametsoc.org/wiki/Haboob): lobes on lobes that rise and roll over.
+- Page `docs/art-previews/pilha-alta-3-opcoes-2026-12-24/index.html`. The creator chose Apep, 20% less opaque; it is in the game
+  (`scripts/fx/apep_alarm.gd`).
+
+## Set's drum block: War Barrel - 2026-12-24
+
+Approved by the creator on 2026-12-24 (option C of three; the other two were deleted at the creator's request). Shape references only; no museum photo was
+copied. Page: `docs/art-previews/bloco-tambor-3-opcoes-2026-12-24/`.
+
+- Late Period barrel drum made of staves, skins laced by cords, Met 24.2.15 (https://www.metmuseum.org/art/collection/search/552813), and Penn Museum
+  AF162 (https://collections.penn.museum/collections/object/226700).

@@ -147,7 +147,7 @@ func _rules() -> void:
 		ok = ok and t.size() == 3 and t[0] == "Vencer"
 		if st.goal.type == "survive":
 			var n := int(st.goal.scales)
-			ok = ok and t[1] == "%d rochas" % n and t[2] == "%d rochas" % (2 * n)
+			ok = ok and t[1] == "%d pedras" % n and t[2] == "%d pedras" % (2 * n)
 			ok = ok and J.stars_for(st, 0.0, n - 1) == 1 and J.stars_for(st, 0.0, n) == 2 and J.stars_for(st, 0.0, 2 * n) == 3
 		else:
 			ok = ok and t[1] == "Até " + J.clock(float(st.par) * 1.5) and t[2] == "Até " + J.clock(float(st.par))
@@ -181,7 +181,7 @@ func _won() -> void:
 	p._gui_input(tap)
 	check(p.landed, "won: a tap lands everything")
 	var t := _texts()
-	for s in ["Fase concluída", "Sobreviva 60 s aos ataques de Apep", "Vencer", "4 rochas", "8 rochas", "Rochas quebradas", "5", "Pontos", "6.480", "Ouro", "+100", "ANÚBIS ESTÁ LIVRE!"]:
+	for s in ["Fase concluída", "Sobreviva 60 s aos ataques de Apep", "Vencer", "4 pedras", "8 pedras", "Pedras quebradas", "5", "Pontos", "6.480", "Ouro", "+100", "ANÚBIS ESTÁ LIVRE!"]:
 		check(s in t, "won: shows %s" % s)
 	check(p._stars[1].mat.get_shader_parameter("won") == 1.0 and p._stars[2].mat.get_shader_parameter("won") == 0.0
 		and is_equal_approx(p._stars[0].node.scale.x, 1.0) and p._stars[0].mat.get_shader_parameter("flash") == 0.0, "won: 2 stars of gold, the third empty, all at rest")

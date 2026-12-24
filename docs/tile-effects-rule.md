@@ -10,7 +10,7 @@
   position, extra decorative outlines) to represent the effect.
 - The effect cannot "paste" a drawing on the tile: it has to look like **the tile itself became** the effect.
 - The tile **cannot vanish abruptly**. It needs a readable transformation animation before disappearing.
-- This applies to: spells, combos by color/size, negative blocks (sand, seal, red mummy, Apep rock), special
+- This applies to: spells, combos by color/size, negative blocks (sand, seal, red mummy, stone), special
   blocks (gold, coin, wild, radiant) and any new visual effect.
 
 In the 3D game the effect lives on the piece itself: its shader branch (`prototypes/egistone/stone_common.gdshaderinc`,

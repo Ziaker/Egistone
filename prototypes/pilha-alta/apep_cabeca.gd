@@ -14,6 +14,7 @@ var jaw: Texture2D
 var cast := false
 var gape := 0.0
 var lick := -1.0
+var tongue := 1.0                  # how long
 var t := 0.0
 
 
@@ -100,8 +101,8 @@ func _tongue(o: Vector2) -> void:
 		return
 	var k := sin(PI * clampf(lick, 0.0, 1.0))
 	var root := _turned(Vector2(66, 270), 0.45) + o
-	var l := 190.0 * k
-	if l < 24.0:
+	var l := 190.0 * k * tongue
+	if l < 24.0 * tongue:
 		return
 	var line := PackedVector2Array()
 	for i in 14:

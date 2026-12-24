@@ -1,0 +1,36 @@
+# Cache do Godot (inclui .godot/export_credentials.cfg: senhas e chaves de exportação nunca entram no git)
+.godot/
+
+# Os *.import de assets/ e prototypes/ SÃO versionados: guardam ajustes que o Godot não adivinha num clone limpo
+# (mipmaps de 66 texturas, sons da interface em PCM, normais do poço comprimidas) e o importer "keep" do
+# locale/strings.csv, sem o qual o jogo exportado mostra PAUSE_RESUME no lugar dos textos.
+docs/**/*.import
+tools/**/*.import
+
+# Executável do Godot usado pelo JOGAR.bat (180 MB): não versionar
+Godot_v*.exe
+
+# Saídas geradas pelos testes e pela exportação (captures/.gdignore fica: sem ele o Godot importa as capturas)
+captures/*
+!captures/.gdignore
+capture_log.txt
+import_log.txt
+import.log
+build/
+override.cfg
+
+# Chaves de assinatura do Android
+*.keystore
+*.jks
+
+# Configurações locais do Claude Code
+.claude/
+
+# Cache do Python (ferramentas em tools/)
+__pycache__/
+*.pyc
+*.nbc
+*.nbi
+
+# Dump do código gerado por tools/dump_code.py
+egistone_codigo.txt

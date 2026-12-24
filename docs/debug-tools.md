@@ -43,6 +43,7 @@ Opens the game with a panel beside it. The tabs are buttons for the common comma
 | `golden save` / `golden check` | pictures of the screens in `tools/debug/golden.txt` before and after a change |
 | `diff A.png B.png` | where two pictures differ |
 | `script res://tests/probe_x.gd [--show] [--godot "ARGS"] [-- ARGS]` | any other script, in the queue. Never call the Godot executable directly |
+| `import` | imports new or changed art, sounds and shaders. Run it after adding a file: until then, a script that preloads it does not compile |
 | `fuzz 60 --games 3` | random runs played by a bot; `--monkey` = random taps on every screen |
 | `help` | every command of the console |
 

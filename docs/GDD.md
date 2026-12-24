@@ -174,10 +174,12 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
   (× Still Water bonus, +25 % per copy). Restless Sands removes stop time. Manual raise cancels the pause. The
   stop-time clock only starts counting once the match's clears/falls settle, so the full stop is actually available
   (walking mummies march on the settled board during it).
-- **Danger and top out:** the stack is in danger while any of the top 3 rows is occupied (alarm glow, shake,
-  tension music). If the stack reaches the top and stays blocked for the 2.0 s grace period, the run is lost. That time is never shown.
-  The `Shen Ring` relic (rare, at most 3 copies) adds 1 s per copy: 3, 4, 5 s. As the tower climbs through rows 3, 2 and 1 the pillars
-  crack from the brim down and carmine ink bleeds round the cracks (`scripts/fx/tower_alarm.gd`).
+- **Danger and top out:** the stack is in danger while any of the top 3 rows is occupied (the serpent of
+  the tall-tower warning, heartbeat, tension music). If the stack reaches the top and stays blocked for the 2.0 s grace period, the run is lost. That time is never shown.
+  The `Shen Ring` relic (rare, at most 3 copies) adds 1 s per copy: 3, 4, 5 s. `scripts/fx/tower_alarm.gd` measures how high the tower stands
+  (rows 3, 2 and 1) for the tall-tower warning: **Apep** comes down (`scripts/fx/apep_alarm.gd`), two loops behind the tower at the third row, a
+  coil and the head on the pillars at the second, the jaws at the brim. It replaced the red vignette, glow and shake, and never covers a stone
+  ([decisions.md §37](decisions.md), [recipe](receitas-visuais/apep.md)).
   The right pillar (swipe up) raises the stack one row manually (+1 point) when the top row is free; Linen
   Bindings locks the rise at the top without topping out while active.
 - **Revive:** after losing, a rewarded ad (simulated) offers one continue per run: clears the top 4 rows,
@@ -191,8 +193,8 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
 |---|---|---|
 | **Normal** | The generic coloured blocks of always. | The 6 symbols. |
 | **Special** | Has a unique **positive** effect when matched or interacted with. | Gold, coin, radiant, light-burst mark, walking mummy, burned block, ink. |
-| **Interaction** | The player can **tap** it; includes some negatives, such as the rocks. | Apep rock (10 taps), red mummy (5), seal (6). |
-| **Negative** | Has an effect that makes the game harder. | Red mummy, Apep rock, sand, seal, metal. |
+| **Interaction** | The player can **tap** it; includes some negatives, such as the stones. | stone (10 taps), red mummy (5), seal (6). |
+| **Negative** | Has an effect that makes the game harder. | Red mummy, stone, sand, seal, metal. |
 | **Universal** | Matches with **any trio of any colour**. | Wildcard, white universal mummy, ink. |
 
 - **Symbols (6):** Sun (red), Pyramid (gold), Scarab (green), Ankh (turquoise), Eye (lapis blue), Lotus (purple).
@@ -219,6 +221,9 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
 
 ### 4.3 Negative blocks (the creator's block queue, 2026-12-19)
 
+**Name (creator, 2026-12-24):** the grey block is a **stone** ("pedra"), only that, in every text and document. It does not belong to Apep; `apep` and
+`scale` are only ids in the code.
+
 Every negative block has its own HUD glyph, banner in the block colour, particles, wave and tests (see
 [decisions.md](decisions.md) §1–§4). Exact wave curves are in §5.
 
@@ -227,16 +232,16 @@ A negative block still falling from the sky takes no room until its drawing reac
 | Block | `sp` | Rules | Colour / glyph / banner |
 |---|---|---|---|
 | **Red mummy** | `mummy` | Never matches and cannot be dragged. **5 taps** break it (`MUMMY_HITS = 5`). Any match orthogonally next to it destroys it. Destructive spells/powers destroy it. Every **4.0 s** of board time (`MUMMY_CYCLE`) an idle mummy shakes from 2.0 s, locks an orthogonal partner in the last 0.45 s and swaps with a safe partner (never creating a match; not a player move). Red mummies do not swap with sand or seal blocks. | `#a9433a` red; glyph 11; banner `mummy` (carnelian, **11 non-symmetric bandage strips**, cream text with wine outline, no sheen) — "RED MUMMIES!" / "MÚMIAS VERMELHAS!" |
-| **Apep rock** | `scale` | Never matches and cannot be swapped. **10 taps** break and remove it (`ROCK_HITS = 10`; Mason's Chisel sets 6). A match orthogonally next to it **cracks it into the normal tile it hides** (its symbol). Destructive spells crack it instead of destroying it; non-destructive conversion ignores it. | `#8a8a86` grey stone; glyph 12; banner `apep` — "STONES FALLING!" / "PEDRAS CAINDO!" |
+| **Stone** | `scale` | Never matches and cannot be swapped. **10 taps** break and remove it (`ROCK_HITS = 10`; Mason's Chisel sets 6). A match orthogonally next to it **cracks it into the normal tile it hides** (its symbol). Destructive spells crack it instead of destroying it; non-destructive conversion ignores it. | `#8a8a86` grey stone; glyph 12; banner `apep` — "STONES FALLING!" / "PEDRAS CAINDO!" |
 | **Sand block** | `sand` | **Matches with its own symbol like a normal block** (creator's correction, 2026-12-20: enters lines of 3+, wildcards complete pairs with sand and a sand match emits `sand_crumbled("match")`); **swappable** by the player; falls by normal gravity; does not move on its own. Each player swap wears it (`sand_moves` 1→3, visual veil erodes top-down in 3 stages); on the 3rd swap it crumbles after the animation, opens the cell and blocks above fall marked for chain. A falling block landing on it crushes it and continues into the cell. Destructive spells destroy it. Walking Mummy cannot pick it (Lv.3 converts negatives); red mummy does not swap with it. | `#c48e2b` burnt yellow (not gold); glyph 16 (dune + falling grains); banner `sandwave` (no sheen, sand filter overlay) — "SAND FALLING!" / "AREIA CAINDO!" |
 | **Seal block** | `seal` | Never matches (breaks lines); **swappable**; falls normally. **6 taps** break it (`SEAL_HITS = 6`; a tap without dragging = 1 tap). While **any** seal is on the board, **all spells are blocked** (`seal_blocking()`): the four spell cards show the petrified clay seal overlay and tapping a spell is refused; a seal falling during an aim cancels the aim. **Destructive spells/powers destroy the seal** (`destroy_cells` includes it; `seal_broken(cells, "power")`, no symbol tally). Non-destructive effects ignore it; not targetable by Walking Mummy (Lv.3 can convert it as a negative). | `#8a8a86` grey stone (choice C); glyph 17 (clay seal, choice A); banner `sealwave` — "SEALS FALLING!" / "SELOS CAINDO!" |
-| **Metal block** | `metal` | Falls with a random active symbol and **matches only with its own symbol**. Landing on a block **crushes that one block and stops** (sand, seal, Apep rock and red mummy included; never another metal). The crushed block just vanishes: no points, no symbol tally, not in the Ankh history. A line formed after the crush counts as a **chain**. The player can move it only when it has **no lateral neighbours**, into an empty cell. Leaves with one match or by destructive spells/powers. Hangs 0.10 s before falling. | `#6b7684` cold steel; glyph 23 (anvil); banner `metalwave` (hammered plate) — "METAL FALLING!" / "METAL CAINDO!"; crushed blocks are ground to powder (pick C), sound kit "Prensa de Ferro" (pick B) |
+| **Metal block** | `metal` | Falls with a random active symbol and **matches only with its own symbol**. Landing on a block **crushes that one block and stops** (sand, seal, stone and red mummy included; never another metal). The crushed block just vanishes: no points, no symbol tally, not in the Ankh history. A line formed after the crush counts as a **chain**. The player can move it only when it has **no lateral neighbours**, into an empty cell. Leaves with one match or by destructive spells/powers. Hangs 0.10 s before falling. | `#6b7684` cold steel; glyph 23 (anvil); banner `metalwave` (hammered plate) — "METAL FALLING!" / "METAL CAINDO!"; crushed blocks are ground to powder (pick C), sound kit "Prensa de Ferro" (pick B) |
 | **Ink block** (special, not negative) | `ink` | **Universal: matches with any symbol** (an ink block between two runs completes either; it needs at least one real block in the run; it vanishes like a normal block when matched). **Swappable**; falls normally. One **global 8 s clock** (`Board.INK_PULSE`, starts when the first ink block lands): charges for the last 0.4 s, then paints the **8 neighbours** — laterals at once, diagonals 0.125 s later — to a **random symbol (may repeat)** and a **plain block** (gold, coin, wild, radiant and light-burst neighbours become plain); it never creates special blocks and never touches negatives (mummy, rock, sand, seal) or other ink blocks. A match formed by the paint clears by itself as a **chain**. Destructive spells/powers destroy it. Own wave from **phase 8**: first at 40 s, then every `50 + 4·(phase−8)` s; 1 block, or 2 with chance `2% + 1%·(phase−8)` (cap 10%). | Visual: option B "Pigmentos em Mancha" (12 drifting pigments, ≈2× the first size, some splashes cover most of the white); card `#3b3f66` indigo charcoal; glyph 22; banner `inkwave` "Enxurrada" (a wave of thick ink that carries the words) — "INK FALLING!" / "TINTA CAINDO!" |
 
 ## 5. Negative-block waves
 
 All waves run on the board clock in free runs (Endless and Daily) and stop during the entrance of the run and during a boss
-fight (§8.4). In **Journey** stages sand, mummy and seal waves still follow the stage's phase/time, while **Apep rocks only
+fight (§8.4). In **Journey** stages sand, mummy and seal waves still follow the stage's phase/time, while **stones only
 attack in stages that define `apep`** (today the Duat finale), with the stage's own interval.
 
 ### 5.1 Wave table
@@ -244,12 +249,12 @@ attack in stages that define `apep`** (today the Duat finale), with the stage's 
 | Wave | Active from | First timer | Interval | Count per wave | Notes |
 |---|---|---|---|---|---|
 | **Sand** | phase ≥ 2 (no time bypass) | 30 s | **32 s constant** | random **1–5** | 5 has chance 10 % + 2 % × phase (cap 60 %: 14 % at phase 2, 20 % at 5, 30 % at 10, 60 % at 25+); the rest splits over 1–4 with weights `[max(18, 44−1.4·phase), 30, 14+0.6·phase, 12+0.6·phase]` (1 always most likely). First count is rolled when the wave first becomes live. |
-| **Apep rocks** | phase ≥ 5 (free run, no time bypass); Journey: only stages with `apep` | 30 s | `max(20, 36 − 2·(phase−5))` s (36 s at 5, 30 s at 8, floor 20 s) | `clamp(1 + (phase−5)/2, 1, 4)` (1 at 5–6, 2 at 7–8, 3 at 9–10, 4 from 11) | Journey: interval = `stage.apep` (9 s in the Duat), count from the stage level (3 in the Duat). |
+| **Stones** | phase ≥ 5 (free run, no time bypass); Journey: only stages with `apep` | 30 s | `max(20, 36 − 2·(phase−5))` s (36 s at 5, 30 s at 8, floor 20 s) | `clamp(1 + (phase−5)/2, 1, 4)` (1 at 5–6, 2 at 7–8, 3 at 9–10, 4 from 11) | Journey: interval = `stage.apep` (9 s in the Duat), count from the stage level (3 in the Duat). |
 | **Red mummy** | phase ≥ 2 **or** run time > 20 s (time bypass kept by the creator, 2026-12-20) | 22 s | `30 + 3·(phase−2)` s (30 s at 2, 39 s at 5, 54 s at 10, 84 s at 20) | 1 up to phase 7, 2 from phase 8 (max 2) | |
 | **Seal** | phase ≥ 6 (no time bypass) | 38 s | `46 + 4·(phase−6)` s (46 s at 6, 62 s at 10, 102 s at 20) | almost always 1; chance of 2 = `clamp(2 % + 1 %·(phase−6), 2 %, 10 %)`; never 3 | |
 | **Metal** | phase ≥ 9 (no time bypass) | 60 s | `max(40, 60 − 3·(phase−9))` s | 1 at phases 9–12; random 1–3 from phase 13 | Also falls in the Duat stage (level 10). |
 
-The first count of Apep and sand waves is armed on the first live frame (`apep_armed`, `sand_armed`). All
+The first count of stone and sand waves is armed on the first live frame (`apep_armed`, `sand_armed`). All
 curves live in `scripts/data.gd` (`*_wave_active`, `*_interval_for_phase`, `*_count_for_phase`,
 `*_FIRST_TIMER/INTERVAL/COUNT`, `*_ACTIVE_LEVEL/TIME`).
 
@@ -259,13 +264,13 @@ curves live in `scripts/data.gd` (`*_wave_active`, `*_interval_for_phase`, `*_co
   (`THREAT_LEAD_TIME := 10.0`), when the wave is live and `0 < timer ≤ 10`.
 - The card shows the block glyph, the **count that will really fall** in that wave and a **countdown in
   seconds** (`10s → 1s`); it turns gold and shakes in the last 3 s.
-- Visible cards line up side by side from the right (`px = 674 − 66·(n−1−j)`), in the fixed order sand, Apep,
-  mummy, seal (68×68, rotations sand −4.5°, Apep −3°, mummy 4°, seal 3.5°). A card pops in (0.72→1) and,
+- Visible cards line up side by side from the right (`px = 674 − 66·(n−1−j)`), in the fixed order sand, stone,
+  mummy, seal (68×68, rotations sand −4.5°, stone −3°, mummy 4°, seal 3.5°). A card pops in (0.72→1) and,
   when the wave drops, lingers ~0.46 s for the recoil ring and hides.
 - The run entrance (`intro_wind.gd`) does not capture or reset the threat cards (they stay hidden during the
   intro).
 - Wave drop feedback: banner in the block colour (table in §4.3) and wave sound (sand: sand crumble at 0.86×;
-  Apep: shatter at 0.7×; mummy: shatter at 0.62×; seal: `seal_wave`).
+  stone: shatter at 0.7×; mummy: shatter at 0.62×; seal: `seal_wave`).
 
 ## 6. Gods and spells
 
@@ -326,6 +331,17 @@ The gods with art are **Ra, Isis, Anubis, Set, Sobek and Horus** (`Data.GOD_IDS`
 in the Gods screen as upcoming ("Coming in a future update") and have no playable kit yet. **Thoth, Sekhmet and Bastet
 were removed from the game** (2D purge, 2026-12-20).
 
+**Set, the drummer (creator, 2026-12-24) — in development, not playable yet.** Same charge, levels and upgrade rules as the other gods (§6.1).
+
+| # | Spell | Symbol | Lv.1 | Lv.2 | Lv.3 |
+|---|---|---|---|---|---|
+| 1 | **Copy beat** | Pyramid | Tap a block: the blocks on its 4 diagonals become exact copies of it, special kind and musical bonus included. Negative blocks on a diagonal become copies too; a negative block cannot be the one tapped. Look: a drum mallet strikes the block, with a ring of sound and particles. | One more block to tap. | The copies also match in diagonal lines of 3 or more, and go off at once. |
+| 2 | **Drumming** | Lotus | Draw a rectangular handle and a circle: for 5 s every match breaks with a different drum effect, holds the rise for 1 s more (each match) and scores 25 % more. | 7 s. | 10 s. |
+| 3 | **Drum block** | Scarab | Draw 3 circles: 1 random block becomes a drum and keeps its symbol and colour. Look: the **War Barrel** (creator, 2026-12-24). One tap only: its beat destroys the negative blocks among its 8 neighbours and the skin tears. A match with the drum, whole or torn, gives 50 extra points. | 2 blocks, 100 points. | 3 blocks, 150 points. |
+| 4 | **Rhythm** | Eye | The board stops and 3 blocks light up, each to be tapped at the right time. A block hit in time turns musical: the match it is in scores 20 % more. A miss loses only that block. | 4 blocks, 35 %. | 5 blocks, 50 %. |
+
+The names are working names. **Unlock:** in the Journey (creator), not by a phase of Endless; how and where is decided later.
+
 **Horus, The Puppeteer (creator, 2026-12-23):** a falcon in a tall crown and a starred cloak, working a red puppet with strings.
 Full figure, portrait and the five HUD reactions come from the creator's art (`tools/art/horus_assets.py`); the reactions wait for
 his kit. **Pending change (creator, 2026-12-23):** his main icon will be the `horus-hud-vantagem` art, not the portrait from the full-figure
@@ -372,13 +388,13 @@ The main roguelite run, played with the selected god (Ra or Anubis).
     change: it needs a video + stills prototype before it enters the game.
   - **Phase numbering:** full Roman numerals (XI, XII, XX, XXXII…) in the banner, relic pick, game over and HUD.
   - **Relic rarity weights** stop changing at phase 8 (they stay at the phase-8 values).
-  - **Negative waves** (sand, Apep, red mummy, seal) follow the §5 curves unchanged above phase 8, caps included
+  - **Negative waves** (sand, stone, red mummy, seal) follow the §5 curves unchanged above phase 8, caps included
     (sand: max 5 per wave, five-chance cap 60 %, no limit on the board).
 - **Shop and boss (creator, 2026-12-21; in the game):** the **Feira do Nilo opens every 5 phases** (5, 10, 15,
   20…) and a **boss fight happens every 10 phases** (10, 20, 30…), right after the shop, whether the player entered it
   or skipped it. The boss phase is the fight itself: it is won by scoring the 15,000 points of that phase (§8.4).
 - **Per phase:** rise speeds up (§4.1), Lotus joins from phase 3, one relic choice, phase banner and day/night
-  sky shift; Apep, sand, mummy and seal waves follow §5.
+  sky shift; stone, sand, mummy and seal waves follow §5.
 - **Every 5,000 points:** a spell upgrade choice (one spell Lv.+1).
 - **End of run:** the stack tops out (or the run is restarted from the pause menu). Results (a torn-paper poster with the
   god's reaction portrait, `scripts/ui/results_board.gd`) show the score, best
@@ -480,16 +496,16 @@ About 5 more modifiers are proposed to the creator in conversation; they enter t
   **The Duat — Belly of Apep**. Each region opens with its gate; stages are round tablets along a dotted sand
   path; the next stage pulses in lapis, locked ones are dulled.
 - **Goals:** score N points, clear N tiles of a symbol, make N chains (x2 or more), beat the boss by
-  points (Trials, §8.4), survive N seconds while Apep attacks (finale). The finale uses every mechanic.
+  points (Trials, §8.4), survive N seconds while stones fall (finale). The finale uses every mechanic.
 - **Stars (1–3):** timed goals and boss fights — 3 stars within par, 2 within 1.5× par, else 1; survive goals — 1 star for
   surviving, 2 for cracking the target scales, 3 for twice that. The best stars per stage are saved.
 - **Rewards:** gold per win (`10·stars + 10·stage index + 40 if first clear + coin blocks' coins`); the first
   clear of a region's Trial frees the next god (in the intended 3-region Journey: Ra's Trial frees Anubis).
   Losing a stage keeps recorded stars and offers retry/menu and the one ad continue.
-- Stage Apep attacks use the stage's own interval/count; sand, mummy and seal waves follow the stage phase.
+- The stones of a stage use the stage's own interval/count; sand, mummy and seal waves follow the stage phase.
 - **Stage table (creator, 2026-12-21)** — implemented in `scripts/journey.gd`:
 
-  | Stage | Goal | Par | Level (= run phase) | Apep |
+  | Stage | Goal | Par | Level (= run phase) | Stones |
   |---|---|---|---|---|
   | Ra 1 | 1,500 points | 90 s | 1 | no |
   | Ra 2 | 15 Sun tiles | 100 s | 1 | no |
@@ -499,7 +515,7 @@ About 5 more modifiers are proposed to the creator in conversation; they enter t
   | Anubis 2 | 18 Pyramid tiles | 100 s | 2 | no |
   | Anubis 3 | 3 chains | 120 s | 3 | no |
   | Anubis Trial | **boss: Ra, 6,000 points** | 225 s | 3 | no |
-  | Duat — Belly of Apep | survive 150 s; stars: crack 16 / 32 rocks | — | 10 | every 9 s |
+  | Duat — Belly of Apep | survive 150 s; stars: crack 16 / 32 stones | — | 10 | every 9 s |
 
 - **Unlocks:** Ra's Trial frees Anubis; **Anubis's Trial (1 star) opens the Duat**; each stage opens when the
   previous one has at least 1 star. The Duat has no fixed god: **the player picks Ra or Anubis on entering**
@@ -517,7 +533,8 @@ The boss is **another playable character** fighting the player over the same boa
 the boss curses the board.
 
 - **Where:** the Trials of the Journey (Ra's Trial: the player is Ra, the boss is **Anubis**; Anubis's Trial: the player
-  is Anubis, the boss is **Ra**), Endless every 10 phases, after the shop (§8.1), and the weekly boss day of the daily
+  is Anubis, the boss is **Ra**; Set's rival is meant to be **Horus**), Endless every 10 phases, where the boss is **always drawn at random**
+  (creator, 2026-12-24; not in the code yet), after the shop (§8.1), and the weekly boss day of the daily
   challenge, with modifiers (§8.2).
 - **Winning:** reach the points of the fight. Journey: **4,000 points, +2,000 per difficulty level**, the level being
   the order of the boss in the Journey (Ra's Trial 4,000, Anubis's Trial 6,000, the next boss 8,000). Endless: the
@@ -538,6 +555,15 @@ the boss curses the board.
 
 **Curses of Ra:** four are in the code (`zenith`, `sunrise`, `eye`, `falcon`: rules in `scripts/board.gd`, look in
 `scripts/fx/ra_curses.gd`), so the fight against Ra can be played, also on the boss day.
+
+**Curses of Set (creator, 2026-12-24; not in the code yet, answers in decisions §44):**
+
+| # | Curse |
+|---|---|
+| 1 | A block becomes a drum that beats 3 times, once every 4 s. Each beat weakens the blocks around it: 15 % fewer points in a match, adding up. They look more cracked with each beat ("around": its 8 neighbours). A tap tears the drum and stops the beats left. |
+| 2 | 3 blocks send out a signal, one after another. Each one the player does not tap within 3 s becomes a stone (§4.3). |
+| 3 | A drum mallet strikes the bottom block of a column and that column alone rises twice. It always goes for the lowest column, at random when several are equally low. |
+| 4 | 3 blocks light up in an order. Tapped in the same order, they give 200 extra points in a match; in the wrong order they are weakened: 15 % fewer points. The player has 6 s; when they end with no wrong tap, the blocks go back to normal. |
 
 **Icons (HUD).** The two portraits face each other, player against boss, **lower than in a normal run and far from each
 other, but no wider than the space between the score and goal cards, so that no icon covers them** (creator, 2026-12-22):
@@ -608,7 +634,7 @@ Everything is scaled by the Settings (screen shake, flash mode, reduce motion).
   (10 + 5·tier), filters (All / Unlocked / Locked / per god / per mode), progress bar, announced in play on the right pillar, each pillar in its own way (`scripts/ui/wall_carving.gd`)
   (max 2 on screen) and gold ribbons in the results panel. Families: best score per mode × god (12 tiers),
   total score (24), chain per god (8), combo per god (6), tiles cleared per symbol (12), Journey stars per
-  region (6), Journey stages (33), Apep scales cracked (16), relics distinct (10) / picked (16), phases reached
+  region (6), Journey stages (33), stones cracked (16), relics distinct (10) / picked (16), phases reached
   per god (10), daily streak (12) / daily runs (12), runs played (20), gold earned (20), Altar spins (10),
   ascension levels (3 × 4). Full table in [settings-and-app-basics.md](settings-and-app-basics.md) §5.
 - **First lesson** (`scripts/modes/tutorial.gd`): opens at the first Play of a new player and again from Settings. Six steps on a board that cannot be
@@ -684,20 +710,21 @@ the same delivery (rule at the top).
 
 **Not built**
 
-1. **Gods:** Isis, Set, Sobek and Horus have art and appear in the gallery, but have no spells, theme music or voice and cannot be played. Their 192
+1. **Set (in development):** the four spells of §6.2, his sounds, voice and theme, and his unlock in the Journey. **Random boss in Endless** (§8.4).
+2. **Gods:** Isis, Set, Sobek and Horus have art and appear in the gallery, but have no spells, theme music or voice and cannot be played. Their 192
    achievements stay out of the list until then.
-2. **Loading palettes:** Set, Isis and Sobek have their colours read from the art (§3), but which one goes to sky, sand, line or star is the
+3. **Loading palettes:** Set, Isis and Sobek have their colours read from the art (§3), but which one goes to sky, sand, line or star is the
    creator's call. Horus has no palette defined.
-3. **Horus's main icon:** the swap waits for the creator's corrected art (§6.2).
-4. **For the mobile export (§14):** real ad SDK (ads are simulated), consent and age gate, daily reminder and cloud save. "Keep other apps' music" and
+4. **Horus's main icon:** the swap waits for the creator's corrected art (§6.2).
+5. **For the mobile export (§14):** real ad SDK (ads are simulated), consent and age gate, daily reminder and cloud save. "Keep other apps' music" and
    "Daily run reminder" are switches in Settings with no effect yet; the store, contact, privacy and terms links are example addresses.
 
 **In the game, waiting for the creator's judgment**
 
-5. **Sky cycle** above phase 8 (§8.1).
-6. **Daily event** (§8.2): how it looks (`docs/art-previews/evento-diario-2026-12-23/index.html`), and whether this stays: the relic cards come from the
+6. **Sky cycle** above phase 8 (§8.1).
+7. **Daily event** (§8.2): how it looks (`docs/art-previews/evento-diario-2026-12-23/index.html`), and whether this stays: the relic cards come from the
    collection of each player and the Feira do Nilo spends the shop coins they saved, so a player with more of both has an advantage on the same day.
-7. **Top of the tower** (§4.1): the look of the warning, and the id, name, text and icon of the `Shen Ring`.
+8. **Top of the tower** (§4.1): the id, name, text and icon of the `Shen Ring`.
 
 ## 14. Out of scope for this version
 

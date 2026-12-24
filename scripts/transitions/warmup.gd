@@ -15,7 +15,7 @@ const LOOSE := ["res://prototypes/egistone/impact.gdshader", "res://assets/shade
 	"res://assets/shaders/ui/feira_focus.gdshader", "res://assets/shaders/ui/halftone_dissolve.gdshader"]
 const SHAPES := {      # the others are drawn on rectangles only
 	"stone_sheen": ["slab"], "burn_banner": ["rect", "polygon", "line soft"], "ra_falcon": ["polygon texture"],
-	"blue_comet": ["sparks"], "sun_comet": ["sparks"],
+	"apep_body": ["polygon both"], "apep_head": ["rect", "polygon", "polygon colours", "line soft"], "blue_comet": ["sparks"], "sun_comet": ["sparks"],
 }
 const RIBBONS := ["vfx_master", "vfx_ink", "fx_ribbon", "mummy_cloth"]      # drawn on ribbons as well as on squares
 const SHAPE := ParticleProcessMaterial.EMISSION_SHAPE_SPHERE

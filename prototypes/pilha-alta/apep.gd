@@ -92,6 +92,7 @@ class Heavy:
 		return x
 
 
+var mid: SubViewport                       # between a 3D map and the stones, if the map needs it
 var bodies := {}
 var shades := {}
 var head: Node2D
@@ -112,10 +113,12 @@ var gape := Heavy.new(0.0, 260.0, 22.0)
 var right := true                          # the pillar the head comes down on
 var out := 0.0
 var strike := 0.0
+var room := 1.0                            # 1: there is no stone beside the head
 var wait := 0.9
 var lick := -1.0
 var lick_wait := 1.2
 var rng := RandomNumberGenerator.new()
+var edges: Array[Control] = []
 var night: Array[ColorRect] = []           # the dark it brings down with it, behind the stones and over the pillars
 var dusk := Heavy.new(0.0, 14.0, 7.5)
 var sand: Node2D
@@ -127,11 +130,16 @@ func setup(back: CanvasLayer, front: CanvasLayer, _game) -> void:
 	var skin := Mount.art("apep_corpo.png")
 	tex_up = Mount.art("apep_cabeca.png")
 	tex_jaw = Mount.art("apep_queixo.png")
-	night.append(_dark(back, 0.0, 720.0))
+	var behind: Node = back if mid == null else mid
+	night.append(_dark(behind, 0.0, 720.0))
 	night.append(_dark(front, 0.0, 115.0))
 	night.append(_dark(front, 605.0, 720.0))
+	# the sides of the well: above the brim, below it down to the first stone, the wide tops of some pillars, and the lip beside the stones
+	for x in [[115.0, 142.0], [578.0, 605.0], [115.0, 138.0], [582.0, 605.0], [115.0, 153.0], [567.0, 605.0], [115.0, 121.0], [599.0, 605.0]]:
+		night.append(_dark(front, x[0], x[1]))
+		edges.append(night[-1].get_parent())
 	for id in ["left", "right"]:
-		bodies[id] = _body(back, skin, W_BACK, false)
+		bodies[id] = _body(behind, skin, W_BACK, false)
 	for id in ["coil", "neck"]:
 		shades[id] = _body(front, skin, W_FRONT, true)
 	head_shade = _head(front, true)
@@ -143,7 +151,7 @@ func setup(back: CanvasLayer, front: CanvasLayer, _game) -> void:
 
 
 ## A strip of the night; the pillars stop at the wall, so the stones are never covered.
-func _dark(layer: CanvasLayer, x0: float, x1: float) -> ColorRect:
+func _dark(layer: Node, x0: float, x1: float) -> ColorRect:
 	var clip := Control.new()
 	clip.position = Vector2(x0, 0)
 	clip.size = Vector2(x1 - x0, 700)
@@ -163,7 +171,7 @@ func _dark(layer: CanvasLayer, x0: float, x1: float) -> ColorRect:
 	return r
 
 
-func _body(layer: CanvasLayer, skin: Texture2D, w: float, cast: bool) -> Body:
+func _body(layer: Node, skin: Texture2D, w: float, cast: bool) -> Body:
 	var b := Body.new()
 	b.w = w
 	b.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
@@ -214,19 +222,32 @@ func tick(dt: float, s) -> void:
 		t += dt
 		flow += dt * [150.0, 34.0, 52.0, 78.0][step]
 	var b: float = s.brim
-	# behind the tower: two drops, at both sides of the god
+	# behind the tower: two drops, at both sides of the god; the whole curve fits between the walls of the well (137 to 583), sway included
 	var low := [-90.0, b + 88.0, b + 104.0, b + 112.0]
-	_drop("left", 214.0, drop_l.go(low[step], dt), 1.0, calm)
-	_drop("right", 506.0, drop_r.go(low[step] - 16.0, dt), -1.0, calm)
+	_drop("left", 222.0, drop_l.go(low[step], dt), 1.0, calm)
+	_drop("right", 498.0, drop_r.go(low[step] - 16.0, dt), -1.0, calm)
 	# over the pillars
 	var c := coil.go([-120.0, -120.0, b + 112.0, b + 122.0][step], dt)
 	_coil(c, b, calm)
 	_neck(dt, s, step, calm)
 	_colours(s)
 	var reach := dusk.go([0.0, 70.0, 130.0, 200.0][step], dt)
+	for i in edges.size():
+		var col := 0 if i % 2 == 0 else 5
+		if i < 2 or i in [4, 5]:
+			edges[i].size.y = b if i < 2 else b - 54.0
+		else:
+			var free: float = maxf(0.0, s.tops[col] - b + 3.0)
+			edges[i].position.y = b + (0.0 if i < 4 else free)
+			edges[i].size.y = free if i < 4 else maxf(0.0, 320.0 - free)
+			(edges[i].get_child(0) as Control).position.y = -edges[i].position.y
+	for m in mats + ([head_mat] as Array[ShaderMaterial]):
+		m.set_shader_parameter("night", Nilo.NIGHT)
+		m.set_shader_parameter("reach", b + 2.0)
 	for n in night:
 		n.visible = reach > 1.0
 		n.material.set_shader_parameter("reach", 230.0 + (b - 270.0) * smoothstep(0.0, 70.0, reach) + reach)
+		n.material.set_shader_parameter("ink", Nilo.NIGHT)
 	# sand: a puff when the coil lands on the pillar, crumbs from under it while it squeezes
 	var px := 0.0 if right else 620.0
 	if c > b + 90.0 and not landed:
@@ -257,10 +278,10 @@ func _drop(id: String, cx: float, y: float, turns: float, calm: bool) -> void:
 	b.visible = y > 60.0
 	if not b.visible:
 		return
-	var sw := 0.0 if calm else sin(t * 0.9 + (0.0 if turns > 0.0 else 1.9)) * 9.0
+	var sw := 0.0 if calm else sin(t * 0.9 + (0.0 if turns > 0.0 else 1.9)) * 6.0
 	var br := 0.0 if calm else sin(t * 1.35 + cx) * 2.0
 	var top := y - 330.0
-	var p := [Vector2(-27, top - 40), Vector2(-27, top + 30), Vector2(-29, y - 190), Vector2(-42, y - 105), Vector2(-54 - br, y - 52), Vector2(-39, y - 12), Vector2(0, y + 3 + br)]
+	var p := [Vector2(-27, top - 40), Vector2(-27, top + 30), Vector2(-29, y - 190), Vector2(-40, y - 105), Vector2(-51 - br, y - 52), Vector2(-37, y - 12), Vector2(0, y + 3 + br)]
 	var line := PackedVector2Array()
 	for q in p:
 		line.append(q)
@@ -316,7 +337,10 @@ func _neck(dt: float, s, step: int, calm: bool) -> void:
 	var q := 1.0 - strike
 	var draw_back := smoothstep(0.0, 0.30, q) * (1.0 - smoothstep(0.30, 0.40, q)) if strike > 0.0 else 0.0
 	var lunge := smoothstep(0.32, 0.42, q) * (1.0 - smoothstep(0.55, 1.0, q)) if strike > 0.0 else 0.0
-	var x := hx.go([0.0, 0.0, 6.0, 14.0][step] - 16.0 * draw_back + 26.0 * lunge, dt)
+	# the head never hides a stone: with one beside it, it stays over the pillar and strikes from there
+	var tight := 1.0 if s.tops[5 if right else 0] < b + 100.0 else 0.0
+	room = move_toward(room, 1.0 - tight, dt * 4.0)
+	var x := hx.go(lerpf(-20.0, [0.0, 0.0, 6.0, 14.0][step], room) - 16.0 * draw_back + 26.0 * lunge * room, dt)
 	var y := hy.go([-190.0, -190.0, b - 62.0, b - 66.0][step] - 12.0 * draw_back + 8.0 * lunge, dt)
 	var r := turn.go([70.0, 66.0, 50.0, 40.0][step] + 8.0 * draw_back - 16.0 * lunge, dt)
 	var g := gape.go((0.0 if not hurt else 13.0 + 6.0 * draw_back + 21.0 * lunge), dt)
@@ -364,6 +388,7 @@ func _neck(dt: float, s, step: int, calm: bool) -> void:
 		h.scale = Vector2(HEAD_K * m, HEAD_K)
 		h.gape = deg_to_rad(g)
 		h.lick = lick
+		h.tongue = lerpf(0.42, 1.0, room)
 		h.t = t
 		h.queue_redraw()
 

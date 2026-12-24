@@ -66,7 +66,7 @@ RELIC_CLEPSYDRA_DESC,Sequence window +1 s per copy (max 5 s).,Janela da Sequênc
 RELIC_STILL_WATER_NAME,Still Water,Água Parada
 RELIC_STILL_WATER_DESC,Combos and chains stop the rise 25% longer.,Combos e chains param a subida 25% mais tempo.
 RELIC_MASONS_CHISEL_NAME,Mason's Chisel,Cinzel do Pedreiro
-RELIC_MASONS_CHISEL_DESC,Apep's rock breaks in 6 taps instead of 10.,A rocha de Apep quebra em 6 toques em vez de 10.
+RELIC_MASONS_CHISEL_DESC,A stone breaks in 6 taps instead of 10.,A pedra quebra em 6 toques em vez de 10.
 RELIC_ECHO_SISTRUM_NAME,Echo Sistrum,Sistrum do Eco
 RELIC_ECHO_SISTRUM_DESC,"Once per Sequence, a wrong swap does not end it.","Uma vez por Sequência, uma troca errada não a apaga."
 RELIC_RESTLESS_SANDS_NAME,Restless Sands,Areias Inquietas
@@ -91,8 +91,8 @@ ACH_STARS_NAME,Stars over %s %s,Estrelas sobre %s %s
 ACH_STARS_DESC,Earn %d stars in %s.,Ganhe %d estrelas em %s.
 ACH_STAGES_NAME,Pilgrim %s,Peregrino %s
 ACH_STAGES_DESC,Clear %d Journey stages.,Complete %d fases da Jornada.
-ACH_SCALES_NAME,Breaker of Apep %s,Quebra-Apep %s
-ACH_SCALES_DESC,Crack %s scales of Apep.,Rache %s escamas de Apep.
+ACH_SCALES_NAME,Stonebreaker %s,Quebra-Pedras %s
+ACH_SCALES_DESC,Crack %s stones.,Rache %s pedras.
 ACH_RELICS_DISTINCT_NAME,Treasury %s,Tesouro %s
 ACH_RELICS_DISTINCT_DESC,Pick %d different relics.,Escolha %d relíquias diferentes.
 ACH_RELICS_PICKED_NAME,Offerings %s,Oferendas %s
@@ -116,7 +116,7 @@ REGION_ANUBIS,the Necropolis of Anubis,a Necrópole de Anúbis
 REGION_DUAT,the Duat,o Duat
 ACH_STARS_DESC_ONE,Earn a star in %s.,Ganhe uma estrela em %s.
 ACH_STAGES_DESC_ONE,Clear a Journey stage.,Complete uma fase da Jornada.
-ACH_SCALES_DESC_ONE,Crack a scale of Apep.,Rache uma escama de Apep.
+ACH_SCALES_DESC_ONE,Crack a stone.,Rache uma pedra.
 ACH_RELICS_DISTINCT_DESC_ONE,Pick a relic.,Escolha uma relíquia.
 ACH_RELICS_PICKED_DESC_ONE,Pick your first relic.,Escolha sua primeira relíquia.
 ACH_DAILY_PLAYED_DESC_ONE,Play a Daily run.,Jogue uma partida Diária.
@@ -136,11 +136,11 @@ REVIVE_AD,Back in the game!,De volta ao jogo!
 OVER_RECORD,New record!,Novo recorde!
 OVER_BEST,Best: %s,Recorde: %s
 OVER_STAT_TIME,Time,Tempo
-OVER_STAT_ROCKS,Rocks broken,Rochas quebradas
+OVER_STAT_ROCKS,Stones broken,Pedras quebradas
 OVER_STAT_POINTS,Points,Pontos
 STAR_WIN,Win,Vencer
 STAR_TIME,Within %s,Até %s
-STAR_ROCKS,%d rocks,%d rochas
+STAR_ROCKS,%d stones,%d pedras
 STAGE_FREED,%s is free!,%s está livre!
 OVER_CONTINUE_AD,Continue (watch an ad),Continuar (assistir anúncio)
 OVER_AGAIN,Play again,Jogar de novo
@@ -690,7 +690,7 @@ CODEX_LORE_BLOCK_MUMMY,Red was the colour of danger: some texts write the name o
 CODEX_BLOCK_MUMMYBLUE_NAME,Blue mummy,Múmia azul
 CODEX_BLOCK_MUMMYBLUE,Moves %d times faster than the red one. %d taps or a match beside it destroy it.,Move-se %d vezes mais rápido que a vermelha. %d toques ou um match ao lado a destroem.
 CODEX_LORE_BLOCK_MUMMYBLUE,"In the Late Period, many mummies wore a net of blue faience beads.","Na Época Baixa, muitas múmias levavam uma rede de contas azuis de faiança."
-CODEX_BLOCK_SCALE_NAME,Apep's rock,Rocha de Apep
+CODEX_BLOCK_SCALE_NAME,Stone,Pedra
 CODEX_BLOCK_SCALE,%d taps break it. A match beside it cracks it open and frees the stone it hides.,%d toques a quebram. Um match ao lado a racha e liberta a pedra escondida nela.
 CODEX_LORE_BLOCK_SCALE,The blocks of the Great Pyramid weigh more than two tonnes on average.,"Os blocos da Grande Pirâmide pesam, em média, mais de duas toneladas."
 CODEX_BLOCK_SAND_NAME,Sand block,Bloco de areia
@@ -713,7 +713,7 @@ CODEX_BLOCK_LIVINGINK_NAME,Living ink,Tinta viva
 CODEX_BLOCK_LIVINGINK,"When it breaks, it swaps the symbols below it with those of the column beside it.","Ao quebrar, troca os símbolos abaixo dela com os da coluna ao lado."
 CODEX_LORE_BLOCK_LIVINGINK,"The hieroglyphs were the ""words of the gods"", a gift of Thoth.","Os hieróglifos eram as ""palavras dos deuses"", um presente de Thoth."
 CODEX_APEP_NAME,Apep,Apep
-CODEX_APEP,"Drops rocks into the well: %d every %d s at first, more as the phases go by.","Derruba rochas no poço: %d a cada %d s no começo, mais com o passar das fases."
+CODEX_APEP,"Drops stones into the well: %d every %d s at first, more as the phases go by.","Derruba pedras no poço: %d a cada %d s no começo, mais com o passar das fases."
 CODEX_LORE_APEP,Every night he attacked the boat of Ra. The temples burned wax figures of him to help the sun win.,Toda noite ele atacava a barca de Rá. Os templos queimavam figuras dele em cera para ajudar o sol a vencer.
 CODEX_BOSS_WHAT,Casts a curse every %d s: %s.,Lança uma maldição a cada %d s: %s.
 CODEX_CURSE_SCORCH,"burns %d blocks, which become metal after %d s","queima %d blocos, que viram metal depois de %d s"
@@ -722,7 +722,7 @@ CODEX_CURSE_DOOM,turns your next match into red mummies,transforma seu próximo 
 CODEX_CURSE_BLUE,calls %d blue mummies,chama %d múmias azuis
 CODEX_CURSE_ZENITH,turns the top of a column into sand,transforma em areia o topo de uma coluna
 CODEX_CURSE_SUNRISE,raises the stack a whole row,faz a pilha subir uma fileira inteira
-CODEX_CURSE_EYE,punishes swaps without a match with rocks,castiga com rochas as trocas sem match
+CODEX_CURSE_EYE,punishes swaps without a match with stones,castiga com pedras as trocas sem match
 CODEX_CURSE_FALCON,steals charge from your fullest spell,rouba carga da sua magia mais cheia
 CODEX_LORE_BOSS_ANUBIS,"One of his titles was ""he who is upon his mountain"", watching over the tombs.","Um de seus títulos era ""aquele que está sobre a sua montanha"", de vigia sobre as tumbas."
 CODEX_LORE_BOSS_RA,"In one myth, old and tired of the rebellion of men, he sends his own Eye against them.","Num mito, velho e cansado da revolta dos homens, ele manda contra eles o próprio Olho."
@@ -743,7 +743,7 @@ STATS_SPELLS,Spells cast,Magias lançadas
 STATS_PERFECT,PERFECT drawings,Desenhos PERFECT
 STATS_GOLD,Gold earned,Ouro ganho
 STATS_SPENT,Gold spent,Ouro gasto
-STATS_ROCKS,Apep's rocks destroyed,Rochas de Apep destruídas
+STATS_ROCKS,Stones destroyed,Pedras destruídas
 STATS_DAILY,Daily event runs,Partidas do evento do dia
 STATS_DAILY_BEST,Best score in the daily event,Melhor pontuação no evento do dia
 STATS_BOSSES,Rival gods defeated,Deuses rivais derrotados
@@ -765,7 +765,7 @@ SHOP_TAG_ORANGE,FORGE,FORJA
 SHOP_TAG_GREEN,NILE,NILO
 SHOP_TAG_PURPLE,ARCANE,ARCANO
 SHOP_CHISEL_NAME,Obsidian Chisel,Cinzel de Obsidiana
-SHOP_CHISEL_DESC,Rocks and mummies need 2 fewer taps to break. Stacks up to 2 times.,Rochas e múmias precisam de 2 toques a menos para quebrar. Acumula até 2 vezes.
+SHOP_CHISEL_DESC,Stones and mummies need 2 fewer taps to break. Stacks up to 2 times.,Pedras e múmias precisam de 2 toques a menos para quebrar. Acumula até 2 vezes.
 SHOP_RAINBOW_NAME,Rainbow,Arco-Íris
 SHOP_RAINBOW_DESC,A rainbow block rises from time to time: a universal wildcard that closes any match.,Bloco de arco-íris que sobe de tempos em tempos: coringa universal que fecha qualquer match.
 SHOP_ECLIPSE_NAME,Eclipse,Eclipse
@@ -783,7 +783,7 @@ SHOP_RADIANT_HEART_DESC,Each copy adds +1× to the charge of radiant stones (gam
 SHOP_ISIS_ECHO_NAME,Echo of Isis,Eco de Ísis
 SHOP_ISIS_ECHO_DESC,Drawing spells graded PERFECT give back 25% of the charge.,Magias de desenho com nota PERFEITO devolvem 25% da carga.
 SHOP_BLACKSMITH_NAME,Blacksmith's Blow,Golpe do Ferreiro
-SHOP_BLACKSMITH_DESC,Destroyed rocks and mummies give +10 gold and +250 points.,Rochas e múmias destruídas dão +10 de ouro e +250 pontos.
+SHOP_BLACKSMITH_DESC,Destroyed stones and mummies give +10 gold and +250 points.,Pedras e múmias destruídas dão +10 de ouro e +250 pontos.
 SHOP_SPELL_LEVEL_NAME,Spell Level,Nível de Magia
 SHOP_SPELL_LEVEL_DESC,Raises 1 level of a spell that is not maxed yet.,Sobe 1 nível de uma magia ainda não maximizada.
 SHOP_TIER_TAPS,−%s taps,−%s toques
@@ -897,7 +897,7 @@ ACH_BLOCKS_OF_SAND,sand blocks,blocos de areia
 ACH_BLOCKS_OF_MUMMY,red mummies,múmias vermelhas
 ACH_BLOCKS_OF_RADIANT,radiant stones,pedras radiantes
 ACH_BLOCKS_OF_COIN,coin blocks,blocos de moeda
-ACH_BLOCKS_OF_SCALE,rocks of Apep with your taps,rochas de Apep com toques
+ACH_BLOCKS_OF_SCALE,stones with your taps,pedras com toques
 ACH_BLOCKS_OF_CHAMELEON,chameleon blocks,blocos camaleão
 ACH_BLOCKS_OF_SEAL,seal blocks,blocos de selo
 ACH_BLOCKS_OF_INK,ink blocks,blocos de tinta
