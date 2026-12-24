@@ -5,16 +5,17 @@ extends SceneTree
 ##    (otherwise the export only carries .translation files and the game has no text).
 ## 2. No game script lists a res:// folder with DirAccess, reads a source image with Image.load_from_file or reads the
 ##    command line by itself (test switches must be off in an exported game: scripts/util/cli.gd).
-## 3. export_presets.cfg: three presets, no password, and every res:// path written in a game script exists and stays in the pack.
+##    Only what goes out counts: a file dropped by the exclude filter of the presets (a prototype) may do any of these.
+## 3. export_presets.cfg: three presets, no password, no prototype script goes out, and every res:// path written in a game
+##    script exists and stays in the pack.
 ## 4. Every shipped font has its OFL text beside it, in the pack and in the credits screen.
 ## The proof on a real pack is tests/pack_smoke.gd.
 
 const PRESETS := ["Windows Desktop", "Android", "Web"]
-## Dead code of the prototypes that ship only for their shaders and photographs.
-const SKIP := ["res://prototypes/transicoes/", "res://prototypes/linha-tempo/", "res://prototypes/bg_lab/"]
 
 var passes := 0
 var fails := 0
+var _drop: PackedStringArray
 var Credits: GDScript   # loaded once the autoloads are there
 
 
@@ -37,6 +38,7 @@ func _run() -> void:
 	_test_locale_csv_kept()
 	_test_no_editor_only_reads()
 	_test_duat_sounds_listed()
+	_test_photos()
 	_test_presets()
 	_test_paths_in_pack()
 	_test_fonts()
@@ -67,7 +69,15 @@ func _game_scripts() -> Array:
 	var files: Array = []
 	_files("res://scripts", ["gd"], files)
 	_files("res://prototypes", ["gd"], files)
-	return files.filter(func(p): return not SKIP.any(func(s): return p.begins_with(s)))
+	return files.filter(_ships)
+
+
+## False for what the exclude filter of the presets leaves out (the three carry the same one: _test_presets).
+func _ships(path: String) -> bool:
+	if _drop.is_empty():
+		var p := _presets()
+		_drop = String(p["Android"][0].get_value(p["Android"][1], "exclude_filter")).split(",", false)
+	return not Array(_drop).any(func(x): return path.trim_prefix("res://").matchn(x))
 
 
 func _test_no_editor_only_reads() -> void:
@@ -105,6 +115,18 @@ func _test_duat_sounds_listed() -> void:
 	check(failed.is_empty(), "every listed Duat sound loads as AudioStream %s" % str(failed.slice(0, 4)))
 
 
+## The photographs of the curiosities: the .png and .jpg themselves stay behind, only what the importer made of them goes out.
+func _test_photos() -> void:
+	var facts: GDScript = load("res://scripts/transitions/facts.gd")
+	var entries: Array = load("res://scripts/transitions/facts_data.gd").ALL.filter(func(e): return e.photo != "")
+	var bad: Array = []
+	for e in entries:
+		var im: Image = facts.photo_at(e.photo).get_image()
+		if im.get_width() < 100 or not im.has_mipmaps():
+			bad.append(e.id)
+	check(entries.size() > 20 and bad.is_empty(), "%d photographs of the curiosities load as resources, with mipmaps %s" % [entries.size(), str(bad)])
+
+
 func _presets() -> Dictionary:
 	var cf := ConfigFile.new()
 	var out := {}
@@ -134,22 +156,21 @@ func _test_presets() -> void:
 		for k in ["include_filter", "exclude_filter", "export_filter"]:
 			same = same and p[n][0].get_value(p[n][1], k) == cf.get_value(p["Android"][1], k)
 	check(same, "the three presets carry the same files")
+	var protos: Array = []
+	_files("res://prototypes", ["gd", "tscn"], protos)
+	protos = protos.filter(_ships)
+	check(protos.is_empty(), "no script or scene of a prototype goes out %s" % str(protos))
 
 
 ## Every "res://..." written in a script or shader of the game. A "%s" or a folder stands for all the files it can name: at least
 ## one must exist, and none of the filters may drop them all.
 func _test_paths_in_pack() -> void:
-	var p := _presets()
-	if p.is_empty():
-		return
-	var drop: PackedStringArray = String(p["Android"][0].get_value(p["Android"][1], "exclude_filter")).split(",", false)
 	var all: Array = []
 	for d in ["assets", "scripts", "prototypes", "data", "locale"]:
 		_files("res://" + d, ["png", "jpg", "webp", "svg", "glb", "obj", "wav", "mp3", "ogg", "ttf", "txt", "csv", "json", "gd", "gdshader", "gdshaderinc", "tscn"], all)
 	var kept := {}
 	for f in all:
-		var rel: String = f.trim_prefix("res://")
-		kept[f] = not Array(drop).any(func(x): return rel.matchn(x))
+		kept[f] = _ships(f)
 	var src := _game_scripts()
 	_files("res://scripts", ["gdshader", "gdshaderinc"], src)
 	_files("res://assets", ["gdshader", "gdshaderinc"], src)

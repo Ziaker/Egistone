@@ -7,7 +7,12 @@ const FORGE_TIME := 0.34         # s: the punch of a block that just became meta
 const SAND_TIME := 0.45          # s: the sand veil closing over the face
 const TURN_TIME := 0.56          # s: the approved "Virada do Ankh"
 const SHUFFLE_SWEEP := 0.12      # s between the lowest and the highest row when the whole board turns
+const CLEAR_SHOW := 0.20         # s a block taken by a line in the middle of its turn shows its new face before it breaks
 const CARD_FLIP := 0.42          # s: the four spell cards turning over
+## Bare stone, linen, clay and ink have no carved symbol to light up: their warning is the tremble alone.
+const NO_HEAT := ["scale", "mummy", "seal", "ink"]
+const STILL_WARN := 0.9          # reduced motion: how far the face of one of those brightens instead of trembling
+const LINEN_FADE := 0.05         # s: the linen goes quiet when its block is gone
 const STILL := [Vector3.ZERO, 0.0, 1.0, 0.0, 0.0]
 
 var game
@@ -16,7 +21,7 @@ var forge := {}                 # uid -> s left
 var veil := {}                  # uid -> s left
 var turns := {}                 # uid -> {was, was_key, t, soft, shown}
 var flip: Tween                 # the spell cards turning over; the new spells sit down half way
-var _turn_sfx_at := -1.0
+var linen := []                 # sounds of the linen still closing: {b, voice, frame, db, out}
 
 
 func setup(p_game) -> void:
@@ -40,7 +45,7 @@ func forged(p: Vector2i, b: Dictionary, sp: String) -> void:
 	if sp == "sand":
 		veil[int(b.uid)] = SAND_TIME
 		game._sand_burst(at + Vector3(0, 0.3, 0.2), 9, 0.8)
-		game._sfx("sand_crumble", 0.86 + 0.02 * p.x, -7.0, 0.04)
+		game._sfx("sand_crumble", 0.86 + 0.02 * p.x, -7.0, 0.12)
 		Settings.haptic(8, 0.25)
 		return
 	forge[int(b.uid)] = FORGE_TIME
@@ -55,7 +60,26 @@ func forged(p: Vector2i, b: Dictionary, sp: String) -> void:
 ## The linen starts to close over the block (8: its own colour, 9: crimson).
 func wrapped(p: Vector2i) -> void:
 	game._wrap_start_fx(p, false)
-	game._sfx("anubis_mummy_wrap", 1.0, -4.0)
+	var voice: AudioStreamPlayer = game._sfx("anubis_mummy_wrap", 1.0, -4.0)
+	if voice != null:
+		linen.append({"b": game.board.grid[p.y][p.x], "voice": voice, "frame": game.sfx_used[voice][0], "db": voice.volume_db, "out": 0.0})
+
+
+## The clip ends with the snap of the closed linen: a block that left before it takes its sound along.
+func _process(delta: float) -> void:
+	for i in range(linen.size() - 1, -1, -1):
+		var L: Dictionary = linen[i]
+		if not L.voice.playing or game.sfx_used[L.voice][0] != L.frame:   # over, or the voice plays something else now
+			linen.remove_at(i)
+		elif L.out > 0.0 or L.b == null or L.b.s == Board.S.CLEAR or not _on_board(L.b):
+			L.out += delta
+			L.voice.volume_db = L.db - 60.0 * L.out / LINEN_FADE
+			if L.out >= LINEN_FADE:
+				L.voice.stop()
+
+
+func _on_board(b: Dictionary) -> bool:
+	return game.board.grid.any(func(row): return row.any(func(q): return is_same(q, b)))
 
 
 func red_mummy_ready(_p: Vector2i) -> void:
@@ -94,7 +118,8 @@ func pose(P: Dictionary, b: Dictionary, delta: float) -> Array:
 		var k: float = heating[uid]
 		var amp := (0.012 + 0.036 * k) * (0.0 if Settings.reduce_motion() else 1.0)
 		out = [Vector3(sin(game.time * 61.0 + P.phase) * amp, cos(game.time * 53.0 + P.phase * 1.7) * amp * 0.7, 0.10 * k),
-			sin(game.time * 47.0 + P.phase) * amp * 1.7, 1.0 + 0.07 * k * k, 0.25 + 0.75 * k, 0.0]
+			sin(game.time * 47.0 + P.phase) * amp * 1.7, 1.0 + 0.07 * k * k, 0.25 + 0.75 * k,
+			STILL_WARN * k if Settings.reduce_motion() and b.sp in NO_HEAT else 0.0]   # a slow brightening, not a flash
 	if forge.has(uid):
 		var f := float(forge[uid]) / FORGE_TIME
 		out = [Vector3(0, 0, 0.16 * f), 0.0, 1.0 + (0.10 if Settings.reduce_motion() else 0.22) * f * f, f * f,
@@ -120,33 +145,45 @@ func pose(P: Dictionary, b: Dictionary, delta: float) -> Array:
 ## `b` is already the new block in the grid; `was` is a copy of what it was. `soft`: the whole board turns at once, so the
 ## light of the landing is lower.
 func turn(b: Dictionary, was: Dictionary, delay := 0.0, soft := false) -> void:
+	veil.erase(int(b.uid))   # the turn itself brings the sand
 	turns[int(b.uid)] = {"was": was, "was_key": game._mat_key(was), "t": -delay, "soft": soft, "shown": ""}
 
 
-## Poses a turning block (true) until it lands. A match that takes it, or a trip out of its cell, ends the turn at once.
+## Poses a turning block (true) until it lands. A line that takes it hurries the turn, so that the player still sees what the
+## block became before it breaks.
 func pose_turn(P: Dictionary, b: Dictionary, r: int, c: int, delta: float) -> bool:
 	var uid := int(b.uid)
 	if not turns.has(uid):
 		return false
 	var T: Dictionary = turns[uid]
-	T.t += delta
+	var taken: bool = b.s == Board.S.CLEAR
+	if taken and P.state != Board.S.CLEAR:   # what game_3d does when a piece enters a line
+		P.clear_t = 0.0
+		P.clear_total = b.timer
+		if not game.break_plan.has(Vector2i(c, r)):
+			game.new_clears.append(Vector2i(c, r))
+	T.t += delta * (maxf(1.0, (TURN_TIME - float(T.t)) / maxf(float(b.timer) - CLEAR_SHOW, 0.001)) if taken else 1.0)
 	var p := clampf(float(T.t) / TURN_TIME, 0.0, 1.0)
 	var mi: MeshInstance3D = P.mi
-	if p >= 1.0 or b.s == Board.S.CLEAR:
+	if p >= 1.0:
 		turns.erase(uid)
 		game._ankh_fx_zero(mi)
 		game._ipc.erase(mi.get_instance_id())
 		P.key = ""
-		b.pop = 0.0
+		if not taken:
+			b.pop = 0.0
 		return false
 	var ks := clampf(p / 0.66, 0.0, 1.0)
 	var e := ks * ks * (3.0 - 2.0 * ks)
-	var key: String = game._mat_key(b) if e >= 0.5 else T.was_key
-	if T.shown != key:
-		T.shown = key
+	var face := "new" if e >= 0.5 else "old"   # not the mesh: gold, sand and the wildcard share it with the plain stone
+	if T.shown != face:
+		T.shown = face
+		var key: String = game._mat_key(b) if e >= 0.5 else T.was_key
 		mi.mesh = game.meshes[key]
 		mi.material_override = game.mats[key]
 		game._ankh_fx_apply_visual(mi, b if e >= 0.5 else T.was)
+		if e >= 0.5:
+			game._ip(mi, "crack", 0.0)   # the cracks of a tapped rock leave with its face
 	var lift := sin(PI * ks)
 	var land := (p - 0.66) / 0.34
 	var pos := _at(Vector2i(c, r), b)
@@ -184,17 +221,20 @@ func pose_turn(P: Dictionary, b: Dictionary, r: int, c: int, delta: float) -> bo
 # Spell cards (3) and marks of the drag (10, 11)
 # =====================================================================================================
 
-## The four cards turn over together; `swap` seats the new spells while they show their edge.
+## The four cards turn over together; `swap` seats the new spells while they show their edge. Reduced motion: they fade out
+## and come back with the new spells.
 func flip_cards(swap: Callable) -> void:
-	if not is_inside_tree() or Settings.reduce_motion() or game.hudb_left_cards.is_empty():
+	if is_inside_tree():
+		game._sfx("card_pick", 1.0, -6.0)
+	if not is_inside_tree() or game.hudb_left_cards.is_empty():
 		swap.call()
 		return
-	game._sfx("card_pick", 1.0, -6.0)
 	flip = create_tween()
 	var tw := flip
-	tw.tween_method(_card_width, 1.0, 0.0, CARD_FLIP * 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	var show := _card_light if Settings.reduce_motion() else _card_width
+	tw.tween_method(show, 1.0, 0.0, CARD_FLIP * 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	tw.tween_callback(swap)
-	tw.tween_method(_card_width, 0.0, 1.0, CARD_FLIP * 0.58).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_method(show, 0.0, 1.0, CARD_FLIP * 0.58).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func flipping() -> bool:
@@ -204,6 +244,11 @@ func flipping() -> bool:
 func _card_width(k: float) -> void:
 	for card in game.hudb_left_cards:
 		(card as Control).scale.x = maxf(k, 0.02)
+
+
+func _card_light(k: float) -> void:
+	for card in game.hudb_left_cards:
+		(card as Control).modulate.a = clampf(k, 0.0, 1.0)
 
 
 ## Where the finger pulls the held block, in cells from its centre.
@@ -230,7 +275,8 @@ func draw_drag_marks(ci: Control, breathe: float, diagonal: bool, vertical: bool
 	for d: Vector2i in dirs:
 		var q := cell + d
 		var ok: bool = b.vertical_ok(Vector2i(cell.x, mini(cell.y, q.y))) if d.x == 0 else b.can_swap_diagonal(cell, d)
-		if not ok or (b.grid[q.y][q.x] != null and b.grid[q.y][q.x].s != Board.S.IDLE):
+		var qb = b._move_block(q.y, q.x)
+		if not ok or (qb != null and qb.s != Board.S.IDLE):
 			continue
 		var dir := Vector2(d).normalized()
 		var focus := clampf(pull.dot(dir) / 0.5, 0.0, 1.0) * clampf(1.0 - 2.2 * absf(pull.cross(dir)), 0.0, 1.0)

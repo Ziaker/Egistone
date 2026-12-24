@@ -1,7 +1,6 @@
 extends SceneTree
 ## Validates the 6 front-base 3D surfaces in Godot 4.7.2:
-##   - exact exported vertex/triangle counts matching docs/art-previews/base-pilares-3d-2026-12-22/geometry.json
-##     (04 and 06: revisao-04-06/geometry.json)
+##   - exact exported vertex/triangle counts of the approved Blender files, frozen in EXPECTED
 ##   - all shaders load and compile with Shader.MODE_SPATIAL
 ##   - bounding box in Godot space (X in [-2, 8], Y in [-12.01, -11.33], Z in [-1.5, 6.5])
 ##   - junction seam, tall layout extension (only Z > 1.5; slabs and greenery stay rigid)
@@ -417,5 +416,7 @@ func _check_run_uses_owned(game_script: GDScript) -> void:
 	root.add_child(g)
 	await process_frame
 	ok(g.base_surface_id == "terra_vermelha", "the chosen Terra Vermelha is in the run")
+	var preset: Dictionary = BaseSurfaceLoader.PARTICLE_PRESETS["terra_vermelha"]
+	ok(g.drift_mats.size() > 0 and g.drift_mats[0].get_meta("day") == preset.day and g.spindrifts[0].amount == preset.amount, "the drifts of the run have the material of its ground from the start")
 	g.queue_free()
 	await process_frame

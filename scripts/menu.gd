@@ -34,6 +34,7 @@ const Night = preload("res://scripts/ui/night.gd")
 const Credits = preload("res://scripts/ui/credits.gd")
 const AscensionDial = preload("res://scripts/ui/ascension_dial.gd")
 const ASC_ROOM := 104.0            # height the Ascension dial takes from the painting of the gods screen
+const TOAST_FOOT := 171.0          # between a notice and the bottom edge
 ## Character-selection themes (creator, 2026-12-20): only the playable gods Ra and Anubis ship a theme now; Isis, Set
 ## and Sobek stay planned in docs for when they become playable (their MP3s are not in the project). The files are used
 ## unmodified (no pitch/speed changes, no reprocessing) on the Music bus, so Settings > Music volume applies.
@@ -52,6 +53,7 @@ var veil: ColorRect
 var screen: Control
 var stack: Array = []
 var wipe: Polygon2D
+var _cut_tw: Tween
 var _confirm := {}
 var _rebuilding := false
 var archive_tab := "achievements"   # the scribe's archive: achievements | codex | stats
@@ -122,7 +124,7 @@ func _ready() -> void:
 	_apply_god()
 	_show(_build(stack.back() if not stack.is_empty() else "title"))
 	if closed:
-		_toast(tr("EVENT_CLOSED_TOAST"))
+		_closed_toast()
 
 
 ## Everything is laid out on 720 x H, H being what is left between the camera cutout and the gesture bar.
@@ -217,6 +219,8 @@ func _build(name: String) -> Control:
 
 
 func open(name: String) -> void:
+	if not stack.is_empty() and stack.back() == name:
+		return             # the second tap of a double tap
 	stack.append(name)
 	archive_tab = "achievements"
 	if name != "title" and name != "gods":
@@ -242,7 +246,9 @@ func _show(c: Control, animate: bool = true) -> void:
 	if screen != null:
 		screen.queue_free()
 	screen = c
+	StoneUi.still = not animate
 	add_child(c)
+	StoneUi.still = false
 	if stack.is_empty() and TitleAlive.GODS.has(selected):
 		TitleRibbons.new().setup(self, _title_ribbons, _title_foot)
 	for n in c.find_children("*", "PanelContainer", true, false):
@@ -300,7 +306,10 @@ func _cut(swap: Callable, dir := "forward") -> void:
 	wipe.polygon = PackedVector2Array([Vector2(-200, 0), Vector2(W + 40, 0), Vector2(W + 240, H + safe_top + safe_bottom), Vector2(0, H + safe_top + safe_bottom)])
 	wipe.position = Vector2(-W - 300, 0)
 	wipe.visible = true
+	if _cut_tw != null:
+		_cut_tw.kill()         # two buttons in a row: only the last one sweeps
 	var tw := create_tween()
+	_cut_tw = tw
 	tw.tween_property(wipe, "position:x", 0.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(swap)
 	tw.tween_property(wipe, "position:x", W + 300.0, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -655,9 +664,14 @@ func _build_event() -> Control:
 
 
 func start_event() -> void:
+	var id := int(DailyEvent.current().id)
+	var left := DailyBook.left(id)
 	_ask_suspended(false, func():
+		if not DailyEvent.is_open(id):         # noon passed with the question open
+			_show(_build("event"))
+			return
 		_theme_leave(THEME_CONFIRM_FADE)
-		play_pressed.emit(String(DailyEvent.current().god), true))
+		play_pressed.emit(String(DailyEvent.current().god), true), tr("EVENT_LEFT_ONE") if left == 1 else tr("EVENT_LEFT") % left)
 
 
 # ---------------- gods ----------------
@@ -737,7 +751,7 @@ func _build_gods() -> Control:
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	r.add_child(sc)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 7)      # six portraits fit whole across the screen
 	sc.add_child(row)
 	for gid in ids:
 		var b := Button.new()
@@ -1164,19 +1178,84 @@ func _build_altar() -> Control:
 			buy_btn.pressed.connect(func():
 				if Save.buy_base(bid, b_cost):
 					Settings.haptic(30, 0.5)
-					_toast(tr("BASE_UNLOCKED_MSG") % b_name)
-					_altar_again())
+					_altar_again(tr("BASE_UNLOCKED_MSG") % b_name))
 			b_card.add_child(buy_btn)
 		b_grid.add_child(b_card)
+	var p_head := _ink(tr("PILLAR_TITLE"), 32, "head")
+	p_head.size = Vector2(660, 44)
+	altar_vb.add_child(p_head)
+	var p_grid := GridContainer.new()
+	p_grid.columns = 2
+	p_grid.add_theme_constant_override("h_separation", 18)
+	p_grid.add_theme_constant_override("v_separation", 18)
+	altar_vb.add_child(p_grid)
+	var pillar_defs := [
+		["rock", "SET_PILLAR_ROCK", 0],
+		["papiro", "SET_PILLAR_PAPIRO", Save.PILLAR_UNLOCK_COST],
+		["pilone", "SET_PILLAR_PILONE", Save.PILLAR_UNLOCK_COST],
+		["djed", "SET_PILLAR_DJED", Save.PILLAR_UNLOCK_COST],
+		["nilometro", "SET_PILLAR_NILOMETRO", Save.PILLAR_UNLOCK_COST],
+		["naos", "SET_PILLAR_NAOS", Save.PILLAR_UNLOCK_COST],
+		["canopos", "SET_PILLAR_CANOPOS", Save.PILLAR_UNLOCK_COST],
+		["anubis", "SET_PILLAR_ANUBIS", Save.PILLAR_UNLOCK_COST],
+		["ra", "SET_PILLAR_RA", Save.PILLAR_UNLOCK_COST],
+	]
+	var cur_pillar := String(Settings.get_value("pillar_style"))
+	if not Save.has_pillar(cur_pillar):
+		cur_pillar = "rock"
+	for pd in pillar_defs:
+		var pid: String = String(pd[0])
+		var p_name: String = tr(String(pd[1]))
+		var p_cost: int = int(pd[2])
+		var p_owned: bool = Save.has_pillar(pid)
+		var p_active: bool = cur_pillar == pid
+		var p_card := StoneUi.panel("gold" if p_active else ("lapis" if p_owned else "sand"), Vector2.ZERO, Vector2(321, 134))
+		p_card.custom_minimum_size = Vector2(321, 134)
+		var p_lapis := p_owned and not p_active
+		var p_nm := StoneUi.engraved(p_name, 22, "head", p_lapis)
+		p_nm.position = Vector2(12, 10)
+		p_nm.size = Vector2(297, 34)
+		StoneUi.fit(p_nm, 290)
+		p_card.add_child(p_nm)
+		if p_owned:
+			var p_sub_txt := tr("BASE_FREE") if pid == "rock" else (tr("PILLAR_ACTIVE") if p_active else "")
+			if p_sub_txt != "":
+				var p_sub := StoneUi.engraved(p_sub_txt, 15, "body", p_lapis)
+				p_sub.position = Vector2(12, 42)
+				p_sub.size = Vector2(297, 22)
+				p_card.add_child(p_sub)
+			var use_btn := StoneUi.button(tr("PILLAR_ACTIVE") if p_active else tr("PILLAR_USE"), "sand" if p_active else "gold", 18)
+			use_btn.position = Vector2(12, 74)
+			use_btn.size = Vector2(297, 46)
+			use_btn.disabled = p_active
+			use_btn.pressed.connect(func():
+				Settings.set_value("pillar_style", pid)
+				Settings.haptic(12, 0.3)
+				_altar_again())
+			p_card.add_child(use_btn)
+		else:
+			var p_buy := StoneUi.button(tr("BASE_BUY") % Achievements.group_digits(p_cost), "carnelian", 20)
+			p_buy.position = Vector2(16, 70)
+			p_buy.size = Vector2(289, 50)
+			p_buy.disabled = Save.coins < p_cost
+			p_buy.pressed.connect(func():
+				if Save.buy_pillar(pid, p_cost):
+					Settings.haptic(30, 0.5)
+					_altar_again(tr("PILLAR_UNLOCKED_MSG") % p_name))
+			p_card.add_child(p_buy)
+		p_grid.add_child(p_card)
 	return r
 
 
 ## Redraws the Altar where the player was: the bases are at its end, and a tap there must not jump to the top.
-func _altar_again() -> void:
+## `note` is shown over the new screen, not under it.
+func _altar_again(note := "") -> void:
 	var bars := screen.find_children("*", "ScrollContainer", true, false)
 	var y: int = (bars[0] as ScrollContainer).scroll_vertical if not bars.is_empty() else 0
 	_cut(func():
 		_show(_build_altar())
+		if note != "":
+			_toast(note)
 		var sc := screen.find_children("*", "ScrollContainer", true, false)[0] as ScrollContainer
 		await get_tree().process_frame   # the list has its height only after one layout pass
 		if is_instance_valid(sc):
@@ -1276,7 +1355,11 @@ func _build_settings() -> Control:
 	_toggle(vb, "SET_GLOW", "gfx_glow")
 	_toggle(vb, "SET_AMBIENT_FX", "gfx_ambient")
 	_option(vb, "SET_MODEL_DETAIL", "gfx_detail", [["low", "SET_DETAIL_LOW"], ["medium", "SET_GFX_MEDIUM"], ["high", "SET_GFX_HIGH"]])
-	_option(vb, "SET_PILLAR_STYLE", "pillar_style", [["rock", "SET_PILLAR_ROCK"], ["papiro", "SET_PILLAR_PAPIRO"], ["pilone", "SET_PILLAR_PILONE"], ["djed", "SET_PILLAR_DJED"]])
+	var pillar_opts := []
+	for pair in [["rock", "SET_PILLAR_ROCK"], ["papiro", "SET_PILLAR_PAPIRO"], ["pilone", "SET_PILLAR_PILONE"], ["djed", "SET_PILLAR_DJED"], ["nilometro", "SET_PILLAR_NILOMETRO"], ["naos", "SET_PILLAR_NAOS"], ["canopos", "SET_PILLAR_CANOPOS"], ["anubis", "SET_PILLAR_ANUBIS"], ["ra", "SET_PILLAR_RA"]]:
+		if Save.has_pillar(pair[0]):
+			pillar_opts.append(pair)
+	_option(vb, "SET_PILLAR_STYLE", "pillar_style", pillar_opts)
 	_option(vb, "SET_MAP_STYLE", "map_style", [["deserto", "SET_MAP_DESERTO"], ["nilo", "SET_MAP_NILO"], ["piramide", "SET_MAP_PIRAMIDE"], ["vila", "SET_MAP_VILA"], ["templo", "SET_MAP_TEMPLO"], ["oasis", "SET_MAP_OASIS"]])
 	_toggle(vb, "SET_RELIC_ANIM", "relic_anim")
 	_group(vb, "SET_LANGUAGE")
@@ -1575,8 +1658,18 @@ func _note(vb: VBoxContainer, key: String) -> void:
 	vb.add_child(l)
 
 
+## The notice of a run that was closed waits for the loading picture to leave the screen.
+func _closed_toast() -> void:
+	var host = get_parent().get("transition_host") if get_parent() != null else null
+	if host != null and host.is_busy():
+		create_tween().tween_callback(_closed_toast).set_delay(0.1)
+	else:
+		_toast(tr("EVENT_CLOSED_TOAST"))
+
+
 func _toast(text: String) -> void:
-	# Nilo toast (kit .toast): dark petrol card with a gold hairline, warm text, bottom 14% of the screen
+	# Nilo toast (kit .toast): dark petrol card with a gold hairline, warm text, at the foot of the screen: as far from the bottom
+	# edge as the ribbons of the title, so it lies on the last one whole and never cuts a word in half
 	var box := PanelContainer.new()
 	box.add_theme_stylebox_override("panel", Nilo.toast_style())
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1586,10 +1679,10 @@ func _toast(text: String) -> void:
 	box.add_child(l)
 	add_child(box)
 	box.reset_size()
-	box.position = Vector2((W - box.size.x) * 0.5, safe_top + H * 0.86 - box.size.y)
+	box.position = Vector2((W - box.size.x) * 0.5, safe_top + H - TOAST_FOOT - box.size.y)
 	Ui.enter(box, 0.0, Vector2(0, 80))
 	var tw := box.create_tween()
-	tw.tween_interval(2.3)
+	tw.tween_interval(maxf(2.3, 0.4 + 0.05 * text.length()))   # time to read it
 	tw.tween_property(box, "modulate:a", 0.0, 0.3)
 	tw.tween_callback(box.queue_free)
 
@@ -1626,8 +1719,9 @@ func _build_license(id: String) -> Control:
 
 # ---------------- quit ----------------
 
-## A new run of a kind that has one suspended asks first (creator, 2026-12-21). Same sheet as the quit question.
-func _ask_suspended(is_stage: bool, start: Callable) -> void:
+## A new run of a kind that has one suspended asks first (creator, 2026-12-21). Same sheet as the quit question. `more`: a line
+## under the note, for a run that costs something.
+func _ask_suspended(is_stage: bool, start: Callable, more := "") -> void:
 	var d: Dictionary = Save.read_json(Save.stage_run_path() if is_stage else Save.run_path)
 	if d.is_empty() or (is_stage and Journey.stage(String(d.get("stage", ""))).is_empty()):
 		start.call()
@@ -1639,8 +1733,14 @@ func _ask_suspended(is_stage: bool, start: Callable) -> void:
 	shade.color = Color("160f23b9")
 	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(shade)
+	var born := Time.get_ticks_msec()
+	var behind := screen
+	behind.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED   # Tab stays in the question
+	shade.tree_exited.connect(func():
+		if is_instance_valid(behind):
+			behind.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED)
 	shade.gui_input.connect(func(ev: InputEvent):
-		if ev is InputEventMouseButton and ev.pressed:
+		if ev is InputEventMouseButton and ev.pressed and Time.get_ticks_msec() - born > 400:   # not the second tap of a double tap
 			shade.queue_free())
 	var sheet := PanelContainer.new()
 	sheet.add_theme_stylebox_override("panel", Nilo.modal_style())
@@ -1696,7 +1796,7 @@ func _ask_suspended(is_stage: bool, start: Callable) -> void:
 		shade.queue_free()
 		start.call())
 	vb.add_child(other)
-	var note := Ui.label(tr("RUNBOX_NOTE_STAGE" if is_stage else "RUNBOX_NOTE"), 22, Nilo.BROWN, "body")
+	var note := Ui.label(tr("RUNBOX_NOTE_STAGE" if is_stage else "RUNBOX_NOTE") + ("" if more == "" else "\n" + more), 22, Nilo.BROWN, "body")
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(note)

@@ -17,3 +17,23 @@ Before creating or delivering any block (negative or special), read `docs/decisi
 options chosen by the creator, tile-effect rule, shader filter, particles, HUD forecast icon, banner announcement in
 the block's colour, own wave, tests, in-game video + review page opened in Browser). Every new block must ship with
 its **icon** and its **announcement** in the block's colour.
+
+# TRABALHO NÃO VISUAL É DO DEEPSEEK FLASH (obrigação do criador, 2026-12-23)
+
+- Todo trabalho **não visual** (regras, lógica, salvamento, números, simulações, testes, auditoria, correção de bugs) é feito
+  pelo **DeepSeek Flash** (Command Code). O agente que coordena está **proibido** de fazer esse trabalho no lugar dele, mesmo
+  que seja pequeno ou mais rápido.
+- O agente que coordena faz o **visual** (HUD, telas, animações, efeitos, protótipos), escreve as instruções, confere o que o
+  DeepSeek entrega e devolve a ele o que estiver errado.
+- Se o DeepSeek travar, não responder ou não funcionar, é **obrigação** do agente descobrir a causa e fazer ele voltar a
+  funcionar **antes de prosseguir**. Travamento nunca é motivo para fazer o trabalho dele.
+
+# SEMPRE USAR O DEBUG (obrigação do criador, 2026-12-24)
+
+Criador: "faça QUESTÃO de usar o debug pra corrigir isso, inclusive registre a OBRIGAÇÃO de sempre usar o debug para agilizar entregas".
+
+- Toda correção, mudança ou conferência no jogo **usa as ferramentas de debug** (`python tools/debug/dbg.py`, guia em `docs/debug-tools.md`).
+- **Bug:** primeiro reproduzir no debug, com o tabuleiro ou o estado montado na hora; depois corrigir; depois repetir a mesma cena e ver passar.
+- **Bug corrigido vira cena** em `tools/debug/checks/`, para não voltar sem ninguém ver.
+- É proibido conferir jogando uma partida real quando o debug chega direto no estado.
+- Se faltar um comando para o caso, criar o comando no debug. Vale também para o DeepSeek e para qualquer outro agente.

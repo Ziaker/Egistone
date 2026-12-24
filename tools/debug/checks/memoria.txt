@@ -1,0 +1,2 @@
+# Opening and closing a run 6 times leaves nothing behind.
+leaks 6 run ra 5 / wait 1 / go title

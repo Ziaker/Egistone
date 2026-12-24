@@ -1,0 +1,19 @@
+# Echo Sistrum: one wrong swap per Sequence is forgiven.
+run ra 5; waves off; stops off; rise off
+relic echo_sistrum
+board 0123../1234..
+seq 3
+set game.seq_timer 5
+swap 0 10
+wait 0.5
+expect game.seq_level == 3 and game.seq_forgiven
+swap 0 10
+wait 0.5
+expect game.seq_level == 0
+relic none
+board 0123../1234..
+seq 3
+set game.seq_timer 5
+swap 0 10
+wait 0.5
+expect game.seq_level == 0

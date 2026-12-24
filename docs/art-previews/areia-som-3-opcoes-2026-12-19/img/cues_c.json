@@ -1,9 +1,0 @@
-{
-  "wear": "res://docs/art-previews/areia-som-3-opcoes-2026-12-19/audio/c_wear.wav",
-  "crumble": "res://docs/art-previews/areia-som-3-opcoes-2026-12-19/audio/c_crumble.wav",
-  "wave": "137",
-  "swaps": "[199, 218, 237]",
-  "crumble_frame": "239",
-  "crumble_reason": "moves",
-  "end": "278"
-}

@@ -3,6 +3,7 @@ extends SceneTree
 ## together, the same luck for the same seed, save and resume, three at once and in a boss fight.
 ## Run: godot --headless --path . -s res://tests/test_modifiers.gd -- --fresh [--part 0/3: one third of the tests, to run the
 ## three at the same time, each with its own user folder]
+## [--only _test_hint,_test_search: just these]
 
 const DT := 1.0 / 30.0
 ## No ready line, and plenty of moves.
@@ -10,9 +11,10 @@ const STABLE := ["012340", "123401", "340123", "401234", "123401", "002040"]
 const WAVES := ["mummy", "sand", "seal", "metal", "ink", "apep"]
 
 ## Heavy ones first, so that the parts of `--part` weigh the same. "name:k" runs one third of its cases.
-const TESTS := ["_test_together:0", "_test_together:1", "_test_together:2", "_test_same_luck", "_test_waves", "_test_mummies", "_test_last_move", "_test_boss", "_test_pairs", "_test_metal_clock", "_test_shuffle", "_test_spells", "_test_scramble", "_test_metal_row", "_test_raise", "_test_directions", "_test_cast_row", "_test_speed", "_test_wild", "_test_counting", "_test_resume", "_test_held", "_test_row_time", "_test_light", "_test_row_and_five"]
+const TESTS := ["_test_together:0", "_test_together:1", "_test_together:2", "_test_same_luck", "_test_waves", "_test_mummies", "_test_last_move", "_test_boss", "_test_pairs", "_test_metal_clock", "_test_shuffle", "_test_spells", "_test_scramble", "_test_metal_row", "_test_raise", "_test_directions", "_test_cast_row", "_test_speed", "_test_wild", "_test_counting", "_test_resume", "_test_held", "_test_row_time", "_test_light", "_test_row_and_five", "_test_luck_of_all", "_test_luck_of_clocks", "_test_hint", "_test_search", "_test_leftovers"]
 
 var part := "0/1"
+var only := ""
 var Mods
 var RunState
 var passes := 0
@@ -32,6 +34,8 @@ func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if "--part" in args:
 		part = args[args.find("--part") + 1]
+	if "--only" in args:
+		only = args[args.find("--only") + 1]
 	create_timer(500.0, true, false, true).timeout.connect(func():
 		print("TIMEOUT")
 		quit(2))
@@ -44,10 +48,10 @@ func _run() -> void:
 	RunState = load("res://scripts/run_state.gd")
 	var parts := part.split("/")
 	for i in TESTS.size():
-		if i % int(parts[1]) == int(parts[0]):
+		if TESTS[i] in only.split(",") if only != "" else i % int(parts[1]) == int(parts[0]):
 			var t0 := Time.get_ticks_msec()
 			var one: PackedStringArray = String(TESTS[i]).split(":")
-			callv(one[0], [int(one[1])] if one.size() > 1 else [])
+			await callv(one[0], [int(one[1])] if one.size() > 1 else [])
 			print("time %s %.1f s" % [TESTS[i], (Time.get_ticks_msec() - t0) / 1000.0])
 	print("RESULT modifiers: %d ok, %d failures" % [passes, fails])
 	quit(1 if fails > 0 else 0)
@@ -761,6 +765,291 @@ func _test_light() -> void:
 	g.spells.reset()
 	check(g.spells.divine_light_level == 1, "3: a new run starts without it")
 	g.free()
+
+
+## Two players of the same event: one has no plain block for a while. The luck of the matches and casts after it is the same.
+func _test_luck_of_all() -> void:
+	var bare := ["000000"]
+	for id in [8, 9]:
+		var hits := []
+		for poor in [0, 12]:
+			var g = _game([id], 20261224)
+			var line := ""
+			for i in 40:
+				_fill(g.board, STABLE)
+				if i < poor:
+					for r in g.board.ROWS:
+						for c in g.board.COLS:
+							if g.board.grid[r][c] != null:
+								g.board.grid[r][c].sp = "sand"
+				_match_event(g)
+				line += "x" if g.board.grid.any(func(row): return row.any(func(b): return b != null and int(b.wrap_to) != 0)) else "."
+			hits.append(line)
+			g.free()
+		check(hits[0].count("x") > 5 and hits[0].substr(12) == hits[1].substr(12), "%d: the luck of a match does not depend on the board of the matches before" % id)
+	var made := []
+	for poor in [0, 6]:
+		var g = _game([12], 20261224)
+		var line := []
+		for i in 24:
+			_fill(g.board, bare if i < poor else STABLE)
+			g.modifiers.jobs = []
+			g.modifiers.casts = 1
+			g.modifiers.cast_t = 10.0
+			g.modifiers._answer_casts(DT)
+			line.append(String(g.modifiers.jobs[0].to))
+		made.append(line.slice(6))
+		g.free()
+	check(made[0] == made[1], "12: the material of a cast does not depend on the board of the casts before")
+
+
+## The same for the clocks (1, 5) and the shuffle (2): boards that refuse some picks, or have nothing to change for a while,
+## do not move the luck of the turns after them. 4 and 15: a cast without plain blocks spends its luck like any other.
+func _test_luck_of_clocks() -> void:
+	for id in [1, 5]:
+		var seen := []
+		for tight in [false, true]:
+			var g = _game([id], 20261224)
+			var line := []
+			for i in 16:
+				_fill(g.board, ["123401", "001023"] if tight and i < 6 else STABLE)
+				for wait in (3 if tight and i == 2 else 0):
+					var rows: Array = g.board.grid.duplicate(true)
+					_fill(g.board, [])
+					_due(g, id)
+					check(g.modifiers.jobs.is_empty(), "%d: an empty board has nothing to turn" % id)
+					g.board.grid = rows
+				_due(g, id)
+				line.append(_job_cells(g))
+			seen.append(line.slice(6))
+			check(line.slice(6).all(func(c): return not c.is_empty()), "%d: every turn of the clock picks something" % id)
+			g.free()
+		check(seen[0] == seen[1] and seen[0].any(func(c): return c != seen[0][0]), "%d: the luck of the clock does not depend on the board of the turns before" % id)
+	var after := []
+	for tight in [false, true]:
+		var g = _game([2], 20261224)
+		var line := []
+		for i in 8:
+			_fill(g.board, ([] if i == 1 else ["001023", "123401"]) if tight and i < 4 else STABLE)
+			g.modifiers.shuffle_due = true
+			g.modifiers._shuffle_types()
+			line.append(g.board.grid.map(func(row): return row.map(func(b): return -1 if b == null else int(b.t))))
+		after.append(line.slice(4))
+		g.free()
+	check(after[0] == after[1] and after[0][0] != after[0][1], "2: the luck of a shuffle does not depend on the board of the shuffles before")
+	for id in [4, 15]:
+		var made := []
+		for poor in [0, 5]:
+			var g = _game([id], 20261224)
+			var line := []
+			for i in 12:
+				_fill(g.board, STABLE if i >= poor else [])
+				g.modifiers.jobs = []
+				g.modifiers.casts = 1
+				g.modifiers.cast_t = 10.0
+				g.modifiers._answer_casts(DT)
+				line.append([_job_cells(g), g.modifiers.jobs.map(func(j): return [j.to, j.sym])])
+			made.append(line.slice(5))
+			g.free()
+		check(made[0] == made[1] and not made[0][0][0].is_empty() and made[0][0] != made[0][1], "%d: the luck of a cast does not depend on the board of the casts before" % id)
+
+
+## The clock of 1 or 5 reaches the warning now.
+func _due(g, id: int) -> void:
+	g.modifiers.jobs = []
+	if id == 1:
+		g.modifiers.metal_clock = g.modifiers.METAL_EVERY - g.modifiers.WARN - DT * 0.5
+	else:
+		g.modifiers.row_clock = g.modifiers.ROW_EVERY - g.modifiers.WARN - DT * 0.5
+	g.modifiers._tick_clocks(DT)
+
+
+func _job_cells(g) -> Array:
+	var out := []
+	for job in g.modifiers.jobs:
+		for r in g.board.ROWS:
+			for c in g.board.COLS:
+				if g.board.grid[r][c] != null and int(g.board.grid[r][c].uid) == int(job.uid):
+					out.append(Vector2i(c, r))
+	return out
+
+
+## The hint: another pair when the first one is walking, and never a pair that does not close a line any more.
+func _test_hint() -> void:
+	var g = _game([11], 1)
+	_fill(g.board, ["450142", "001223"])
+	check(g._find_hint_pair() == [Vector2i(2, 10), Vector2i(2, 11)], "11: the hint finds the match that only the column makes")
+	g.board.grid[10][2].walk = 1
+	check(g._find_hint_pair() == [Vector2i(5, 10), Vector2i(5, 11)], "11: a walking mummy in it: the hint shows the other match")
+	g.free()
+	g = _game([], 1)
+	g.time = 100.0
+	g.last_move = 0.0
+	_fill(g.board, ["001023"])
+	g._update_hint(DT)
+	check(g.hint_cells == [Vector2i(2, 11), Vector2i(3, 11)], "the hint is on after 5.5 s")
+	g.board.next_row = [3, 4, 3, 4, 3, 4]
+	g.board._shift_up()
+	g._update_hint(DT)
+	check(g.hint_cells == [Vector2i(2, 10), Vector2i(3, 10)], "a row came in: the hint goes up with its blocks")
+	g.board.grid[10][0].t = 5
+	for i in 30:
+		g._update_hint(DT)
+	check(g.hint_cells.is_empty(), "a hinted pair that closes no line any more is not a hint")
+	_fill(g.board, ["001023"])
+	g.board.grid[11][2].bound = 2.0
+	check(g._find_hint_pair().is_empty(), "blocks under the linen of the boss cannot trade places: no hint on them")
+	for ids in [[], [15]]:
+		var h = _game(ids, 1)
+		h.time = 100.0
+		h.last_move = 0.0
+		_fill(h.board, ["001023"])
+		h._update_hint(DT)
+		var pair: Array = h.hint_cells.duplicate()
+		_fill(h.board, ["555142", "401023"] if ids.is_empty() else ["55.142", "401023"])
+		if not ids.is_empty():
+			h.board.grid[10][2] = h.board.new_block(3)
+			h.board.grid[10][2].sp = "wild"
+		for i in 30:
+			h._update_hint(DT)
+		check(pair.size() == 2 and h.hint_cells != pair and (h.hint_cells.is_empty() or h.board.swap_closes(h.hint_cells[0], h.hint_cells[1], h.board.line_keys())),
+			"%s: a line or a wildcard ready somewhere else does not keep a dead hint" % str(ids))
+		h.free()
+	g.free()
+
+
+## The search that looks only at the rows and columns of a swap finds what trying every swap on the whole board finds.
+func _test_search() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for ids in [[], [10], [11], [10, 11]]:
+		var g = _game(ids, 12)
+		var b = g.board
+		var same := 0
+		var tried := 0
+		var slow := 0
+		var fast := 0
+		while tried < 30:
+			var rows := range(rng.randi_range(4, 11)).map(func(_r): return "".join(range(6).map(func(_c): return str(rng.randi_range(0, 5)))))
+			_fill(b, rows)
+			for k in 6:
+				var p := Vector2i(rng.randi_range(0, 5), 11 - rng.randi_range(0, rows.size() - 1))
+				b.grid[p.y][p.x].sp = ["sand", "metal", "mummy", "scale", "ink", "wild", "seal", "gold"][rng.randi_range(0, 7)]
+			if not b.find_matches().is_empty():
+				for p in b.find_matches():
+					b.grid[p.y][p.x].sp = "scale"
+			if not b.find_matches().is_empty():
+				continue
+			tried += 1
+			var t0 := Time.get_ticks_usec()
+			var all := _every_swap(b)
+			var t1 := Time.get_ticks_usec()
+			var got: Array = b.find_matchable_cells()
+			slow += t1 - t0
+			fast += Time.get_ticks_usec() - t1
+			got.sort()
+			var pair: Array = b.find_player_move()
+			var free := _picture(g)
+			same += 1 if got == all[0] and pair.is_empty() == all[1] and (pair.is_empty() or b._swap_would_match(pair[0], pair[1])) and _picture(g) == free else 0
+		check(same == tried, "%s: the quick search finds the same blocks (%d of %d)" % [str(ids), same, tried])
+		check(fast * 2 < slow, "%s: in less than half of the time (%.1f ms, %.1f)" % [str(ids), fast / 1000.0 / tried, slow / 1000.0 / tried])
+		g.free()
+
+
+## [the cells some swap puts in a line, whether no swap of two blocks closes one]: every swap, reading the whole board.
+func _every_swap(b) -> Array:
+	var found := {}
+	var none := true
+	for r in b.ROWS:
+		for c in b.COLS:
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(1, 1)]:
+				var p := Vector2i(c, r)
+				var q := p + d
+				if q.x < 0 or q.x >= b.COLS or q.y >= b.ROWS or (d.x != 0 and d.y != 0 and not b.allow_diagonal_swap) or (d.x == 0 and not b.allow_vertical_swap):
+					continue
+				var x = b.grid[p.y][p.x]
+				var y = b.grid[q.y][q.x]
+				if x == null and y == null:
+					continue
+				if not (b.can_swap(r, c) if d.y == 0 else b._swappable(x) and b._swappable(y) and (x == null or x.sp != "metal") and (y == null or y.sp != "metal")):
+					continue
+				if x != null and y != null and b._swap_would_match(p, q):
+					none = false
+				b.grid[p.y][p.x] = y
+				b.grid[q.y][q.x] = x
+				var hit: Array = b.find_matches().keys()
+				b.grid[p.y][p.x] = x
+				b.grid[q.y][q.x] = y
+				for m: Vector2i in hit:
+					var from: Vector2i = q if m == p else (p if m == q else m)
+					if b.grid[from.y][from.x] != null:
+						found[from] = true
+	var cells := found.keys()
+	cells.sort()
+	return [cells, none]
+
+
+## What must not stay behind: the cracks of a rock on the metal it became, an aim under a new seal, the dice of the waves of
+## an event in the next free run, and a queued call to a screen that is gone.
+func _test_leftovers() -> void:
+	var g = _game([5], 8)
+	_fill(g.board, ["012340", "123401"])
+	var rock: Dictionary = g.board.grid[11][1]
+	rock.sp = "scale"
+	rock.hits = 6
+	_go(g, 0.2)
+	var mi: GeometryInstance3D = g.pieces[int(rock.uid)].mi
+	check(float(mi.get_instance_shader_parameter("crack")) > 0.3, "a tapped rock shows its cracks")
+	g.modifiers._plan(Vector2i(1, 11), "metal", 0.1, false)
+	_go(g, 1.0)
+	check(g.board.grid[11][1].sp == "metal" and float(mi.get_instance_shader_parameter("crack")) == 0.0, "5: the metal it becomes has none")
+	g.free()
+	g = _game([4], 3)
+	_fill(g.board, STABLE)
+	rock = g.board.grid[11][3]
+	rock.sp = "scale"
+	rock.hits = 6
+	_go(g, 0.2)
+	mi = g.pieces[int(rock.uid)].mi
+	var cracked: bool = float(mi.get_instance_shader_parameter("crack")) > 0.3
+	g.modifiers._change(Vector2i(3, 11), rock, "any:sand", 1)
+	_go(g, 0.42)
+	check(cracked and g.modifiers.fx.turns.has(int(rock.uid)) and float(mi.get_instance_shader_parameter("crack")) == 0.0, "4: the new face comes up without the cracks of the rock")
+	_go(g, 0.4)
+	g.spells.aiming_spell = "divine_light"
+	g.modifiers._change(Vector2i(2, 9), g.board.grid[9][2], "any:sand", 1)
+	check(g.spells.aiming_spell != "", "4: another block does not end the aim")
+	g.modifiers._change(Vector2i(2, 8), g.board.grid[8][2], "any:seal", 1)
+	check(g.seal_blocking() and g.spells.aiming_spell == "", "4: a seal ends the aim, like the wave of seals")
+	g.free()
+	var data = root.get_node("Data")
+	data.waves_dice(["20261224"])
+	g = _new_game([])
+	check(String(data.waves_dice()[0]) != "20261224", "a free run has its own dice for the waves")
+	var log := Errors.new()
+	OS.add_logger(log)
+	for i in 300:
+		var sheet := Control.new()
+		sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
+		g.hud.add_child(sheet)
+		sheet.free()
+	g.free()
+	var junk := []
+	for i in 6000:
+		var z := PackedByteArray()
+		z.resize(200 + (i * 8) % 1600)
+		z.fill(0xEE)
+		junk.append(z)
+	await process_frame
+	OS.remove_logger(log)
+	check(log.count == 0, "a screen, or the game, closed in the frame it opened leaves no call to a freed object (%d errors)" % log.count)
+
+
+class Errors extends Logger:
+	var count := 0
+
+	func _log_error(_function: String, _file: String, _line: int, _code: String, _rationale: String, _notify: bool, _type: int, _traces: Array[ScriptBacktrace]) -> void:
+		count += 1
 
 
 func _test_resume() -> void:

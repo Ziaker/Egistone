@@ -54,6 +54,9 @@ var unlocked_bases: Array = ["desert"]
 var base_mode := "all_random"     # "all_random" (every owned one) | "enabled_random" | "fixed"
 var fixed_base := "desert"
 var enabled_bases: Array = ["desert"]
+const PILLAR_IDS := ["rock", "papiro", "pilone", "djed", "nilometro", "naos", "canopos", "anubis", "ra"]
+const PILLAR_UNLOCK_COST := 2000
+var unlocked_pillars: Array = ["rock"]
 
 
 func _ready() -> void:
@@ -102,6 +105,7 @@ func _reset_fields() -> void:
 	base_mode = "all_random"
 	fixed_base = "desert"
 	enabled_bases = ["desert"]
+	unlocked_pillars = ["rock"]
 
 
 func load_data() -> void:
@@ -199,6 +203,13 @@ func load_data() -> void:
 				enabled_bases.append(bid)
 		if enabled_bases.is_empty():
 			enabled_bases = ["desert"]
+	var up = d.get("unlocked_pillars", ["rock"])
+	if up is Array:
+		unlocked_pillars = ["rock"]
+		for pid in up:
+			var ps := String(pid)
+			if ps in PILLAR_IDS and not (ps in unlocked_pillars):
+				unlocked_pillars.append(ps)
 	# v1 profiles had no stats: seed the lifetime counters that v1 already tracked
 	if int(d.get("version", 1)) < 2:
 		stat_max("runs", runs)
@@ -258,7 +269,8 @@ func to_dict() -> Dictionary:
 		"unlocked_transitions": unlocked_transitions, "active_transition": active_transition,
 		"seen_curiosities": seen_curiosities,
 		"unlocked_bases": unlocked_bases, "base_mode": base_mode,
-		"fixed_base": fixed_base, "enabled_bases": enabled_bases}
+		"fixed_base": fixed_base, "enabled_bases": enabled_bases,
+		"unlocked_pillars": unlocked_pillars}
 
 
 func has_filter(id: String) -> bool:
@@ -318,6 +330,21 @@ func mark_curiosity_seen(id: String) -> void:
 
 func has_base(id: String) -> bool:
 	return id == "desert" or (id in unlocked_bases)
+
+
+func has_pillar(id: String) -> bool:
+	return id == "rock" or (id in unlocked_pillars)
+
+
+func buy_pillar(id: String, cost: int = PILLAR_UNLOCK_COST) -> bool:
+	if not (id in PILLAR_IDS) or has_pillar(id) or coins < cost:
+		return false
+	coins -= cost
+	stat_add("gold_spent", cost)
+	unlocked_pillars.append(id)
+	save_data()
+	stats_changed.emit()
+	return true
 
 
 func buy_base(id: String, cost: int = BASE_UNLOCK_COST) -> bool:

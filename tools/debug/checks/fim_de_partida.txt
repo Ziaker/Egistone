@@ -1,0 +1,3 @@
+# The end of a run and what it saves.
+run ra 6; open over; wait 3; expect game.game_over
+run anubis 3; open offer; wait 2; state

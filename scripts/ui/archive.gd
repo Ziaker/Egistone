@@ -379,14 +379,21 @@ func _shadow(on_white: bool) -> ShaderMaterial:
 ## A crayon card of the HUD (spells on the left pillar, threats at the top), at the size of the page.
 func _card(prefix: String, suffix: String, col: Color, met: bool, draw_sign: Callable) -> Control:
 	var full := Vector2(158, 158)
+	# the canvas keeps only the id of a texture: the card has to hold its papers, or they are gone when it is painted
+	var tex := {}
+	for layer in ["_shadow", "_paper", "_hatch", "_halo"]:
+		var path: String = HUDB % (prefix + layer + suffix + ("_0" if layer == "_halo" else ""))
+		if ResourceLoader.exists(path):
+			tex[layer] = load(path)
 	var box := DrawBox.new(func(ci: Control):
 		var dst := Rect2(Vector2.ZERO, full)
-		ci.draw_texture_rect(load(HUDB % (prefix + "_shadow" + suffix)), Rect2(Vector2(4, 6), full), false)
-		ci.draw_texture_rect(load(HUDB % (prefix + "_paper" + suffix)), dst, false, col)
-		if ResourceLoader.exists(HUDB % (prefix + "_hatch" + suffix)):
-			ci.draw_texture_rect(load(HUDB % (prefix + "_hatch" + suffix)), dst, false, Color(1, 1, 1, 0.55))
-		ci.draw_texture_rect(load(HUDB % (prefix + "_halo" + suffix + "_0")), dst, false)
+		ci.draw_texture_rect(tex._shadow, Rect2(Vector2(4, 6), full), false)
+		ci.draw_texture_rect(tex._paper, dst, false, col)
+		if tex.has("_hatch"):
+			ci.draw_texture_rect(tex._hatch, dst, false, Color(1, 1, 1, 0.55))
+		ci.draw_texture_rect(tex._halo, dst, false)
 		draw_sign.call(ci, full * 0.5), full)
+	box.set_meta("papers", tex)
 	if not met:
 		box.modulate = Color(0.30, 0.19, 0.19)
 	return box

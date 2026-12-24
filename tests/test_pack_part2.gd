@@ -110,7 +110,10 @@ func _run() -> void:
 	g._on_achievement(ach.defs[1])
 	g._on_achievement(ach.defs[2])
 	check(g.wall_carving.plate != null and g.wall_carving.queue.size() == 2, "14: one carving on the pillar, two queued")
-	await create_timer(4.6, true, false, true).timeout
+	var left := 30.0                  # its seconds are measured in test_wall_carving.gd; a busy computer takes longer
+	while g.wall_carving.queue.size() > 1 and left > 0.0:
+		await process_frame
+		left -= root.get_process_delta_time()
 	check(g.wall_carving.queue.size() == 1, "14: the next one is carved once the stone closes")
 	g.queue_free()
 	await _frames(2)
@@ -183,15 +186,14 @@ func _run() -> void:
 	g.queue_free()
 	await _frames(2)
 
-	# 19. sfx: with every voice busy a new sound steals voices in turn (not always voice 0)
+	# 19. sfx: with every voice busy a new sound still gets one, and the next sound takes another
 	g = await _new_game()
 	for p in g.sfx_players:
-		(p as AudioStreamPlayer).stream = g.sfx.values()[0]
+		(p as AudioStreamPlayer).stream = g.sfx["phase"]
 		(p as AudioStreamPlayer).play()
-	var rr0: int = g._sfx_rr
-	g._sfx(g.sfx.keys()[0])
-	g._sfx(g.sfx.keys()[0])
-	check(g._sfx_rr == rr0 + 2 or g.sfx_players.any(func(p): return not p.playing), "19: busy pool steals round-robin")
+	var first: AudioStreamPlayer = g._sfx("swap")
+	var second: AudioStreamPlayer = g._sfx("swap")
+	check(first != null and second != null and first != second, "19: a busy pool gives each new sound its own voice")
 	g.queue_free()
 	await _frames(2)
 

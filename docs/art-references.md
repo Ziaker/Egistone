@@ -653,7 +653,12 @@ colour, HUD glyph and spell-icon seal effect are presented in docs/art-previews/
 
 ## 29. Achievement announcements, one per pillar - 2026-12-22
 
-- **Rock**: sunk relief with gold leaf (sources in `docs/art-previews/conquista-3-opcoes-2026-12-21/index.html`).
+- **Rock**: sunk relief with gold leaf. Sources: [Met 547781](https://www.metmuseum.org/art/collection/search/547781),
+  [Met 544520](https://www.metmuseum.org/art/collection/search/544520), [Walters 6200](https://art.thewalters.org/detail/6200),
+  [relief of Ramesses II](https://journals.ekb.eg/article_241701_07d496e423283b04f991e23410b03678.pdf),
+  [gilded cartouche, Met 551607](https://metmuseum.org/art/collection/search/551607); how an achievement speaks to the player:
+  [Game Developer](https://gamedeveloper.com/design/the-cake-is-not-a-lie-how-to-design-effective-achievements-part-2),
+  [The Salt Keep](https://smallgraygames.itch.io/the-salt-keep/devlog/482068/feature-design-achievements).
 - **Papyrus column**: painted bands and dipinti on plastered columns, in the red, blue and ochre of the game's own pillar.
 - **Pylon**: doorway with cavetto cornice and torus moulding; behind it the blue ceiling with five-pointed gold stars of the
   royal tombs.

@@ -1,0 +1,13 @@
+# A negative block still in the sky takes no cell: the player moves a stone under it, and it lands on the stone.
+run ra 5; waves off; stops off; rise off
+seed 3; board 0...../1.2341; wave apep 6; wait 0.05; expect board.can_swap(11, 0); swap 0 11; wait 1.5; expect board.grid[11][1].sp == ""; expect board.grid[10][1].sp == "scale"
+seed 3; board 0...../1.2341; wave mummy 6; wait 0.05; expect board.can_swap(11, 0); swap 0 11; wait 1.5; expect board.grid[11][1].sp == ""; expect board.grid[10][1].sp == "mummy"
+seed 3; board 0...../1.2341; wave sand 6; wait 0.05; expect board.can_swap(11, 0); swap 0 11; wait 1.5; expect board.grid[11][1].sp == ""; expect board.grid[10][1].sp == "sand"
+seed 3; board 0...../1.2341; wave seal 6; wait 0.05; expect board.can_swap(11, 0); swap 0 11; wait 1.5; expect board.grid[11][1].sp == ""; expect board.grid[10][1].sp == "seal"
+seed 3; board 0...../1.2341; wave chameleon 6; wait 0.05; expect board.can_swap(11, 0); swap 0 11; wait 1.5; expect board.grid[11][1].sp == ""; expect board.grid[10][1].sp == "chameleon"
+# ink matches anything: only the move and the column are checked
+seed 3; board 0...../1.2341; wave ink 6; wait 0.05; expect board.can_swap(11, 0); swap 0 11; expect board.grid[11][1].sp == ""; expect board.grid[10][1].sp == "ink"
+# metal crushes the stone it lands on
+seed 3; board 0...../1.2341; wave metal 6; wait 0.05; expect board.can_swap(11, 0); swap 0 11; expect board.grid[11][1].sp == ""; wait 1.5; expect board.grid[11][1].sp == "metal"
+# once it has arrived, the rock blocks again
+seed 3; board 0...../1.2341; wave apep 6; wait 2; expect not board.can_swap(11, 0)

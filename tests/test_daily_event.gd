@@ -62,6 +62,10 @@ func _run() -> void:
 	_same_rows()
 	_same_dice()
 	await _noon_edges()
+	await _taps()
+	await _toast_time()
+	_lines_kept()
+	_fight_pause()
 	_fight_papers()
 	E.forced_now = -1
 	save.reset_progress()
@@ -333,7 +337,7 @@ func _announced() -> void:
 		g.skip_intro()
 		var said: Array = g.callouts.get_children().filter(func(c): return c.has_meta("event_rule"))
 		check(said.map(func(c): return c.get_meta("event_rule")) == E.current().mods, "text %d: the start says the three rules" % size)
-		check(size > 0 or said.all(func(c): return c.find_children("*", "Label", true, false).size() == 2), "text %d: each with its line, not only its name" % size)
+		check(said.all(func(c): return c.find_children("*", "Label", true, false).size() == 2), "text %d: each with its line, not only its name" % size)
 		var end := 0.0
 		var apart := true
 		for q in said:
@@ -539,6 +543,7 @@ func _screens() -> void:
 					check(bad == "", "%s: every line is whole and clear%s" % [what, bad])
 					var over: float = s.page.custom_minimum_size.y - s.scroll.size.y
 					check(size == 2 and h == 1280 or over <= 0.5, "%s: all of it on one screen (%d px over)" % [what, over])
+					check((over > 1.0) == (s.thumb != null), "%s: the scroll mark is there when something is hidden" % what)
 					check(s.main_button.text == menu.tr("EVENT_RESUME") and s.second_button.text == menu.tr("EVENT_RESTART") % 2, "%s: resume first, another attempt below" % what)
 					menu.free()
 	# what the buttons are in each state
@@ -554,8 +559,7 @@ func _screens() -> void:
 	root.add_child(menu2)
 	await process_frame
 	menu2.open("event")
-	await _wait(0.4)
-	var screen: Control = menu2.screen.get_children()[-1]
+	var screen: Control = await _event_screen(menu2)
 	check(screen.main_button.text == "Jogar" and screen.second_button == null, "with attempts: Play")
 	screen.main_button.pressed.emit()
 	check(played == [[E.current().god, true]], "which starts the run of the event's god")
@@ -565,6 +569,7 @@ func _screens() -> void:
 	await process_frame
 	screen = menu2.screen.get_children()[-1]
 	check(screen.main_button.text == menu2.tr("EVENT_AD") and screen.second_button == null, "without attempts: the ad")
+	check(screen.main_button.mouse_filter == Control.MOUSE_FILTER_STOP, "a screen redrawn in its place takes a tap at once")
 	screen.main_button.pressed.emit()
 	await _wait(2.4)
 	screen = menu2.screen.get_children()[-1]
@@ -806,8 +811,232 @@ func _noon_edges() -> void:
 
 
 class FakeHost extends CanvasLayer:
+	var busy := true
 	func is_busy() -> bool:
-		return true
+		return busy
+
+
+class FakeMain extends Node:
+	var transition_host: FakeHost
+
+
+# ---------------- the finger ----------------
+
+func _tap(at: Vector2) -> void:
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = at
+		e.global_position = at
+		root.push_input(e, true)
+		await _wait(0.03)
+
+
+func _mid(b: Control) -> Vector2:
+	return b.get_global_transform_with_canvas() * (b.size * 0.5)
+
+
+func _taps() -> void:
+	root.size = Vector2i(720, 1280)
+	save.reset_progress()
+	save.tutorial_done = true
+	E.forced_now = _at(2026, 12, 22, 13)
+	var old: int = E.current().id
+	var noon := _at(2026, 12, 23, 12, 1)
+	var played := []
+	var resumed := []
+	var m = load("res://scripts/menu.gd").new()
+	m.play_pressed.connect(func(_g, _d): played.append(int(E.current().id)))
+	m.continue_pressed.connect(func(_d): resumed.append(true))
+	root.add_child(m)
+	m.open("event")
+	var s: Control = await _event_screen(m)
+	# noon passes and Play is tapped before the 5 s tick
+	E.forced_now = noon
+	s.main_button.pressed.emit()
+	var s2: Control = m.screen.get_children()[-1]
+	check(played.is_empty() and int(s.ev.id) == old and int(s2.ev.id) == 20261223, "noon before the tap: Play shows the new event instead of starting it unseen")
+	check(s2.main_button.modulate.a < 0.5, "and the new event comes in with its entrance")
+	s2.main_button.pressed.emit()
+	check(played == [20261223], "Play on the new screen starts it")
+	# the same with the question of the saved run open
+	E.forced_now = _at(2026, 12, 22, 13)
+	save.save_run({"daily": false, "god": "ra", "saved_at": 1.0, "score": 900, "phase": 2})
+	m._show(m._build("event"), false)
+	s = m.screen.get_children()[-1]
+	check(s.main_button.modulate.a == 1.0 and s.main_button.offset_transform_position == Vector2.ZERO, "a screen redrawn without entrance is in place at once")
+	s.main_button.pressed.emit()
+	var box: Control = m.get_node("RunBox")
+	check(box.find_children("*", "Label", true, false).any(func(l): return m.tr("EVENT_LEFT") % 3 in l.text), "the question says how many attempts the event has")
+	check(m.screen.focus_behavior_recursive == Control.FOCUS_BEHAVIOR_DISABLED, "the keyboard stays in the question")
+	E.forced_now = noon
+	box.find_children("*", "Button", true, false)[1].pressed.emit()
+	check(played.size() == 1 and int(m.screen.get_children()[-1].ev.id) == 20261223, "noon under the question: another run does not start the event nobody saw")
+	m.free()
+	# double taps: on the title with a run of the event saved, whose Continue comes in under the finger
+	E.forced_now = _at(2026, 12, 22, 13)
+	Book.spend(old)
+	save.save_run({"daily": true, "god": "ra", "score": 900, "phase": 1, "board_seed": old, "event": {"id": old}, "saved_at": 1.0, "counters": {}})
+	for gap in [0.02, 0.2]:
+		m = load("res://scripts/menu.gd").new()
+		m.continue_pressed.connect(func(_d): resumed.append(true))
+		root.add_child(m)
+		await _wait(0.5)
+		var at := _mid(m._title_ribbons[-1])
+		await _tap(at)
+		await _wait(gap)
+		await _tap(at)
+		s = await _event_screen(m)
+		check(m.stack == ["event"] and resumed.is_empty(), "double tap on the title (%.2f s): the screen of the event opens once and nothing starts" % gap)
+		if gap < 0.1:
+			m.free()
+	await _wait(1.0)
+	m.back()
+	await _wait(0.6)
+	m.open("event")
+	await _wait(0.05)
+	m.open("gods")
+	await _wait(0.12)
+	check(m.wipe.visible and m.wipe.position.x < 0.0, "two buttons in a row: one sweep, of the last one")
+	await _wait(0.6)
+	check(m.stack == ["event", "gods"] and not m.wipe.visible, "and it ends on the screen of the last one")
+	m.back()
+	s = await _event_screen(m)
+	await _wait(1.0)
+	# double tap on a button that asks: the question stays; later the veil closes it
+	at_second(s)
+	var p := _mid(s.second_button)
+	await _tap(p)
+	await _wait(0.1)
+	await _tap(p)
+	await process_frame
+	check(m.has_node("RunBox"), "double tap on Start another: the question stays")
+	await _wait(0.45)
+	await _tap(Vector2(20, 1260))
+	await process_frame
+	check(not m.has_node("RunBox") and m.screen.focus_behavior_recursive == Control.FOCUS_BEHAVIOR_INHERITED, "and a tap outside still closes it")
+	# a finger is wider than the smaller buttons
+	await _tap(p + Vector2(0, -42))
+	await process_frame
+	check(m.has_node("RunBox"), "a tap at the edge of the second button counts")
+	m.get_node("RunBox").free()
+	await _tap(Vector2(24, 65))
+	await _wait(0.6)
+	check(m.stack.is_empty(), "and one beside the round back button too")
+	m.free()
+	save.clear_run()
+
+
+## With a run saved the screen says what the number of the second button counts, and that the points are of the saved run.
+func at_second(s: Control) -> void:
+	var said: Array = s.get_children().filter(func(c): return c is Label).map(func(l): return l.text)
+	check(said.any(func(t): return t.begins_with("Partida guardada") and t.ends_with(s.tr("EVENT_LEFT") % 2)), "a saved run and the attempts left are both told (%s)" % [said])
+
+
+# ---------------- time to read ----------------
+
+func _toast_time() -> void:
+	E.forced_now = _at(2026, 12, 23, 12, 1)
+	save.save_run({"daily": true, "god": "ra", "score": 900, "phase": 1, "board_seed": 20261222, "event": {"id": 20261222}, "saved_at": 1.0, "counters": {}})
+	var home := FakeMain.new()
+	home.transition_host = FakeHost.new()
+	home.add_child(home.transition_host)
+	root.add_child(home)
+	var m = load("res://scripts/menu.gd").new()
+	home.add_child(m)
+	var toast := func(): return m.find_children("*", "Label", true, false).filter(func(l): return l.text == m.tr("EVENT_CLOSED_TOAST"))
+	await _wait(0.4)
+	check(not save.has_run() and toast.call().is_empty(), "the notice of a closed run waits for the loading picture")
+	home.transition_host.busy = false
+	var t0 := Time.get_ticks_msec()
+	while toast.call().is_empty() and Time.get_ticks_msec() - t0 < 5000:
+		await process_frame
+	t0 = Time.get_ticks_msec()
+	while not toast.call().is_empty() and Time.get_ticks_msec() - t0 < 12000:
+		await process_frame
+	var secs := (Time.get_ticks_msec() - t0) / 1000.0
+	var letters: int = m.tr("EVENT_CLOSED_TOAST").length()
+	check(secs >= 0.4 + 0.05 * letters and secs < 10.0, "and stays long enough for its %d letters (%.1f s)" % [letters, secs])
+	home.free()
+
+
+# ---------------- the pause of the fight ----------------
+
+func _fight_pause() -> void:
+	save.reset_progress()
+	E.forced_now = _at(2026, 12, 26, 13)
+	var ev: Dictionary = E.current()
+	for size in [0, 2]:
+		save.reset_progress()
+		root.get_node("Settings").values["text_size"] = size
+		var g = _game()
+		g.skip_intro()
+		g.event_mods = [4, 9, 12]              # the longest list
+		g.run_time = float(ev.par) - 5.0
+		var sheet: Control
+		for late in [false, true]:
+			if late:
+				g.run_time = float(ev.par) + 5.0
+			g.paused = true
+			var layer: Control = g._build_pause()
+			var ls: Array = layer.find_children("*", "Label", true, false)
+			var texts := ls.map(func(l): return l.text)
+			check(texts.has(load("res://scripts/journey.gd").goal_text(g.stage)) and E.star_texts(ev).all(func(t): return texts.has(t)), "text %d: the pause of the fight says the goal and the three stars" % size)
+			var dull := ls.filter(func(l): return String(l.name).begins_with("Star") and l.get_theme_color("font_color") == load("res://scripts/ui/stage_goal.gd").DULL).size()
+			check(dull == (1 if late else 0), "text %d: a star that time has taken is dull (%d)" % [size, dull])
+			check(texts.has(g.tr("EVENT_LEFT") % Book.left(ev.id)), "text %d: and how many attempts Restart can use" % size)
+			sheet = ls[0].get_parent()
+			while not (sheet.get_parent() == layer):
+				sheet = sheet.get_parent()
+			var bs: Array = layer.find_children("*", "Button", true, false)
+			var clear: bool = bs[-1].position.y + bs[-1].size.y <= 1262.0
+			for i in bs.size() - 1:
+				clear = clear and bs[i].position.y + bs[i].size.y < bs[i + 1].position.y
+			var low := 0.0
+			for l in ls:
+				low = maxf(low, sheet.position.y + l.position.y + l.size.y)
+			check(clear and low <= bs[0].position.y, "text %d: everything fits, nothing over the buttons (%d <= %d, last ends at %d)" % [size, low, bs[0].position.y, bs[-1].position.y + bs[-1].size.y])
+			E.forced_now = _at(2026, 12, 27, 12)
+			bs[1].pressed.emit()
+			texts = ls.map(func(l): return l.text)
+			check(bs[1].disabled and texts.has(g.tr("EVENT_LEFT_NONE")) and not texts.has(g.tr("EVENT_LEFT") % Book.left(ev.id)), "text %d: noon under the pause: Restart and the line under the title say the same" % size)
+			E.forced_now = _at(2026, 12, 26, 13)
+			layer.free()
+		g.paused = false
+		g.finalized = true
+		g.free()
+	root.get_node("Settings").values["text_size"] = 0
+
+
+## Every three rules that can fall on the same day keep their lines at the start, in the large texts too.
+func _lines_kept() -> void:
+	save.reset_progress()
+	E.forced_now = _at(2026, 12, 22, 13)
+	var Mods = load("res://scripts/modes/modifiers.gd")
+	for size in [1, 2]:
+		root.get_node("Settings").values["text_size"] = size
+		var g = _game()
+		g.skip_intro()
+		var lost := []
+		var n := 0
+		for a in range(1, 14):
+			for b in range(a + 1, 15):
+				for c in range(b + 1, 16):
+					if not Mods.can_join([a, b, c]):
+						continue
+					n += 1
+					g.event_mods = [a, b, c]
+					for q in g.callouts.get_children():
+						if q.has_meta("event_rule"):
+							q.free()
+					g.event_run.announce_rules()
+					if g.callouts.get_children().any(func(q): return q.has_meta("event_rule") and q.find_children("*", "Label", true, false).size() < 2):
+						lost.append([a, b, c])
+		check(n > 200 and lost.is_empty(), "text %d: none of %d sets of three loses its lines %s" % [size, n, lost.slice(0, 4)])
+		g.finalized = true
+		g.free()
+	root.get_node("Settings").values["text_size"] = 0
 
 
 # ---------------- the fight in the papers ----------------

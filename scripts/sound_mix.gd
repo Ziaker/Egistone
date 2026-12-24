@@ -79,6 +79,8 @@ const GROUPS := [
 		["ui_resume", "SND_UI_RESUME"],
 		["ui_settings", "SND_UI_SETTINGS"],
 		["ui_control", "SND_UI_CONTROL"],
+		["countdown", "SND_COUNTDOWN"],
+		["transition", "SND_TRANSITION"],
 	]},
 	{"key": "SET_SND_GROUP_SHOP", "items": [
 		["shop_open", "SND_SHOP_OPEN"],

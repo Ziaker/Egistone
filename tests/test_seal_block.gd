@@ -8,6 +8,11 @@ extends SceneTree
 
 const BoardScript = preload("res://scripts/board.gd")
 const DT := 1.0 / 60.0
+const APPROVED_MD5 := {
+	"seal_tap": "f1dfb83400800c3fe73444e4fed8e122",
+	"seal_break": "89db897a5384d10440ea29a780c2b47b",
+	"seal_wave": "72a5c03f747467f4a9f1ee5f73e6c823",
+}
 
 var fails := 0
 var passes := 0
@@ -74,7 +79,7 @@ func _run() -> void:
 	test_wave_and_hud()
 	test_resume_keeps_hits()
 	test_assets_mesh_and_shader()
-	test_sfx_options_exist()
+	test_approved_sfx()
 	print("RESULT: %d ok, %d failures" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -370,14 +375,7 @@ func test_assets_mesh_and_shader() -> void:
 	check(sh.contains("jagged radial cracks"), "stone shader draws the cracks across the clay")
 
 
-func test_sfx_options_exist() -> void:
-	# 3 SFX audition kits (A Barro Seco / B Sino de Argila / C Pedra e Lacre), each with tap, break and wave.
-	for key in ["a", "b", "c"]:
-		for part in ["tap", "break", "wave"]:
-			var p := "res://docs/art-previews/bloco-selo-som-3-opcoes-2026-12-20/audio/%s_%s.wav" % [key, part]
-			check(FileAccess.file_exists(p) and FileAccess.get_file_as_bytes(p).size() > 8000, "seal SFX option %s_%s.wav exists" % [key, part])
-	check(FileAccess.file_exists("res://docs/art-previews/bloco-selo-som-3-opcoes-2026-12-20/audio/metrics.json"), "seal SFX metrics.json exists")
-	for key in ["a", "b", "c"]:
-		check(FileAccess.file_exists("res://docs/art-previews/bloco-selo-som-3-opcoes-2026-12-20/video/ingame_%s.mp4" % key), "seal SFX audition video %s exists" % key)
-	check(FileAccess.file_exists("res://docs/art-previews/bloco-selo-final-2026-12-20/index.html"), "final seal block review page exists")
-	check(FileAccess.file_exists("res://docs/art-previews/bloco-selo-final-2026-12-20/video/seal_block_final.mp4"), "final seal block in-game video exists")
+func test_approved_sfx() -> void:
+	# option A "Barro Seco" (creator's pick, 2026-12-20): the shipped files are the ones he heard
+	for n in APPROVED_MD5:
+		check(FileAccess.get_md5("res://assets/audio/duat/%s.wav" % n) == APPROVED_MD5[n], "%s.wav is the approved option A" % n)

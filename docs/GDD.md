@@ -87,13 +87,19 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
   motion freezes on pause or with ambient motion off. Tested by `tests/test_base_surfaces.gd` and compared in
   [base-pilares-jogo-2026-12-22](art-previews/base-pilares-jogo-2026-12-22/index.html). See
   [decisions.md §26](decisions.md#26-bases-3d-abaixo-dos-pilares-criador-2026-12-22) for details.
-- **Pillars built around the HUD (creator, 2026-12-23) — three pairs approved, awaiting production integration:**
+- **Pillars built around the HUD (creator, 2026-12-23) — three pairs, implemented in production:**
   **01 Nilômetro** (with hand-sculpted Heqet frog, 9,894 tris/pillar), **02 Naos** (with Anubis jackal, ≤ 9,900 tris/pillar)
   and **03 Canopos** (with hand-sculpted recumbent lion, 9,894 tris/pillar). Each pair was modeled around the four spell
   cards/level dots on the left, and the achievement plaque, raise slider, handle and `SUBIR` label on the right.
   References: [pilares-hud-2026-12-22](art-previews/pilares-hud-2026-12-22/index.html) and
-  [sculptures before/after](art-previews/pilares-hud-2026-12-22/esculturas/index.html). Isolated prototype in
-  `prototypes/pilares-hud/`; production integration pending (see [decisions.md §27](decisions.md#27-pilares-novos-precisam-nascer-em-volta-do-hud-criador-2026-12-22)).
+  [sculptures before/after](art-previews/pilares-hud-2026-12-22/esculturas/index.html). Implemented in production (`assets/art/pillars/{nilometro,naos,canopos}*`, `scripts/fx/pillar_hud.gdshader`, `scripts/ui/wall_carving.gd` `LOOKS`, Settings `SET_PILLAR_STYLE`, `locale/strings.csv`); `rock` remains the free classic base, while `papiro`, `pilone`, `djed`, `nilometro`, `naos` and `canopos` unlock in the **Altar** for **2,000 gold** (`Save.PILLAR_UNLOCK_COST`); Settings lists only owned pillars. Verified by `test_wall_carving.gd`, `test_tall_screen.gd` and real screenshots in [pilares-hud-jogo-2026-12-23](art-previews/pilares-hud-jogo-2026-12-23/) (see [decisions.md §27](decisions.md#27-pilares-novos-precisam-nascer-em-volta-do-hud-criador-2026-12-22)).
+- **God pillar pairs (creator, 2026-12-23) — implemented in production:** **Anubis** (`anubis`: obsidian, linen and Duat blue
+  fire; lantern, linen rolls and Ankh seal at the foot) and **Ra** (`ra`: sandstone, feathers and red sun; solar brazier, feather
+  fan and collar at the foot), with iconic objects and no 3D busts. Each has its own pillar shader
+  (`scripts/fx/pillar_{anubis,ra}.gdshader`) that answers spell charge, the raise handle and day/night, and its own achievement
+  plate (`wall_duat` / `wall_sunrise`). Both cost **2,000 gold** in the Altar and appear in Settings once owned. Verified by
+  `test_wall_carving.gd`, `test_tall_screen.gd` and real screenshots in
+  [pilares-deuses-jogo-2026-12-23](art-previews/pilares-deuses-jogo-2026-12-23/).
 - **Block colour identity:** every negative block has its own colour, HUD glyph, banner text and banner art
   (table in §4.3 and in [decisions.md](decisions.md) §2).
 
@@ -135,10 +141,10 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
 - **Chain vs combo:** a **chain** is a cascade (x2, x3, …) caused by falling blocks; a **combo** is clearing
   4 or more blocks in one match.
 - **Sequence:** a match made by the player's own swap opens a **2.0 s window** (the xN written in light on the river, behind the stones: the light goes back to the far bank with the time left, `scripts/ui/seq_reflection.gd`; it stops while a spell is being aimed).
-  The next swap that makes a match in the window doubles the points (×2, ×4, ×8, …) and resets the window. A
-  swap without a match, or the window running out, ends the sequence. Cascades and spell/power clears never
-  advance the sequence and never take its multiplier. `Clepsydra` adds +1 s per copy (hard cap 5.0 s);
-  `Echo Sistrum` keeps the window open when a chain happens.
+  The next match in the window — a swap's or a natural one from falling blocks — doubles the points (×2, ×4, ×8, …)
+  and resets the window. A swap without a match, or the window running out, ends the sequence. Spell/power clears
+  never advance the sequence and never take its multiplier. `Clepsydra` adds +1 s per copy (hard cap 5.0 s);
+  `Echo Sistrum` forgives one wrong swap per Sequence; the window keeps running.
 - **Scoring:** each cleared block = 10 points; a combo adds 30 per block beyond 3 (× combo bonuses); a chain
   adds 50 × chain² (× chain bonuses); everything is multiplied by score bonuses and then by the sequence
   multiplier. Spell/power destruction scores 25 % of the normal value (Solar Slash Lv.3 × 1.35; Divine Light
@@ -195,6 +201,8 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
 
 Every negative block has its own HUD glyph, banner in the block colour, particles, wave and tests (see
 [decisions.md](decisions.md) §1–§4). Exact wave curves are in §5.
+
+A negative block still falling from the sky takes no room until its drawing reaches the cell; a stone may move into that cell and the falling block is lifted above it.
 
 | Block | `sp` | Rules | Colour / glyph / banner |
 |---|---|---|---|
@@ -254,9 +262,9 @@ for any unknown god id.
   and Pyramid for Anubis) charge all four spells at a 40 % share. Radiant stones charge
   1.5× (base). Unit destructions (spell/power clears) give 25 % charge and never recharge the source spell.
   Linen Bindings does not recharge while active.
-- **Ready → tap the card:** time slows for **4.0 s** (`SPELL_SLOWMO_TIME`) to aim/draw/pick. A failed or
-  expired gesture keeps the 100 % charge and puts the spell on a **10 s cooldown**
-  (`SPELL_FAIL_COOLDOWN`). A successful cast spends the charge.
+- **Ready → tap the card:** time slows for **4.0 s** (`SPELL_SLOWMO_TIME`) to aim/draw/pick. When
+  the time ends with **nothing drawn or no target chosen**, the spell keeps the 100 % charge and goes on a **10 s cooldown**
+  (`SPELL_FAIL_COOLDOWN`). A cast spends the charge.
 - **Levels 1–3:** every **5,000 points** (`SPELL_UPGRADE_SCORE_STEP`) the player picks one spell to raise a
   level (up to 3). Spells with max level are not offered. The choice is a full-screen poster
   (`scripts/ui/choice_board.gd`, the same one as the relics, §7): the board darkens, the sheet comes down slowly, and the cards can be
@@ -265,11 +273,13 @@ for any unknown god id.
   place again; nothing of the run moves in those 3 s, and pausing makes the count start again.
 - **Drawing spells** (Divine Light triangle, Light Burst X; Anubis: Linen Bindings 3-loop coil, Ankh Return
   ankh, Duat Flames scales) show the stencil while aiming and grade the drawing (PERFECT ≥ 90 %, GOOD ≥ 50 %,
-  NICE ≥ 25 %, TRY AGAIN below) with bonus points 1000 / 500 / 100 / 0. Any attempted drawing still casts the
-  spell (TRY AGAIN earns no bonus).
+  NICE ≥ 25 %, TRY AGAIN below) with bonus points 1000 / 500 / 100 / **−250** (`GRADE_MISS_PENALTY`; creator,
+  2026-12-24). A bad or unfinished drawing is never refused and has no cooldown: the spell comes out, also when the time ends
+  with the finger still down. A complete drawing (≥ 90 %) casts at once, without waiting for the finger to lift. A drawing of more
+  strokes than its guide never loses points. The score stops at zero, and a phase already reached is not taken back.
 - Run relics that modify spells: Djed Pillar, Ankh Amulet, Double Crown (+charge), Lapis Collar (+50 % charge
-  once), Ink Pot (Solar Slash ink +25 %; Ra only), Sun Lens (Sun Beam +1 column; Ra only), Echo Sistrum (chain keeps the sequence
-  window open).
+  once), Ink Pot (Solar Slash ink +25 %; Ra only), Sun Lens (Sun Beam +1 column; Ra only), Echo Sistrum (one wrong swap
+  forgiven per sequence).
 
 **Ra — 4 spells:**
 
@@ -292,9 +302,14 @@ the spell emblems and the cast gesture):**
 
 ### 6.2 Gods in the gallery (not playable yet)
 
-The gods with approved art are **Ra, Isis, Anubis, Set and Sobek** (`Data.GOD_IDS`). Isis, Set and Sobek appear
-in the Gods screen as upcoming ("Coming in a future update") and have no playable kit yet. **Horus, Thoth,
-Sekhmet and Bastet were removed from the game** (2D purge, 2026-12-20).
+The gods with art are **Ra, Isis, Anubis, Set, Sobek and Horus** (`Data.GOD_IDS`). Isis, Set, Sobek and Horus appear
+in the Gods screen as upcoming ("Coming in a future update") and have no playable kit yet. **Thoth, Sekhmet and Bastet
+were removed from the game** (2D purge, 2026-12-20).
+
+**Horus, The Puppeteer (creator, 2026-12-23):** a falcon in a tall crown and a starred cloak, working a red puppet with strings.
+Full figure, portrait and the five HUD reactions come from the creator's art (`tools/art/horus_assets.py`); the reactions wait for
+his kit. **Pending change (creator, 2026-12-23):** his main icon will be the `horus-hud-vantagem` art, not the portrait from the full-figure
+sheet; it is swapped once the creator delivers the corrected version. Interface colour: the ivory of his feathers, `#fce4c6`. Spells, theme music and loading palette are not defined yet.
 
 ## 7. Relics
 
@@ -558,8 +573,8 @@ Everything is scaled by the Settings (screen shake, flash mode, reduce motion).
   Radiant Heart, Echo of Isis, Blacksmith's Blow, Spell Level. Prices in shop coins (70–160; Spell Level 115 per
   level); reroll costs 40. The shop UI (ShopUi style 2 "Feira do Nilo" + ShopFeiraFx presentation layer) and
   catalogue are implemented; the cards' effects on the board are not wired yet and the run does not open it yet.
-- **Achievements:** **488 implemented today** (551 before the Journey rework of 2026-12-21); the creator's official target is **888 by the 1.0 release**
-  (the rest returns as content not yet in the game). Data-driven families × tiers with gold rewards
+- **Achievements:** **936 implemented** (888 until Horus came with his 48; creator, 2026-12-23), 744 of them within reach today: the 192 of
+  the four gods not playable yet stay out of the list. Data-driven families × tiers with gold rewards
   (10 + 5·tier), filters (All / Unlocked / Locked / per god / per mode), progress bar, announced in play on the right pillar, each pillar in its own way (`scripts/ui/wall_carving.gd`)
   (max 2 on screen) and gold ribbons in the results panel. Families: best score per mode × god (12 tiers),
   total score (24), chain per god (8), combo per god (6), tiles cleared per symbol (12), Journey stars per
@@ -648,11 +663,12 @@ here so nothing is ambiguous:
 3. **Ascension:** save fields and 12 achievements exist; the 3D run does not offer or apply ascension yet.
 4. **Feira do Nilo:** shop UI + 11-card catalogue exist; the run does not open it yet (§8.1) and the cards do not change the
    board yet.
-5. **Achievements:** 488 implemented; official target 888 by 1.0 (new content returns the missing entries).
+5. **Achievements:** 936 implemented (888 until Horus came with his 48, creator, 2026-12-23); 192 wait, out of the list, for the four
+   gods that cannot be played yet.
 6. **Planned features not built:** interactive tutorial, Codex, statistics/run history screen, extra reroll
    and double-gold rewarded ads, real ad SDK/consent/notifications/cloud save.
-7. **Gods:** Isis, Set and Sobek have art and appear in the gallery but have no playable kit; Horus, Thoth,
-   Sekhmet and Bastet are removed from the game.
+7. **Gods:** Isis, Set, Sobek and Horus have art and appear in the gallery but have no playable kit; Thoth, Sekhmet and
+   Bastet are removed from the game.
 8. **Stage Apep count:** Journey stages derive their Apep count from the stage level (`clamp(1 + (level − 5) / 2, 1, 4)`):
    1 rock per wave in the Trials of Ra and Anubis, 3 in the Duat.
 

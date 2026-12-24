@@ -1,0 +1,2 @@
+# The four loading screens enter the board.
+loading desert 0.3; loading grains 0.3; loading marble 0.3; loading suns 0.3; expect board.running

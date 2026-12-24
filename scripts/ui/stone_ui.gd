@@ -197,6 +197,9 @@ static func theme() -> Theme:
 # Motion (all through the visual-only offset transform, so containers keep their layout)
 # ---------------------------------------------------------------------------------------------------------------
 
+static var still := false                  # menu._show redraws a screen without its entrance
+
+
 static func _prep(c: Control) -> void:
 	c.offset_transform_enabled = true
 	c.offset_transform_visual_only = true
@@ -213,6 +216,9 @@ static func drop(c: Control, delay := 0.0, speed := 1.0, fall := 120.0) -> void:
 	c.modulate.a = 0.0
 	if not c.is_inside_tree():
 		c.tree_entered.connect(func(): drop(c, delay, speed, fall), CONNECT_ONE_SHOT)
+		return
+	if still:
+		c.modulate.a = 1.0
 		return
 	var tw := c.create_tween()
 	tw.set_ignore_time_scale(true)
@@ -236,6 +242,9 @@ static func slide(c: Control, delay := 0.0, speed := 1.0, from_x := -560.0) -> v
 	if not c.is_inside_tree():
 		c.tree_entered.connect(func(): slide(c, delay, speed, from_x), CONNECT_ONE_SHOT)
 		return
+	if still:
+		c.modulate.a = 1.0
+		return
 	var tw := c.create_tween()
 	tw.set_ignore_time_scale(true)
 	tw.tween_interval(delay / speed)
@@ -257,6 +266,9 @@ static func flip(c: Control, delay := 0.0, speed := 1.0) -> void:
 	c.modulate.a = 0.0
 	if not c.is_inside_tree():
 		c.tree_entered.connect(func(): flip(c, delay, speed), CONNECT_ONE_SHOT)
+		return
+	if still:
+		c.modulate.a = 1.0
 		return
 	var tw := c.create_tween()
 	tw.set_ignore_time_scale(true)

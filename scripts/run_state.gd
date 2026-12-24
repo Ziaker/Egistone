@@ -5,7 +5,7 @@ extends RefCounted
 const INT_BLOCK := ["t", "s", "seed", "hits", "walk", "wrap_to", "sand_moves"]
 const FLOAT_BLOCK := ["timer", "sx", "sx0", "fy", "fall", "sy", "sy0", "pop", "fx_t", "fx_total", "crack_t", "mummy_t", "walk_t", "wrap_t", "scorch", "bound", "morph"]
 const STR_BLOCK := ["sp", "mode", "mummy_cause"]
-const BOOL_BLOCK := ["chain", "throw_armed", "burn", "metal_spent", "fire", "lit"]
+const BOOL_BLOCK := ["chain", "throw_armed", "burn", "metal_spent", "fire", "lit", "sky"]
 const COUNTER_I := ["chain_peak", "max_combo", "chains_made", "scales_run", "free_retries", "chain_gold", "tile_gold", "relic_offers_pending", "run_coins",
 	"stage_symbols", "sand_next_count", "seal_next_count", "metal_next_count", "chameleon_next_count", "boss_beaten"]
 const COUNTER_F := ["seq_timer", "run_time", "time", "hour", "apep_timer", "apep_interval", "mummy_timer",
@@ -62,6 +62,7 @@ static func serialize(game) -> Dictionary:
 		"scales_run": game.scales_run, "free_retries": game.free_retries, "chain_gold": game.chain_gold,
 		"tile_gold": game.tile_gold, "relic_offers_pending": game.relic_offers_pending, "run_coins": game.run_coins,
 		"ad_continue_used": game.ad_continue_used, "seq_level": game.seq_level, "seq_timer": game.seq_timer,
+		"seq_forgiven": game.seq_forgiven,
 		"run_time": game.run_time, "time": game.time, "hour": game.hour, "run_gold": game.run_gold,
 		"apep_timer": game.apep_timer, "apep_interval": game.apep_interval, "apep_next_count": game.apep_next_count,
 		"mummy_timer": game.mummy_timer, "mummy_interval": game.mummy_interval,
@@ -177,6 +178,7 @@ static func restore(game, d: Dictionary) -> void:
 		for k in COUNTER_B:
 			game.set(k, bool(ct.get(k, game.get(k))))
 		game.seq_level = int(ct.get("seq_level", game.seq_level))
+		game.seq_forgiven = bool(ct.get("seq_forgiven", false))
 		game.run_gold = int(ct.get("run_gold", game.run_gold))
 		game.apep_next_count = int(ct.get("apep_next_count", game.apep_next_count))
 		game.mummy_next_count = int(ct.get("mummy_next_count", game.mummy_next_count))

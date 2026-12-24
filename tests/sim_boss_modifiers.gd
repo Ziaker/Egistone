@@ -95,8 +95,10 @@ func _on_cleared(count: int, lvl: int, power: bool, _c: Vector2, _s: int) -> voi
 	if power:
 		score += int(pts * 0.25)
 		return
-	if b.last_clear_from_move:
-		seq = seq + 1 if seq_t > 0.0 else 1
+	var open := seq > 0 and seq_t > 0.0
+	if open or b.last_clear_from_move:
+		if not (open and b.last_clear_same_move):
+			seq = seq + 1 if open else 1
 		seq_t = SEQ
 		pts *= float(1 << mini(seq - 1, 10))
 	score += int(pts)

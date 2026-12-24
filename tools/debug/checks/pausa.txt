@@ -1,0 +1,3 @@
+# Pause stops the board and gives it back.
+run ra 3; open pause; expect game.paused; wait 1; back; until !game.paused 5; until board.running 8
+open powers; wait 1; back; until !game.paused 5

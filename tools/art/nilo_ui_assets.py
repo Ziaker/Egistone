@@ -125,7 +125,8 @@ def slab(name, colour, rule="#efc078", rule_a=0.61, ink_light=False):
         face[y:y + 2, 14:W - 14] = face[y:y + 2, 14:W - 14] * (1 - rule_a) + rr * rule_a
     img = np.zeros((H, W, 4), np.float32)
     sh = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(sh).rectangle([6, 10, W - 7, FACE_H + 10], fill=int(255 * 0.55))
+    # it starts far enough inside for the blur to end before the border of the image and the top of the face
+    ImageDraw.Draw(sh).rectangle([18, 26, W - 19, FACE_H + 10], fill=int(255 * 0.55))
     img[..., 3] = np.asarray(sh.filter(ImageFilter.GaussianBlur(7)), np.float32) / 255.0
     img[..., :3] = hexrgb("#281626")
     img[:FACE_H, :, :3] = img[:FACE_H, :, :3] * (1 - m[..., None]) + face * m[..., None]

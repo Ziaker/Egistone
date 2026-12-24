@@ -35,8 +35,10 @@ func _frames(n: int) -> void:
 		await process_frame
 
 
+## Waits on the clock of the game, the one the ribbons animate on: on a busy PC the engine gives a long frame less time than
+## the wall clock saw, and a wait in real seconds ended before the rebound did.
 func _wait(s: float) -> void:
-	await create_timer(s, true, false, true).timeout
+	await create_timer(s).timeout
 
 
 func _win(p: Vector2) -> Vector2:
@@ -115,7 +117,8 @@ func _run() -> void:
 	await _frames(4)
 	await _wait(0.35)
 	var title_all := _elastic(menu.screen)
-	check(title_all.size() == 3, "title: the 3 ribbons (Jornada, Infinito, Desafio diario) are wired (%d)" % title_all.size())
+	var curiosidades := _elastic(menu.screen, "Curiosidades")   # the small button under the logo (creator, 2026-12-22)
+	check(title_all.size() == 4 and curiosidades.size() == 1, "title: the 3 ribbons (Jornada, Infinito, Desafio diario) and Curiosidades are wired (%d)" % title_all.size())
 	var jornada := _elastic(menu.screen, "Jornada")
 	var infinito := _elastic(menu.screen, "Infinito")
 	var desafio := _elastic(menu.screen, "Desafio")

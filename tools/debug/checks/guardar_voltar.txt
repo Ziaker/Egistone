@@ -1,0 +1,4 @@
+# A run kept in the middle comes back the same.
+run anubis 7; waves off; rise off; board chain2; put s2 0 9; charge all 40; seq 3; relic feather_of_maat
+snap check; set game.score 1; height 5; load check
+expect game.phase == 7; expect game.score >= 40000; expect game.relics.size() == 1; expect board.grid[9][0].sp == "sand"; expect game.god_id == "anubis"

@@ -7,6 +7,9 @@ extends Control
 ##   papiro  painted by a brush between bands of the column's colours, flakes off
 ##   pilone  a temple door slides open on a starry blue room with the name in gold, and closes
 ##   djed    a carnelian band with bead rows winds round the column and winds off
+##   nilometro / naos / canopos  the flood, the gold repousse and the lamp of the pairs built around the HUD
+##   anubis  blue fire climbs the obsidian tablet and leaves the name burning in it
+##   ra      a red sun rises behind the pale stone and the name is inlaid where its light has passed
 ## A new style in game_3d.PILLAR_STYLES needs an entry in LOOKS (place, shader, timing, dust); test_wall_carving.gd checks it.
 ## Every shader answers the same clock: carve (appears), gold (lights up), heal (leaves), glint.
 
@@ -24,6 +27,16 @@ const LOOKS := {
 		"in": 0.85, "lit": 0.55, "out": 0.75, "dust": Color("d98a5e")},
 	"djed": {"shader": preload("res://scripts/fx/wall_collar.gdshader"), "rect": Rect2(598, 236, 112, 182), "inner": Rect2(10, 31, 92, 116),
 		"in": 0.90, "lit": 0.45, "out": 0.75, "dust": Color("ffd873")},
+	"nilometro": {"shader": preload("res://scripts/fx/wall_flood.gdshader"), "rect": Rect2(613, 211, 98, 187), "inner": Rect2(8, 24, 82, 152),
+		"in": 0.95, "lit": 0.70, "out": 0.90, "dust": Color("58d3cc")},
+	"naos": {"shader": preload("res://scripts/fx/wall_repousse.gdshader"), "rect": Rect2(613, 208, 98, 189), "inner": Rect2(11, 16, 76, 157),
+		"in": 0.80, "lit": 0.75, "out": 0.70, "dust": Color("ffd873")},
+	"canopos": {"shader": preload("res://scripts/fx/wall_lamp.gdshader"), "rect": Rect2(613, 210, 98, 187), "inner": Rect2(10, 16, 78, 155),
+		"in": 0.90, "lit": 0.70, "out": 0.85, "dust": Color("ffb45e")},
+	"anubis": {"shader": preload("res://scripts/fx/wall_duat.gdshader"), "rect": Rect2(613, 212, 98, 186), "inner": Rect2(11, 20, 76, 148),
+		"in": 0.95, "lit": 0.70, "out": 0.90, "dust": Color("6cc8ff")},
+	"ra": {"shader": preload("res://scripts/fx/wall_sunrise.gdshader"), "rect": Rect2(613, 212, 98, 186), "inner": Rect2(11, 16, 76, 154),
+		"in": 1.00, "lit": 0.70, "out": 0.90, "dust": Color("ffb04a")},
 }
 ## achievement family -> glyph of game_3d._hudb_glyph (0 sun, 1 pyramid, 2 scarab, 4 eye, 10 snake, 14 ankh, 15 scales)
 const FAMILY_GLYPH := {"score_total": 2, "stages": 1, "scales": 10, "relics_distinct": 4, "relics_picked": 4, "streak": 0,
@@ -84,8 +97,7 @@ func announce(d: Dictionary) -> void:
 	if queue.size() >= MAX_WAITING:
 		return
 	queue.append(d)
-	if plate == null:
-		_next()
+	_start()
 
 
 ## Drops everything at once (the summary opens, the pillars are rebuilt).
@@ -105,6 +117,12 @@ func _drop_plate() -> void:
 	_mask = null
 
 
+## Starts the next one, but not under the ribbon or the poster that comes with it: it waits in the queue until they leave.
+func _start() -> void:
+	if plate == null and not queue.is_empty() and not (game.phase_held() or game.banner_left > 0.0 or game._in_choice()):
+		_next()
+
+
 func _next() -> void:
 	if queue.is_empty():
 		return
@@ -122,7 +140,7 @@ func _next() -> void:
 	if run != _run:
 		return
 	_drop_plate()
-	_next()
+	_start()
 
 
 func _tw() -> Tween:
@@ -176,14 +194,16 @@ func _play(spot: Dictionary, run: int) -> void:
 	await _over(spot.out, run, _fly_out.bind(spot))
 
 
-## Calls fn(progress) about 30 times a second for `sec`.
+## Calls fn(progress) 30 times a second for `sec`, more than once in a long frame, so that it ends with the shader's tween: one
+## wait per call held the pillar for almost 2 s more on a slow phone, with the stone already closed.
 func _over(sec: float, run: int, fn: Callable) -> void:
 	var n := maxi(1, roundi(sec * 30.0))
-	for k in n:
-		fn.call(float(k) / n)
-		await _wait(sec / n)
-		if run != _run:
-			return
+	var done := [0]
+	_tw().tween_method(func(u: float) -> void:
+		while run == _run and done[0] < n and done[0] <= u * n:
+			fn.call(float(done[0]) / n)
+			done[0] += 1, 0.0, 1.0, sec)
+	await _wait(sec)
 
 
 func _chisel(spot: Dictionary, run: int) -> void:
@@ -223,6 +243,25 @@ func _fly_in(u: float, spot: Dictionary) -> void:
 		"djed":
 			if _rng.randf() < 0.5:
 				_grain(r.position + Vector2(_rng.randf() * r.size.x, _rng.randf() * r.size.y), Vector2(_rng.randf_range(-90, -20), _rng.randf_range(-20, 20)), _rng.randf_range(0.2, 0.4), _rng.randf_range(0.8, 1.6), spot.dust, 60.0)
+		"nilometro":
+			for i in 2:
+				_grain(r.position + Vector2(_rng.randf_range(0.08, 0.92) * r.size.x, u * r.size.y), Vector2(_rng.randf_range(-45, 45), _rng.randf_range(-80, 20)),
+					_rng.randf_range(0.25, 0.5), _rng.randf_range(0.9, 2.0), (spot.dust as Color).lightened(_rng.randf() * 0.4), 520.0)
+		"naos":
+			if _rng.randf() < 0.6:
+				_grain(r.position + Vector2(_rng.randf_range(0.1, 0.9) * r.size.x, _rng.randf_range(0.1, 0.9) * r.size.y), Vector2(_rng.randf_range(-40, 40), _rng.randf_range(-60, 0)),
+					_rng.randf_range(0.2, 0.45), _rng.randf_range(0.8, 1.7), spot.dust, 260.0, true)
+		"canopos":
+			if _rng.randf() < 0.7:
+				_grain(r.position + Vector2(_rng.randf_range(0.25, 0.75) * r.size.x, r.size.y * (1.0 - 0.6 * u)), Vector2(_rng.randf_range(-14, 14), _rng.randf_range(-70, -20)),
+					_rng.randf_range(0.4, 0.8), _rng.randf_range(0.7, 1.5), spot.dust, -20.0)
+		"anubis":          # sparks above the climbing fire
+			_grain(r.position + Vector2(_rng.randf_range(0.15, 0.85) * r.size.x, r.size.y * (1.0 - u)), Vector2(_rng.randf_range(-18, 18), _rng.randf_range(-80, -30)),
+				_rng.randf_range(0.3, 0.6), _rng.randf_range(0.8, 1.7), (spot.dust as Color).lightened(_rng.randf() * 0.5), -30.0)
+		"ra":              # gold dust in the light
+			if _rng.randf() < 0.6:
+				_grain(r.position + Vector2(_rng.randf_range(0.1, 0.9) * r.size.x, r.size.y * (1.0 - 0.7 * u)), Vector2(_rng.randf_range(-22, 22), _rng.randf_range(-40, -8)),
+					_rng.randf_range(0.4, 0.8), _rng.randf_range(0.7, 1.5), spot.dust, 20.0)
 
 
 ## What falls while it leaves: sand, flakes of paint, dust under the closing leaves, the last glints.
@@ -243,6 +282,18 @@ func _fly_out(u: float, spot: Dictionary) -> void:
 		"djed":
 			if _rng.randf() < 0.5:
 				_grain(r.position + Vector2(_rng.randf() * r.size.x, _rng.randf() * r.size.y), Vector2(_rng.randf_range(20, 90), _rng.randf_range(-20, 20)), _rng.randf_range(0.2, 0.4), _rng.randf_range(0.8, 1.6), spot.dust, 60.0)
+		"nilometro":
+			if u < 0.8:
+				_grain(r.position + Vector2(_rng.randf_range(0.15, 0.85) * r.size.x, r.size.y - 4.0), Vector2(_rng.randf_range(-8, 8), _rng.randf_range(10, 50)),
+					_rng.randf_range(0.3, 0.5), _rng.randf_range(1.0, 2.0), spot.dust, 480.0)
+		"canopos":
+			if u < 0.5:
+				_grain(r.position + Vector2(_rng.randf_range(0.3, 0.7) * r.size.x, r.size.y * 0.7), Vector2(_rng.randf_range(-8, 8), _rng.randf_range(-40, -15)),
+					_rng.randf_range(0.5, 0.9), _rng.randf_range(1.0, 2.2), Color(0.55, 0.45, 0.42), -10.0)
+		"anubis":          # a little smoke of the dying strokes
+			if u < 0.8:
+				_grain(r.position + Vector2(_rng.randf_range(0.2, 0.8) * r.size.x, r.size.y * u), Vector2(_rng.randf_range(-8, 8), _rng.randf_range(-40, -15)),
+					_rng.randf_range(0.5, 0.9), _rng.randf_range(1.0, 2.0), Color(0.46, 0.50, 0.66), -10.0)
 
 
 # ---------------- the plate ----------------
@@ -383,6 +434,10 @@ func _process(dt: float) -> void:
 	if plate != null:
 		_t += dt
 		_put("t", _t)
+		if look in game.HUD_PILLARS:
+			_put("dusk", smoothstep(0.15, 1.0, game.hour))
+	else:
+		_start()
 	if _grains.is_empty():
 		return
 	for q in _grains:

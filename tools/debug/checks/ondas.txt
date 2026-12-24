@@ -1,0 +1,5 @@
+# Every block wave reaches the board, by the wave of the game.
+run ra 16; god on; waves off; stops off; bot on
+wave apep 2; wait 3; wave mummy 2; wait 3; wave sand 3; wait 3; wave seal; wait 3
+wave ink 2; wait 3; wave metal; wait 3; wave chameleon 2; wait 3
+expect game.score >= 0

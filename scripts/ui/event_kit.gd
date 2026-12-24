@@ -42,7 +42,7 @@ static func paper(parent: Control, r: Rect2, col := PAPER_COL, seed := 1.0, deg 
 static func star(parent: Control, c: Vector2, radius: float, won: bool, seed := 0.0) -> ColorRect:
 	var m := ShaderMaterial.new()
 	m.shader = STAR
-	var s := radius * STAR_K
+	var s := maxf(radius * STAR_K, (radius + 36.0) * 2.0)
 	for k in [["noise_tex", NOISE], ["hatch_tex", HATCH], ["size", s], ["radius", radius], ["seed", seed], ["won", 1.0 if won else 0.0]]:
 		m.set_shader_parameter(k[0], k[1])
 	return _quad(Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), m, parent)

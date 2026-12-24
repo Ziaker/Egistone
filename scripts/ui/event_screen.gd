@@ -6,6 +6,7 @@ extends Control
 const DailyEvent = preload("res://scripts/modes/daily_event.gd")
 const DailyBook = preload("res://scripts/modes/daily_book.gd")
 const Kit = preload("res://scripts/ui/event_kit.gd")
+const Thumb = preload("res://scripts/ui/results_achievements.gd").ScrollThumb
 
 const W := 720.0
 const TOP := 130.0                         # under the header
@@ -16,7 +17,9 @@ const CARD_X := 34.0
 const TEXT_X := 128.0                      # inside a card
 const STAR_R := 38.0
 const STAR_GAP := 12.0                    # between the last rule and the points of the stars
+const STAR_AIR := 8.0                      # more of it, on days that have room
 const COL_X := 40.0
+const BLIND := 0.4                        # s the buttons take no tap: they are still falling into place
 const COL_W := 318.0
 const COL_W_BOSS := 286.0                 # the portrait of the boss is wider than the figures
 ## The figure melts into the page at its foot, instead of being cut by the cards. White is the paper: it multiplies.
@@ -38,6 +41,7 @@ var second_button: Button
 var closes_lbl: Label
 var page: Control                          # what is over the buttons
 var scroll: ScrollContainer
+var thumb: Control                         # only when the page is taller than its room
 
 
 func setup(p_menu) -> void:
@@ -52,12 +56,21 @@ func setup(p_menu) -> void:
 	scroll.position = Vector2(0, TOP)
 	scroll.size = Vector2(W, foot - TOP)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER   # the mark of the game takes the place of its bar
 	add_child(scroll)
 	move_child(scroll, 0)
 	page = Control.new()
 	page.mouse_filter = MOUSE_FILTER_PASS
 	scroll.add_child(page)
 	_page(foot - TOP)
+	if page.custom_minimum_size.y > scroll.size.y + 1.0:
+		thumb = Thumb.new()
+		thumb.position = Vector2(W - 17.0, TOP + 4.0)
+		thumb.size = Vector2(12, scroll.size.y - 8.0)
+		thumb.frac_size = scroll.size.y / page.custom_minimum_size.y
+		add_child(thumb)
+		scroll.get_v_scroll_bar().value_changed.connect(func(v: float) -> void:
+			thumb.frac_pos = v / (page.custom_minimum_size.y - scroll.size.y))
 	var clock := Timer.new()
 	clock.wait_time = 5.0
 	clock.autostart = true
@@ -73,9 +86,9 @@ func _tick() -> void:
 		return
 	if int(DailyEvent.current().id) != int(ev.id):
 		var closed := DailyBook.close_expired()
-		if menu.has_node("RunBox"):        # it asks about a run that is over
+		if menu.has_node("RunBox"):        # it asks about the event that closed
 			menu.get_node("RunBox").queue_free()
-		menu._show(menu._build("event"), false)
+		menu._show(menu._build("event"))   # with its entrance: the change of event is seen
 		if closed:
 			menu._toast(tr("EVENT_CLOSED_TOAST"))
 		return
@@ -89,21 +102,21 @@ func _tick() -> void:
 func _actions() -> float:
 	var main := []
 	var second := []
-	var note := ""
+	var note := tr("EVENT_LEFT_NONE") if left <= 0 else (tr("EVENT_LEFT_ONE") if left == 1 else tr("EVENT_LEFT") % left)
+	var saved := ""
 	var ad := [tr("EVENT_AD"), "gold", _watch_ad]
 	if not run.is_empty():
 		main = [tr("EVENT_RESUME"), "carnelian", func():
 			menu._theme_leave(menu.THEME_CONFIRM_FADE)
 			menu.continue_pressed.emit(run)]
-		note = tr("EVENT_SAVED") % [Data.roman(int(run.get("phase", 1))), StoneUi.group(int(run.get("score", 0)))] \
-			if String(ev.boss) == "" else tr("RUNBOX_POINTS") % ("%s / %s" % [StoneUi.group(int(run.get("score", 0))), StoneUi.group(int(ev.points))])
-		second = [tr("EVENT_RESTART") % left, "sand", menu.start_event] if left > 0 else ad
+		saved = tr("EVENT_SAVED") % [Data.roman(int(run.get("phase", 1))), StoneUi.group(int(run.get("score", 0)))]
+		if String(ev.boss) != "":          # a fight has no phases: "Saved run: 5,400 / 8,000 points"
+			saved = saved.get_slice(":", 0) + ": " + tr("RUNBOX_POINTS") % ("%s / %s" % [StoneUi.group(int(run.get("score", 0))), StoneUi.group(int(ev.points))])
+		second = [tr("EVENT_RESTART") % left, "sand", _play] if left > 0 else ad
 	elif left > 0:
-		main = [tr("EVENT_PLAY"), "carnelian", menu.start_event]
-		note = tr("EVENT_LEFT_ONE") if left == 1 else tr("EVENT_LEFT") % left
+		main = [tr("EVENT_PLAY"), "carnelian", _play]
 	else:
 		main = ad
-		note = tr("EVENT_LEFT_NONE")
 	var y: float = menu.H - 44.0
 	if not second.is_empty():
 		second_button = _button(second, Vector2(396, 74), 31, y - 74.0)
@@ -112,6 +125,8 @@ func _actions() -> float:
 		y -= 14.0
 	main_button = _button(main, Vector2(500, 100), 46, y - 100.0)
 	y -= 100.0 + 10.0
+	if saved != "":                        # the run that waits, and still the attempts the button below counts
+		note = saved + " · " + note
 	var h := Ui.fs(25) * 1.35
 	y -= h
 	Kit.label(self, note, 25, "num", Nilo.RULE, Rect2(40, y, W - 80, h), HORIZONTAL_ALIGNMENT_CENTER)
@@ -123,9 +138,24 @@ func _button(what: Array, sz: Vector2, px: int, y: float) -> Button:
 	menu._fit_button(b, "head", sz.x - 60.0)
 	b.position = Vector2((W - sz.x) * 0.5, y)
 	b.pressed.connect(what[2])
+	Nilo.touch_area(self, b, Vector2(sz.x, 88.0))
 	add_child(b)
+	b.mouse_filter = MOUSE_FILTER_IGNORE   # not yet seen: the second tap of a double tap on the title is not for it
+	b.ready.connect(func():
+		if StoneUi.still:                  # redrawn in its place, already seen
+			b.mouse_filter = MOUSE_FILTER_STOP
+			return
+		b.create_tween().set_ignore_time_scale(true).tween_callback(b.set_mouse_filter.bind(MOUSE_FILTER_STOP)).set_delay(BLIND), CONNECT_ONE_SHOT)
 	StoneUi.drop(b, 0.30)
 	return b
+
+
+## Noon may have passed since this screen was drawn: nobody starts an event whose rules were never on it.
+func _play() -> void:
+	if DailyEvent.is_open(int(ev.id)):
+		menu.start_event()
+	else:
+		_tick()
 
 
 func _watch_ad() -> void:
@@ -151,11 +181,13 @@ func _page(room: float) -> void:
 		var dh := Kit.text_h(Kit.mod_desc(m, String(ev.boss) != ""), 22, "body", tw)
 		cards.append([m, nh, dh, maxf(92.0, nh + dh + 16.0)])
 		need += float(cards[-1][3]) + CARD_GAP
-	var rule_h := 36.0
+	var rule_h := Ui.fs(23) + 13.0
 	var stars_h := STAR_GAP + STAR_R * 2.5 + Ui.fs(26) * 1.3 + 6.0
 	var text := _column()
 	var hero := maxf(HERO_MIN, _column_h(text) + 16.0)
 	var extra := maxf(0.0, room - (hero + rule_h + need + stars_h + 14.0))
+	var air := minf(extra, STAR_AIR)
+	extra -= air
 	var grow := minf(extra, HERO_MAX - hero)
 	hero += grow
 	extra -= grow
@@ -171,8 +203,8 @@ func _page(room: float) -> void:
 		_card(cards[i], y, i)
 		y += float(cards[i][3]) + CARD_GAP
 	y += gap
-	_stars(y + STAR_GAP)
-	y += stars_h + 14.0
+	_stars(y + STAR_GAP + air)
+	y += stars_h + air + 14.0
 	page.custom_minimum_size = Vector2(W, minf(y, room) if y <= room + 1.0 else y + 20.0)
 
 
@@ -212,9 +244,9 @@ func _hero(h: float) -> void:
 
 ## The boss of the week: the portrait the player will meet on the HUD of the fight.
 func _boss(h: float) -> void:
-	var k := minf((h - 14.0) / 460.0, (W - 26.0 - COL_X - COL_W_BOSS - 8.0) / 368.0)
+	var k := minf(h / 491.0, (W - 26.0 - COL_X - COL_W_BOSS - 8.0) / 368.0)
 	var src := Vector2(368, 491) * k
-	var at := Vector2(W - 26.0 - src.x, (h - 446.0 * k) * 0.5 - 6.0)
+	var at := Vector2(W - 26.0 - src.x, (h - src.y) * 0.5)
 	var box := Control.new()
 	box.mouse_filter = MOUSE_FILTER_IGNORE
 	box.position = at

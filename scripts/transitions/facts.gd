@@ -149,20 +149,16 @@ static func empty_photo() -> ImageTexture:
 	return _empty_tex
 
 
+## The photograph of an entry of facts_data.gd, with mipmaps. It goes through the resource loader, as the exported game has to.
 static func photo_at(path: String) -> ImageTexture:
-	if path == "":
-		return empty_photo()
-	var glob := ProjectSettings.globalize_path(path)
-	if FileAccess.file_exists(glob):
-		var im := Image.load_from_file(glob)
-		if im != null:
-			im.generate_mipmaps()
-			return ImageTexture.create_from_image(im)
-	if ResourceLoader.exists(path):
-		var t = load(path)
-		if t is Texture2D:
-			return ImageTexture.create_from_image((t as Texture2D).get_image())
-	return empty_photo()
+	var t: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	return _with_mipmaps(t) if t != null else empty_photo()
+
+
+static func _with_mipmaps(t: Texture2D) -> ImageTexture:
+	var im := t.get_image()
+	im.generate_mipmaps()
+	return ImageTexture.create_from_image(im)
 
 
 static func prefetch(id: String) -> void:
@@ -174,9 +170,7 @@ static func photo(id: String) -> ImageTexture:
 	var path := DIR + id + ".png"
 	# a prefetched one is taken from its request, which would otherwise keep the picture in memory for good
 	var asked := ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
-	var im := ((ResourceLoader.load_threaded_get(path) if asked else load(path)) as Texture2D).get_image()
-	im.generate_mipmaps()
-	return ImageTexture.create_from_image(im)
+	return _with_mipmaps(ResourceLoader.load_threaded_get(path) if asked else load(path))
 
 
 ## The narrowest width that keeps the number of lines, so that no word is left alone on the last one.

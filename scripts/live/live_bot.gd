@@ -76,6 +76,7 @@ func _best_swap() -> Dictionary:
 	var best := {}
 	var best_score: float = -INF
 	var grid: Array = board.grid
+	var hidden: Array = board._hide_arriving()
 	for r in Board.ROWS:
 		for c in range(Board.COLS - 1):
 			var a = grid[r][c]
@@ -99,6 +100,7 @@ func _best_swap() -> Dictionary:
 			if score > best_score:
 				best_score = score
 				best = {"r": r, "c": c, "score": score}
+	board._restore_arriving(hidden)
 	return best
 
 

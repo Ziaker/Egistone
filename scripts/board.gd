@@ -182,7 +182,7 @@ var running := true
 var over := false
 var grace := 0.0
 var chain := 1
-## True while the clear being emitted came from the player's own swap (not a cascade or a power).
+## True while the clear being emitted was closed by the player's own swap (also on a chain-flagged line); never a natural cascade or a power.
 var last_clear_from_move := false
 ## True while that clear is a further match of a drag that already had one: still the player's, but not a new move.
 var last_clear_same_move := false
@@ -299,7 +299,8 @@ func new_block(t: int, seed_value: int = -1) -> Dictionary:
 		"mode": "", "fx_t": 0.0, "fx_total": FX_TIME, "crack_t": 0.0, "hits": 0,
 		"mummy_t": 0.0, "mummy_cause": "", "mummy_target": Vector2i(-1, -1), "throw_armed": false,
 		"walk": 0, "walk_t": 0.0, "burn": false, "wrap_to": 0, "wrap_t": 0.0, "sw_dur": SWAP_TIME,
-		"sand_moves": 0, "morph": 0.0, "metal_spent": false, "scorch": 0.0, "bound": 0.0, "fire": false, "lit": false}
+		"sand_moves": 0, "morph": 0.0, "metal_spent": false, "scorch": 0.0, "bound": 0.0, "fire": false, "lit": false,
+		"sky": false}
 
 
 ## Starting stack with uneven heights, no ready-made matches and at least one possible move.
@@ -344,6 +345,8 @@ func _generate_stack(start_height: int) -> void:
 
 ## Is there a horizontal swap that would make a match? Tests idle blocks without changing the final grid.
 func has_productive_swap() -> bool:
+	var hidden := _hide_arriving()
+	var found := false
 	for r in ROWS:
 		for c in range(COLS - 1):
 			if not _is_idle(r, c) or not _is_idle(r, c + 1):
@@ -358,8 +361,12 @@ func has_productive_swap() -> bool:
 			grid[r][c] = a
 			grid[r][c + 1] = b
 			if ok:
-				return true
-	return false
+				found = true
+				break
+		if found:
+			break
+	_restore_arriving(hidden)
+	return found
 
 
 func _type_at(r: int, c: int) -> int:
@@ -703,8 +710,11 @@ func _update_gravity(delta: float) -> void:
 			if below == null or below_falling:
 				if b.s != S.FALL:
 					b.s = S.FALL
-					# Starts hanging; if the one below is already falling, follow its rhythm.
-					b.fall = below.fall if below_falling else (-METAL_HANG if is_metal else -hang_time)
+					if bool(b.get("sky", false)):
+						b.fall = FALL_STEP
+					else:
+						# Starts hanging; if the one below is already falling, follow its rhythm.
+						b.fall = below.fall if below_falling else (-METAL_HANG if is_metal else -hang_time)
 					b.metal_spent = false
 				b.fall += delta
 				if is_metal and below_falling:
@@ -713,7 +723,7 @@ func _update_gravity(delta: float) -> void:
 					b.fall = 0.0 if is_metal and bool(b.metal_spent) else b.fall - FALL_STEP
 					grid[r + 1][c] = b
 					grid[r][c] = null
-					b.fy = b.fy - CELL if is_metal else -CELL
+					b.fy = b.fy - CELL if (is_metal or bool(b.get("sky", false))) else -CELL
 			elif b.s == S.FALL:
 				b.s = S.IDLE
 				b.fall = 0.0
@@ -773,6 +783,8 @@ func _update_gravity(delta: float) -> void:
 			if b.fy < 0.0:
 				var sinking: bool = b.sp == "metal" and b.s == S.FALL and bool(b.metal_spent)
 				b.fy = minf(0.0, b.fy + (CELL / METAL_CRUSH_TIME if sinking else fy_speed) * delta)
+				if bool(b.get("sky", false)) and b.fy >= -CELL:
+					b.sky = false
 				if sinking:
 					lag = b.fy
 				elif lag < 0.0:
@@ -865,6 +877,44 @@ func find_matches() -> Dictionary:
 	return mark
 
 
+var _row_cells := range(ROWS).map(func(r): return range(COLS).map(func(c): return Vector2i(c, r)))
+var _col_cells := range(COLS).map(func(c): return range(ROWS).map(func(r): return Vector2i(c, r)))
+
+
+## The line key of every cell, for `swap_closes`: read once for a whole search.
+func line_keys() -> Array:
+	var keys := []
+	for r in ROWS:
+		var row := []
+		for c in COLS:
+			row.append(_line_key(r, c))
+		keys.append(row)
+	return keys
+
+
+## Whether trading these two cells puts one of them in a line. It looks only at their rows and columns: a search that tried
+## every swap with find_matches() read the whole board each time and held the frame. `mark` receives the cells of the lines,
+## as they are after the swap; the board and `keys` are left as they were.
+func swap_closes(p: Vector2i, q: Vector2i, keys: Array, mark := {}) -> bool:
+	var a = grid[p.y][p.x]
+	var b = grid[q.y][q.x]
+	var kp: int = keys[p.y][p.x]
+	var kq: int = keys[q.y][q.x]
+	grid[p.y][p.x] = b
+	grid[q.y][q.x] = a
+	keys[p.y][p.x] = _line_key(p.y, p.x)
+	keys[q.y][q.x] = _line_key(q.y, q.x)
+	for r: int in ([p.y] if p.y == q.y else [p.y, q.y]):
+		_mark_line_runs(keys[r], _row_cells[r], mark)
+	for c: int in ([p.x] if p.x == q.x else [p.x, q.x]):
+		_mark_line_runs(keys.map(func(row): return row[c]), _col_cells[c], mark)
+	grid[p.y][p.x] = a
+	grid[q.y][q.x] = b
+	keys[p.y][p.x] = kp
+	keys[q.y][q.x] = kq
+	return not mark.is_empty()
+
+
 ## Kinds a wildcard can pair with: the ones that match with their own symbol like a normal block.
 const PAIR_SPS := ["", "sand", "metal", "chameleon", "coin", "radiant", "gold", "eclipse", "vessel", "livingink"]
 
@@ -940,10 +990,13 @@ func _start_matches() -> void:
 				if db != null and db.s == S.IDLE and db.fy >= 0.0 and String(db.sp) == "" and burn_types.has(int(db.t)):
 					mark[Vector2i(dc, dr)] = true
 	var is_chain := false
+	var in_move_cols := false
 	for p in mark:
 		if grid[p.y][p.x].chain:
 			is_chain = true
-	var from_move := (not is_chain) and _pending_move
+		if _pending_cols.has(p.x):
+			in_move_cols = true
+	var from_move := _pending_move and ((not is_chain) or in_move_cols)
 	last_clear_same_move = from_move and _pending_spent
 	if from_move:
 		if _pending_held and not _pending_closed:
@@ -1296,7 +1349,160 @@ func raise_now() -> bool:
 	return true
 
 
+## True while grid[r][c] holds a block still falling from the sky whose drawing is above the cell.
+func _arriving(r: int, c: int) -> bool:
+	if r < 0 or r >= ROWS or c < 0 or c >= COLS:
+		return false
+	var b = grid[r][c]
+	return b != null and bool(b.get("sky", false)) and float(b.fy) <= -CELL
+
+
+func _move_block(r: int, c: int):
+	if r < 0 or r >= ROWS or c < 0 or c >= COLS:
+		return null
+	return null if _arriving(r, c) else grid[r][c]
+
+
+func _hide_arriving() -> Array:
+	var hidden := []
+	for r in ROWS:
+		for c in COLS:
+			if _arriving(r, c):
+				hidden.append([r, c, grid[r][c]])
+				grid[r][c] = null
+	return hidden
+
+
+func _restore_arriving(hidden: Array) -> void:
+	for rec in hidden:
+		grid[rec[0]][rec[1]] = rec[2]
+
+
+## Where the arriving blocks of column c go when a stone enters (r, c); refuses when there is no room above.
+func _arriving_plan(c: int, r: int, vacated: Array = []) -> Dictionary:
+	var moving := []
+	for rr in range(r, ROWS):
+		var b = grid[rr][c]
+		if b != null and bool(b.get("sky", false)) and float(b.fy) <= -CELL \
+				and rr * CELL + float(b.fy) <= (r - 1) * CELL:
+			moving.append([rr, c, b])
+	if moving.is_empty():
+		return {"ok": true, "taken": [], "places": []}
+	var existing := []
+	var top := r - moving.size()
+	var scan := r - 1
+	while scan >= 0 and scan >= top:
+		if vacated.has(Vector2i(c, scan)):
+			scan -= 1
+			continue
+		var b = grid[scan][c]
+		if b == null:
+			scan -= 1
+			continue
+		if bool(b.get("sky", false)) and float(b.fy) <= -CELL:
+			existing.append([scan, c, b])
+			top -= 1
+			scan -= 1
+			continue
+		return {"ok": false}
+	if top < 0:
+		return {"ok": false}
+	var taken := []
+	for rec in moving:
+		taken.append(rec)
+	for rec in existing:
+		taken.append(rec)
+	var places := []
+	var row := r - 1
+	for i in range(moving.size() - 1, -1, -1):
+		var rec = moving[i]
+		var b = rec[2]
+		places.append([row, c, b, float(rec[0]) * CELL + float(b.fy) - float(row) * CELL])
+		row -= 1
+	for rec in existing:
+		var b = rec[2]
+		places.append([row, c, b, float(rec[0]) * CELL + float(b.fy) - float(row) * CELL])
+		row -= 1
+	return {"ok": true, "taken": taken, "places": places}
+
+
+func _apply_arriving_plan(plan: Dictionary) -> void:
+	var taken: Array = plan.get("taken", [])
+	if taken.is_empty():
+		return
+	for rec in taken:
+		if is_same(grid[rec[0]][rec[1]], rec[2]):
+			grid[rec[0]][rec[1]] = null
+	for rec in plan.get("places", []):
+		var b = rec[2]
+		b.fy = rec[3]
+		if bool(b.get("sky", false)) and float(b.fy) >= -CELL:
+			b.sky = false
+		grid[rec[0]][rec[1]] = b
+
+
+func _plan_player_swap(p: Vector2i, q: Vector2i) -> Dictionary:
+	var a = _move_block(p.y, p.x)
+	var b = _move_block(q.y, q.x)
+	var vacated := []
+	if a != null and b == null:
+		vacated.append(p)
+	if b != null and a == null:
+		vacated.append(q)
+	var plans := []
+	if a != null:
+		var pa := _arriving_plan(q.x, q.y, vacated)
+		if not bool(pa.get("ok", false)):
+			return {"ok": false}
+		plans.append(pa)
+	if b != null:
+		var pb := _arriving_plan(p.x, p.y, vacated)
+		if not bool(pb.get("ok", false)):
+			return {"ok": false}
+		plans.append(pb)
+	return {"ok": true, "a": a, "b": b, "plans": plans}
+
+
+func _player_swap(p: Vector2i, q: Vector2i) -> bool:
+	var plan := _plan_player_swap(p, q)
+	if not bool(plan.get("ok", false)):
+		return false
+	var a = plan["a"]
+	var b = plan["b"]
+	if a != null:
+		grid[p.y][p.x] = null
+	if b != null:
+		grid[q.y][q.x] = null
+	for sub in plan.get("plans", []):
+		_apply_arriving_plan(sub)
+	if a != null:
+		grid[q.y][q.x] = a
+	if b != null:
+		grid[p.y][p.x] = b
+	var dx := float(q.x - p.x)
+	var dy := float(q.y - p.y)
+	if a != null:
+		a.s = S.SWAP
+		a.timer = SWAP_TIME
+		a.sw_dur = SWAP_TIME
+		a.sx0 = -CELL * dx
+		a.sx = a.sx0
+		a.sy0 = -CELL * dy
+		a.sy = a.sy0
+	if b != null:
+		b.s = S.SWAP
+		b.timer = SWAP_TIME
+		b.sw_dur = SWAP_TIME
+		b.sx0 = CELL * dx
+		b.sx = b.sx0
+		b.sy0 = CELL * dy
+		b.sy = b.sy0
+	return true
+
+
 func _swappable(b) -> bool:
+	if b != null and bool(b.get("sky", false)) and float(b.fy) <= -CELL:
+		return false
 	if b != null and (b.sp == "scale" or b.sp == "mummy" or float(b.bound) > 0.0):
 		return false
 	return b == null or b.s == S.IDLE or b.s == S.SWAP
@@ -1305,15 +1511,15 @@ func _swappable(b) -> bool:
 ## Negative metal block: too heavy to push past anything. It only slides into an empty cell, and only while BOTH its
 ## lateral cells are empty (the wall is not a block).
 func metal_can_move(r: int, c: int) -> bool:
-	return (c == 0 or grid[r][c - 1] == null) and (c == COLS - 1 or grid[r][c + 1] == null)
+	return (c == 0 or _move_block(r, c - 1) == null) and (c == COLS - 1 or _move_block(r, c + 1) == null)
 
 
 ## Whether the player can swap (r, c) with (r, c + 1) right now.
 func can_swap(r: int, c: int) -> bool:
 	if r < 0 or r >= ROWS or c < 0 or c + 1 >= COLS:
 		return false
-	var a = grid[r][c]
-	var b = grid[r][c + 1]
+	var a = _move_block(r, c)
+	var b = _move_block(r, c + 1)
 	if a == null and b == null:
 		return false
 	if not _swappable(a) or not _swappable(b):
@@ -1322,7 +1528,7 @@ func can_swap(r: int, c: int) -> bool:
 		return false
 	if b != null and b.sp == "metal" and not metal_can_move(r, c + 1):
 		return false
-	return true
+	return bool(_plan_player_swap(Vector2i(c, r), Vector2i(c + 1, r)).get("ok", false))
 
 
 ## Swaps (r, c) with (r, c + 1). Swapping next to falling blocks is allowed, including putting a block
@@ -1330,9 +1536,10 @@ func can_swap(r: int, c: int) -> bool:
 func try_swap(r: int, c: int) -> bool:
 	if over or not can_swap(r, c):
 		return false
-	var a = grid[r][c]
-	var b = grid[r][c + 1]
-	_swap_blocks_animated(Vector2i(c, r), Vector2i(c + 1, r))
+	var a = _move_block(r, c)
+	var b = _move_block(r, c + 1)
+	if not _player_swap(Vector2i(c, r), Vector2i(c + 1, r)):
+		return false
 	_wear_sand(a, Vector2i(c + 1, r))
 	_wear_sand(b, Vector2i(c, r))
 	_note_player_move([c, c + 1])
@@ -1344,15 +1551,16 @@ func try_swap_vertical(r: int, c: int, dir: int) -> bool:
 	var other := r + dir
 	if over or c < 0 or c >= COLS or r < 0 or r >= ROWS or other < 0 or other >= ROWS:
 		return false
-	var a = grid[r][c]
-	var b = grid[other][c]
+	var a = _move_block(r, c)
+	var b = _move_block(other, c)
 	if a == null and b == null:
 		return false
 	if (a != null and a.sp == "metal") or (b != null and b.sp == "metal"):
 		return false   # the metal block only slides sideways into an empty cell
 	if not _swappable(a) or not _swappable(b):
 		return false
-	_swap_blocks_animated(Vector2i(c, r), Vector2i(c, other))
+	if not _player_swap(Vector2i(c, r), Vector2i(c, other)):
+		return false
 	_wear_sand(a, Vector2i(c, other))
 	_wear_sand(b, Vector2i(c, r))
 	_note_player_move([c])
@@ -1366,13 +1574,13 @@ func can_swap_diagonal(cell: Vector2i, d: Vector2i) -> bool:
 	if absi(d.x) != 1 or absi(d.y) != 1 or mini(cell.x, q.x) < 0 or maxi(cell.x, q.x) >= COLS \
 			or mini(cell.y, q.y) < 0 or maxi(cell.y, q.y) >= ROWS:
 		return false
-	var a = grid[cell.y][cell.x]
-	var b = grid[q.y][q.x]
+	var a = _move_block(cell.y, cell.x)
+	var b = _move_block(q.y, q.x)
 	if a == null and b == null:
 		return false
 	if (a != null and a.sp == "metal") or (b != null and b.sp == "metal"):
 		return false
-	return _swappable(a) and _swappable(b)
+	return _swappable(a) and _swappable(b) and bool(_plan_player_swap(cell, q).get("ok", false))
 
 
 ## Diagonal swap (daily modifier 10). Same rule and same animation as the horizontal one.
@@ -1380,9 +1588,10 @@ func try_swap_diagonal(cell: Vector2i, d: Vector2i) -> bool:
 	if over or not can_swap_diagonal(cell, d):
 		return false
 	var q := cell + d
-	var a = grid[cell.y][cell.x]
-	var b = grid[q.y][q.x]
-	_swap_blocks_animated(cell, q)
+	var a = _move_block(cell.y, cell.x)
+	var b = _move_block(q.y, q.x)
+	if not _player_swap(cell, q):
+		return false
 	_wear_sand(a, q)
 	_wear_sand(b, cell)
 	_note_player_move([cell.x, q.x])
@@ -1390,33 +1599,57 @@ func try_swap_diagonal(cell: Vector2i, d: Vector2i) -> bool:
 
 
 ## A swap the player can make right now that closes a line, [from, to], with the extra directions that are switched on
-## (empty when there is none).
-func find_player_move() -> Array:
+## (empty when there is none). `still`: only blocks that neither walk nor are being wrapped, for the hint.
+func find_player_move(still := false) -> Array:
+	var hidden := _hide_arriving()
+	var out := _find_player_move_hidden(still)
+	_restore_arriving(hidden)
+	return out
+
+
+func _find_player_move_hidden(still := false) -> Array:
+	var keys := line_keys()
+	# a line that is already there, or a wildcard, makes the whole board count
+	var whole := _has_wild() or not find_matches().is_empty()
+	if still and whole and (_wildcard_ready() or not find_matches().is_empty()):
+		whole = false   # with a line already there every swap would pass: the hint wants two blocks that make one
+	var ok := func(p: Vector2i, q: Vector2i) -> bool:
+		if still and (_walks(grid[p.y][p.x]) or _walks(grid[q.y][q.x])):
+			return false
+		return _swap_would_match(p, q) if whole else swap_closes(p, q, keys)
 	for r in ROWS:
 		for c in COLS:
 			var p := Vector2i(c, r)
 			if grid[r][c] == null:
 				continue
-			if c + 1 < COLS and grid[r][c + 1] != null and can_swap(r, c) and _swap_would_match(p, p + Vector2i(1, 0)):
+			if c + 1 < COLS and grid[r][c + 1] != null and can_swap(r, c) and ok.call(p, p + Vector2i(1, 0)):
 				return [p, p + Vector2i(1, 0)]
 			if r + 1 >= ROWS:
 				continue
-			if allow_vertical_swap and vertical_ok(p) and _swap_would_match(p, p + Vector2i(0, 1)):
+			if allow_vertical_swap and vertical_ok(p) and ok.call(p, p + Vector2i(0, 1)):
 				return [p, p + Vector2i(0, 1)]
 			if allow_diagonal_swap:
 				for dx: int in [-1, 1]:
 					var d := Vector2i(dx, 1)
-					if can_swap_diagonal(p, d) and grid[r + 1][c + dx] != null and _swap_would_match(p, p + d):
+					if can_swap_diagonal(p, d) and grid[r + 1][c + dx] != null and ok.call(p, p + d):
 						return [p, p + d]
 	return []
+
+
+func _walks(b) -> bool:
+	return int(b.walk) != 0 or int(b.wrap_to) != 0
+
+
+func _has_wild() -> bool:
+	return grid.any(func(row): return row.any(func(b): return b != null and b.sp == "wild"))
 
 
 ## True when the block at `p` and the one below it can trade places.
 func vertical_ok(p: Vector2i) -> bool:
 	if p.y < 0 or p.y + 1 >= ROWS or p.x < 0 or p.x >= COLS:
 		return false
-	var a = grid[p.y][p.x]
-	var b = grid[p.y + 1][p.x]
+	var a = _move_block(p.y, p.x)
+	var b = _move_block(p.y + 1, p.x)
 	return a != null and b != null and a.sp != "metal" and b.sp != "metal" and _swappable(a) and _swappable(b)
 
 
@@ -1512,60 +1745,34 @@ func destroy_cells(cells: Array, arg2 = false, arg3 = "") -> int:
 
 ## Returns deduplicated cells on the board that can participate in a match-3 in one swap.
 func find_matchable_cells() -> Array:
-	var found := {}
+	var hidden := _hide_arriving()
+	var found := find_matches()      # a line that is already there stays lit until it goes
+	var keys := line_keys()
 	for r in ROWS:
 		for c in COLS:
-			var a = grid[r][c]
-			if not _swappable(a):
+			var p := Vector2i(c, r)
+			if not _swappable(grid[r][c]):
 				continue
-			if c + 1 < COLS:
-				var b = grid[r][c + 1]
-				if can_swap(r, c):
-					grid[r][c] = b
-					grid[r][c + 1] = a
-					var mh := find_matches()
-					grid[r][c] = a
-					grid[r][c + 1] = b
-					for q in mh:
-						var orig: Vector2i = q
-						if q == Vector2i(c, r):
-							orig = Vector2i(c + 1, r)
-						elif q == Vector2i(c + 1, r):
-							orig = Vector2i(c, r)
-						if grid[orig.y][orig.x] != null:
-							found[orig] = true
+			var ends := []
+			if c + 1 < COLS and can_swap(r, c):
+				ends.append(p + Vector2i(1, 0))
 			if allow_vertical_swap and r + 1 < ROWS:
+				var a = grid[r][c]
 				var d = grid[r + 1][c]
 				if _swappable(d) and (a != null or d != null) and (a == null or a.sp != "metal") and (d == null or d.sp != "metal"):
-					grid[r][c] = d
-					grid[r + 1][c] = a
-					var mv := find_matches()
-					grid[r][c] = a
-					grid[r + 1][c] = d
-					for q in mv:
-						var orig: Vector2i = q
-						if q == Vector2i(c, r):
-							orig = Vector2i(c, r + 1)
-						elif q == Vector2i(c, r + 1):
-							orig = Vector2i(c, r)
-						if grid[orig.y][orig.x] != null:
-							found[orig] = true
-			if allow_diagonal_swap and r + 1 < ROWS:
+					ends.append(p + Vector2i(0, 1))
+			if allow_diagonal_swap:
 				for dx: int in [-1, 1]:
-					var p := Vector2i(c, r)
-					var q := Vector2i(c + dx, r + 1)
-					if not can_swap_diagonal(p, q - p):
-						continue
-					var e = grid[q.y][q.x]
-					grid[r][c] = e
-					grid[q.y][q.x] = a
-					var md := find_matches()
-					grid[r][c] = a
-					grid[q.y][q.x] = e
-					for m: Vector2i in md:
-						var orig: Vector2i = q if m == p else (p if m == q else m)
-						if grid[orig.y][orig.x] != null:
-							found[orig] = true
+					if can_swap_diagonal(p, Vector2i(dx, 1)):
+						ends.append(p + Vector2i(dx, 1))
+			for q: Vector2i in ends:
+				var mark := {}
+				swap_closes(p, q, keys, mark)
+				for m: Vector2i in mark:
+					var orig: Vector2i = q if m == p else (p if m == q else m)
+					if grid[orig.y][orig.x] != null:
+						found[orig] = true
+	_restore_arriving(hidden)
 	return found.keys()
 
 
@@ -1666,7 +1873,7 @@ func tap_rock(cell: Vector2i) -> bool:
 	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS:
 		return false
 	var b = grid[cell.y][cell.x]
-	if b == null or b.sp != "scale" or b.s != S.IDLE:
+	if b == null or b.sp != "scale" or b.s != S.IDLE or _arriving(cell.y, cell.x):
 		return false
 	b.hits = int(b.get("hits", 0)) + 1
 	b.pop = POP_TIME * 0.7
@@ -1704,6 +1911,7 @@ func drop_scales(count: int) -> int:
 			continue
 		var b = new_block(rng.randi_range(0, types - 1))
 		b.sp = "scale"
+		b.sky = true
 		b.fy = -CELL * float(r + 2)
 		b.pop = POP_TIME
 		grid[r][c] = b
@@ -1908,6 +2116,8 @@ func _eye_judges() -> void:
 
 ## Whether one swap that the player can do now would make a match (has_productive_swap also moves rocks and tied stones).
 func _has_match_swap() -> bool:
+	var hidden := _hide_arriving()
+	var found := false
 	for r in range(ROWS - 1, -1, -1):
 		for c in COLS - 1:
 			if not can_swap(r, c):
@@ -1920,8 +2130,12 @@ func _has_match_swap() -> bool:
 			grid[r][c] = a
 			grid[r][c + 1] = b
 			if hit:
-				return true
-	return false
+				found = true
+				break
+		if found:
+			break
+	_restore_arriving(hidden)
+	return found
 
 
 func _update_ra(delta: float) -> void:
@@ -2036,6 +2250,7 @@ func drop_mummies(count: int, fire := false, at: Array = []) -> int:
 		var b = new_block(rng.randi_range(0, types - 1))
 		b.sp = "mummy"
 		b.fire = fire
+		b.sky = true
 		b.fy = _mummy_burst_start(c) - CELL * (float(r) + 0.5) if burst else -CELL * float(r + 2)
 		b.pop = POP_TIME
 		b.mummy_t = 0.0
@@ -2062,6 +2277,7 @@ func drop_sand(count: int) -> int:
 			continue
 		var b = new_block(rng.randi_range(0, types - 1))
 		b.sp = "sand"
+		b.sky = true
 		b.fy = -CELL * float(r + 2)
 		b.pop = POP_TIME
 		b.sand_moves = 0
@@ -2097,6 +2313,7 @@ func drop_seal(count: int) -> int:
 		var b = new_block(rng.randi_range(0, types - 1))
 		b.sp = "seal"
 		b.hits = 0
+		b.sky = true
 		b.fy = -CELL * float(r + 2)
 		b.pop = POP_TIME
 		grid[r][c] = b
@@ -2130,6 +2347,7 @@ func drop_ink(count: int) -> int:
 			continue
 		var b = new_block(rng.randi_range(0, types - 1))
 		b.sp = "ink"
+		b.sky = true
 		b.fy = -CELL * float(r + 2)
 		b.pop = POP_TIME
 		grid[r][c] = b
@@ -2162,6 +2380,7 @@ func drop_metal(count: int) -> int:
 		var b = new_block(rng.randi_range(0, types - 1))
 		b.sp = "metal"
 		b.s = S.FALL
+		b.sky = true
 		b.fy = -CELL * float(r + 2)
 		grid[r][c] = b
 		made += 1
@@ -2191,6 +2410,7 @@ func drop_chameleon(count: int) -> int:
 		var r := ROWS - 1 if top < 0 else top - 1
 		var b = new_block(rng.randi_range(0, types - 1))
 		b.sp = "chameleon"
+		b.sky = true
 		grid[r][c] = b
 		if find_matches().has(Vector2i(c, r)) or _wildcard_ready():
 			b.t = _chameleon_symbol(Vector2i(c, r))   # it never lands as a ready match
@@ -2401,7 +2621,7 @@ func tap_mummy(cell: Vector2i) -> bool:
 	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS:
 		return false
 	var b = grid[cell.y][cell.x]
-	if b == null or b.sp != "mummy" or b.s != S.IDLE:
+	if b == null or b.sp != "mummy" or b.s != S.IDLE or _arriving(cell.y, cell.x):
 		return false
 	b.hits = int(b.get("hits", 0)) + 1
 	b.pop = POP_TIME * 0.7
@@ -3052,7 +3272,7 @@ func _update_input_buffer(delta: float) -> void:
 	if cell.x < 0:
 		return
 	var b = grid[cell.y][cell.x]
-	if b != null and b.s == S.IDLE:
+	if b != null and b.s == S.IDLE and not _arriving(cell.y, cell.x):
 		_buf_active = false
 		press(_buf_pos)
 
@@ -3065,6 +3285,8 @@ func press(pos: Vector2) -> void:
 		return
 	var b = grid[cell.y][cell.x]
 	if b == null or b.s == S.CLEAR:
+		return
+	if _arriving(cell.y, cell.x):
 		return
 	if b.s == S.FALL:
 		_buf_active = true
@@ -3132,7 +3354,7 @@ func drag(pos: Vector2) -> void:
 	var guard := 0
 	while target != drag_cell.x and guard < COLS:
 		guard += 1
-		if drag_cell.y < 0 or grid[drag_cell.y][drag_cell.x] == null:
+		if drag_cell.y < 0 or _move_block(drag_cell.y, drag_cell.x) == null:
 			drag_active = false
 			return
 		_check_drag_stone()
@@ -3156,7 +3378,7 @@ const DRAG_STRAIGHT := 0.8       # cells from the centre where a slanted drag se
 func _drag_free(pos: Vector2) -> void:
 	drag_py = pos.y
 	for guard in COLS:
-		if drag_cell.y < 0 or grid[drag_cell.y][drag_cell.x] == null:
+		if drag_cell.y < 0 or _move_block(drag_cell.y, drag_cell.x) == null:
 			drag_active = false
 			return
 		var step := drag_step(pos)

@@ -1,0 +1,5 @@
+# The same in English.
+# The numbers are boxes of text that touch without anything colliding on screen (looked at on 2026-12-23).
+profile max; lang en; text 2; screen phone
+go title; wait 1; audit; go gods; wait 1; audit; go event; wait 1; audit 2; go journey; wait 1; audit 2; go achievements; wait 1; audit 3
+go altar; wait 1; audit 2; go settings; wait 1; audit; go settings_sound; wait 1; audit; go credits; wait 1; audit; go curiosities; wait 1; audit

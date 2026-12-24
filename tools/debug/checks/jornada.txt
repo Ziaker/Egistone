@@ -1,0 +1,5 @@
+# A stage of each kind is won by its own goal; a lost one ends.
+stage ra_1; near; bot on; until game.game_over or menu != null 60
+stage ra_1; open lost; wait 2; expect game.game_over
+stage anubis_2; near; state
+stage duat_belly; wait 1; state

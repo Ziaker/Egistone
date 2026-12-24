@@ -1,0 +1,4 @@
+# The event of a day without boss and of a day with one.
+daily 2026-12-24; bot on; wait 6; expect game.event_mods.size() > 0
+daily 2026-12-26; bot on; wait 6; expect game.boss != null
+date now

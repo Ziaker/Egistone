@@ -62,7 +62,7 @@ func _run() -> void:
 	_test_restless_sands()
 	_test_altar_and_offer()
 	_test_djed_pillar_stacks()
-	check(root.get_node("Achievements").defs.size() == 888, "achievements are exactly 888 (creator's target for 1.0)")
+	check(root.get_node("Achievements").defs.size() == 936, "achievements are exactly 936 (creator's target for 1.0, with Horus)")
 	print("RESULT: %d ok, %d failures" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -112,7 +112,7 @@ func _test_data() -> void:
 		"masons_chisel: legendary, non-stackable, rock breaks in 6 taps")
 	check(es.get("rarity", "") == "legendary" and not bool(es.get("stack", false))
 		and bool(es.get("mods", {}).get("echo_sistrum", false)),
-		"echo_sistrum: legendary, non-stackable, chain restarts Sequence")
+		"echo_sistrum: legendary, non-stackable, one wrong swap forgiven per Sequence")
 	check(bool(rs.get("cursed", false)) and rs.get("rarity", "") == "legendary"
 		and not bool(rs.get("stack", false))
 		and is_equal_approx(float(rs.get("mods", {}).get("chain_bonus_mult", 0.0)), 2.0)
@@ -163,13 +163,44 @@ func _test_echo_sistrum() -> void:
 	game.phase = 1
 	game.choosing_upgrade = false
 	game.game_over = false
-	game.seq_level = 1
-	game.seq_timer = 0.5
-	game.board.last_clear_from_move = false
-	game._on_cleared(3, 2, false, Vector2(300, 600), 0)
-	check(game.seq_level == 1, "echo_sistrum: a chain leaves the sequence level open")
-	check(is_equal_approx(game.seq_timer, game._seq_window()),
-		"echo_sistrum: a chain restarts the Sequence window (%.2f s)" % game.seq_timer)
+	game.seq_level = 3
+	game.seq_timer = 1.2
+	game.seq_forgiven = false
+	game._on_move_failed()
+	check(game.seq_level == 3 and is_equal_approx(game.seq_timer, 1.2) and game.seq_forgiven,
+		"echo_sistrum: the first wrong swap keeps the Sequence and its timer (%d, %.2f s)" % [game.seq_level, game.seq_timer])
+	game.board.last_clear_from_move = true
+	game.board.last_clear_same_move = false
+	game._on_cleared(3, 1, false, Vector2(300, 600), 0)
+	check(game.seq_level == 4 and game.seq_forgiven,
+		"echo_sistrum: a match in between raises the level and keeps the chance spent (%d)" % game.seq_level)
+	game._on_move_failed()
+	check(game.seq_level == 0 and not game.seq_forgiven,
+		"echo_sistrum: the second wrong swap ends the Sequence (%d)" % game.seq_level)
+	game.board.last_clear_from_move = true
+	game.board.last_clear_same_move = false
+	game._on_cleared(3, 1, false, Vector2(300, 600), 0)
+	check(game.seq_level == 1 and not game.seq_forgiven,
+		"echo_sistrum: a new player Sequence has its chance again (%d)" % game.seq_level)
+	game.seq_timer = 1.0
+	game._on_move_failed()
+	check(game.seq_level == 1 and game.seq_forgiven,
+		"echo_sistrum: the new Sequence forgives its first wrong swap (%d)" % game.seq_level)
+	game._end_sequence()
+	game.seq_level = 2
+	game.seq_timer = 0.4
+	game.seq_forgiven = false
+	game._update_sequence(10.0)
+	check(game.seq_level == 0 and not game.seq_forgiven,
+		"echo_sistrum: the window running out ends the Sequence even with the chance unused (%d)" % game.seq_level)
+	game.seq_level = 2
+	game.seq_timer = 5.0
+	game.seq_forgiven = false
+	game.relics.clear()
+	game._recompute_relic_mods()
+	game._on_move_failed()
+	check(game.seq_level == 0,
+		"echo_sistrum: without the relic the first wrong swap ends the Sequence (%d)" % game.seq_level)
 	game._end_sequence()
 
 

@@ -213,7 +213,7 @@ func _init() -> void:
 	fill_no_match(b, 7)
 	place_ink(b, 9, 2)
 	place_sp(b, 8, 2, 4, "gold")
-	place_sp(b, 8, 3, 2, "wild")   # out of reach of the ink: a wildcard now pairs with it too
+	place_sp(b, 8, 3, 2, "wild")   # on the diagonal: in line with the ink a wildcard would match
 	place_sp(b, 9, 3, 2, "mummy")
 	place_sp(b, 10, 2, 3, "sand")
 	place_sp(b, 8, 1, 3, "seal")
@@ -234,7 +234,7 @@ func _init() -> void:
 	check(int(sp_count.get("mummy", 0)) == 1 and int(sp_count.get("sand", 0)) == 1, "mummy and sand neighbours are untouched (still negatives)")
 	check(int(sp_count.get("seal", 0)) == 1 and int(sp_count.get("scale", 0)) == 1, "seal and Apep rock neighbours are untouched")
 	check(int(sp_count.get("ink", 0)) == 2, "another ink block next to it is untouched")
-	check(not froms.has(Vector2i(3, 9)) and not froms.has(Vector2i(2, 10)) and not froms.has(Vector2i(1, 8)) and not froms.has(Vector2i(3, 8)) and not froms.has(Vector2i(1, 10)), "negatives and ink never emit ink_painted")
+	check(not froms.has(Vector2i(3, 9)) and not froms.has(Vector2i(2, 10)) and not froms.has(Vector2i(1, 8)) and not froms.has(Vector2i(3, 10)) and not froms.has(Vector2i(1, 10)), "negatives and ink never emit ink_painted")
 	b.free()
 
 	# a match formed by the paint resolves by itself and counts as a chain (level 2+), never as a player move

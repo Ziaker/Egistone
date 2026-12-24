@@ -21,7 +21,7 @@ const HUD_LABEL := Color("edc187")
 const HUD_TEXT := Color("ffe8bd")
 const DIR := "res://assets/ui/nilo/"
 ## art index of the kit -> catalogue id (all gods in Data.GOD_IDS have art)
-const ART_IDS := ["ra", "anubis", "set", "isis", "sobek"]
+const ART_IDS := ["ra", "anubis", "set", "isis", "sobek", "horus"]
 const TITLE_BG := {
 	"ra": "bg_title.webp",
 	"anubis": "bg_title_anubis.jpg",
@@ -100,6 +100,22 @@ static func round_button(icon_name: String, d := 72.0) -> Button:
 		if st:
 			st.haptic(12, 0.3))
 	return b
+
+
+## Room for the finger behind a button drawn smaller than a finger (44 pt of a 360 pt phone are 88 of our units). The button
+## keeps its look and its own taps; what falls beside it is the same tap.
+static func touch_area(parent: Control, b: Button, least: Vector2) -> void:
+	if b.size.x >= least.x and b.size.y >= least.y:
+		return
+	var a := Control.new()
+	a.size = b.size.max(least)
+	a.position = b.position + (b.size - a.size) * 0.5
+	a.set_meta("touch_area", true)
+	a.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed and not b.disabled \
+				and b.mouse_filter == Control.MOUSE_FILTER_STOP and Rect2(Vector2.ZERO, a.size).has_point(e.position):
+			b.pressed.emit())
+	parent.add_child(a)
 
 
 ## A ribbon button (.btn): the torn paper ribbon of the kit in one of its colours, Cormorant label, optional icon.
@@ -200,6 +216,7 @@ static func header(r: Control, title: String, on_back: Callable, sub := "") -> C
 	back.position = Vector2(30, 29)
 	back.pressed.connect(on_back)
 	back.tooltip_text = "back"
+	touch_area(bar, back, Vector2(96, 96))
 	bar.add_child(back)
 	var t := Label.new()
 	t.text = title
