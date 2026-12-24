@@ -165,6 +165,16 @@ static func draw_relic_icon(ci: CanvasItem, c: Vector2, s: float, id: String) ->
 			ci.draw_line(c + Vector2(0, 0.24) * s, c + Vector2(0, 0.98) * s, GOLD, w * 1.8, true)
 			for k in 3:
 				ci.draw_line(c + Vector2(-0.72, -0.52 + 0.22 * k) * s, c + Vector2(0.72, -0.52 + 0.22 * k) * s, CREAM, w * 0.6, true)
+		"shen_ring":   # a loop of rope tied on a bar (Gardiner V9)
+			ci.draw_arc(c + Vector2(0, -0.14) * s, s * 0.62, 0, TAU, 36, GOLD, w * 1.7, true)
+			for k in 12:   # the lay of the rope
+				var d := Vector2.from_angle(TAU * k / 12.0)
+				var o := c + Vector2(0, -0.14) * s
+				ci.draw_line(o + d.rotated(-0.09) * s * 0.52, o + d.rotated(0.09) * s * 0.72, Color("8a6a3c"), w * 0.5, true)
+			ci.draw_line(c + Vector2(-0.72, 0.66) * s, c + Vector2(0.72, 0.66) * s, GOLD, w * 1.7, true)
+			for k in 2:
+				var kx := -0.2 + 0.4 * k
+				ci.draw_line(c + Vector2(kx, 0.48) * s, c + Vector2(kx, 0.84) * s, Color("2db3ab"), w * 0.9, true)
 		"masons_chisel":   # a chisel (Gardiner U23)
 			ci.draw_colored_polygon(_pts(c, s, [[-0.2, 0.0], [0.2, 0.0], [0.3, 0.95], [-0.3, 0.95]]), Color("d08a52"))
 			ci.draw_colored_polygon(_pts(c, s, [[-0.28, -0.95], [0.28, -0.95], [0.2, 0.0], [-0.2, 0.0]]), Color("8a5a30"))

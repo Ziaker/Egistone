@@ -93,7 +93,7 @@ const CLEAR_TIME := 0.45
 const CLEAR_STAGGER := 0.05
 const FALL_STEP := 0.05
 const HANG_TIME := 0.25          # a block hangs before falling (tunable)
-const GRACE_TIME := 1.6
+const GRACE_TIME := 2.0
 const REVIVE_ROWS := 4           # Heavy Heart and the continue: rows cleared from the top of the stack
 const REVIVE_STOP := 3.0         # s the rise stays frozen after it
 const MAX_STOP := 4.0
@@ -1277,6 +1277,9 @@ func in_danger() -> bool:
 
 
 func _update_rise(delta: float) -> void:
+	# Restart the top-row timer whenever the top is wrapped or empty, even on early returns.
+	if top_wrap or not row_occupied(0):
+		grace = 0.0
 	if push_active:
 		return
 	if walk_stop > 0.0 and not _board_settling():

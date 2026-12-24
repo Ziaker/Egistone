@@ -57,7 +57,7 @@ else:
 
 
 @contextmanager
-def turn(name="", need=900, stays=False):
+def turn(name="", need=400, stays=False):
     """stays: the game outlives this program (dbg start)."""
     from suite import room
     if not stays:

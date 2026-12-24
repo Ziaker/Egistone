@@ -1009,6 +1009,9 @@ ASC_OPENED,Ascension %d unlocked!,Ascensão %d liberada!
 ASC_OPENED_MANY,Ascension unlocked up to level %d!,Ascensão liberada até o nível %d!
 BASE_TERRA,Red Earth,Terra Vermelha
 BASE_OBSIDIANA,Duat Obsidian,Obsidiana do Duat
+RELIC_SHEN_RING_NAME,Shen Ring,Anel Shen
+RELIC_SHEN_RING_DESC,"With the stack at the top, +1 s before the run ends (max 5 s).","Com a pilha no topo, +1 s antes da derrota (máx. 5 s)."
+CODEX_LORE_SHEN_RING,"A loop of rope with no end, the sign of eternity. Horus and Nekhbet carry it in their claws, over the king.","Um laço de corda sem fim, o sinal da eternidade. Hórus e Nekhbet o levam nas garras, sobre o rei."
 MENU_MISSIONS,Missions,Missões
 MISSIONS_DAILY,Daily,Diárias
 MISSIONS_WEEKLY,Weekly,Semanais

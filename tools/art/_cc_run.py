@@ -36,7 +36,7 @@ def run(job):
         cmd += ["--write-movie", str(out / "sound.avi"), "--fixed-fps", str(fps)]
     cmd += ["-s", "res://" + PROBE, "--", "--fresh", "--no-countdown", "--frames" if fps else "--stills", str(out)] + args
     cmd = engine.windowed(cmd)
-    with turn(name, 1300), open(out / "log.txt", "w", encoding="utf-8") as log:
+    with turn(name, 700), open(out / "log.txt", "w", encoding="utf-8") as log:
         t0 = time.time()
         try:
             code = engine.run(cmd, stdout=log, stderr=subprocess.STDOUT, cwd=REPO, timeout=300).returncode

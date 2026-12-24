@@ -2,7 +2,7 @@ extends Control
 ## The foot of the loading screen (docs/decisions.md §23, creator 2026-12-24): a strip in the dark ink of the drawing, cut by its own stroke, with
 ##   - left: an hourglass. Standing, "Starts by itself"; lying down, "Waits for you" (Settings.infinite_loading)
 ##   - middle: the dots of the loading; once it is ready and waiting, "Another curiosity" takes their place
-##   - right: "Another curiosity" with its sheets while it loads, then "Skip »"
+##   - right: "Another curiosity" with its sheets while it loads, then "Skip" with the board and the next stone falling into it
 ## Everything is drawn by hand in the ink of the drawing: no boxes, no technical text.
 
 signal toggle_infinite
@@ -20,7 +20,7 @@ const KINDS := ["desert", "grains", "marble", "suns"]
 
 var ink: Color               # words and lines of the icons
 var mark: Color              # what is alive in them: the sand, the writing
-var accent: Color            # dots and "Skip"
+var accent: Color            # dots
 var infinite_on := false
 var ready_to_enter := false
 var progress := 0.0
@@ -56,7 +56,7 @@ func setup(tr_id: String, p_area: Vector2, god := "ra", calm := false) -> void:
 	_btn_next.pressed.connect(func(): next_pressed.emit())
 	_btn_next.draw.connect(_draw_next)
 
-	_btn_skip = _make_ink_btn(Vector2(p_area.x - 186.0, p_area.y - 54.0), Vector2(134.0, 46.0))
+	_btn_skip = _make_ink_btn(Vector2(p_area.x - MARGIN - BTN.x, y), BTN)
 	_btn_skip.pressed.connect(func(): skip_pressed.emit())
 	_btn_skip.draw.connect(_draw_skip)
 
@@ -216,18 +216,15 @@ func _draw_dots() -> void:
 			_dots.draw_circle(p, 3.0, Color(ink, 0.28))
 
 
+## The board, its stones at rest and the next one falling in: skipping leads there.
 func _draw_skip() -> void:
-	var font := ThemeDB.fallback_font
-	var fsz := 21
-	var label := tr("LOAD_SKIP")
-	var sz := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz)
-	var x := (_btn_skip.size.x - sz.x - 20.0) * 0.5
-	var y := (_btn_skip.size.y + font.get_ascent(fsz) - font.get_descent(fsz)) * 0.5
-	_btn_skip.draw_string(font, Vector2(x, y), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, ink)
-	var ax := x + sz.x + 6.0
-	var ay := _btn_skip.size.y * 0.5 + 1.0
-	for dx in [0.0, 7.0]:
-		_btn_skip.draw_line(Vector2(ax + dx, ay - 5.0), Vector2(ax + dx + 5.0, ay), accent, 2.3, true)
-		_btn_skip.draw_line(Vector2(ax + dx, ay + 5.0), Vector2(ax + dx + 5.0, ay), accent, 2.3, true)
-	var uy := y + 6.0
-	_btn_skip.draw_polyline(PackedVector2Array([Vector2(x - 2.0, uy + 1.0), Vector2(x + sz.x * 0.45, uy - 1.2), Vector2(ax + 13.0, uy + 0.6)]), accent, 2.1, true)
+	var b := _btn_skip
+	var word := tr("LOAD_SKIP")
+	var x := BTN.x - words_width([word])
+	var c := Vector2(x - 33.0, 25)
+	_pen(b, PackedVector2Array([c + Vector2(-17, -8), c + Vector2(-17, 18), c + Vector2(17, 18), c + Vector2(17, -8)]), ink, 2.6)
+	for at in [Vector2(-13, 6), Vector2(-4, 6), Vector2(5, 6), Vector2(-13, -3), Vector2(5, -11)]:
+		b.draw_rect(Rect2(c + at, Vector2(8, 8)), mark)
+	for dx in [6.0, 12.0]:
+		_pen(b, PackedVector2Array([c + Vector2(dx, -19), c + Vector2(dx, -15)]), ink, 2.2)
+	b.draw_string(Ui.font("num"), Vector2(x, 33), word, HORIZONTAL_ALIGNMENT_LEFT, -1, FS, ink)

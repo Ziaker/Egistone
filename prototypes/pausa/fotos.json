@@ -1,0 +1,17 @@
+[
+	{"out": "1_evento", "opt": "gravura", "set": "screen phone; lang pt; stops off; daily 2026-12-26; mods 4,9,12; waves off", "sec": 3.0, "plan": [[0.1, "down", "pause"], [0.2, "up", ""]], "stills": [[2.85, "1_evento.png"]]},
+	{"out": "2_evento", "opt": "cheia", "set": "screen phone; lang pt; stops off; daily 2026-12-26; mods 4,9,12; waves off", "sec": 3.0, "plan": [[0.1, "down", "pause"], [0.2, "up", ""]], "stills": [[2.85, "2_evento.png"]]},
+	{"out": "3_evento", "opt": "tinta", "set": "screen phone; lang pt; stops off; daily 2026-12-26; mods 4,9,12; waves off", "sec": 3.0, "plan": [[0.1, "down", "pause"], [0.2, "up", ""]], "stills": [[2.85, "3_evento.png"]]},
+	{"out": "4_evento", "opt": "relogio", "set": "screen phone; lang pt; stops off; daily 2026-12-26; mods 4,9,12; waves off", "sec": 3.0, "plan": [[0.1, "down", "pause"], [0.2, "up", ""]], "stills": [[2.85, "4_evento.png"]]},
+	{"out": "5_evento", "opt": "lacre", "set": "screen phone; lang pt; stops off; daily 2026-12-26; mods 4,9,12; waves off", "sec": 3.0, "plan": [[0.1, "down", "pause"], [0.2, "up", ""]], "stills": [[2.85, "5_evento.png"]]},
+	{"out": "1_alto", "opt": "gravura", "set": "screen tall; lang pt; stops off; run ra 3; waves off; height 8 4", "sec": 3.0, "plan": [[0.1, "down", "pause"], [0.2, "up", ""]], "stills": [[2.85, "1_alto.png"]]},
+	{"out": "2_alto", "opt": "cheia", "set": "screen tall; lang pt; stops off; run ra 3; waves off; height 8 4", "sec": 3.0, "plan": [[0.1, "down", "pause"], [0.2, "up", ""]], "stills": [[2.85, "2_alto.png"]]},
+	{"out": "3_alto", "opt": "tinta", "set": "screen tall; lang pt; stops off; run ra 3; waves off; height 8 4", "sec": 3.0, "plan": [[0.1, "down", "pause"], [0.2, "up", ""]], "stills": [[2.85, "3_alto.png"]]},
+	{"out": "4_alto", "opt": "relogio", "set": "screen tall; lang pt; stops off; run ra 3; waves off; height 8 4", "sec": 3.0, "plan": [[0.1, "down", "pause"], [0.2, "up", ""]], "stills": [[2.85, "4_alto.png"]]},
+	{"out": "5_alto", "opt": "lacre", "set": "screen tall; lang pt; stops off; run ra 3; waves off; height 8 4", "sec": 3.0, "plan": [[0.1, "down", "pause"], [0.2, "up", ""]], "stills": [[2.85, "5_alto.png"]]},
+	{"out": "1_en", "opt": "gravura", "set": "screen phone; lang en; stops off; stage ra_2 ra; waves off; height 6 3", "sec": 3.0, "plan": [[0.1, "down", "pause"], [0.2, "up", ""]], "stills": [[2.85, "1_en.png"]], "clean": true, "wait": 0.7},
+	{"out": "2_en", "opt": "cheia", "set": "screen phone; lang en; stops off; stage ra_2 ra; waves off; height 6 3", "sec": 3.0, "plan": [[0.1, "down", "pause"], [0.2, "up", ""]], "stills": [[2.85, "2_en.png"]], "clean": true, "wait": 0.7},
+	{"out": "3_en", "opt": "tinta", "set": "screen phone; lang en; stops off; stage ra_2 ra; waves off; height 6 3", "sec": 3.0, "plan": [[0.1, "down", "pause"], [0.2, "up", ""]], "stills": [[2.85, "3_en.png"]], "clean": true, "wait": 0.7},
+	{"out": "4_en", "opt": "relogio", "set": "screen phone; lang en; stops off; stage ra_2 ra; waves off; height 6 3", "sec": 3.0, "plan": [[0.1, "down", "pause"], [0.2, "up", ""]], "stills": [[2.85, "4_en.png"]], "clean": true, "wait": 0.7},
+	{"out": "5_en", "opt": "lacre", "set": "screen phone; lang en; stops off; stage ra_2 ra; waves off; height 6 3", "sec": 3.0, "plan": [[0.1, "down", "pause"], [0.2, "up", ""]], "stills": [[2.85, "5_en.png"]], "clean": true, "wait": 0.7}
+]

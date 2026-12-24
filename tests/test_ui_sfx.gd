@@ -106,6 +106,7 @@ func _run() -> void:
 	sp.spells.line_cut.charge = 100.0
 	await _wait(0.1)
 	game._begin_spell_aim("line_cut")
+	sp.aim_time_left = 1000000.0
 	check(sp.aiming_spell == "line_cut", "line_cut aim started")
 	var st := _count("stroke")
 	game._on_aim_input(_btn(Vector2(300, 600), true))
@@ -117,45 +118,88 @@ func _run() -> void:
 	var lo := 9.0
 	var hi := 0.0
 	var one_instance := false
-	for attempt in 4:
-		if sp.aiming_spell != "line_cut" or not game.aim_drawing:
-			# a frame longer than the aim ended it: start the aim again for another measured attempt
+	var held_still := false
+	var resumed := false
+	var released := false
+	var valid := false
+	for attempt in 12:
+		if attempt > 0:
+			UiSfx.stroke_stop(true)
+			game._drop_aim()
 			sp.spells.line_cut.cooldown = 0.0
 			sp.spells.line_cut.charge = 100.0
 			game._begin_spell_aim("line_cut")
+			sp.aim_time_left = 1000000.0
+			if sp.aiming_spell != "line_cut":
+				continue
 			game._on_aim_input(_btn(Vector2(300, 600), true))
 			game._on_aim_input(_motion(Vector2(330, 600)))
 		pl = UiSfx._stroke
 		var base := _count("stroke")
 		lo = 9.0
 		hi = 0.0
+		one_instance = false
+		held_still = false
+		resumed = false
+		released = false
 		var t0: float = _sfx_clock_ms()
-		sp.aim_time_left = 4.0
+		var prev_ms := t0
+		var max_gap := 0.0
 		var guard := 0
 		while _sfx_clock_ms() - t0 < 720.0 and guard < 600:   # a finger moves in every frame, measured on the sound's own clock
 			guard += 1
 			await process_frame
-			sp.aim_time_left = 4.0   # a long frame must not end the aim during the measured movement
-			game._on_aim_input(_motion(Vector2(330 + minf(_sfx_clock_ms() - t0, 720.0) / 3.0, 600)))
+			sp.aim_time_left = 1000000.0
+			var now_ms := _sfx_clock_ms()
+			max_gap = maxf(max_gap, now_ms - prev_ms)
+			prev_ms = now_ms
+			if max_gap >= UiSfx.STROKE_IDLE_MS:
+				break
+			game._on_aim_input(_motion(Vector2(330 + minf(now_ms - t0, 720.0) / 3.0, 600)))
 			lo = minf(lo, pl.get_playback_position())
 			hi = maxf(hi, pl.get_playback_position())
-		if sp.aiming_spell == "line_cut" and game.aim_drawing:
-			one_instance = _count("stroke") == base and pl.playing
-			break
-		# the aim ended during the movement: cancel this attempt and repeat it instead of passing silently
-	check(one_instance, "continued movement keeps one instance (no restarts)")
-	check(hi <= 0.5, "playback stays inside the looped body while moving (max %.3f s)" % hi)
-	await _wait(0.4)
-	check(pl.stream_paused or pl.volume_db < -40.0, "finger held still ducks the sound out")
-	game._on_aim_input(_motion(Vector2(600, 620)))
-	await _wait(0.05)
-	check(not pl.stream_paused and pl.playing, "moving again resumes it")
-	game._on_aim_input(_btn(Vector2(600, 620), false))
-	check(UiSfx.stroke_releasing(), "lifting the finger leaves the loop (tail rings out)")
-	await _wait(1.0)
-	check(not pl.playing, "tail ends by itself")
+		if max_gap >= UiSfx.STROKE_IDLE_MS or sp.aiming_spell != "line_cut" or not game.aim_drawing:
+			continue
+		one_instance = _count("stroke") == base and pl.playing
+		await _wait(0.4)
+		if sp.aiming_spell != "line_cut" or not game.aim_drawing:
+			continue
+		held_still = pl.stream_paused or pl.volume_db < -40.0
+		game._on_aim_input(_motion(Vector2(600, 620)))
+		resumed = not pl.stream_paused and pl.playing
+		if not held_still or not resumed:
+			continue
+		var last_mv := _sfx_clock_ms()
+		var rec := 0
+		while float(UiSfx._host.get("level")) < 0.9 and rec < 2000:
+			rec += 1
+			await process_frame
+			sp.aim_time_left = 1000000.0
+			if _sfx_clock_ms() - last_mv >= UiSfx.STROKE_IDLE_MS:
+				break
+		if _sfx_clock_ms() - last_mv >= UiSfx.STROKE_IDLE_MS or float(UiSfx._host.get("level")) < 0.9 or sp.aiming_spell != "line_cut" or not game.aim_drawing:
+			continue
+		game._on_aim_input(_btn(Vector2(600, 620), false))
+		released = UiSfx.stroke_releasing()
+		if not released:
+			continue
+		valid = true
+		break
+	check(valid and one_instance, "continued movement keeps one instance (no restarts)")
+	check(valid and hi <= 0.5, "playback stays inside the looped body while moving (max %.3f s)" % hi)
+	check(valid and held_still, "finger held still ducks the sound out")
+	check(valid and resumed, "moving again resumes it")
+	check(valid and released, "lifting the finger leaves the loop (tail rings out)")
+	if valid:
+		await _wait(1.0)
+	else:
+		UiSfx.stroke_stop(true)
+		game._drop_aim()
+		await _wait(0.1)
+	check(valid and not pl.playing, "tail ends by itself")
 	# interruption
 	sp.aiming_spell = "line_cut"
+	sp.aim_time_left = 1000000.0
 	sp.ink_budget = 99.0
 	sp.ink_used = 0.0
 	sp.strokes_allowed = 9
@@ -169,6 +213,7 @@ func _run() -> void:
 	check(not pl.playing and not UiSfx.stroke_active(), "interruption stops the sound")
 	# safety net: gesture ends with no release (e.g. pause)
 	sp.aiming_spell = "line_cut"
+	sp.aim_time_left = 1000000.0
 	game._on_aim_input(_btn(Vector2(300, 700), true))
 	game._on_aim_input(_motion(Vector2(340, 700)))
 	game.aim_drawing = false

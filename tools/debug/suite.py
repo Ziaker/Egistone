@@ -60,8 +60,9 @@ def free_mb():
 _door = threading.Lock()
 
 
-def room(need=900, limit=120):
-    """Waits for free memory before one more game opens: a computer that swaps makes every test slow, and some of them fail."""
+def room(need=400, limit=30):
+    """Waits a little for free memory before the game opens. Only one is open at a time, so there is no other game whose memory is about to come
+    back: after `limit` seconds it opens anyway. A game without a window takes about 210 MB, one with a window about 550."""
     with _door:
         t = time.time()
         said = False
