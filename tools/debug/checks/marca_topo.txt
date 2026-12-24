@@ -1,0 +1,24 @@
+# O friso que mostra onde fica o topo da torre (game.brim_frieze): a borda de baixo dele é o limite, na partida inteira.
+# A conta compara dois pontos na mesma câmera: sem janela, a altura absoluta que ela devolve não é a da tela.
+# 1. Torre baixa: à vista, com a borda de baixo na borda de cima da 1ª fileira, de parede a parede.
+run ra 5; waves off; stops off; rise off; god on
+board ....../....../....../....../....../012345/234501/450123/012345/234501/450123/012345
+wait 1
+expect game.brim_frieze.is_visible_in_tree()
+expect game.cam.unproject_position(game.brim_frieze.global_transform * Vector3(3, 0, 0)).distance_to(game.cam.unproject_position(Vector3(3, game._cell_xy(Vector2i(0, 0)).y + 0.5, game.Z_MAP))) < 1.5
+expect game.cam.unproject_position(game.brim_frieze.global_transform * Vector3(-1, 0, 0)).x < 60
+expect game.cam.unproject_position(game.brim_frieze.global_transform * Vector3(7, 0, 0)).x > 660
+# 2. No topo, com a serpente: o escuro dela para acima do friso.
+board 0...../123450/234501/450123/012345/234501/450123/012345/234501/450123/012345/234501
+wait 2
+expect game.apep_alarm.state.step == 3
+expect game.brim_frieze.is_visible_in_tree()
+expect game.apep_alarm.edges[0].size.y <= game.board.position.y - 38
+expect game.apep_alarm.edges[1].size.y <= game.board.position.y - 38
+# 3. Tela alta: ele desce junto com o tabuleiro.
+screen tall
+run anubis 3; waves off; stops off; rise off; god on
+wait 1
+expect game.layout_y > 10
+expect game.cam.unproject_position(game.brim_frieze.global_transform * Vector3(3, 0, 0)).distance_to(game.cam.unproject_position(Vector3(3, game._cell_xy(Vector2i(0, 0)).y + 0.5, game.Z_MAP))) < 1.5
+screen phone

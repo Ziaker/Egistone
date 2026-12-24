@@ -1,9 +1,11 @@
 extends SceneTree
 ## Films the real game (main.tscn + the debug console of tools/debug) following a script: film.py opens it.   -- JOBS.json
 ##   each job: {"out": name, "set": console commands, "plan": [[t, what, value]], "sec": length, "stills": [[t, file]], "measure": from t}
-##   what: "cmd" a console command, "up" one push of the tower with the row that comes in, "conf" settings, "swap" [column, row, side] a finger
+##   "node": a script of a prototype that lives beside the game while its films run, "opt": what it shows (its variable `opt`)
+##   what: "opt" changes it, "cmd" a console command, "up" one push of the tower with the row that comes in, "conf" settings, "swap" [column, row, side] a finger
 
 var kit
+var extra: Node                    # the prototype
 var jobs: Array = []
 var dot: Control
 var dot_at := Vector2.ZERO
@@ -55,6 +57,11 @@ func _game():
 
 func _film(j: Dictionary) -> void:
 	_conf({"map_style": "deserto", "pillar_style": "rock", "reduce_motion": false, "flash_mode": "normal"})      # what an earlier film changed
+	if j.has("node") and extra == null:
+		extra = load(j.node).new()
+		root.add_child(extra)
+	if extra != null:
+		extra.opt = j.get("opt", "")
 	print(await kit.run(j.get("set", "")))
 	while _game() == null or not _game().board.running:
 		await process_frame
@@ -91,6 +98,8 @@ func _film(j: Dictionary) -> void:
 func _act(p: Array) -> void:
 	var b = _game().board if _game() != null else null
 	match String(p[1]):
+		"opt":
+			extra.opt = p[2]
 		"cmd":
 			kit.run(p[2])
 		"up":                          # one push, with the row that comes in given by the film

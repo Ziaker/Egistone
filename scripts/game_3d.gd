@@ -44,6 +44,7 @@ const STONE_NOISE = preload("res://assets/art/vfx/vfx_erosion.png")   # break / 
 const OUTLINE_SHADER = preload("res://prototypes/egistone/ink_outline.gdshader")
 const TowerAlarm = preload("res://scripts/fx/tower_alarm.gd")
 const ApepAlarm = preload("res://scripts/fx/apep_alarm.gd")
+const BrimFrieze = preload("res://scripts/fx/brim_frieze.gd")
 const ROCK_SHADER = preload("res://prototypes/egistone/well_rock.gdshader")
 const SAND_SHADER = preload("res://prototypes/egistone/well_sand.gdshader")
 const SAND_FRONT_SHADER = preload("res://prototypes/egistone/sand_front.gdshader")
@@ -262,6 +263,7 @@ var seq_forgiven := false        # Echo Sistrum: this Sequence already used its 
 var seq_pop := 0.0               # HUD bump after each sequence step
 var danger := 0.0
 var tower_alarm := TowerAlarm.new() # how high the tower stands (scripts/fx/tower_alarm.gd)
+var brim_frieze: BrimFrieze      # where the top of the tower is, always on the screen (scripts/fx/brim_frieze.gd)
 var apep_alarm: ApepAlarm        # the serpent that comes down when it is tall (scripts/fx/apep_alarm.gd)
 var time := 0.0
 var run_time := 0.0
@@ -1327,6 +1329,9 @@ func _build_world() -> void:
 		await _breathe()
 	piece_mesh = meshes["sun"]
 	await _build_well()
+	brim_frieze = BrimFrieze.new()
+	world.add_child(brim_frieze)
+	brim_frieze.setup(self)
 	await _breathe()
 	spell_fx = SpellFx.new()
 	world.add_child(spell_fx)

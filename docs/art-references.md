@@ -838,3 +838,11 @@ copied. Page: `docs/art-previews/bloco-tambor-3-opcoes-2026-12-24/`.
 
 - Late Period barrel drum made of staves, skins laced by cords, Met 24.2.15 (https://www.metmuseum.org/art/collection/search/552813), and Penn Museum
   AF162 (https://collections.penn.museum/collections/object/226700).
+
+## Mark of the top of the tower: the frieze - 2026-12-24
+
+Chosen by the creator among three prototypes; the other two were deleted. Shapes only: the picture is painted by `tools/art/brim_frieze.py`, no museum
+file is copied. Page: `docs/art-previews/marca-topo-2026-12-24/index.html`.
+
+- [Khekher frieze, Met](https://www.metmuseum.org/art/collection/search/565089) and
+  [tomb of Rekhmara, Newberry](https://digi.ub.uni-heidelberg.de/diglit/newberry1900/0026): knotted bundles over a band of coloured rectangles.

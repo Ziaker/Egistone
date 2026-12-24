@@ -1292,3 +1292,18 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **O que ele não faz:** julgar beleza. Isso é do criador, com as folhas que ele deixa em `captures/debug/pillars`.
 - **Prova:** pilar dentro do poço, na frente das pedras, estreito, sem modelo, sem textura, com triângulos demais ou fora da loja, das placas e dos textos; efeito
   escondido ou em cima das pedras; HUD apagado. Cada defeito foi posto de propósito e apontado; os nove pilares de hoje passam nas dez cenas.
+
+## 47. Marca sempre visível do topo da torre (criador, 2026-12-24)
+
+- Criador: "inclusive deixe uma marcação sempre visivel de onde é o topo pq é mt confuso de saber sempre".
+- **Escolha, entre corda, friso e céu:** "aprovo a opção B, delete todo o resto". B é a segunda, **o friso**. A corda e o céu foram apagados. **Aprovado no jogo** em 2026-12-24 ("aprovado commita").
+- **No jogo:** a borda de baixo do friso é o limite, a borda de cima da primeira fileira. Fica atrás das pedras, de parede a parede, a partida inteira, e o
+  escuro de Apep para acima dele. Desenho: `tools/art/brim_frieze.py`; código: `scripts/fx/brim_frieze.gd`; teste: cena `marca_topo`.
+  Página: `docs/art-previews/marca-topo-2026-12-24/index.html`.
+
+## 48. Limpeza de 2026-12-24
+
+- **Pedido (criador, 2026-12-24):** "limpe os arquivos temporarios do projeto no geral, tudo que não foi aprovado".
+- **Saíram:** a corda e o céu (§47), as fissuras nos pilares reprovadas (§37, página `topo-da-torre-2026-12-24`), a versão A e o protótipo das
+  Curiosidades (§45), e as capturas velhas de `captures/debug`. O que estava no git volta com `git show 779c0cd:<caminho>`.
+- **Ficaram:** o aprovado, o guardado a pedido (Cheia, os três kits de sons de Set, as receitas dos Olhos e do Simum) e o que ainda espera o criador.

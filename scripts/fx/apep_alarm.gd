@@ -6,6 +6,7 @@ extends Node
 ## It draws behind the stones (over the painted Nile) and over the pillars (under the cards of the HUD). The maps built in 3D stand in front of
 ## the first layer: there it draws on a sheet between the map and the stones. Recipe: docs/receitas-visuais/apep.md.
 
+const BrimFrieze = preload("res://scripts/fx/brim_frieze.gd")
 const OPACITY := 0.8
 const SKIN_PX := Vector2(1493, 128)
 const W_BACK := 50.0
@@ -149,6 +150,7 @@ var lick := -1.0
 var lick_wait := 1.2
 var rng := RandomNumberGenerator.new()
 var edges: Array[Control] = []
+var corners: Array[Control] = []           # the pillar beside each end of the frieze of the brim
 var night: Array[ColorRect] = []           # the dark it brings down with it, behind the stones and over the pillars
 var dusk := Heavy.new(0.0, 14.0, 7.5)
 var sand: Node2D
@@ -179,6 +181,9 @@ func setup(g) -> void:
 	for x in [[115.0, 142.0], [578.0, 605.0], [115.0, 138.0], [582.0, 605.0], [115.0, 153.0], [567.0, 605.0], [115.0, 121.0], [599.0, 605.0]]:
 		night.append(_dark(front, x[0], x[1]))
 		edges.append(night[-1].get_parent())
+	for x in [[115.0, 122.0], [597.0, 605.0]]:
+		night.append(_dark(front, x[0], x[1]))
+		corners.append(night[-1].get_parent())
 	for id in ["left", "right"]:
 		bodies[id] = _body(behind, W_BACK, false)
 	for id in ["coil", "neck"]:
@@ -352,12 +357,17 @@ func _tick(dt: float, s: State) -> void:
 	for i in edges.size():
 		var col := 0 if i % 2 == 0 else 5
 		if i < 2 or i in [4, 5]:
-			edges[i].size.y = b if i < 2 else b - 54.0
+			edges[i].size.y = b - (BrimFrieze.TALL if i < 2 else 54.0)      # the frieze of the brim stays in sight
 		else:
 			var free: float = maxf(0.0, s.tops[col] - b + 3.0)
 			edges[i].position.y = b + (0.0 if i < 4 else free)
 			edges[i].size.y = free if i < 4 else maxf(0.0, 320.0 - free)
 			(edges[i].get_child(0) as Control).position.y = -edges[i].position.y
+	var wide := 14.0 if game._pillar_style() == "papiro" else 0.0            # its round top stands in front of the ends of the frieze
+	for i in 2:
+		corners[i].position = Vector2(115.0 if i == 0 else 597.0 - wide, b - BrimFrieze.TALL)
+		corners[i].size = Vector2(7.0 if i == 0 else 8.0, BrimFrieze.TALL) + Vector2(wide, 0)
+		(corners[i].get_child(0) as Control).position = -corners[i].position
 	for m in mats + ([head_mat] as Array[ShaderMaterial]):
 		m.set_shader_parameter("night", Nilo.NIGHT)
 		m.set_shader_parameter("reach", b + 2.0)

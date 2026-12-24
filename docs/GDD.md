@@ -185,6 +185,8 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
   ([decisions.md §37](decisions.md), [recipe](receitas-visuais/apep.md)).
   The right pillar (swipe up) raises the stack one row manually (+1 point) when the top row is free; Linen
   Bindings locks the rise at the top without topping out while active.
+- **Mark of the top:** a painted khekher frieze (`scripts/fx/brim_frieze.gd`) hangs from wall to wall for the whole run. Its lower edge is the limit: the
+  upper edge of the first row. It stays behind the stones, never moves, and the dark of Apep stops above it ([decisions.md §47](decisions.md)).
 - **Revive:** after losing, a rewarded ad (simulated) offers one continue per run: clears the top 4 rows,
   freezes the rise for 3 s and resumes. The Heavy Heart relic does the same once per run for free.
 
