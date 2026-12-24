@@ -3,6 +3,19 @@
 Everything lives in `tools/debug/` and is never exported. No game script knows about it. Each game started by these tools has its own user
 folder under `captures/debug/`, so the player's save is never written.
 
+## Na nuvem (Linux)
+
+On a cloud machine (Ubuntu, no screen) clone the repository and run `bash tools/cloud/setup.sh` once. It installs what apt is missing, puts
+Godot 4.7.2 in `~/godot` and imports the project. After that the same commands work with `python3`:
+
+```
+python3 tools/debug/dbg.py check
+python3 tools/debug/dbg.py run "board chain3; swap 2 11"
+```
+
+What does not exist there: `JOGAR.bat`, `DEBUG.bat` (and its panel), sound, and real performance numbers — `perf` measures a software
+renderer and says nothing about the game.
+
 ## For playing: `DEBUG.bat`
 
 Opens the game with a panel beside it. The tabs are buttons for the common commands; the line below them takes any command.
@@ -29,6 +42,7 @@ Opens the game with a panel beside it. The tabs are buttons for the common comma
 | `matrix "cmds"` | one screen in every language, text size and screen, in one picture (`--lang --text --screen`) |
 | `golden save` / `golden check` | pictures of the screens in `tools/debug/golden.txt` before and after a change |
 | `diff A.png B.png` | where two pictures differ |
+| `script res://tests/probe_x.gd [--show] [--godot "ARGS"] [-- ARGS]` | any other script, in the queue. Never call the Godot executable directly |
 | `fuzz 60 --games 3` | random runs played by a bot; `--monkey` = random taps on every screen |
 | `help` | every command of the console |
 
@@ -69,7 +83,9 @@ stopped for no reason, a choice without its screen, slow motion that does not en
 
 - `--headless` runs (the default of `run`, `check`, `fuzz`) prove rules, not looks. Pictures need `--show`.
 - `speed`, `freeze` and `ff` move scripts and tweens. Particles and engine animations keep the real clock.
-- The tools wait for free memory before opening a game, and open at most 3 windows at once.
+- One game at a time on the whole computer, whichever tool, agent or copy of the project asks (`tools/debug/turn.py`). The others say they are
+  in the queue and wait. Only the creator's own game (`DEBUG.bat`, `JOGAR.bat`) stays out of it. The next game also waits for free memory.
+- A game left open by `start` gives its place away after 2 minutes without a `send`.
 - The suite steps the clock (`--fixed-fps 60`). A new failure is run again on the real clock before it is called one; tests that need the real
   clock are remembered in `captures/debug/tests/book.json`.
 - `test_modifiers` runs in 4 pieces. Godot itself sometimes crashes while closing after it, with every check already answered: shown in the

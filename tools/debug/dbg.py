@@ -7,22 +7,25 @@
   python tools/debug/dbg.py start [NAME] [--show] [--real] a game that stays open and waits for commands
   python tools/debug/dbg.py send [NAME] "COMMANDS"         sends commands to it and prints the answer
   python tools/debug/dbg.py stop [NAME]
-  python tools/debug/dbg.py check [WORD ...]               runs the scenes of tools/debug/checks/*.txt, several at once
+  python tools/debug/dbg.py check [WORD ...]               runs the scenes of tools/debug/checks/*.txt
   python tools/debug/dbg.py matrix "COMMANDS" [--lang pt,en] [--text 0,2] [--screen phone,tall]
                                                            the same screen in every combination, in one picture
   python tools/debug/dbg.py golden save|check [WORD ...]   pictures of the screens listed in tools/debug/golden.txt, compared with the kept ones
   python tools/debug/dbg.py diff A.png B.png               where two pictures differ
-  python tools/debug/dbg.py fuzz [SECONDS] [--games N] [--seed S] [--monkey]    random runs (or random taps), several games at once
+  python tools/debug/dbg.py fuzz [SECONDS] [--games N] [--seed S] [--monkey]    random runs (or random taps), one game after the other
   python tools/debug/dbg.py test ...                       the test suite (tools/debug/suite.py)
+  python tools/debug/dbg.py script res://PATH.gd [--show] [--godot "ARGS"] [--timeout S] [-- ARGS]    any script or probe, in the queue
   python tools/debug/dbg.py help [COMMAND]                 the commands of the console
 
 COMMANDS are separated by ";". Example: run "run anubis 8; board chain3; swap 2 10; until board.chain>=3; shot chain" --show
+Agents never call the Godot executable: every game but `play` (the creator's) waits in one queue, one game at a time on the whole computer.
 Every game started here has its own user folder under captures/debug: the player's save is never opened for writing.
 """
 import itertools
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -30,20 +33,16 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-EXE = REPO / "Godot_v4.7.2-stable_win64.exe"
 HOME = REPO / "captures" / "debug"
 HERE = Path(__file__).resolve().parent
 NOISE = re.compile(r"^(Godot Engine|Vulkan|OpenGL|D3D12|\s*$)|resources? still in use|ObjectDB instances|RID allocations|Leaked instance|PagedAllocator|BUG: Unreferenced static string|^\s+at: unref|^\s+at: (cleanup|clear|~)")
 
 
 sys.path.insert(0, str(HERE))
-from suite import room      # noqa: E402  (waits for free memory)
+import engine      # noqa: E402
+from turn import before_open, turn      # noqa: E402  (one game at a time on the whole computer)
 
-
-def slot():
-    sys.path.insert(0, str(REPO / "tools" / "art"))
-    from _cc_run import slot as one      # at most 3 windowed games at once on this computer
-    return one()
+IDLE = 120      # a game left open by `start` and not used for this long gives its place to whoever waits
 
 
 def folder(name):
@@ -53,16 +52,17 @@ def folder(name):
 
 
 def command(name, show, real, extra):
-    cmd = [str(EXE), "--path", str(REPO)]
+    cmd = [engine.exe(), "--path", str(REPO)]
     if not show:
         cmd.append("--headless")
     if not real:
         cmd += ["--fixed-fps", "60"]
-    return cmd + ["-s", "res://tools/debug/play.gd", "--", "--fresh", "--no-loading", "--no-countdown", "--out", (HOME / name).as_posix(), *extra]
+    cmd += ["-s", "res://tools/debug/play.gd", "--", "--fresh", "--no-loading", "--no-countdown", "--out", (HOME / name).as_posix(), *extra]
+    return engine.windowed(cmd) if show else cmd
 
 
 def env(name):
-    return {**os.environ, "APPDATA": str(HOME / name / "appdata")}
+    return engine.user_env(HOME / name / "appdata")
 
 
 def clean(text):
@@ -72,21 +72,18 @@ def clean(text):
 def game(name, cmds, show=False, real=False, timeout=240):
     """One game from start to end. -> (exit code, what it said, seconds)"""
     d = folder(name)
-    place = slot() if show else None
-    room(1300 if show else 900)
-    t = time.time()
-    try:
-        p = subprocess.run(command(name, show, real, ["--do", cmds, "--quit"]), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=REPO, env=env(name), timeout=timeout)
-        code, text = p.returncode, p.stdout.decode("utf-8", "replace")
-    except subprocess.TimeoutExpired as e:
-        code, text = "TIMEOUT", (e.stdout or b"").decode("utf-8", "replace")
-    finally:
-        if place:
-            place.close()
+    with turn(name, 1300 if show else 900):
+        t = time.time()
+        try:
+            p = engine.run(command(name, show, real, ["--do", cmds, "--quit"]), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=REPO, env=env(name), timeout=timeout)
+            code, text = p.returncode, p.stdout.decode("utf-8", "replace")
+        except subprocess.TimeoutExpired as e:
+            code, text = "TIMEOUT", (e.stdout or b"").decode("utf-8", "replace")
+        secs = time.time() - t
     (d / "log.txt").write_text(text, encoding="utf-8")
     if code == 0 and "DEBUG:" not in text:      # closed by itself: a crash, or something pressed "quit"
         code = "fechou sozinho"
-    return code, clean(text), time.time() - t
+    return code, clean(text), secs
 
 
 def take(args, name, default=None):
@@ -112,8 +109,13 @@ def play(args):
     mine = flag(args, "--mine")
     d = folder("play")
     if mine:
-        own = Path(os.environ["APPDATA"]) / "Godot" / "app_userdata" / "Egistone" / "save.json"
-        to = d / "appdata" / "Godot" / "app_userdata" / "Egistone"
+        e = engine.user_env(d / "appdata")
+        if os.name == "nt":
+            own = Path(os.environ["APPDATA"]) / "Godot" / "app_userdata" / "Egistone" / "save.json"
+            to = Path(e["APPDATA"]) / "Godot" / "app_userdata" / "Egistone"
+        else:
+            own = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "godot" / "app_userdata" / "Egistone" / "save.json"
+            to = Path(e["XDG_DATA_HOME"]) / "godot" / "app_userdata" / "Egistone"
         to.mkdir(parents=True, exist_ok=True)
         if own.exists():
             shutil.copyfile(own, to / "mine.json")
@@ -121,7 +123,7 @@ def play(args):
             print("não achei o seu save:", own)
     cmds = "; ".join((["profile mine"] if mine else []) + args)
     cmd = command("play", True, True, ["--panel"] + (["--do", cmds] if cmds else []))
-    return subprocess.run(cmd, cwd=REPO, env=env("play")).returncode
+    return engine.run(cmd, cwd=REPO, env=env("play")).returncode
 
 
 def run(args):
@@ -130,6 +132,48 @@ def run(args):
     print(text)
     print(f"({secs:.1f} s, saída {code})")
     return 0 if code == 0 else 1
+
+
+def script(args):
+    """Any script of the project (a probe, a prototype, one test with its own arguments) in the queue."""
+    own = args[args.index("--") + 1:] if "--" in args else []
+    args = args[:args.index("--")] if "--" in args else args
+    show, limit, more = flag(args, "--show"), float(take(args, "--timeout", "300")), (take(args, "--godot", "") or "").split()
+    if len(args) != 1:
+        print('uso: dbg script res://tests/probe_x.gd [--show] [--godot "--resolution 360x640"] [--timeout 300] [-- argumentos do script]')
+        return 1
+    folder("script")
+    cmd = [engine.exe(), "--path", str(REPO)] + ([] if show else ["--headless"]) + more + ["-s", args[0], "--", *own]
+    if show:
+        cmd = engine.windowed(cmd)
+    with turn(args[0], 1300 if show else 900):
+        try:
+            p = engine.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=REPO, env=env("script"), timeout=limit)
+            code, text = p.returncode, p.stdout.decode("utf-8", "replace")
+        except subprocess.TimeoutExpired as e:
+            code, text = "TIMEOUT", (e.stdout or b"").decode("utf-8", "replace")
+    print(clean(text))
+    print(f"(saída {code})")
+    return 0 if code == 0 else 1
+
+
+def make_place():
+    """With the turn taken, the game that `start` left open is the only other one there can be: it closes once nobody uses it."""
+    said = False
+    for b in (HOME / "live").glob("*"):
+        while alive(b.name):
+            used = max(f.stat().st_mtime for f in (b / "ready", b / "used") if f.exists())
+            if time.time() - used > IDLE:
+                print(f"(fechando o jogo {b.name}, parado há mais de {IDLE} s)", flush=True)
+                stop([b.name])
+                break
+            if not said:
+                print(f"(esperando o jogo {b.name}, aberto com dbg start; quem o abriu fecha com dbg stop)", flush=True)
+                said = True
+            time.sleep(1)
+
+
+before_open.append(make_place)
 
 
 def box_of(name):
@@ -141,8 +185,22 @@ def alive(name):
         pid = int((box_of(name) / "ready").read_text())
     except (OSError, ValueError):
         return 0
-    said = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"], capture_output=True, text=True).stdout
-    return pid if "Godot" in said else 0
+    if os.name == "nt":
+        said = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"], capture_output=True, text=True).stdout
+        return pid if "Godot" in said else 0
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return 0
+    except PermissionError:
+        pass
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
+        if stat.rsplit(")", 1)[1].split()[0] == "Z":      # a zombie is a game that already died
+            return 0
+    except (OSError, IndexError):
+        return 0
+    return pid
 
 
 def start(args):
@@ -157,9 +215,15 @@ def start(args):
         if f.is_file():
             f.unlink()
     (b / "appdata").mkdir(exist_ok=True)
+    with turn(name, 1300 if show else 900, stays=True):
+        return opened(name, b, show, real)
+
+
+def opened(name, b, show, real):
+    kw = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
     with open(b / "log.txt", "w", encoding="utf-8") as log:
         p = subprocess.Popen(command(f"live/{name}", show, real, ["--box", b.as_posix()]), stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=REPO,
-                             env=env(f"live/{name}"), creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+                             env=env(f"live/{name}"), **kw)
     t = time.time()
     while not (b / "ready").exists():
         if p.poll() is not None or time.time() - t > 60:
@@ -177,6 +241,7 @@ def send(args):
         print(f"{name} não está aberto (dbg start {name})")
         return 1
     b = box_of(name)
+    (b / "used").touch()
     mark = f"{time.time_ns()}"
     tmp = b / (mark + ".tmp")
     tmp.write_text("; ".join(args), encoding="utf-8")
@@ -193,6 +258,7 @@ def send(args):
             time.sleep(0.01)
     bad, _, said = answer.read_text(encoding="utf-8").partition("\n")
     answer.unlink()
+    (b / "used").touch()
     print(said if said else "ok")
     print(f"({time.time() - t:.2f} s)")
     return 1 if int(bad) else 0
@@ -210,7 +276,13 @@ def stop(args):
             print("fechado")
             return 0
         time.sleep(0.1)
-    subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True)      # the game this tool started, by its number
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True)      # the game this tool started, by its number
+    else:
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
     print("fechado à força")
     return 0
 
@@ -359,7 +431,7 @@ def fuzz(args):
             k = re.sub(r"\{.*?\}|<.*?>|\[.*?\]|\d+", "", x)
             seen.setdefault(k, []).append(x)
     print("\n".join(m.group(0) for _, (_, said, _) in res if (m := re.search(r"\d+ (?:partidas|toques)\b.*", said))))
-    print(f"{games} jogos ao mesmo tempo, {float(secs):.0f} s de jogo cada, em {time.time() - t:.0f} s")
+    print(f"{games} jogos, um de cada vez, {float(secs):.0f} s de jogo cada, em {time.time() - t:.0f} s")
     for k, xs in seen.items():
         print(f"\n{len(xs)}x {xs[0]}")
     return 1 if seen else 0
@@ -382,7 +454,7 @@ def main():
     if cmd == "test":
         import suite
         return suite.run(args)
-    known = {"play": play, "run": run, "start": start, "send": send, "stop": stop, "check": check, "matrix": matrix, "golden": golden, "diff": diff, "fuzz": fuzz, "help": helped}
+    known = {"play": play, "run": run, "start": start, "send": send, "stop": stop, "check": check, "matrix": matrix, "golden": golden, "diff": diff, "fuzz": fuzz, "script": script, "help": helped}
     if cmd not in known:
         print(__doc__)
         return 1

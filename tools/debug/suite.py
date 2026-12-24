@@ -5,10 +5,10 @@
   dbg test mummy sand         only the tests with these words in the name, cache ignored
   dbg test failed             only the ones that failed the last time
   dbg test list               what would run, and why
-  --jobs N (default 6)   --real (real clock for all)   --watch (runs again whenever a file is saved)   --repeat N (each one N times)
+  --real (real clock for all)   --watch (runs again whenever a file is saved)   --repeat N (each one N times)
 
-Four things make it fast: the clock is stepped (--fixed-fps: a test that waits 20 s of game does not wait 20 s of life), the longest
-tests start first, the largest is cut in pieces, and a test that passed is not run again until one of the files it can reach changes.
+Only one game is open at a time on the whole computer (turn.py). Four things keep it short: the clock is stepped (--fixed-fps: a test that waits 20 s of game does not wait 20 s of life), the longest
+tests start first, the largest is cut in pieces (a failure is seen sooner), and a test that passed is not run again until one of the files it can reach changes.
 A new failure under the stepped clock is always run again on the real clock before it is called a failure.
 """
 import ctypes
@@ -22,8 +22,9 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import engine
+
 REPO = Path(__file__).resolve().parents[2]
-EXE = REPO / "Godot_v4.7.2-stable_win64.exe"
 OUT = REPO / "captures" / "debug" / "tests"
 BOOK = OUT / "book.json"
 FPS = "60"
@@ -43,6 +44,11 @@ CODE = {".gd", ".gdshader", ".gdshaderinc", ".tscn", ".tres", ".godot"}
 
 
 def free_mb():
+    if os.name != "nt":
+        for line in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
+            if line.startswith("MemAvailable:"):
+                return int(line.split()[1]) / 1024
+        return 0.0
     class Mem(ctypes.Structure):
         _fields_ = [("size", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [(n, ctypes.c_ulonglong) for n in ("total", "free", "ptotal", "pfree", "vtotal", "vfree", "ext")]
     m = Mem()
@@ -155,20 +161,13 @@ def note(book, name, **what):
         os.replace(tmp, BOOK)
 
 
-def godot(name, real, tag=""):
-    """One test (or one piece of it: name@i.n) in its own user folder. -> (ok, seconds, last line, failures)"""
-    log = OUT / f"{name}{tag}.log"
-    data = OUT / "appdata" / (name + tag)
-    name, _, piece = name.partition("@")
-    data.mkdir(parents=True, exist_ok=True)
-    cmd = [str(EXE), "--headless", "--path", str(REPO)] + ([] if real else ["--fixed-fps", FPS]) + ["-s", f"res://tests/{name}.gd", "--", "--fresh"]
-    if piece:
-        cmd += ["--part", piece.replace(".", "/")]
-    room()
+def watched(cmd, log, data, real):
+    """Runs one test and watches over it. -> (exit code or why it was stopped, seconds)"""
     t = time.time()
     code, size, quiet = None, -1, t
     with open(log, "w", encoding="utf-8") as f:
-        p = subprocess.Popen(cmd, stdout=f, stderr=subprocess.STDOUT, cwd=REPO, env={**os.environ, "APPDATA": str(data)})
+        p = subprocess.Popen(cmd, stdout=f, stderr=subprocess.STDOUT, cwd=REPO, env=engine.user_env(data),
+                             preexec_fn=engine.die_with_parent(), start_new_session=os.name != "nt")
         while code is None:
             try:
                 code = p.wait(0.5)
@@ -180,18 +179,33 @@ def godot(name, real, tag=""):
                 dead = now - quiet > 15 and DEAD.search(log.read_text(encoding="utf-8", errors="replace"))
                 # some waits never end on the stepped clock: silent for this long, it goes to the real one
                 if dead or now - t > TIMEOUT or (not real and now - quiet > 90):
-                    p.kill()
+                    engine.kill_group(p)
                     p.wait()
                     code = "preso (script não carregou)" if dead else "TIMEOUT" if now - t > TIMEOUT else "sem dizer nada por 90 s"
+    return code, time.time() - t
+
+
+def godot(name, real, tag=""):
+    """One test (or one piece of it: name@i.n) in its own user folder. -> (ok, seconds, last line, failures)"""
+    log = OUT / f"{name}{tag}.log"
+    data = OUT / "appdata" / (name + tag)
+    name, _, piece = name.partition("@")
+    data.mkdir(parents=True, exist_ok=True)
+    cmd = [engine.exe(), "--headless", "--path", str(REPO)] + ([] if real else ["--fixed-fps", FPS]) + ["-s", f"res://tests/{name}.gd", "--", "--fresh"]
+    if piece:
+        cmd += ["--part", piece.replace(".", "/")]
+    from turn import turn
+    with turn(name):
+        code, spent = watched(cmd, log, data, real)
     lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
     bad = [s.strip()[:240] for s in lines if BAD.search(s)]
     last = next((s for s in reversed(lines) if "RESULT" in s), "")
     if code != 0 and not bad:
         # the engine crashed while closing, with every check already answered: shown, but it is not a failure of the rules
         if code in (3221225477, -11, 139) and re.search(r"\b0 fail", last):
-            return True, time.time() - t, last.strip()[:70] + " (o Godot quebrou ao fechar)", []
+            return True, spent, last.strip()[:70] + " (o Godot quebrou ao fechar)", []
         bad = [f"exit {code}"]
-    return not bad, time.time() - t, last.strip()[:90], bad
+    return not bad, spent, last.strip()[:90], bad
 
 
 def one(name, book, sums, real_all):
@@ -233,11 +247,11 @@ def script_of(name):
 
 def run(args):
     OUT.mkdir(parents=True, exist_ok=True)
-    jobs, real, watch, repeat, words = 6, False, False, 1, []
+    jobs, real, watch, repeat, words = 1, False, False, 1, []
     it = iter(args)
     for a in it:
         if a == "--jobs":
-            jobs = max(1, int(next(it)))
+            next(it)      # kept so that old commands still work: the queue opens one at a time
         elif a == "--repeat":
             repeat = int(next(it))
         elif a == "--real":
