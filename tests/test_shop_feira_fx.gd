@@ -45,6 +45,7 @@ func _initialize() -> void:
 func _run() -> void:
 	settings = root.get_node("Settings")
 	settings.reset_to_defaults()
+	root.get_node("Locale").apply("pt_BR")
 	var sound_ids: Array = SoundMix.ids()
 	# every cue maps to a registered SoundMix channel (so Settings > Advanced sound options shows it) and a WAV
 	var missing_ch := []
