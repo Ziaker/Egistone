@@ -1,0 +1,8 @@
+# Code has the same line ends on every computer: some tests read the scripts as text, and Linux does not run a .sh with Windows ones.
+*.gd text eol=lf
+*.gdshader text eol=lf
+*.gdshaderinc text eol=lf
+*.csv text eol=lf
+*.py text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
