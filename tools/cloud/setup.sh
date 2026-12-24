@@ -17,7 +17,7 @@ else
 fi
 
 PKGS=(
-    unzip curl xvfb mesa-vulkan-drivers libgl1-mesa-dri libxcursor1
+    unzip curl xvfb xauth mesa-vulkan-drivers libgl1-mesa-dri libxcursor1
     libxinerama1 libxrandr2 libxi6 libasound2t64 fontconfig ffmpeg
 )
 
@@ -77,8 +77,23 @@ if [ ! -x "$GODOT_BIN" ]; then
 fi
 
 cd "$ROOT"
-if [ ! -d "$ROOT/.godot/imported" ]; then
+
+fingerprint() {
+    local out
+    if out="$(git ls-files -s -- assets prototypes locale project.godot 2>/dev/null)"; then
+        printf '%s' "$out" | sha1sum | cut -d' ' -f1
+    else
+        printf '%s' "sem_git"
+    fi
+}
+
+import_mark="$ROOT/.godot/cloud_import_ok"
+want_fp="$(fingerprint)"
+have_fp="$(cat "$import_mark" 2>/dev/null || true)"
+
+if [ "$want_fp" != "$have_fp" ]; then
     echo "importando o projeto..."
+    rm -f "$import_mark"
     log="$tmp/import.log"
     status=0
     "$GODOT_BIN" --headless --path . --import >"$log" 2>&1 || status=$?
@@ -92,6 +107,8 @@ if [ ! -d "$ROOT/.godot/imported" ]; then
         echo "erro: a importacao do projeto falhou (codigo $status)" >&2
         exit 1
     fi
+    mkdir -p "$ROOT/.godot"
+    printf '%s\n' "$want_fp" >"$import_mark"
 fi
 
 echo "pronto: Godot ${GODOT_VERSION} em ${GODOT_BIN}"
