@@ -1421,8 +1421,7 @@ func _build_curiosities() -> Control:
 	for entry in seen:
 		var tit_txt := String(entry.get("pt_title" if is_pt else "en_title", ""))
 		var kind_txt := String(entry.get("pt_kind" if is_pt else "en_kind", ""))
-		var b := StoneUi.button("%s  ·  %s" % [tit_txt, kind_txt], "sand", 21)
-		b.custom_minimum_size = Vector2(W - 56, 68)
+		var b := _curiosity_button(tit_txt, kind_txt)
 		var picked: Dictionary = entry
 		b.pressed.connect(func():
 			var ov := CuriosityOverlay.new()
@@ -1431,6 +1430,35 @@ func _build_curiosities() -> Control:
 			r.add_child(ov))
 		vb.add_child(b)
 	return r
+
+
+## One paper of the list. A title that does not fit in one line keeps the first line and its object or place goes below;
+## a tale in chapters keeps the tale above and the chapter below (creator's pick B, 2026-12-24).
+func _curiosity_button(title: String, kind: String) -> Button:
+	const SIDE := 34.0          # paper kept free at each side of the text
+	var b := StoneUi.button("%s  ·  %s" % [title, kind], "sand", 21)
+	b.custom_minimum_size = Vector2(W - 56, 68)
+	var font := b.get_theme_font("font")
+	var fsize := b.get_theme_font_size("font_size")
+	var room := W - 56.0 - SIDE * 2.0
+	if font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x <= room:
+		return b
+	var cut := title.find("): ")
+	if cut > 0:
+		b.text = title.left(cut + 1) + "\n" + title.substr(cut + 3) + "  ·  " + kind
+	else:
+		b.text = title + "\n" + kind
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var box: StyleBox = b.get_theme_stylebox(st).duplicate()
+		box.content_margin_left = SIDE
+		box.content_margin_right = SIDE
+		b.add_theme_stylebox_override(st, box)
+	var lines := 0
+	for part in b.text.split("\n"):
+		lines += ceili(font.get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x / room)
+	b.custom_minimum_size.y = maxf(68.0, font.get_height(fsize) * lines + 30.0)
+	return b
 
 
 # ---------------- settings ----------------

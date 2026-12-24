@@ -24,7 +24,7 @@ const TIERS := {
 	"3": {"label": "AJUDA · Explosão de Luz +1", "positive": true, "color": Color("8fe6ff")},
 	"4": {"label": "CAOS · Múmia +1", "positive": false, "color": Color("a9433a")},
 	"5": {"label": "AJUDA · Radiante +2", "positive": true, "color": Color("ffd76a")},
-	"6": {"label": "CAOS · Rocha de Apep +2", "positive": false, "color": SCALE_COLOR},
+	"6": {"label": "CAOS · Pedra +2", "positive": false, "color": SCALE_COLOR},
 }
 const KEY_CODES := {
 	KEY_1: "1",
@@ -122,7 +122,7 @@ func _make_entry(key: String) -> Dictionary:
 	if key == "6":
 		if _expensive_toggle % 2 == 0:
 			_expensive_toggle += 1
-			return {"key": key, "variant": "scales", "label": "CAOS · Rocha de Apep +2", "positive": false, "color": SCALE_COLOR}
+			return {"key": key, "variant": "scales", "label": "CAOS · Pedra +2", "positive": false, "color": SCALE_COLOR}
 		_expensive_toggle += 1
 		return {"key": key, "variant": "seal", "label": "CAOS · Selo +1", "positive": false, "color": SEAL_COLOR}
 	var color: Color = info["color"]

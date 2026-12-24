@@ -14,8 +14,20 @@ uniform vec2 light = vec2(-0.55, -0.60);
 uniform float rim = 0.0;
 uniform float cast = 0.0;                // 1: only the shadow it throws on the stone
 uniform vec3 cast_col : source_color = vec3(0.24, 0.09, 0.16);
+uniform vec3 night : source_color = vec3(0.067, 0.161, 0.22);
+uniform float reach = 272.0;
 varying vec4 data;
 varying vec2 at;
+
+// The serpent comes out of the dark at the top through the dots of the same dark (the grid of noite.gdshader).
+float dusk(vec2 px) {
+	float g = pow(1.0 - clamp(px.y / reach, 0.0, 1.0), 0.8);
+	vec2 q = mat2(vec2(0.7071, 0.7071), vec2(-0.7071, 0.7071)) * px / 9.0;
+	float d = length(fract(q) - 0.5);
+	float r = 0.8 * sqrt(g);
+	float aa = fwidth(d) * 1.2;
+	return 0.97 * (1.0 - smoothstep(r - aa, r + aa, d)) * step(0.001, g);
+}
 
 void vertex() {
 	data = COLOR;
@@ -53,6 +65,6 @@ void fragment() {
 		c *= tint;
 		float line = 1.5 + 1.5 * g;
 		c = mix(ink * mix(vec3(1.0), tint, 0.5), c, smoothstep(line - 0.8, line + 0.8, px));
-		COLOR = vec4(c, cover);
+		COLOR = vec4(mix(c, night, dusk(at)), cover);
 	}
 }

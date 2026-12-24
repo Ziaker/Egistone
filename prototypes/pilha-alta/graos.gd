@@ -36,4 +36,4 @@ func _draw() -> void:
 		var s: float = g[4] * minf(1.0, g[2] / g[3] * 2.2)
 		var d: Vector2 = (g[1] as Vector2).normalized() if (g[1] as Vector2).length() > 30.0 else Vector2.from_angle(g[6])
 		var l := s * (1.0 + minf((g[1] as Vector2).length() / 260.0, 2.4))
-		draw_line(g[0] - d * l * 0.5, g[0] + d * l * 0.5, g[5], s, false)
+		draw_line(g[0] - d * l * 0.5, g[0] + d * l * 0.5, g[5], s, true)

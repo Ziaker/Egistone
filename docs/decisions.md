@@ -51,7 +51,7 @@
 | Bloco | `sp` | Card do HUD (cor) | Glifo (`_hudb_glyph`) | Banner (`kind`) | Texto do banner |
 |---|---|---|---|---|---|
 | Múmia vermelha | `mummy` | `#a9433a` (vermelho) | 11 (múmia enrolada) | `mummy` (carnelian) | `BANNER_RED_MUMMY_ATTACK` — "RED MUMMIES!" / "MÚMIAS VERMELHAS!" |
-| Rocha de Apep | `scale` | `#8a8a86` (cinza) | 12 (pedra rachada) | `apep` (sand × cinza 0.6,0.58,0.56) | `BANNER_APEP_ATTACK` — "STONES FALLING!" / "PEDRAS CAINDO!" |
+| Pedra | `scale` | `#8a8a86` (cinza) | 12 (pedra rachada) | `apep` (sand × cinza 0.6,0.58,0.56) | `BANNER_APEP_ATTACK` — "STONES FALLING!" / "PEDRAS CAINDO!" |
 | **Bloco de areia** | `sand` | **`#be8226` no card (amarelo queimado fosco; bloco/badge `#c48e2b`)** | **16 (duna + grãos caindo)** | **`sandwave` (sand × 1.0,0.72,0.26)** | **`BANNER_SAND_ATTACK` — "SAND FALLING!" / "AREIA CAINDO!"** |
 | **Bloco de selo** | `seal` | **`#8a8a86` (pedra cinza — escolha C, 2026-12-20)** | **17 (lacre de argila — escolha A)** | **`sealwave` (pedra cinza × 0.56,0.55,0.53)** | **`BANNER_SEAL_ATTACK` — "SEALS FALLING!" / "SELOS CAINDO!"** |
 | **Bloco de metal** | `metal` | **`#6b7684` (aço frio)** | **23 (bigorna — escolha A, 2026-12-21)** | **`metalwave` (chapa martelada — escolha A)** | **`BANNER_METAL_ATTACK` — "METAL FALLING!" / "METAL CAINDO!"** |
@@ -179,7 +179,7 @@ Texto do criador (guardar; cada um terá sua própria entrega seguindo o checkli
    - **Esclarecido pelo criador (2026-12-21):** pinta a cada **8 s**; **não cria** blocos especiais; transforma blocos
      **especiais** vizinhos em blocos **normais genéricos de qualquer tipo**; tudo **aleatório** (tipo dos vizinhos e
      tipo dos normais); **especiais ≠ negativos** (negativos não contam como especiais); **universal = faz match com
-     qualquer um**. Os blocos negativos (múmia, pedra de Apep, areia, selo) **não são afetados** pela tinta: ficam como
+     qualquer um**. Os blocos negativos (múmia, pedra, areia, selo) **não são afetados** pela tinta: ficam como
      estão, sem pintar nem transformar. O sorteio do tipo é totalmente aleatório e **pode repetir o mesmo tipo**. Ao entrar num match, o bloco de tinta **some como um bloco normal**.
    - **Protótipo visual (2026-12-21, aguardando escolha do criador):** 3 opções no Blender — A "Nanquim Escorrendo",
      B "Pigmentos em Mancha", C "Marmorizado Vivo" — com vídeo do pulso de 8 s, stills e leitura a 80 px em
@@ -452,7 +452,7 @@ muito mas muito raramente vir mais do que 1. quanto as areias, elas podem chegar
   `[max(18, 44−1,4·fase), 30, 14+0,6·fase, 12+0,6·fase]` (1 sempre o mais provável, 3–4 sobem devagar com a fase).
   `sand_next_count` da 1ª onda é sorteado no primeiro frame em que a onda fica viva (`sand_armed`); depois de cada onda
   `sand_count_for_phase(phase)` sorteia a próxima. O card de 10 s anuncia exatamente o número sorteado.
-- **Pedras de Apep (fase ≥ 5):** `APEP_FIRST_LEVEL = 5` (run livre só por fase; jornada continua só nos estágios com
+- **Pedras (fase ≥ 5):** `APEP_FIRST_LEVEL = 5` (run livre só por fase; jornada continua só nos estágios com
   `apep`). Run livre: 1º timer 30 s; intervalo `max(20, 36 − 2·(fase−5))` (36 s na fase 5, 30 s na 8, piso 20 s);
   quantidade `clamp(1 + (fase−5)/2, 1, 4)` (1 nas fases 5–6, 2 em 7–8, 3 em 9–10, 4 a partir da 11), sorteada/armada
   no primeiro frame vivo (`apep_armed`).
@@ -505,7 +505,7 @@ NADA remanescente daquilo" e respondeu às perguntas de ambiguidade do GDD. Deci
 - **Anúncios recompensados:** os 3 (continuar 1×, reroll extra, dobrar ouro) ficam como planejados; hoje só
   "continuar 1×" está ligado (anúncio simulado em `scripts/ads.gd`).
 - **Onda de múmia:** mantém o atalho de tempo (fase ≥ 2 ou tempo > 20 s) — única onda com atalho.
-- **Rocha de Apep:** mantém os dois comportamentos (10 toques / 6 com Cinzel de Obsidiana quebram e removem;
+- **Pedra:** mantém os dois comportamentos (10 toques / 6 com Cinzel de Obsidiana quebram e removem;
   match ao lado racha e vira bloco normal).
 - **"Universal" = curinga** (combina com qualquer bloco: bloco wild, múmia universal branca, Arco-Íris da loja).
   O bloco de selo é "sem figura e sem cor" e não combina (não é universal).
@@ -1157,7 +1157,7 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   local onde bloqueariam".
 - **Regra:** a casa de destino fica livre até o desenho do bloco chegar nela. Se uma pedra entrar ali antes, o bloco cai em cima da pedra, sem
   pulo no desenho; o metal esmaga essa pedra. O bloco no céu não pode ser trocado, arrastado nem tocado. Sem espaço acima, a troca é negada.
-- **Vale para** as sete ondas: pedra de Apep, múmia, areia, selo, tinta, metal e camaleão. Depois de chegar, cada um bloqueia como antes.
+- **Vale para** as sete ondas: pedra, múmia, areia, selo, tinta, metal e camaleão. Depois de chegar, cada um bloqueia como antes.
 - **Arquivos:** `scripts/board.gd` (`_arriving`, `_player_swap`). Teste: `tests/test_arriving_blocks.gd` e a cena `bloqueio` de `tools/debug/checks/`.
 
 ## 36. Sistrum do Eco: segunda chance (criador, 2026-12-24)
@@ -1175,8 +1175,21 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Regra:** `Board.GRACE_TIME` = 2,0 s (era 1,6). Nada na tela mostra esse tempo. Ele zera assim que a fileira do topo fica vazia, também
   durante a pausa de um combo e na subida manual (antes o tempo gasto ficava guardado).
 - **Relíquia:** `shen_ring` (Shen Ring / Anel Shen), rara, até 3 cópias, +1 s cada. **Id, nome, texto e ícone aguardam o criador.**
-- **Aviso:** fissuras a traço descem dos pilares, com tinta carmim em pontos na borda do poço; mais fortes a cada fileira (3ª, 2ª, topo). Some
-  com as faixas de linho de Anúbis. **Visual aguarda o criador.**
+- **Aviso, primeira versão REPROVADA (criador, 2026-12-24):** fissuras a traço nos pilares com tinta carmim em pontos. Criador: "Não aprovo o
+  visual, quero que você sozinho refaça do zero com 3 opções bem feitas". O desenho saiu do jogo; ficou só a medida da altura
+  (`scripts/fx/tower_alarm.gd`: 3ª fileira, 2ª fileira, topo) e o brilho e o tremor vermelhos que já existiam antes.
+- **Aviso, escolha do criador (2026-12-24): Apep, com 20% menos opacidade.** Está no jogo em `scripts/fx/apep_alarm.gd`, no lugar da vinheta, do
+  brilho e do tremor vermelhos. Como foi feito, e as receitas das outras duas: `docs/receitas-visuais/`.
+- **Aviso, as três opções apresentadas:** cada uma sai de uma obra real, em domínio público, e cresce a cada fileira
+  (3ª, 2ª, topo). Página: `docs/art-previews/pilha-alta-3-opcoes-2026-12-24/index.html`; código em `prototypes/pilha-alta/`; para jogar com
+  elas, `prototypes/pilha-alta/EXPERIMENTAR.bat`.
+  1. **Apep:** a serpente que empurra as pedras (GDD §1) desce do escuro do alto, em laços atrás da torre; depois a cabeça num pilar; no topo,
+     as mandíbulas. Pele e cabeça da tumba de Inherkhau.
+  2. **Os olhos:** os olhos pintados no caixão de Khnumnakht se abrem na pedra dos dois pilares e olham para a pedra mais alta; no topo ardem e
+     choram areia.
+  3. **Simum:** a tempestade de David Roberts nasce atrás das montanhas, engole as pirâmides e entra no templo.
+- **Regra das três:** nenhuma mostra quanto do tempo de reflexo resta; nada passa por cima das pedras do poço; somem com as faixas de linho de
+  Anúbis; com "menos movimento" ficam paradas. Nos protótipos o banho vermelho de antes (vinheta, brilho e tremor das pedras) está desligado.
 - **Teste:** `tests/test_top_out_grace.gd` e a cena `topo` de `tools/debug/checks/`.
 
 ## 38. Um Godot por vez para os agentes (criador, 2026-12-24)
@@ -1243,3 +1256,29 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Regra:** no topo do `docs/GDD.md` e no `AGENTS.md`. Quem conclui algo que o GDD dá como pendente atualiza o GDD na mesma entrega (a seção e a
   §13). Quem encontra uma linha desatualizada confere no código e corrige na hora.
 - **Feito junto:** a §13 passou a listar só o que falta de verdade.
+
+## 44. Set, o deus do tambor (criador, 2026-12-24)
+
+- **Pedido:** quatro magias, tabela no GDD §6.2. "Trabalhe local"; efeitos visuais por um subagente Opus em high; o que não é visual nem musical pelo DeepSeek.
+- **Símbolos:** "você decide": 1 Pirâmide, 2 Lótus, 3 Escaravelho, 4 Olho.
+- **Magia 1:** no nível 3 o X "detona na hora". Negativos na diagonal viram cópia; um negativo não pode ser a origem.
+- **Magia 2:** o 1 s extra vale a cada match.
+- **Magia 3:** blocos por sorteio; o tambor mantém o símbolo e a cor ("Sim mantém"); a batida pega os 8 vizinhos; o tambor rasgado ainda dá os pontos extras no match.
+- **Magia 4:** errar só perde aquele bloco.
+- **Desbloqueio:** "é pra ele ser desbloqueado na campanha, mas por ora deixa isso pra depois". A fase 7 do Infinito que está no código não vale.
+- **Boss:** "teoricamente é para enfrentar horus, mas as batalhas de boss SEMPRE deven ser aleatórias no infinito".
+- **Bloco de tambor (criador, 2026-12-24):** "Tambor C aprovado, delete os outros": **Barril de Guerra**. A e B foram apagados. Página:
+  `docs/art-previews/bloco-tambor-3-opcoes-2026-12-24/index.html`.
+- **Magia 1 e bloco musical (criador, 2026-12-24):** as cópias de um bloco musical também ficam musicais ("sim").
+- **Set como boss, quatro maldições (criador, 2026-12-24):** tabela no GDD §8.4. "Visualmente eles aparecem mais rachados pelo som".
+  - **Respostas (criador):** 1: um toque no tambor o rasga e impede as outras batidas; alcance de 8 vizinhos. 2: um sinal depois do outro, 3 s cada; vira
+    **pedra**. 3: sobe só "aquela coluna", "sempre busca subir a mais baixa, aleatória caso tenha mais" de uma. 4: 6 s.
+- **Pedra é só pedra (criador, 2026-12-24):** "são PEDRAS, APENAS PEDRAS". O bloco cinza não se chama "de Apep" em nenhum texto do jogo nem documento;
+  `apep` e `scale` ficam só como ids no código.
+
+## 45. Curiosidades: título em cima (criador, 2026-12-24)
+
+- **Escolha:** "Título em cima" (versão B do protótipo).
+- **Regra:** o título que não cabe em uma linha fica na primeira, e o objeto ou lugar vai para a segunda. Nos contos em capítulos, o nome do conto
+  fica em cima e o capítulo embaixo. O que cabe em uma linha continua como era.
+- **Código:** `_curiosity_button` em `scripts/menu.gd`. **Página:** `docs/art-previews/curiosidades-2026-12-24/index.html`.

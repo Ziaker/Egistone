@@ -43,6 +43,7 @@ const GHOST_RAW_SHADER = preload("res://prototypes/egistone/ghost_raw.gdshader")
 const STONE_NOISE = preload("res://assets/art/vfx/vfx_erosion.png")   # break / crack noise (no sin-hash)
 const OUTLINE_SHADER = preload("res://prototypes/egistone/ink_outline.gdshader")
 const TowerAlarm = preload("res://scripts/fx/tower_alarm.gd")
+const ApepAlarm = preload("res://scripts/fx/apep_alarm.gd")
 const ROCK_SHADER = preload("res://prototypes/egistone/well_rock.gdshader")
 const SAND_SHADER = preload("res://prototypes/egistone/well_sand.gdshader")
 const SAND_FRONT_SHADER = preload("res://prototypes/egistone/sand_front.gdshader")
@@ -260,7 +261,8 @@ var seq_timer := 0.0             # seconds left to make the next matching move
 var seq_forgiven := false        # Echo Sistrum: this Sequence already used its second chance
 var seq_pop := 0.0               # HUD bump after each sequence step
 var danger := 0.0
-var tower_alarm: TowerAlarm         # a tall tower, told by the stone of the well (scripts/fx/tower_alarm.gd)
+var tower_alarm := TowerAlarm.new() # how high the tower stands (scripts/fx/tower_alarm.gd)
+var apep_alarm: ApepAlarm        # the serpent that comes down when it is tall (scripts/fx/apep_alarm.gd)
 var time := 0.0
 var run_time := 0.0
 var stall_time := 0.0
@@ -424,7 +426,6 @@ var _spell_cooling := {}       # spell id -> was in its failure cooldown last fr
 var _chain_end_pending := false   # ChainEnd waits for Ra's falcon call to finish (creator's order)
 var sfx_used := {}              # voice -> [frame, name] of the last sound it was given
 var heart_t := 0.0
-var beat := 0.0
 var music_players: Array = []
 var duck := 0.0
 
@@ -450,7 +451,6 @@ var drag_marks: Control
 var aim_overlay: Control
 var popups: Control
 var callouts: Control
-var vignette: ColorRect
 var pause_layer: Control
 var upgrade_layer: ChoiceBoard           # the choice of a spell upgrade, while it is open
 var relic_layer: ChoiceBoard             # the choice of a relic, while it is open
@@ -657,6 +657,9 @@ func _build_run() -> void:
 	shop.setup(self)
 	await _breathe()
 	await _build_hud()
+	apep_alarm = ApepAlarm.new()
+	add_child(apep_alarm)
+	apep_alarm.setup(self)
 	_build_ankh_dim()
 	await _breathe()
 	if not stage.is_empty():
@@ -1451,8 +1454,6 @@ func _build_well() -> void:
 	flames_mat.set_shader_parameter("opacity", 0.52)
 	flames.material_override = flames_mat
 	world.add_child(flames)
-	tower_alarm = TowerAlarm.new()
-	world.add_child(tower_alarm)
 	await _breathe()
 	_build_soot_fx()
 	await _breathe()
@@ -2694,11 +2695,6 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 		var k: float = clampf(b.pop / Board.POP_TIME, 0.0, 1.0) * (0.45 if b.sp == "metal" and state != Board.S.CLEAR else 1.0)
 		sc.x *= 1.0 + 0.24 * k * k
 		sc.y *= 1.0 - 0.18 * k * k
-	_ip(mi, "alarm", tower_alarm.level if r <= 2 else 0.0)
-	if r <= 2 and state == Board.S.IDLE:
-		var shiver := tower_alarm.shiver(r, c)
-		pos.x += shiver.x
-		pos.y += shiver.y
 	if b.sp == "scale":
 		# cracks grow with each tap on the rock
 		_ip(mi, "crack", 0.15 + 0.75 * float(b.get("hits", 0)) / float(board.rock_hits) if int(b.get("hits", 0)) > 0 else 0.0)
@@ -3109,7 +3105,7 @@ func _ghost(mesh: Mesh, kind: String, xf: Transform3D) -> MeshInstance3D:
 		mi.set_surface_override_material(k, ghost_mats.get(kind, ghost_mats["sun"]))
 	mi.transform = xf
 	mi.visible = true
-	for pn in ["flash", "glow", "hover", "dim", "gilded", "wild", "crack", "dissolve", "alarm", "fade", "prog"]:
+	for pn in ["flash", "glow", "hover", "dim", "gilded", "wild", "crack", "dissolve", "fade", "prog"]:
 		_ip(mi, pn, 0.0)
 	_ip(mi, "gmode", 0.0)
 	_ip(mi, "heat", 1.0)
@@ -3623,7 +3619,6 @@ func _apply_layout() -> void:
 	hudb_strip.position = Vector2(0, -safe_top)
 	hudb_strip.size = Vector2(720, safe_top + 0.5)
 	(hudb_strip.material as ShaderMaterial).set_shader_parameter("h", safe_top)
-	vignette.position.y = -layout_y
 	for n in [aim_overlay, ankh_overlay]:
 		n.size.y = maxf(DESIGN_H, vis.y - layout_y)   # taps on the extra sand also count while aiming
 	nile_bg.size = Vector2(720, minf(vis.y, DESIGN_H + layout_y))
@@ -4948,7 +4943,7 @@ func _ankh_ghost_key(key: String, b) -> String:
 
 
 func _ankh_fx_zero(mi: GeometryInstance3D) -> void:
-	for pn in ["flash", "heat", "glow", "hover", "dim", "gilded", "wild", "crack", "dissolve", "alarm",
+	for pn in ["flash", "heat", "glow", "hover", "dim", "gilded", "wild", "crack", "dissolve",
 			"wrap_anim", "wrap_white", "sand_film", "sand_wear", "shine"]:
 		mi.set_instance_shader_parameter(pn, 0.0)
 
@@ -7049,22 +7044,6 @@ func _build_hud() -> void:
 	hud.visible = not staged     # nothing half built is ever drawn; _build_run shows it when the run is whole
 	add_child(hud)
 
-	vignette = ColorRect.new()
-	vignette.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var vm := ShaderMaterial.new()
-	vm.shader = Shader.new()
-	vm.shader.code = """shader_type canvas_item;
-uniform float danger = 0.0;
-uniform float t = 0.0;
-uniform float beat = 0.0;
-void fragment() {
-	vec2 d = (UV - 0.5) * vec2(0.75, 1.0);
-	float v = smoothstep(0.32 - 0.06 * beat, 0.62, length(d));
-	COLOR = vec4(0.55, 0.02, 0.04, v * danger * (0.4 + 0.35 * beat));
-}"""
-	vignette.material = vm
-	hud.add_child(vignette)
 	hud_top = Control.new()
 	hud_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(hud_top)
@@ -9905,7 +9884,7 @@ func _process(delta: float) -> void:
 		UiSfx.stroke_stop()   # safety net: any path that ends the gesture without a release (pause, game over, modal)
 	if not paused and not choosing_upgrade and not intro_active:
 		danger = move_toward(danger, 1.0 if board.in_danger() and not board.top_wrap else 0.0, delta * 2.0)
-	tower_alarm.update(delta, board, game_over, paused or choosing_upgrade, hour)
+	tower_alarm.update(delta, board, game_over)
 	if collapse:
 		if mummy_fx != null:
 			mummy_fx.clear()
@@ -9971,15 +9950,9 @@ func _process(delta: float) -> void:
 		if heart_t <= 0.0:
 			heart_t = lerpf(1.0, 0.62, danger)
 			_sfx("heart", 1.0, lerpf(-12.0, -2.0, danger))
-			beat = 1.0
 	sky_mat.set_shader_parameter("danger", danger)
 	sky_mat.set_shader_parameter("hour", hour)
 	_apply_daylight()
-	(vignette.material as ShaderMaterial).set_shader_parameter("danger", danger)
-	(vignette.material as ShaderMaterial).set_shader_parameter("t", time)
-	(vignette.material as ShaderMaterial).set_shader_parameter("beat", beat)
-	if not paused and not choosing_upgrade and not intro_active:
-		beat = maxf(0.0, beat - delta * 3.0)
 
 	duck = maxf(0.0, duck - delta * 1.6)
 	if music_players.size() == 2:

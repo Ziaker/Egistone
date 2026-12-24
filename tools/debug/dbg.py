@@ -15,6 +15,7 @@
   python tools/debug/dbg.py fuzz [SECONDS] [--games N] [--seed S] [--monkey]    random runs (or random taps), one game after the other
   python tools/debug/dbg.py test ...                       the test suite (tools/debug/suite.py)
   python tools/debug/dbg.py script res://PATH.gd [--show] [--godot "ARGS"] [--timeout S] [-- ARGS]    any script or probe, in the queue
+  python tools/debug/dbg.py import                         imports new or changed art, sounds and shaders; needed before a script can preload them
   python tools/debug/dbg.py help [COMMAND]                 the commands of the console
 
 COMMANDS are separated by ";". Example: run "run anubis 8; board chain3; swap 2 10; until board.chain>=3; shot chain" --show
@@ -155,6 +156,23 @@ def script(args):
     print(clean(text))
     print(f"(saída {code})")
     return 0 if code == 0 else 1
+
+
+def import_new(args):
+    """Imports new or changed files, in the queue. A script that preloads a picture Godot has not imported yet does not even compile."""
+    folder("import")
+    limit = float(take(args, "--timeout", "540"))
+    with turn("import", 400):
+        try:
+            p = engine.run([engine.exe(), "--headless", "--path", str(REPO), "--import"], stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT, cwd=REPO, env=env("import"), timeout=limit)
+            code, text = p.returncode, p.stdout.decode("utf-8", "replace")
+        except subprocess.TimeoutExpired as e:
+            code, text = "TIMEOUT", (e.stdout or b"").decode("utf-8", "replace")
+    bad = [line for line in clean(text).splitlines() if "ERROR" in line]
+    print("\n".join(bad))
+    print(f"importação: {len(bad)} erros (saída {code})")
+    return 0 if code == 0 and not bad else 1
 
 
 def make_place():
@@ -454,7 +472,7 @@ def main():
     if cmd == "test":
         import suite
         return suite.run(args)
-    known = {"play": play, "run": run, "start": start, "send": send, "stop": stop, "check": check, "matrix": matrix, "golden": golden, "diff": diff, "fuzz": fuzz, "script": script, "help": helped}
+    known = {"play": play, "run": run, "start": start, "send": send, "stop": stop, "check": check, "matrix": matrix, "golden": golden, "diff": diff, "fuzz": fuzz, "script": script, "import": import_new, "help": helped}
     if cmd not in known:
         print(__doc__)
         return 1

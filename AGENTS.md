@@ -38,6 +38,16 @@ Criador: "faça QUESTÃO de usar o debug pra corrigir isso, inclusive registre a
 - É proibido conferir jogando uma partida real quando o debug chega direto no estado.
 - Se faltar um comando para o caso, criar o comando no debug. Vale também para o DeepSeek e para qualquer outro agente.
 
+# UM GODOT POR VEZ (regra do criador, 2026-12-24)
+
+Criador: "Mesmo que demore mais tem como fazer os agentes não gastarem tanto da memória ram fazendo milhões de godots pra tarefas constantes?".
+
+- É proibido chamar o executável do Godot direto, ou escrever um script que chame, e abrir jogos em paralelo, nem para ir mais rápido.
+- Todo jogo abre pelo `python tools/debug/dbg.py`, que tem uma fila só para o computador inteiro: `test NOME`, `check NOME`, `run "..."` ou
+  `script res://CAMINHO.gd [--show] [--godot "ARGS"] [-- ARGS]`.
+- "Na fila" não é falha: espere, sem abrir uma segunda cópia.
+- Rode só o que a mudança alcança. A regra completa está no topo do `docs/GDD.md`.
+
 # O GDD ACOMPANHA O JOGO (regra do criador, 2026-12-24)
 
 Criador: "Devia já ser regra atualizar o gdd quando algo que ele diz não estar feito está feito já".

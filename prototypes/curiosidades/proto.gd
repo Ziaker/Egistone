@@ -67,6 +67,10 @@ func _two_lines(kind: String) -> int:
 
 
 func _run() -> void:
+	# --game: only the screen as the game has it now (B is in scripts/menu.gd since 2026-12-24)
+	var game := "--game" in OS.get_cmdline_user_args()
+	var out := "res://captures/curiosidades/" if game else OUT
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
 	await process_frame
 	var save: Node = root.get_node("Save")
 	var settings: Node = root.get_node("Settings")
@@ -83,11 +87,11 @@ func _run() -> void:
 		settings.values.text_size = shot[1]
 		settings.values.night_mode = shot[2]
 		loc.apply(shot[0])
-		for kind in ["hoje", "a", "b"]:
+		for kind in (["jogo"] if game else ["hoje", "a", "b"]):
 			menu.stack = ["curiosities"]
 			menu._show(menu._build("curiosities"), false)
 			await _frames(3)
-			var n := 0 if kind == "hoje" else _two_lines(kind)
+			var n := 0 if kind in ["hoje", "jogo"] else _two_lines(kind)
 			await create_timer(1.2).timeout
 			for part in [0, 1, 2]:
 				var sc: ScrollContainer = _list().get_parent().get_parent()
@@ -102,7 +106,7 @@ func _run() -> void:
 				var name := "%s_t%d%s_%s_%d" % [shot[0], shot[1], "_noite" if shot[2] else "", kind, part]
 				var img := root.get_texture().get_image()
 				for go in 20:      # OneDrive may hold the file for a moment
-					if img.save_webp(OUT + name + ".webp", true, 0.92) == OK:
+					if img.save_webp(out + name + ".webp", true, 0.92) == OK:
 						break
 					await create_timer(0.5).timeout
 			print(shot, " ", kind, " em duas linhas: ", n, " largura da lista: ", _list().size.x)
