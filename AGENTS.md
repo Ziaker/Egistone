@@ -48,6 +48,18 @@ Criador: "Mesmo que demore mais tem como fazer os agentes não gastarem tanto da
 - "Na fila" não é falha: espere, sem abrir uma segunda cópia.
 - Rode só o que a mudança alcança. A regra completa está no topo do `docs/GDD.md`.
 
+# MEMÓRIA DO COMPUTADOR: ESTIMAR E PEDIR ANTES (regra do criador, 2026-12-25)
+
+Criador: "apartir de agora eu proibo de gastar tanta memória exceto se eu permitir, escreva no agents MD, sempre que for realizar um trabalho grande, estima
+a quantidade memoria que vai pegar e se vai atrapalhar o meu trabalho no PC ou não, para eu decidir se aprovo o alto uso ou não".
+
+- É proibido usar muita memória do computador sem a permissão do criador.
+- Antes de todo trabalho grande (abrir o jogo várias vezes, gravar vídeos, Blender, vários agentes ou programas juntos), o agente mede a memória livre e diz ao
+  criador: quanto o trabalho vai ocupar, por quanto tempo, e se vai atrapalhar o uso do PC ou não. **Só começa depois do "sim" dele.**
+- O "sim" vale para aquele trabalho e aquele tamanho. Se passar do que foi estimado, parar e pedir de novo.
+- Na dúvida se é grande, tratar como grande e perguntar.
+- Subagentes e DeepSeek seguem a mesma regra: quem coordena estima a soma de todos.
+
 # O GDD ACOMPANHA O JOGO (regra do criador, 2026-12-24)
 
 Criador: "Devia já ser regra atualizar o gdd quando algo que ele diz não estar feito está feito já".
