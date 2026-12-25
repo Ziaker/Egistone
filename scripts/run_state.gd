@@ -2,8 +2,8 @@ extends RefCounted
 ## Serializes/restores a 3D run for Resume: every block field of the board grid, board/relic RNG
 ## states, score, phase, spells, relics and the run counters. Static helpers only.
 
-const INT_BLOCK := ["t", "s", "seed", "hits", "walk", "wrap_to", "sand_moves"]
-const FLOAT_BLOCK := ["timer", "sx", "sx0", "fy", "fall", "sy", "sy0", "pop", "fx_t", "fx_total", "crack_t", "mummy_t", "walk_t", "wrap_t", "scorch", "bound", "morph"]
+const INT_BLOCK := ["t", "s", "seed", "hits", "walk", "wrap_to", "sand_moves", "drum", "drum_lv", "weak", "war_drum", "order_lit", "order_bonus"]
+const FLOAT_BLOCK := ["timer", "sx", "sx0", "fy", "fall", "sy", "sy0", "pop", "fx_t", "fx_total", "crack_t", "mummy_t", "walk_t", "wrap_t", "scorch", "bound", "morph", "music", "war_drum_t", "signal_t"]
 const STR_BLOCK := ["sp", "mode", "mummy_cause"]
 const BOOL_BLOCK := ["chain", "throw_armed", "burn", "metal_spent", "fire", "lit", "sky"]
 const COUNTER_I := ["chain_peak", "max_combo", "chains_made", "scales_run", "free_retries", "chain_gold", "tile_gold", "relic_offers_pending", "run_coins",
@@ -13,6 +13,18 @@ const COUNTER_F := ["seq_timer", "run_time", "time", "hour", "apep_timer", "apep
 const COUNTER_B := ["shop_pending", "ad_continue_used", "continue_offer", "apep_armed", "sand_armed"]
 ## Curses of Ra still at work on the board (scripts/board.gd), with their values at rest.
 const BOARD_RA := {"zenith_col": -1, "zenith_t": 0.0, "sunrise_t": 0.0, "sunrise_wait": 0.0, "eye_left": 0.0, "eye_rocks": 0}
+## Curses of Set still at work on the board (scripts/board.gd), with their values at rest.
+const BOARD_SET := {"mallet_col": -1, "mallet_left": 0, "mallet_t": 0.0, "order_stage": 0, "order_t": 0.0, "order_lit_n": 0, "order_taps": 0, "signal_t": 0.0}
+
+
+static func _cell_arr(p: Vector2i) -> Array:
+	return [p.x, p.y]
+
+
+static func _arr_cell(v, fallback: Vector2i = Vector2i(-1, -1)) -> Vector2i:
+	if v is Array and v.size() >= 2:
+		return Vector2i(int(v[0]), int(v[1]))
+	return fallback
 
 
 static func _block_to_dict(b: Dictionary) -> Dictionary:
@@ -76,10 +88,16 @@ static func serialize(game) -> Dictionary:
 				ct[k] = game.get(k)
 	for k in BOARD_RA:
 		ct[k] = game.board.get(k)
+	for k in BOARD_SET:
+		ct[k] = game.board.get(k)
 	return {
 		"version": 1, "stage": "" if game.daily else String(game.stage.get("id", "")), "saved_at": Time.get_unix_time_from_system(),
 		"god": game.god_id, "board_seed": game.board_seed, "daily": game.daily,
 		"ascension": game.ascension, "run_id": game.run_id,
+		"boss": game.boss.id if game.boss != null else game.boss_resume,
+		"set_signal_cur": _cell_arr(game.board.set_block_cell(game.board.signal_block) if game.board.signal_block != null else game.board.signal_cur),
+		"set_signal_queue": game.board.signal_queue.map(func(b) -> Array: return _cell_arr(game.board.set_block_cell(b))),
+		"set_order_cells": game.board.order_blocks.map(func(b) -> Array: return _cell_arr(game.board.set_block_cell(b))),
 		"event": game.event_run.to_dict() if game.event_run != null else {},
 		"score": game.score, "phase": game.phase, "relics": game.relics.duplicate(), "upgrade_owed": game.upgrade_owed.duplicate(),
 		"spells": game.spells.to_dict(), "grid": grid,
@@ -109,6 +127,7 @@ static func restore(game, d: Dictionary) -> void:
 	game.score = int(d.get("score", 0))
 	game.shown_score = float(game.score)
 	game.phase = int(d.get("phase", 1))
+	game.boss_resume = String(d.get("boss", ""))
 	var rel = d.get("relics", [])
 	if rel is Array:
 		game.relics = []
@@ -161,6 +180,13 @@ static func restore(game, d: Dictionary) -> void:
 		while game.board.destroyed_history.size() > Board.HISTORY_MAX:
 			game.board.destroyed_history.pop_front()
 	game.board.top_wrap = game.spells.is_wrap_active()
+	game.board.drumming_active = game.spells.is_drumming_active()
+	# a run closed in the middle comes back without the rhythm mini-game (hits are in the blocks); the entrance and the
+	# 3-2-1 start the board when they end
+	if game.get("rhythm_game") != null:
+		game.set("rhythm_game", null)
+		game.set("rhythm_hits", 0)
+		game.board.running = true
 	_restore_rng(game.board.rng, d.get("board_rng", []))
 	_restore_rng(game.rng_relics, d.get("relic_rng", []))
 	_restore_rng(game.rng_coins, d.get("coin_rng", []))
@@ -193,6 +219,27 @@ static func restore(game, d: Dictionary) -> void:
 		game.board.doom_t = float(ct.get("doom_t", 0.0))
 		for k in BOARD_RA:
 			game.board.set(k, type_convert(ct.get(k, BOARD_RA[k]), typeof(BOARD_RA[k])))
+		for k in BOARD_SET:
+			game.board.set(k, type_convert(ct.get(k, BOARD_SET[k]), typeof(BOARD_SET[k])))
+		game.board.signal_cur = _arr_cell(d.get("set_signal_cur", null))
+		game.board.signal_queue = []
+		var sq = d.get("set_signal_queue", [])
+		if sq is Array:
+			for v in sq:
+				game.board.signal_queue.append(_arr_cell(v))
+		game.board.order_cells = []
+		var oc = d.get("set_order_cells", [])
+		if oc is Array:
+			for v in oc:
+				game.board.order_cells.append(_arr_cell(v))
+		game.board.reacquire_set_blocks()
+		game.board.last_match_weak_share = 0.0
+		game.board.last_match_order_points = 0
+	if not d.has("boss"):
+		# a save from before the "boss" key: an Endless boss phase still to be beaten resumes the god's Journey rival
+		if game.stage.is_empty() and not game.daily and Journey.boss_trials \
+				and game.phase > 0 and game.phase % load("res://scripts/boss_fight.gd").ENDLESS_EVERY == 0 and game.boss_beaten != game.phase:
+			game.boss_resume = String(Journey.BOSSES.get(game.god_id, ""))
 	var fair = d.get("shop", {})
 	if fair is Dictionary:
 		game.shop.from_dict(fair)

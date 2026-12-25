@@ -21,9 +21,15 @@
   `docs/art-previews/anubis-voz-combo-v3-2026-12-20/index.html` (round 3; rounds 1 and 2 are linked from there).
 - Tests: `tests/test_anubis_voice.gd` (20 ok) and `tests/test_sound_mix.gd` (45 ok).
 
+## Set — "Hehe!" (combo vocalization and boss casts, creator's pick A "Deboche aberto", 2026-12-25)
+- File: `assets/audio/gods/set/Set-Hehe.wav` (0.35 s), on the `voice_set` slider of Advanced sound options.
+- Source recording: **"Laugh 5.mp3"** by TheJaguar55, **CC0 1.0**, https://freesound.org/s/610940/ (the site's HQ preview). Changes made: two "he" cut from the
+  laugh, brought together, levelled and lightly saturated. Script: `tools/audio/set_voice_sfx.py`; review page: `docs/art-previews/voz-set-2026-12-25/index.html`.
+
 ## Character-selection themes (Gods screen, creator's pack 2026-12-20)
-- Files: `assets/audio/themes/theme_ra.mp3` (1:17, 104 BPM, barqueiro ensolarado e gingado) and
-  `assets/audio/themes/theme_anubis.mp3` (1:21, 108 BPM, guia severo de lanterna), copied byte-identical from the
+- Files: `assets/audio/themes/theme_ra.mp3` (1:17, 104 BPM, barqueiro ensolarado e gingado),
+  `assets/audio/themes/theme_anubis.mp3` (1:21, 108 BPM, guia severo de lanterna) and, since 2026-12-25,
+  `assets/audio/themes/theme_set.mp3` (1:20, 115 BPM), copied byte-identical from the
   creator's pack `egistone-themes-selecao-volume-igualado.zip` (MP3 192 kbps, stereo, 48 kHz, instrumental, no
   vocals; loudness-matched across the five pack tracks at about -11.3 to -11.7 LUFS; not cut, normalized or
   reprocessed). The pack lists no external artist or license.
@@ -31,9 +37,9 @@
   Music bus (Settings > Music volume applies; no separate channel in Advanced sound options), pitch 1.0, own gain
   0 dB. Switching the highlighted god crossfades in 0.4 s. Each theme plays once (`loop = false`) and stays silent
   at the end until the highlighted god changes; leaving the Gods screen (back) or confirming the god fades it out.
-- Planned, not shipped (docs only): Isis (`theme_isis.mp3`, 120 BPM), Set (`theme_set.mp3`, 115 BPM) and Sobek
-  (`theme_sobek.mp3`, 82 BPM) for when they become playable.
-- Tests: `tests/test_theme_music.gd` (61 ok): MD5 identical to the pack, lengths, loop off, Ra/Anubis-only map,
+- Planned, not shipped (docs only): Isis (`theme_isis.mp3`, 120 BPM) and Sobek (`theme_sobek.mp3`, 82 BPM) for when they
+  become playable.
+- Tests: `tests/test_theme_music.gd` (62 ok): MD5 identical to the pack, lengths, loop off, Ra/Anubis/Set-only map,
   live gods screen with crossfade, silence for planned gods, end-of-track silence, no restart on rebuild, fade-out
   on back/confirm, Music volume through the bus.
 
@@ -67,6 +73,9 @@ sets in `tools/audio/drawing_grade_sfx.py` (`docs/art-previews/drawing-grade-sfx
 wooden thuds, 0.62 s), `grade_nice.wav` (single damped harp pluck, 0.55 s), `grade_good.wav` (rising fifth D4 → A4
 with a soft bell, 0.78 s) and `grade_perfect.wav` (A4–C5–E5–A5 harp arpeggio with bell shimmer, 1.15 s). They are
 played by `game_3d._grade_callout()`: miss ("better drawings, more points!"), NICE (+100), GOOD (+500), PERFECT (+1000).
+
+Set's 29 sounds (`assets/audio/set`, his spells and his curses) are **kit B "Trovão do Deserto"**, chosen by the creator on 2026-12-25 from three
+(`tools/audio/set_sfx.py`, `docs/art-previews/sons-set-2026-12-24/`), played by `scripts/fx/set_sounds.gd`.
 
 Sun Beam (spell 2) has its own chosen three-part set (creator, 2026-12-16; `tools/audio/sun_beam_sfx.py`,
 `docs/art-previews/sun-beam-sfx/`). **Chosen and wired**:

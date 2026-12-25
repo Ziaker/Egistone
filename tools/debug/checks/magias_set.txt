@@ -1,0 +1,19 @@
+# The four spells of Set, from level 1 to 3.
+run set 5; waves off; rise off; stops off
+expect game.god_id == "set"
+expect game.spells.order == ["copy_beat", "drumming", "drum_block", "rhythm"]
+level all 1; cast 1; wait 1
+expect game.spells.aiming_spell == "" and game.spells.get_charge("copy_beat") == 0
+cast 2; wait 1
+expect game.spells.is_drumming_active() and game.board.drumming_active
+cast 3; wait 1
+expect game.board.drum_count() == 1
+cast 4
+expect game.rhythm_game != null and not game.board.running and game.spells.get_charge("rhythm") == 0
+rhythm hit; wait 1.2; rhythm miss; wait 1.2; rhythm hit; wait 1
+expect game.rhythm_game == null and game.board.running and game.rhythm_last_hits == 2 and game.board.music_count() == 2
+height 8; level all 3; cast 1; wait 1; cast 2; wait 1; cast 3; wait 1; cast 4
+expect game.rhythm_game != null and not game.board.running
+rhythm hit; wait 1.2; rhythm hit; wait 1.2; rhythm hit; wait 1.2; rhythm miss; wait 1.2; rhythm miss; wait 1
+expect game.rhythm_game == null and game.board.running and game.rhythm_last_hits == 3 and game.board.music_count() == 3
+expect game.spells.aiming_spell == ""

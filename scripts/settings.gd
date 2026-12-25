@@ -22,7 +22,7 @@ const DEFAULTS := {
 	"snd_anubis_ankh_place": 1.0, "snd_anubis_ankh_warn": 1.0, "snd_anubis_ankh_expire": 1.0,
 	"snd_anubis_duat_aim": 1.0, "snd_anubis_duat_cast": 1.0, "snd_anubis_duat_loop": 1.0,
 	"snd_anubis_duat_detonate": 1.0, "snd_anubis_duat_out": 1.0,
-	"snd_voice_ra": 1.0, "snd_voice_anubis": 1.0, "snd_ui_charge": 1.0, "snd_ui_stroke": 1.0, "snd_ui_ready": 1.0,
+	"snd_voice_ra": 1.0, "snd_voice_anubis": 1.0, "snd_voice_set": 1.0, "snd_ui_charge": 1.0, "snd_ui_stroke": 1.0, "snd_ui_ready": 1.0,
 	"snd_ui_chain_end": 1.0, "snd_ui_cards": 1.0, "snd_ui_pause": 1.0, "snd_ui_resume": 1.0,
 	"snd_ui_settings": 1.0, "snd_ui_control": 1.0,
 	# shop (Feira do Nilo, Endless mode): scripts/ui/shop_feira_fx.gd

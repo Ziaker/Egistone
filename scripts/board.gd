@@ -67,6 +67,8 @@ signal special_gone(sp: String)
 signal walker_ready(cell: Vector2i, white: bool)
 ## Daily modifier 9: the crimson linen closed and the block is a red mummy now.
 signal mummy_wrapped(cell: Vector2i)
+## Set spell 3: drums cleared by a match gave `points` extra; `cells` are their cells.
+signal drums_matched(points: int, cells: Array)
 ## Anubis spell 1: a walking mummy starts one step (grid swap begins) while the rise is stopped.
 signal walker_stepped(cell: Vector2i, white: bool)
 ## Boss curses (creator, 2026-12-21). `scorch_done`: a burning block became metal; `bind_refused`: the player pressed a
@@ -83,6 +85,21 @@ signal doom_dropped(count: int)
 signal zenith_fell(col: int, cells: Array)
 signal sunrise_ended(rose: bool)
 signal eye_struck(cell: Vector2i)
+## Curses of Set (GDD §8.4, creator 2026-12-24). The rules live here; the look listens to these and reads the block fields
+## `weak`, `war_drum`, `war_drum_t`, `signal_t`, `order_lit`, `order_bonus`.
+signal set_drumbeat_started(cell: Vector2i)
+signal set_drum_beat(cell: Vector2i, cells: Array)
+signal set_drum_ended(cell: Vector2i, reason: String)
+signal set_signal_started(cell: Vector2i)
+signal set_signal_safe(cell: Vector2i)
+signal set_signal_skipped(cell: Vector2i)
+signal set_signal_turned(cell: Vector2i)
+signal set_mallet_started(col: int)
+signal set_mallet_rise(col: int, step: int)
+signal set_mallet_ended(col: int)
+signal set_order_started(cells: Array)
+signal set_order_lit(cell: Vector2i, order: int)
+signal set_order_done(ok: bool, cells: Array, reason: String)
 
 
 const COLS := 6
@@ -140,6 +157,18 @@ const SUNRISE_TIME := 1.5        # s of growing light before the stack rises
 const SUNRISE_WAIT := 3.0        # s it waits for room at the top before it gives up
 const EYE_TIME := 4.0
 const EYE_ROCKS := 3             # rocks that one opening of the Eye can make
+## Curses of Set (creator, 2026-12-24). A weakened block loses WEAK_STEP of its share of the match points per unit (never below 0).
+const WEAK_BASE := 10.0
+const WEAK_STEP := 0.15
+const DRUM_BEATS := 3            # beats left of the war drum
+const DRUM_EVERY := 4.0          # s of board time between beats
+const SIGNAL_TIME := 3.0         # s each signal block waits for its tap
+const ORDER_GAP := 0.6           # s between two blocks lighting up, constant
+const ORDER_TIME := 6.0          # s to tap the three in order
+const ORDER_COUNT := 3
+const ORDER_BONUS := 200         # extra points of an order_bonus block cleared in a match
+const MALLET_LIFTS := 2          # rises of the mallet's column
+const MALLET_STEP := 0.5         # s between them
 const MUMMY_DIRS := [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]
 ## Anubis spell 1 (walking mummies). A chosen block is bandaged for WRAP_TIME (1.5 s) before becoming a mummy;
 ## after that the mummies only walk while the rise is stopped by the player's match (rise_pause > 0), marching
@@ -243,6 +272,8 @@ var rows_in := 0                 # rows that already entered from below
 var time_stop := false
 ## Anubis spell 2 (linen wrap): while true the rise locks at the top and reaching it never tops out.
 var top_wrap := false
+## Set spell 2 (drumming): while true every match holds the rise 1.0 s more.
+var drumming_active := false
 ## Anubis spell 3 (Ankh): recent destroyed blocks [{t, sp}], oldest first.
 var destroyed_history: Array = []
 ## Seconds left of the walking-mummy window opened by a match; counts down from the moment of the match.
@@ -260,6 +291,23 @@ var sunrise_t := 0.0             # s of light left before the stack rises
 var sunrise_wait := 0.0          # s it still waits for room at the top
 var eye_left := 0.0              # s the Eye of Ra stays open
 var eye_rocks := 0               # rocks it has already made
+## Curses of Set: mallet, signal queue and order at work (rules here, look in the artist's script).
+var mallet_col := -1
+var mallet_left := 0
+var mallet_t := 0.0
+var mallet_rises := 0            # rises already made (debug and tests)
+var signal_queue: Array = []     # blocks still to signal
+var signal_cur := Vector2i(-1, -1)
+var signal_t := 0.0              # s left of the current signal
+var signal_block = null          # the block in box, in memory
+var order_cells: Array = []
+var order_blocks: Array = []
+var order_stage := 0             # 0 none, 1 lighting, 2 tapping window
+var order_t := 0.0
+var order_lit_n := 0
+var order_taps := 0
+var last_match_weak_share := 0.0 # share of the last match's points taken by `weak`
+var last_match_order_points := 0 # points added to the last match by `order_bonus`
 
 
 
@@ -280,6 +328,7 @@ var _clear_causes := {}          # cell -> clear reason for sand blocks on remov
 
 func _empty_grid() -> void:
 	_clear_causes.clear()
+	clear_set_state()
 	ink_clock = 0.0
 	_ink_charged = false
 	_ink_pending.clear()
@@ -300,7 +349,8 @@ func new_block(t: int, seed_value: int = -1) -> Dictionary:
 		"mummy_t": 0.0, "mummy_cause": "", "mummy_target": Vector2i(-1, -1), "throw_armed": false,
 		"walk": 0, "walk_t": 0.0, "burn": false, "wrap_to": 0, "wrap_t": 0.0, "sw_dur": SWAP_TIME,
 		"sand_moves": 0, "morph": 0.0, "metal_spent": false, "scorch": 0.0, "bound": 0.0, "fire": false, "lit": false,
-		"sky": false}
+		"drum": 0, "drum_lv": 0, "sky": false, "music": 0.0,
+		"weak": 0, "war_drum": 0, "war_drum_t": 0.0, "signal_t": 0.0, "order_lit": 0, "order_bonus": 0}
 
 
 ## Starting stack with uneven heights, no ready-made matches and at least one possible move.
@@ -838,7 +888,7 @@ func _line_key(r: int, c: int) -> int:
 
 ## Marks every run of 3+ in `keys` (a row or column): blocks of one symbol, where ink blocks (INK_WILD) stand for
 ## that symbol. A run needs at least one real block; an ink block between two runs can complete either of them.
-func _mark_line_runs(keys: Array, cells: Array, mark: Dictionary) -> void:
+func _mark_line_runs(keys: Array, cells: Array, mark: Dictionary, touch: Dictionary = {}, only_touch: bool = false) -> void:
 	var n := keys.size()
 	var i := 0
 	while i < n:
@@ -856,8 +906,15 @@ func _mark_line_runs(keys: Array, cells: Array, mark: Dictionary) -> void:
 		while e < n and (keys[e] == INK_WILD or keys[e] == t):
 			e += 1
 		if e - i >= 3:
-			for j in range(i, e):
-				mark[cells[j]] = true
+			var take := not only_touch
+			if only_touch:
+				for j in range(i, e):
+					if touch.has(cells[j]):
+						take = true
+						break
+			if take:
+				for j in range(i, e):
+					mark[cells[j]] = true
 		var trailing := 0
 		while e - 1 - trailing >= i and keys[e - 1 - trailing] == INK_WILD:
 			trailing += 1
@@ -977,11 +1034,17 @@ func _resolve_wildcards() -> void:
 ## Anubis spell 4 (Duat Flames): true while the current blocks_cleared emit came from a burned block detonating its
 ## symbol (set at the start of _start_matches, cleared at the next _start_matches / destroy_cells emit).
 var last_duat_blast := false
+## Set rhythm: multiplier of the match being emitted (1 + the highest `music` bonus among its cells).
+var last_match_music_mult := 1.0
 
 
-func _start_matches() -> void:
+func _start_matches(extra_mark: Dictionary = {}) -> void:
 	last_duat_blast = false
+	last_match_weak_share = 0.0
+	last_match_order_points = 0
 	var mark := find_matches()
+	for p in extra_mark:
+		mark[p] = true
 	if mark.is_empty():
 		return
 	# Anubis spell 4 (Chamas do Duat): a burned block caught in a match detonates every normal block of the
@@ -1021,6 +1084,35 @@ func _start_matches() -> void:
 	for p in mark:
 		if chameleon_lives(grid[p.y][p.x]) > 0:
 			staying.append(p)
+	var weak_sum := 0.0
+	for p in mark:
+		var mbs = grid[p.y][p.x]
+		if mbs == null:
+			continue
+		if int(mbs.get("war_drum", 0)) > 0:
+			mbs.war_drum = 0
+			mbs.war_drum_t = 0.0
+			set_drum_ended.emit(p, "match")
+		var w := int(mbs.get("weak", 0))
+		if w > 0:
+			weak_sum += minf(1.0, WEAK_STEP * float(w))
+		if staying.has(p):
+			continue
+		if int(mbs.get("order_bonus", 0)) > 0:
+			last_match_order_points += ORDER_BONUS
+	last_match_weak_share = weak_sum / float(n)
+	var drum_cells := []
+	var drum_points := 0
+	for p in mark:
+		if staying.has(p):
+			continue
+		var dmb = grid[p.y][p.x]
+		if dmb != null and int(dmb.get("drum", 0)) > 0:
+			drum_cells.append(p)
+			drum_points += 50 * clampi(int(dmb.get("drum_lv", 1)), 1, 3)
+	if not drum_cells.is_empty():
+		drum_cells.sort_custom(func(a, b): return a.y < b.y or (a.y == b.y and a.x < b.x))
+		drums_matched.emit(drum_points, drum_cells)
 	var doomed := doom_armed and from_move
 	if doomed:
 		doom_armed = false
@@ -1036,6 +1128,7 @@ func _start_matches() -> void:
 	if symbol < 0:
 		symbol = 0
 	var match_cells: Array = mark.keys()
+	last_match_music_mult = music_score_mult(match_cells)
 	# Red mummies orthogonally next to any matched cell are destroyed too; they never enter the symbol tally,
 	# score count or the player-move credit (the match keeps counting as its normal symbols only).
 	var mummy_cells: Array = _adjacent_mummies(match_cells)
@@ -1054,6 +1147,8 @@ func _start_matches() -> void:
 	var lvl := chain if is_chain else 1
 	# Original time stop: +0.4 s per tile above 3, +1 s per chain, cap 4 s x freeze_mult (no danger multiplier).
 	var stop := (0.4 * maxi(0, n - 3) + (1.0 if lvl > 1 else 0.0)) * freeze_mult
+	if drumming_active:
+		stop += 1.0 * freeze_mult
 	if stop > 0.0:
 		if no_stop:
 			walk_stop = minf(MAX_STOP * freeze_mult, walk_stop + stop)
@@ -1069,6 +1164,27 @@ func _start_matches() -> void:
 	if not tally.diag_bursts.is_empty():
 		last_bursts = tally.bursts
 		destroy_cells(tally.diag_bursts, "light_burst", false)
+
+
+## Multiplier a match earns from its musical blocks (Set rhythm): 1 + the HIGHEST `music` bonus among its
+## cells, once, never added up. Kept in this one small function: the rule may change.
+func music_score_mult(cells: Array) -> float:
+	var best := 0.0
+	for p in cells:
+		var b = grid[p.y][p.x]
+		if b != null:
+			best = maxf(best, float(b.get("music", 0.0)))
+	return 1.0 + best
+
+
+func music_count() -> int:
+	var n := 0
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null and float(b.get("music", 0.0)) > 0.0:
+				n += 1
+	return n
 
 
 ## A player swap is tracked until it settles: only a match that happens meanwhile is credited to the move.
@@ -1747,6 +1863,9 @@ func destroy_cells(cells: Array, arg2 = false, arg3 = "") -> int:
 	if not silent:
 		last_clear_from_move = false
 		last_duat_blast = false
+		last_match_music_mult = 1.0
+		last_match_weak_share = 0.0
+		last_match_order_points = 0
 		blocks_cleared.emit(valid.size(), 1, not is_true_match, center, sym)
 		cells_destroyed.emit(valid.size(), tally.symbol_counts, tally.radiant_counts, source_spell, is_true_match, center)
 	if not tally.diag_bursts.is_empty():
@@ -2045,6 +2164,7 @@ func _update_curses(delta: float) -> void:
 			if made > 0:
 				doom_dropped.emit(made)
 	_update_ra(delta)
+	_update_set(delta)
 
 
 # ---------------- Curses of Ra (2026-12-22) ----------------
@@ -2199,6 +2319,586 @@ func _update_zenith(delta: float) -> void:
 		var col := zenith_col
 		zenith_col = -1
 		zenith_fell.emit(col, fell)
+
+
+# ---------------- Curses of Set (creator, 2026-12-24) ----------------
+
+## Plain resting block: idle, settled, no special / negative / interaction state and not already under a Set curse.
+func _set_plain(b) -> bool:
+	return b != null and b.s == S.IDLE and b.fy >= 0.0 and b.sp == "" \
+		and int(b.get("drum", 0)) <= 0 and int(b.get("war_drum", 0)) <= 0 \
+		and float(b.get("signal_t", 0.0)) <= 0.0 and int(b.get("order_lit", 0)) <= 0 \
+		and float(b.get("scorch", 0.0)) <= 0.0 and float(b.get("bound", 0.0)) <= 0.0 \
+		and int(b.get("walk", 0)) == 0 and int(b.get("wrap_to", 0)) == 0 \
+		and not bool(b.get("burn", false)) and float(b.get("morph", 0.0)) <= 0.0
+
+
+func _set_reserved(b) -> bool:
+	for i in order_blocks.size():
+		if order_blocks[i] != null and is_same(order_blocks[i], b):
+			return true
+	return false
+
+
+func _count_set_plain() -> int:
+	var n := 0
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null and not _arriving(r, c) and _set_plain(b) and not _set_reserved(b):
+				n += 1
+	return n
+
+
+func _pick_set_plain(count: int) -> Array:
+	var pool := []
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null and not _arriving(r, c) and _set_plain(b) and not _set_reserved(b):
+				pool.append(Vector2i(c, r))
+	var out := []
+	while out.size() < count and not pool.is_empty():
+		out.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+	return out
+
+
+## Whether a curse of Set has something to act on now.
+func can_cast_set(curse: String) -> bool:
+	if not running or over:
+		return false
+	match curse:
+		"drumbeat":
+			return _count_set_plain() >= 1
+		"signal":
+			return _count_set_plain() >= 3
+		"mallet":
+			if mallet_col >= 0:
+				return false
+			for c in COLS:
+				if column_height(c) < ROWS - 1:
+					return true
+			return false
+		"order":
+			return order_stage == 0 and _count_set_plain() >= 3
+	return true
+
+
+func set_block_cell(b) -> Vector2i:
+	if b == null:
+		return Vector2i(-1, -1)
+	for r in ROWS:
+		for c in COLS:
+			if grid[r][c] != null and is_same(grid[r][c], b):
+				return Vector2i(c, r)
+	return Vector2i(-1, -1)
+
+
+func cast_drumbeat() -> bool:
+	var cells := _pick_set_plain(1)
+	if cells.is_empty():
+		return false
+	var p: Vector2i = cells[0]
+	var b = grid[p.y][p.x]
+	b.war_drum = DRUM_BEATS
+	b.war_drum_t = DRUM_EVERY
+	set_drumbeat_started.emit(p)
+	return true
+
+
+func tap_war_drum(cell: Vector2i) -> bool:
+	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS:
+		return false
+	var b = grid[cell.y][cell.x]
+	if b == null or int(b.get("war_drum", 0)) <= 0:
+		return false
+	b.war_drum = 0
+	b.war_drum_t = 0.0
+	b.pop = POP_TIME * 0.7
+	set_drum_ended.emit(cell, "tap")
+	return true
+
+
+func cast_signal() -> bool:
+	var cells := _pick_set_plain(3)
+	if cells.size() < 3:
+		return false
+	for p in cells:
+		signal_queue.append(grid[p.y][p.x])
+	if signal_block == null and signal_t <= 0.0:
+		_signal_begin_next()
+	return true
+
+
+func _signal_begin_next() -> void:
+	while not signal_queue.is_empty():
+		var b = signal_queue[0]
+		if b == null:
+			signal_queue.pop_front()
+			continue
+		var p := set_block_cell(b)
+		if p.x < 0 or b.s == S.CLEAR:
+			signal_queue.pop_front()
+			continue
+		if b.s == S.SWAP or b.s == S.FALL or b.fy < 0.0:
+			return   # only moving: its turn waits at its block until it rests
+		if not _set_plain(b):
+			signal_queue.pop_front()
+			continue
+		signal_queue.pop_front()
+		signal_cur = p
+		signal_block = b
+		signal_t = SIGNAL_TIME
+		b.signal_t = SIGNAL_TIME
+		set_signal_started.emit(p)
+		return
+	signal_cur = Vector2i(-1, -1)
+	signal_block = null
+	signal_t = 0.0
+
+
+func tap_set_signal(cell: Vector2i) -> bool:
+	if signal_block == null or signal_t <= 0.0:
+		return false
+	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS:
+		return false
+	if not is_same(grid[cell.y][cell.x], signal_block):
+		return false
+	signal_block.signal_t = 0.0
+	set_signal_safe.emit(cell)
+	signal_block = null
+	signal_cur = Vector2i(-1, -1)
+	signal_t = 0.0
+	_signal_begin_next()
+	return true
+
+
+func cast_order() -> bool:
+	var cells := _pick_set_plain(3)
+	if cells.size() < 3:
+		return false
+	order_cells = cells
+	order_blocks = []
+	for p in cells:
+		order_blocks.append(grid[p.y][p.x])
+	order_stage = 1
+	order_t = ORDER_GAP
+	order_lit_n = 1
+	order_taps = 0
+	order_blocks[0].order_lit = 1
+	set_order_started.emit(order_cells.duplicate())
+	set_order_lit.emit(order_cells[0], 1)
+	return true
+
+
+func _order_index_of(b) -> int:
+	for i in order_blocks.size():
+		if order_blocks[i] != null and is_same(order_blocks[i], b):
+			return i
+	return -1
+
+
+func _order_lost() -> bool:
+	for b in order_blocks:
+		if b == null:
+			return true
+		if set_block_cell(b).x < 0 or b.s == S.CLEAR:
+			return true
+	return false
+
+
+## Keeps `order_cells` on the cells where the chosen blocks are now (a rise or a swap moves them).
+func _refresh_order_cells() -> void:
+	if order_blocks.is_empty():
+		return
+	var cells := []
+	for b in order_blocks:
+		cells.append(set_block_cell(b) if b != null else Vector2i(-1, -1))
+	order_cells = cells
+
+
+func _order_done_ok() -> void:
+	_refresh_order_cells()
+	var cells := order_cells.duplicate()
+	for b in order_blocks:
+		if b != null:
+			b.order_lit = 0
+			b.order_bonus = 1
+	set_order_done.emit(true, cells, "done")
+	order_stage = 0
+	order_t = 0.0
+	order_lit_n = 0
+	order_taps = 0
+	order_cells = []
+	order_blocks = []
+
+
+func _order_done_bad(reason: String) -> void:
+	_refresh_order_cells()
+	var cells := order_cells.duplicate()
+	for b in order_blocks:
+		if b != null:
+			b.order_lit = 0
+			if reason == "wrong":
+				b.weak = int(b.weak) + 1
+	set_order_done.emit(false, cells, reason)
+	order_stage = 0
+	order_t = 0.0
+	order_lit_n = 0
+	order_taps = 0
+	order_cells = []
+	order_blocks = []
+
+
+func tap_set_order(b) -> bool:
+	if order_stage != 2:
+		return false
+	var idx := _order_index_of(b)
+	if idx < 0:
+		return false
+	if idx != order_taps:
+		_order_done_bad("wrong")
+		return true
+	b.order_lit = 0
+	order_taps += 1
+	if order_taps >= order_lit_n:
+		_order_done_ok()
+	return true
+
+
+func _pick_mallet_col() -> int:
+	var low := ROWS + 1
+	for c in COLS:
+		low = mini(low, column_height(c))
+	if low >= ROWS - 1:
+		return -1
+	var ties := []
+	for c in COLS:
+		if column_height(c) == low:
+			ties.append(c)
+	return int(ties[rng.randi_range(0, ties.size() - 1)])
+
+
+func cast_mallet() -> bool:
+	if mallet_col >= 0:
+		return false
+	var col := _pick_mallet_col()
+	if col < 0:
+		return false
+	mallet_col = col
+	mallet_left = MALLET_LIFTS
+	mallet_t = 0.0
+	set_mallet_started.emit(col)
+	return true
+
+
+## New active-symbol block at the bottom of column `c`, avoiding a ready match when any active symbol avoids it.
+func _mallet_fill(c: int) -> void:
+	var r := ROWS - 1
+	var n := maxi(1, types)
+	var order := []
+	for t in n:
+		order.append(t)
+	for i in range(order.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp = order[i]
+		order[i] = order[j]
+		order[j] = tmp
+	var cell := Vector2i(c, r)
+	for t in order:
+		grid[r][c] = new_block(int(t))
+		if not find_matches().has(cell):
+			return
+
+
+func _mallet_step(c: int) -> bool:
+	if c < 0 or c >= COLS or grid[0][c] != null or grid[1][c] != null:
+		return false
+	for r in ROWS:
+		var b = grid[r][c]
+		if b != null and (b.s != S.IDLE or b.fy < 0.0):
+			return false
+	for r in range(0, ROWS - 1):
+		grid[r][c] = grid[r + 1][c]
+	grid[ROWS - 1][c] = null
+	_mallet_fill(c)
+	if drag_active and drag_cell.x == c:
+		drag_cell.y -= 1
+		if drag_cell.y < 0:
+			drag_active = false
+	if _seal_tap_cell.x == c:
+		_seal_tap_cell.y -= 1
+	mallet_rises += 1
+	return true
+
+
+func _update_set(delta: float) -> void:
+	# drumbeat: each war drum beats every 4 s of board time, 3 times
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b == null:
+				continue
+			if int(b.get("war_drum", 0)) > 0:
+				if b.s == S.CLEAR:
+					b.war_drum = 0
+					b.war_drum_t = 0.0
+					set_drum_ended.emit(Vector2i(c, r), "clear")
+				else:
+					b.war_drum_t = float(b.war_drum_t) - delta
+					if b.war_drum_t <= 0.0:
+						var beat_cells := []
+						for dx in [-1, 0, 1]:
+							for dy in [-1, 0, 1]:
+								if dx == 0 and dy == 0:
+									continue
+								var q := Vector2i(c + dx, r + dy)
+								if q.x < 0 or q.x >= COLS or q.y < 0 or q.y >= ROWS:
+									continue
+								var nb = grid[q.y][q.x]
+								if nb != null:
+									nb.weak = int(nb.weak) + 1
+									beat_cells.append(q)
+						b.war_drum = int(b.war_drum) - 1
+						b.war_drum_t = DRUM_EVERY if int(b.war_drum) > 0 else 0.0
+						set_drum_beat.emit(Vector2i(c, r), beat_cells)
+						if int(b.war_drum) <= 0:
+							set_drum_ended.emit(Vector2i(c, r), "done")
+	# signal: 3 seconds per block, one after another
+	if signal_block == null and signal_t > 0.0:
+		if signal_cur.x >= 0 and signal_cur.x < COLS and signal_cur.y >= 0 and signal_cur.y < ROWS:
+			var rb = grid[signal_cur.y][signal_cur.x]
+			if rb != null and rb.s != S.CLEAR and rb.sp == "":
+				signal_block = rb
+				rb.signal_t = signal_t
+			else:
+				signal_t = 0.0
+				signal_cur = Vector2i(-1, -1)
+				_signal_begin_next()
+		else:
+			signal_t = 0.0
+			signal_cur = Vector2i(-1, -1)
+			_signal_begin_next()
+	if signal_block != null:
+		var cell_now := set_block_cell(signal_block)
+		if cell_now.x < 0 or signal_block.s == S.CLEAR or signal_block.sp != "" \
+				or int(signal_block.get("walk", 0)) != 0 or int(signal_block.get("wrap_to", 0)) != 0:
+			var skipped := signal_cur
+			signal_block.signal_t = 0.0
+			signal_block = null
+			signal_cur = Vector2i(-1, -1)
+			signal_t = 0.0
+			set_signal_skipped.emit(skipped)
+			_signal_begin_next()
+		elif signal_block.s == S.SWAP or signal_block.s == S.FALL or signal_block.fy < 0.0:
+			signal_cur = cell_now   # only moving: it waits at its new cell until it rests
+		else:
+			signal_cur = cell_now
+			signal_t = maxf(0.0, signal_t - delta)
+			signal_block.signal_t = signal_t
+			if signal_t <= 0.0:
+				var turned = signal_block
+				turned.sp = "scale"
+				turned.hits = 0
+				turned.pop = POP_TIME
+				turned.signal_t = 0.0
+				set_signal_turned.emit(cell_now)
+				signal_block = null
+				signal_cur = Vector2i(-1, -1)
+				signal_t = 0.0
+				_signal_begin_next()
+	elif not signal_queue.is_empty() and signal_t <= 0.0:
+		_signal_begin_next()
+	# order: light up 0.6 s apart, then 6 s to tap them in the same order
+	if order_stage != 0:
+		if order_blocks.is_empty() and not order_cells.is_empty():
+			for p in order_cells:
+				if p.x >= 0 and p.x < COLS and p.y >= 0 and p.y < ROWS:
+					order_blocks.append(grid[p.y][p.x])
+				else:
+					order_blocks.append(null)
+		_refresh_order_cells()
+		if _order_lost():
+			_order_done_bad("gone")
+		elif order_stage == 1:
+			order_t = maxf(0.0, order_t - delta)
+			if order_t <= 0.0:
+				var i := order_lit_n
+				if i < order_cells.size() and i < order_blocks.size() and order_blocks[i] != null:
+					order_blocks[i].order_lit = i + 1
+					set_order_lit.emit(order_cells[i], i + 1)
+					order_lit_n = i + 1
+				if order_lit_n >= ORDER_COUNT:
+					order_stage = 2
+					order_t = ORDER_TIME
+				else:
+					order_t = ORDER_GAP
+		elif order_stage == 2:
+			order_t = maxf(0.0, order_t - delta)
+			if order_t <= 0.0:
+				_order_done_bad("timeout")
+	# mallet: that column alone rises twice, one cell at a time
+	if mallet_col >= 0:
+		var busy := false
+		for r in ROWS:
+			var mb = grid[r][mallet_col]
+			if mb != null and (mb.s != S.IDLE or mb.fy < 0.0):
+				busy = true
+				break
+		if not busy:
+			mallet_t = maxf(0.0, mallet_t - delta)
+			if mallet_t <= 0.0:
+				var mc := mallet_col
+				if _mallet_step(mc):
+					mallet_left -= 1
+					set_mallet_rise.emit(mc, MALLET_LIFTS - mallet_left)
+					if mallet_left <= 0:
+						mallet_col = -1
+						mallet_left = 0
+						mallet_t = 0.0
+						set_mallet_ended.emit(mc)
+					else:
+						mallet_t = MALLET_STEP
+				else:
+					mallet_col = -1
+					mallet_left = 0
+					mallet_t = 0.0
+					set_mallet_ended.emit(mc)
+
+
+## Points of a match after the Set curses: each weak unit takes 15 % of that cell's share of the points (never below 0);
+## each order_bonus block adds 200.
+func apply_match_bonuses(pts: float) -> float:
+	return pts * (1.0 - last_match_weak_share) + float(last_match_order_points)
+
+
+func clear_set_state() -> void:
+	mallet_col = -1
+	mallet_left = 0
+	mallet_t = 0.0
+	mallet_rises = 0
+	signal_queue.clear()
+	signal_cur = Vector2i(-1, -1)
+	signal_t = 0.0
+	signal_block = null
+	order_cells.clear()
+	order_blocks.clear()
+	order_stage = 0
+	order_t = 0.0
+	order_lit_n = 0
+	order_taps = 0
+	last_match_weak_share = 0.0
+	last_match_order_points = 0
+
+
+func reacquire_set_blocks() -> void:
+	signal_block = null
+	if signal_cur.x >= 0 and signal_cur.x < COLS and signal_cur.y >= 0 and signal_cur.y < ROWS:
+		signal_block = grid[signal_cur.y][signal_cur.x]
+	var queued := []
+	for v in signal_queue:
+		if v is Vector2i:
+			if v.x >= 0 and v.x < COLS and v.y >= 0 and v.y < ROWS:
+				queued.append(grid[v.y][v.x])
+		else:
+			queued.append(v)
+	signal_queue = queued
+	order_blocks = []
+	for p in order_cells:
+		if p is Vector2i and p.x >= 0 and p.x < COLS and p.y >= 0 and p.y < ROWS:
+			order_blocks.append(grid[p.y][p.x])
+		else:
+			order_blocks.append(null)
+
+
+func _set_tappable(b) -> bool:
+	if b == null:
+		return false
+	if int(b.get("war_drum", 0)) > 0:
+		return true
+	if signal_t > 0.0 and signal_block != null and is_same(b, signal_block):
+		return true
+	return order_stage == 2 and _order_index_of(b) >= 0
+
+
+func war_drum_count() -> int:
+	var n := 0
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null and int(b.get("war_drum", 0)) > 0:
+				n += 1
+	return n
+
+
+func war_drum_beats() -> int:
+	var n := 0
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null:
+				n += int(b.get("war_drum", 0))
+	return n
+
+
+func weak_count() -> int:
+	var n := 0
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null and int(b.get("weak", 0)) > 0:
+				n += 1
+	return n
+
+
+func weak_total() -> int:
+	var n := 0
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null:
+				n += int(b.get("weak", 0))
+	return n
+
+
+func set_scale_count() -> int:
+	var n := 0
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null and b.sp == "scale":
+				n += 1
+	return n
+
+
+func signal_count() -> int:
+	var n := 0
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null and float(b.get("signal_t", 0.0)) > 0.0:
+				n += 1
+	return n
+
+
+func order_lit_count() -> int:
+	var n := 0
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null and int(b.get("order_lit", 0)) > 0:
+				n += 1
+	return n
+
+
+func order_bonus_count() -> int:
+	var n := 0
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null and int(b.get("order_bonus", 0)) > 0:
+				n += 1
+	return n
 
 
 # ---------------- Red mummies ----------------
@@ -3226,6 +3926,195 @@ func burn_count() -> int:
 	return n
 
 
+# =====================================================================================================
+# Set spells (creator, 2026-12-24)
+# =====================================================================================================
+
+const NEGATIVE_SPS := ["mummy", "scale", "sand", "seal", "metal"]
+
+
+func _is_negative_block(b) -> bool:
+	return b != null and String(b.sp) in NEGATIVE_SPS
+
+
+## True while `cell` holds a resting block Set spell 1 can pick: not negative, not falling/swapping/clearing.
+func can_copy_beat_target(cell: Vector2i) -> bool:
+	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS:
+		return false
+	var b = grid[cell.y][cell.x]
+	if b == null or b.s != S.IDLE or float(b.fy) < 0.0 or _arriving(cell.y, cell.x):
+		return false
+	return not _is_negative_block(b)
+
+
+func _copy_beat_source(b) -> Dictionary:
+	return {"t": int(b.t), "sp": String(b.sp), "drum": int(b.get("drum", 0)), "drum_lv": int(b.get("drum_lv", 1)), "music": float(b.get("music", 0.0))}
+
+
+## A fresh exact copy: same symbol and special kind, without the source's half-spent state.
+func _fresh_copy(src: Dictionary) -> Dictionary:
+	var nb: Dictionary = new_block(int(src.get("t", 0)))
+	nb.sp = String(src.get("sp", ""))
+	if int(src.get("drum", 0)) > 0:
+		nb.drum = 1
+		nb.drum_lv = clampi(int(src.get("drum_lv", 1)), 1, 3)
+	nb.music = float(src.get("music", 0.0))
+	return nb
+
+
+## Set spell 1: each picked block copies onto its 4 resting diagonal neighbours. Nothing is destroyed, scored or
+## tallied by the copies; at Lv.3 diagonal runs of 3+ containing a copy or its picked block are real matches.
+func copy_beat(cells: Array, lvl: int) -> Dictionary:
+	var picked: Array = []
+	for p in cells:
+		var c: Vector2i = p
+		if can_copy_beat_target(c) and not picked.has(c):
+			picked.append(c)
+	if picked.is_empty():
+		return {"picked": [], "copied": [], "diagonal": []}
+	var sources: Dictionary = {}
+	for c in picked:
+		sources[c] = _copy_beat_source(grid[c.y][c.x])
+	var copied: Array = []
+	var touched: Dictionary = {}
+	for c in picked:
+		touched[c] = true
+	for c in picked:
+		for d in [Vector2i(-1, -1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(1, 1)]:
+			var q: Vector2i = c + d
+			if q.x < 0 or q.x >= COLS or q.y < 0 or q.y >= ROWS or picked.has(q):
+				continue
+			var tb = grid[q.y][q.x]
+			if tb == null or tb.s != S.IDLE or float(tb.fy) < 0.0 or _arriving(q.y, q.x):
+				continue
+			grid[q.y][q.x] = _fresh_copy(sources[c])
+			copied.append(q)
+			touched[q] = true
+	var diag: Dictionary = {}
+	if lvl >= 3:
+		_mark_diagonal_runs(touched, diag)
+		_start_matches(diag)
+	return {"picked": picked, "copied": copied, "diagonal": diag.keys()}
+
+
+## Marks every diagonal run of 3+ (both slopes, same matching rules as rows/columns) that contains a touched cell.
+func _mark_diagonal_runs(touched: Dictionary, mark: Dictionary) -> void:
+	for start_c in COLS:
+		var keys := []
+		var cells := []
+		var r := 0
+		var c := start_c
+		while r < ROWS and c < COLS:
+			keys.append(_line_key(r, c))
+			cells.append(Vector2i(c, r))
+			r += 1
+			c += 1
+		_mark_line_runs(keys, cells, mark, touched, true)
+	for start_r in range(1, ROWS):
+		var keys2 := []
+		var cells2 := []
+		var r2 := start_r
+		var c2 := 0
+		while r2 < ROWS and c2 < COLS:
+			keys2.append(_line_key(r2, c2))
+			cells2.append(Vector2i(c2, r2))
+			r2 += 1
+			c2 += 1
+		_mark_line_runs(keys2, cells2, mark, touched, true)
+	for start_c in COLS:
+		var keys3 := []
+		var cells3 := []
+		var r3 := 0
+		var c3 := start_c
+		while r3 < ROWS and c3 >= 0:
+			keys3.append(_line_key(r3, c3))
+			cells3.append(Vector2i(c3, r3))
+			r3 += 1
+			c3 -= 1
+		_mark_line_runs(keys3, cells3, mark, touched, true)
+	for start_r in range(1, ROWS):
+		var keys4 := []
+		var cells4 := []
+		var r4 := start_r
+		var c4 := COLS - 1
+		while r4 < ROWS and c4 >= 0:
+			keys4.append(_line_key(r4, c4))
+			cells4.append(Vector2i(c4, r4))
+			r4 += 1
+			c4 -= 1
+		_mark_line_runs(keys4, cells4, mark, touched, true)
+
+
+## Plain, resting, unmarked idle blocks that Set spell 3 can turn into drums.
+func _drum_candidate(b) -> bool:
+	if b == null or b.s != S.IDLE or float(b.fy) < 0.0:
+		return false
+	return String(b.sp) == "" and int(b.get("walk", 0)) == 0 and int(b.get("wrap_to", 0)) == 0 \
+		and not bool(b.get("burn", false)) and not bool(b.get("lit", false)) \
+		and float(b.get("morph", 0.0)) <= 0.0 and float(b.get("scorch", 0.0)) <= 0.0 \
+		and float(b.get("bound", 0.0)) <= 0.0 and int(b.get("drum", 0)) == 0
+
+
+## Set spell 3: marks up to `count` random plain resting blocks as whole drums of cast level `lvl`.
+func mark_drum_blocks(count: int, lvl: int = 1) -> Array:
+	var pool := []
+	for r in ROWS:
+		for c in COLS:
+			if _drum_candidate(grid[r][c]):
+				pool.append(Vector2i(c, r))
+	for i in range(pool.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp: Vector2i = pool[i]
+		pool[i] = pool[j]
+		pool[j] = tmp
+	var out := []
+	var drum_level := clampi(lvl, 1, 3)
+	for i in mini(count, pool.size()):
+		var p: Vector2i = pool[i]
+		var b = grid[p.y][p.x]
+		b.drum = 1
+		b.drum_lv = drum_level
+		b.pop = POP_TIME
+		out.append(p)
+	return out
+
+
+func drum_count() -> int:
+	var n := 0
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null and int(b.get("drum", 0)) > 0:
+				n += 1
+	return n
+
+
+## Set spell 3 tap: only a whole drum answers. It destroys the negative blocks among its 8 neighbours (as a
+## destructive spell does) and becomes torn; the drum itself stays.
+func tap_drum(cell: Vector2i) -> bool:
+	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS:
+		return false
+	var b = grid[cell.y][cell.x]
+	if b == null or int(b.get("drum", 0)) != 1 or b.s != S.IDLE or float(b.fy) < 0.0 or _arriving(cell.y, cell.x):
+		return false
+	b.drum = 2
+	b.pop = POP_TIME * 0.7
+	var neg := []
+	for dx in [-1, 0, 1]:
+		for dy in [-1, 0, 1]:
+			if dx == 0 and dy == 0:
+				continue
+			var q: Vector2i = cell + Vector2i(dx, dy)
+			if q.x < 0 or q.x >= COLS or q.y < 0 or q.y >= ROWS:
+				continue
+			var nb = grid[q.y][q.x]
+			if _is_negative_block(nb) and nb.s == S.IDLE and float(nb.fy) >= 0.0:
+				neg.append(q)
+	if not neg.is_empty():
+		destroy_cells(neg, "drum_block", false)
+	return true
+
+
 ## Continue after losing: clears the top and freezes the rise.
 func revive() -> void:
 	over = false
@@ -3319,9 +4208,9 @@ func press(pos: Vector2) -> void:
 		tap_mummy(cell)
 		return
 	# Negative seal block: swappable like a normal block (never matches), but a press without dragging counts as a tap.
-	# The chameleon works the same way: dragging moves it, a tap spends it.
+	# The chameleon works the same way: dragging moves it, a tap spends it. A whole drum is tapped the same way.
 	_seal_tap_cell = Vector2i(-1, -1)
-	if b.sp == "seal" or b.sp == "chameleon":
+	if b.sp == "seal" or b.sp == "chameleon" or int(b.get("drum", 0)) == 1 or _set_tappable(b):
 		_seal_tap_cell = cell
 		_seal_tap_pos = pos
 		_seal_tap_moved = false
@@ -3340,7 +4229,16 @@ func release() -> void:
 	drag_active = false
 	_buf_active = false
 	if was_drag and _seal_tap_cell.x >= 0 and not _seal_tap_moved and running and not over:
-		if not tap_seal(_seal_tap_cell):
+		var tapped = grid[_seal_tap_cell.y][_seal_tap_cell.x] if _seal_tap_cell.y >= 0 and _seal_tap_cell.y < ROWS else null
+		if tapped != null and int(tapped.get("drum", 0)) == 1:
+			tap_drum(_seal_tap_cell)
+		elif tapped != null and int(tapped.get("war_drum", 0)) > 0:
+			tap_war_drum(_seal_tap_cell)
+		elif tapped != null and signal_t > 0.0 and signal_block != null and is_same(tapped, signal_block):
+			tap_set_signal(_seal_tap_cell)
+		elif tapped != null and order_stage == 2 and _order_index_of(tapped) >= 0:
+			tap_set_order(tapped)
+		elif not tap_seal(_seal_tap_cell):
 			tap_chameleon(_seal_tap_cell)
 	_seal_tap_cell = Vector2i(-1, -1)
 	_seal_tap_moved = false

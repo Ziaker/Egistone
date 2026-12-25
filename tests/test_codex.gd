@@ -86,6 +86,17 @@ func _test_entries_and_art() -> void:
 							bad_art.append(a.id)
 		check(bad_text.is_empty(), "all Codex texts valid in %s %s" % [l, str(bad_text.slice(0, 5))])
 		check(bad_art.is_empty(), "all Codex art exists in %s %s" % [l, str(bad_art.slice(0, 5))])
+		var bad_boss := []
+		for e in Entries.entries("enemies"):
+			if not String(e.id).begins_with("boss_"):
+				continue
+			for f in ["name", "tag", "what", "lore", "hint"]:
+				var sb := String(e.get(f, ""))
+				for key in ["CODEX_", "SPELL_", "RELIC_", "BLOCK_", "CURSE_"]:
+					if sb.contains(key):
+						bad_boss.append("%s.%s=%s" % [e.id, f, sb])
+						break
+		check(bad_boss.is_empty(), "no boss text shows a raw key in %s %s" % [l, str(bad_boss.slice(0, 5))])
 
 
 	# every kind the board can create has its page (a missing picture would hide it in silence)

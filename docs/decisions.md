@@ -596,8 +596,8 @@ NADA remanescente daquilo" e respondeu às perguntas de ambiguidade do GDD. Deci
   (Isis/Set/Sobek) faz fade para silêncio; reconstruir a tela (idioma) ou re-selecionar o mesmo deus não reinicia;
   voltar (`THEME_LEAVE_FADE` 0,35 s) e confirmar o deus (`THEME_CONFIRM_FADE` 0,2 s, antes do wipe de 0,24 s) fazem
   fade-out e param. Na tela de título não toca.
-- **Planejado (só docs, sem arquivos/código):** Isis (`theme_isis.mp3`, 120 BPM), Set (`theme_set.mp3`, 115 BPM)
-  e Sobek (`theme_sobek.mp3`, 82 BPM) quando forem jogáveis; basta copiar o MP3 e adicionar em `THEMES`.
+- **Planejado (só docs, sem arquivos/código):** Isis (`theme_isis.mp3`, 120 BPM) e Sobek (`theme_sobek.mp3`, 82 BPM)
+  quando forem jogáveis; basta copiar o MP3 e adicionar em `THEMES`. O de Set (`theme_set.mp3`, 115 BPM) entrou em 2026-12-25 (§44).
 - **Testes:** `tests/test_theme_music.gd` 61 ok (headless e janela real com áudio; MD5 idêntico ao pacote, durações
   76,85/80,80 s, loop off, mapa só Ra/Anúbis, 2 players no Music, fade-in 0 dB, volume de Música 50% → −6,02 dB no
   bus, crossfade 0,4 s, Isis em silêncio, fim da faixa fica em silêncio, rebuild não reinicia, voltar/confirmar com
@@ -1305,6 +1305,12 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Boss:** "teoricamente é para enfrentar horus, mas as batalhas de boss SEMPRE deven ser aleatórias no infinito".
 - **Bloco de tambor (criador, 2026-12-24):** "Tambor C aprovado, delete os outros": **Barril de Guerra**. A e B foram apagados. Página:
   `docs/art-previews/bloco-tambor-3-opcoes-2026-12-24/index.html`.
+- **Efeitos das magias 1, 2 e 4 (criador, 2026-12-24):** "opção A na primeira magia / Quebra pele / opção A salto / aprovados". Magia 1: **A, Pele e areia**. Magia 2:
+  **quebra Pele**, e depois "deixa o efeito diferente em cada preservado": ficam as cinco (Pele, Areia, Onda, Eco, Cintura), sorteadas, nunca a mesma duas vezes
+  seguidas. Magia 4: **A, Salto** (o bloco musical vira um pandeiro). Página: `docs/art-previews/magias-set-2026-12-24/index.html`.
+- **Barril no jogo, quatro maldições e Vaso Mágico (criador, 2026-12-25):** "aprovo todos". Página: `docs/art-previews/tambor-e-maldicoes-set-2026-12-24/index.html`.
+  Aprovado sabendo dos defeitos em correção: símbolo cortado no barril, baqueta que cobre o bloco, anéis cortados pela parede, duas figuras do Vaso pouco claras.
+- **Entregas (criador, 2026-12-25):** "ENTREGAS ASSIM DEVIAM LEVAR NO MÁXIMO 30 MINUTOS".
 - **Magia 1 e bloco musical (criador, 2026-12-24):** as cópias de um bloco musical também ficam musicais ("sim").
 - **Set como boss, quatro maldições (criador, 2026-12-24):** tabela no GDD §8.4. "Visualmente eles aparecem mais rachados pelo som".
   - **Respostas (criador):** 1: um toque no tambor o rasga e impede as outras batidas; alcance de 8 vizinhos. 2: um sinal depois do outro, 3 s cada; vira
@@ -1314,6 +1320,21 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Sons (criador, 2026-12-24):** "Mantenha estes guardados para quando outro agente tiver todos efeitos prontos para eu ver qual escolher in-game". Os três ficam
   guardados, nenhum se apaga, e a escolha é dentro do jogo, com os efeitos visuais prontos e troca de kit na hora. São três kits com os mesmos 29 momentos em `docs/art-previews/sons-set-2026-12-24/index.html`: A "Couro e Madeira", B "Trovão do
   Deserto", C "Festa do Tambor". Gerador `tools/audio/set_sfx.py`. **Tema:** `theme_set.mp3` do pacote do criador de 2026-12-20, sem mudança. **Voz:** a definir.
+- **Sons de Set (criador, 2026-12-25):** "aprovo a opção B": kit B "Trovão do Deserto". Página com os sons nos vídeos: `docs/art-previews/sons-set-nos-videos-2026-12-25/index.html`.
+  O silêncio no começo das maldições é a voz que falta: "não definimos o som de grito de magia / combo de sequencias". O boss solta a voz ao lançar, e Set ainda não tem voz.
+  Também havia atraso de verdade: a pancada da Baqueta (0,24 s) e a do Tambor (0,36 s) vinham depois da imagem.
+- **Voz de Set (criador, 2026-12-25):** "o grito de magia / combo de sequencias deve ser um Hehe! seguido de um som de batida". Três opções com riso real (CC0) e a batida
+  do kit B, 0,8 s cada, à espera da escolha: `docs/art-previews/voz-set-2026-12-25/index.html`, gerador `tools/audio/set_voice_sfx.py` (fontes e licenças no topo).
+  Depois de ouvir: "deixa só o hehe". A batida saiu das três. Escolha: "opção A aprovada" (A "Deboche aberto", 0,35 s), para o combo e para as magias dele como boss.
+- **Set no jogo principal (criador, 2026-12-25: "sim"):** entraram as quatro magias, as quatro maldições, as figuras do Vaso Mágico, os 29 sons do kit B, a voz e o
+  tema. Desde então ele pode sair como boss no Infinito, a cada 10 fases, no sorteio entre os deuses com maldições. Para jogar com ele falta o desbloqueio na Jornada.
+  Continuam guardados os kits de som A e C e as aparências B das magias 1 e 4 (desligadas no código).
+- **Defeitos achados na entrada e corrigidos (2026-12-25):** a cena `fim_da_luta_set` refaz os quatro primeiros. Se ele caía durante a Ordem, os três couros ficavam no tabuleiro; a
+  baqueta e o escurecido paravam na tela da queda; o bloco do Sinal seguia pulando e tocando com uma escolha aberta; a partida reaberta voltava sem as rachaduras. A
+  chegada dele no meio da partida parava o jogo por 0,87 s: agora tudo dele fica pronto no carregamento, e a chegada leva 0,10 s, como a de Anúbis e a de Rá.
+- **Códice (criador, 2026-12-25):** "a questão da campanha ainda não está definida então ignore por ora". Mesmo depois de enfrentado, a página de Set segue dizendo
+  "Ainda não chegou a esta história." até a campanha dele ser definida. Não perguntar antes disso.
+- **Para depois (criador, 2026-12-25: "depois"):** o resto dos testes no jogo principal e um vídeo da luta gravado nele.
 
 ## 45. Curiosidades: título em cima (criador, 2026-12-24)
 

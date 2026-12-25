@@ -428,7 +428,7 @@ func _roman(n: int) -> String:
 func account() -> Array:
 	var g := func(n: int) -> String: return StoneUi.group(n)
 	var casts := 0
-	for sp in Data.RA_SPELLS + Data.ANUBIS_SPELLS:
+	for sp in Data.RA_SPELLS + Data.ANUBIS_SPELLS + Data.SET_SPELLS:
 		casts += Save.stat("spell_cast_" + String(sp.id))
 	var stages := Journey.stages()
 	var cleared := stages.filter(func(st): return int(Save.journey.get(st.id, 0)) > 0).size()

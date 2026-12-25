@@ -123,6 +123,19 @@ vec3 steel_dents(vec2 p) {
 #include "res://scripts/fx/chameleon_scales.gdshaderinc"
 #endif
 
+#ifdef SETFX   // blocks under a spell of Set (scripts/fx/set_piece.gdshader): nothing here is compiled for any other block
+#ifdef SETCURSE
+#include "res://scripts/fx/set_curse.gdshaderinc"
+#else
+#include "res://scripts/fx/set_skin.gdshaderinc"
+#endif
+#endif
+
+#ifdef SETCRACK   // blocks cracked by the drum of the boss Set (scripts/fx/set_barrel_fx.gd); `crack` is his here, not Apep's
+#include "res://scripts/fx/set_cracks.gdshaderinc"
+varying vec3 crk_nrm;
+#endif
+
 // Shop blocks: the glyph mask blurred by its own mipmaps (four taps hide the texels of the small levels).
 float glyph_halo(vec2 uv, float lod) {
 	float d = exp2(lod) * 0.35 / 512.0;
@@ -132,8 +145,26 @@ float glyph_halo(vec2 uv, float lod) {
 
 void vertex() {
 	obj_pos = VERTEX;
+#ifdef SETCRACK
+	crk_nrm = NORMAL;
+#endif
 #ifdef CHAMELEON
 	obj_nrm = NORMAL;
+#endif
+#ifdef SETFX
+	set_nrm = NORMAL;
+#ifndef SETCURSE
+	vec3 set_v = VERTEX;
+	vec3 set_n = NORMAL;
+#ifdef SETSHEET
+	set_face = set_sheet(set_v, set_n, CUSTOM0);
+	set_edge = UV2.x;
+#else
+	set_v = set_waist(set_v, set_mode == 4 ? wrap_white : 0.0, set_mode == 4 ? max(0.0, -sand_film) : 0.0);
+#endif
+	VERTEX = set_v;
+	NORMAL = set_n;
+#endif
 #endif
 #ifndef GHOST
 	// Negative seal block (creator's pick C "Bulla de Argila", 2026-12-19): wrap_anim = -1 marks the seal material and
@@ -169,6 +200,16 @@ void fragment() {
 	float glyph = fx.r;
 	vec3 base = texture(albedo_tex, UV).rgb;
 	vec3 face_nrm = texture(normal_tex, UV).rgb;
+#ifdef SETCRACK
+	Cracks crk = set_cracks(crack_point(obj_pos, crk_nrm), crack);
+	{
+		vec2 cu = UV + vec2(crk.slip.x, -crk.slip.y) * 0.60 * step(0.6, crk_nrm.z);   // each piece takes its paint with it
+		fx = texture(fx_tex, cu);
+		glyph = fx.r;
+		base = texture(albedo_tex, cu).rgb;
+		face_nrm = mix(texture(normal_tex, cu).rgb, vec3(0.5, 0.5, 1.0), crk.gap);
+	}
+#endif
 #ifdef CHAMELEON
 	vec2 cp = obj_pos.xy;   // the coat wraps over the arrises: the side faces continue the pattern of the front
 	if (abs(obj_nrm.z) < 0.6) {
@@ -204,6 +245,17 @@ void fragment() {
 		// the sheen of the skin: moss that turns violet on the scales that open
 		coat_e += mix(vec3(0.10, 0.26, 0.05), vec3(0.30, 0.10, 0.46), clamp(ct.lift * 1.3 - 0.2, 0.0, 1.0)) * ct.lift * ct.on * 0.22 * (1.0 - 0.6 * gk);
 	}
+#endif
+#ifdef SETFX
+	vec2 set_uv = UV;
+#ifdef SETCRACK
+	set_uv += vec2(crk.slip.x, -crk.slip.y) * 0.60 * step(0.6, crk_nrm.z);
+#endif
+	SetSkin sk = set_skin(obj_pos.xy, set_uv);
+	fx = sk.fx;
+	base = sk.base;
+	face_nrm = sk.nrm;
+	glyph = fx.r;
 #endif
 	float sand_cover = 0.0;
 	vec2 sand_bump = vec2(0.0);
@@ -552,6 +604,9 @@ void fragment() {
 	ROUGHNESS = mix(ROUGHNESS, 0.46, ct.on);
 	SPECULAR = mix(SPECULAR, 0.55, ct.on);
 #endif
+#ifdef SETFX
+	NORMAL = normalize(NORMAL + vec3(sk.tilt, 0.0));
+#endif
 	if (steel > 0.5) {
 		NORMAL = normalize(NORMAL + vec3(steel_tilt * steel_k, 0.0));
 		ROUGHNESS = mix(ROUGHNESS, steel_rough, steel_k);
@@ -582,12 +637,14 @@ void fragment() {
 	float sky = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.5) * smoothstep(0.2, 0.8, wn.y);
 	vec3 e = glyph_light + sky_rim * sky * 0.35 + mix(gold * 1.4, vec3(0.20, 0.27, 0.36), step(0.5, steel)) * rim * hover + vec3(1.0, 0.92, 0.75) * flash * 0.45;
 	// Apep's scale breaking: red light leaks through growing cracks
+#ifndef SETCRACK
 	if (crack > 0.0) {
 		vec2 q = UV * 9.0 + seed * 3.0;
 		float n = abs(vnoise(q) - 0.5) + abs(vnoise(q * 2.1 + 7.0) - 0.5) * 0.5;
 		float line = 1.0 - smoothstep(0.0, 0.03 + crack * 0.08, n);
 		e += vec3(1.0, 0.25, 0.1) * line * crack * 4.0;
 	}
+#endif
 	e += base * fx.g * night * 0.28 * (1.0 - seal_on);
 	if (steel_k > 0.0) {
 		// beaten metal mirrors a cold sky above it (there is no reflection probe): every dent and chamfer catches it
@@ -612,6 +669,9 @@ void fragment() {
 #ifdef CHAMELEON
 	EMISSION += coat_e * (1.0 - dim * 0.7);
 #endif
+#ifdef SETFX
+	EMISSION += sk.light * (1.0 - dim * 0.7);
+#endif
 #ifndef GHOST
 	if (wrap_anim < -1.5 && wrap_anim > -2.5) {
 		// charging before the pulse: the whole face glows in its own splash colours
@@ -633,6 +693,12 @@ void fragment() {
 			+ vnoise(vec2(UV.x * 11.0 - seed * 2.0, frise2 * 5.2 - TIME * 2.8)) * 0.22 - 0.26);
 		EMISSION += vec3(0.10, 0.32, 1.0) * fmask * flick * 0.60 * burn;
 	}
+#ifdef SETCRACK
+	ALBEDO = crack_paint(ALBEDO, crk, vnoise(obj_pos.xy * 21.0 + seed));
+	NORMAL = normalize(NORMAL + vec3(crk.lean * (1.0 - crk.gap), 0.0));
+	ROUGHNESS = mix(ROUGHNESS, 0.95, max(crk.gap, crk.edge));
+	EMISSION = EMISSION * (1.0 - crk.gap) + vec3(1.0, 0.155, 0.022) * crk.fresh * 1.3;
+#endif
 	// crumbling: noise eats the stone from the arrises inward, ember edge
 	if (dissolve > 0.0) {
 		float n = vnoise(UV * 14.0 + seed * 5.0) * 0.7 + vnoise(UV * 41.0) * 0.3;

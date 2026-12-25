@@ -3,7 +3,7 @@ extends RefCounted
 ## the loading may pass 8 s "para não travar nada in-game").
 ##   Text: every shader is asked for first, all of them at work in the engine's own threads while the picture goes on moving.
 ##   2D: the engine makes a pipeline only when a shader is really drawn inside the window, one per kind of shape. Each shader is
-##       drawn once, two pixels wide, under the picture.
+##       drawn once, two pixels wide, under the picture, one per step; asking a file draws nothing, so three asks share a step.
 ##   3D: a pipeline belongs to a shader and the vertex layout of its mesh. One tiny copy of each pair stands in front of the run's
 ##       camera, under the picture, with the run's own lights and antialiasing.
 ## Everything made here is held until the game closes: a shader that nobody holds is thrown away with its pipelines.
@@ -51,11 +51,12 @@ static func files() -> Array:
 	return out
 
 
-## One step per frame: the shapes of the engine's own 2D shader, then every shader that can be drawn without a run.
+## One step per frame, three files asked in the same one: the shapes of the engine's own 2D shader, then every shader that can be drawn without a run.
 func steps_2d() -> Array:
 	var out: Array = []
-	for f in files():
-		out.append(_ask.bind(f))
+	var paths: Array = files()
+	for i in range(0, paths.size(), 3):
+		out.append(_ask.bind(paths.slice(i, i + 3)))
 	for shape in PLAIN:
 		out.append(_swatch.bind(null, shape))
 	out.append(_swatch.bind(null, "line soft", true))
@@ -64,7 +65,7 @@ func steps_2d() -> Array:
 		m.blend_mode = blend
 		_held.append(m)
 		out.append(_swatch.bind(m, "rect"))
-	for f in files():
+	for f in paths:
 		var sh := load(f) as Shader
 		if sh != null and sh.get_mode() == Shader.MODE_CANVAS_ITEM:
 			var id: String = f.get_file().get_basename()
@@ -96,6 +97,9 @@ func steps_3d(run) -> Array:
 			_pair(out, seen, part[0], on, null)
 			_pair(out, seen, part[0], [], run._light_chunk_mat())
 	_pair(out, seen, run.brim_frieze.broken.mesh, [], run.brim_frieze.broken.material_override)
+	if run.set_kit != null:
+		for p in run.set_kit[0].pairs():
+			_pair(out, seen, p[0], p[1] if p[1] is Array else [], p[1] if p[1] is Material else null)
 	for f in files():
 		var sh := load(f) as Shader
 		if sh != null and sh.get_mode() == Shader.MODE_SPATIAL:
@@ -116,12 +120,13 @@ func clear() -> void:
 	_kit = null
 
 
-## Reading the shader and asking for its id is what sets the engine to work on it.
-func _ask(path: String) -> void:
-	var sh := load(path) as Shader
-	if sh != null:
-		sh.get_rid()
-		_held.append(sh)
+## Reading the shader and asking for its id is what sets the engine to work on it; asking draws nothing, so three files fit in the one step.
+func _ask(paths: Array) -> void:
+	for path in paths:
+		var sh := load(path) as Shader
+		if sh != null:
+			sh.get_rid()
+			_held.append(sh)
 
 
 # ---------------- 2D ----------------

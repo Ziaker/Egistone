@@ -310,7 +310,7 @@ func _emblems(g: String) -> Array:
 	var out := []
 	for sp in Data.spell_list(g):
 		var sym := int(sp.symbol)
-		out.append({"glyph": run._hudb_glyph(int(run.SPELL_GLYPH_IDS.get(String(sp.id), sym))), "color": run._sym_color(sym)})
+		out.append({"glyph": run._hudb_glyph(int(run.SPELL_GLYPH_IDS.get(String(sp.id), sym))), "color": run._sym_color(sym), "sym": sym})
 	run.free()
 	return out
 
@@ -330,6 +330,9 @@ func _draw_card(ci: Control, e: Dictionary, k: int) -> void:
 	ci.draw_texture_rect(_card("paper", k), dst, false, e.color)
 	ci.draw_texture_rect(_card("hatch", k), dst, false, Color(1, 1, 1, 0.4))
 	var g: Dictionary = e.glyph
+	if g.is_empty():                                 # the lotus is drawn whole, not in strokes
+		Ui.draw_symbol(ci, Vector2(s, s) * 0.5, e.sym, s * 0.19, Color("fbe9d2"), Color("3a1c18"))
+		return
 	var box := Rect2(g.strokes[0][0], Vector2.ZERO)
 	for st in g.strokes:
 		for p in st:

@@ -442,6 +442,10 @@ SPELL_MUMMY_PATH_NAME,Wandering Mummy,Múmia Viajante
 SPELL_LINEN_WRAP_NAME,Linen Bindings,Amarras de Linho
 SPELL_ANKH_RETURN_NAME,Ankh of Return,Ankh do Retorno
 SPELL_DUAT_FLAMES_NAME,Duat Flames,Chamas do Duat
+SPELL_COPY_BEAT_NAME,Copy Beat,Batida Gêmea
+SPELL_DRUMMING_NAME,Drumming,Batucada
+SPELL_DRUM_BLOCK_NAME,Drum Block,Bloco de Tambor
+SPELL_RHYTHM_NAME,Rhythm,Ritmo
 SPELL_HOW_mummy_path,Pick a block: it becomes a mummy in its own colour and walks by itself to the nearest match. A wildcard becomes a white universal mummy; coins and negative blocks cannot be picked.,Escolha um bloco: ele vira uma múmia da própria cor e anda sozinha até o match mais próximo. Um coringa vira uma múmia universal branca; moedas e blocos negativos não podem ser escolhidos.
 SPELL_NEXT_mummy_path_2,Lv.2: pick 2 blocks.,Nv.2: escolha 2 blocos.
 SPELL_NEXT_mummy_path_3,Lv.3: pick 3 blocks; up to 3 negative blocks on the board also become white universal mummies.,Nv.3: escolha 3 blocos; até 3 blocos negativos no tabuleiro também viram múmias universais brancas.
@@ -454,6 +458,19 @@ SPELL_NEXT_ankh_return_3,"Lv.3: last 5 destroyed blocks, special blocks included
 SPELL_HOW_duat_flames,Draw a scale: dark flames burn 1 bottom block. Matching a burned block detonates every block of its symbol on the board.,Desenhe uma balança: chamas escuras queimam 1 bloco no fundo. Fazer match com um bloco queimado detona todos os blocos do mesmo símbolo no tabuleiro.
 SPELL_NEXT_duat_flames_2,Lv.2: 2 burned blocks.,Nv.2: 2 blocos queimados.
 SPELL_NEXT_duat_flames_3,Lv.3: 3 burned blocks.,Nv.3: 3 blocos queimados.
+SPELL_HOW_copy_beat,"Pick 1 block: each resting diagonal neighbour becomes an exact copy of it. Lv.3 also clears diagonal runs of 3+ that contain a copy or its picked block.","Escolha 1 bloco: cada vizinho diagonal parado vira uma cópia exata dele. Nv.3 também limpa fileiras diagonais de 3+ que contenham uma cópia ou o bloco escolhido."
+SPELL_NEXT_copy_beat_2,Lv.2: pick 2 blocks.,Nv.2: escolha 2 blocos.
+SPELL_NEXT_copy_beat_3,Lv.3: pick 2 blocks; diagonal runs of 3+ count as real matches.,Nv.3: escolha 2 blocos; fileiras diagonais de 3+ valem como combinações de verdade.
+SPELL_HOW_drumming,"Draw a mallet: for 5 s every match holds the rise 1 s more and scores x1.25. It only recharges after it ends.","Desenhe um martelo: por 5 s cada combinação segura a subida 1 s a mais e pontua x1,25. Só recarrega depois que acaba."
+SPELL_NEXT_drumming_2,Lv.2: 7 seconds.,Nv.2: 7 segundos.
+SPELL_NEXT_drumming_3,Lv.3: 10 seconds.,Nv.3: 10 segundos.
+SPELL_HOW_drum_block,"Draw three drums: 1 plain resting block becomes a drum. Matching it gives extra points; a short tap on a whole drum breaks the negative blocks around it. A drag still swaps it.","Desenhe três tambores: 1 bloco simples parado vira um tambor. Combiná-lo dá pontos extras; um toque curto num tambor inteiro quebra os blocos negativos ao redor dele. Arrastar ainda troca ele."
+SPELL_NEXT_drum_block_2,Lv.2: 2 drums of level 2.,Nv.2: 2 tambores de nível 2.
+SPELL_NEXT_drum_block_3,Lv.3: 3 drums of level 3.,Nv.3: 3 tambores de nível 3.
+SPELL_HOW_rhythm,"Tap the card: the board stops and 3 plain blocks light one after another. Tap each one at its moment; a hit becomes musical and multiplies the points of any match that clears it.","Toque na carta: o tabuleiro para e 3 blocos simples acendem um após o outro. Toque em cada um no momento certo; um acerto vira musical e multiplica os pontos de qualquer combinação que o limpe."
+SPELL_NEXT_rhythm_2,"Lv.2: 4 blocks light, bonus x1.35.","Nv.2: 4 blocos acendem, bônus x1,35."
+SPELL_NEXT_rhythm_3,"Lv.3: 5 blocks light, bonus x1.50.","Nv.3: 5 blocos acendem, bônus x1,50."
+SPELL_HOW_RULES_SET,"Each spell charges when you match its symbol (shown on the left): pyramid, lotus, scarab and eye. Sun and ankh charge all spells a little. When a spell is full, tap it: time slows for %d seconds to draw its glyph or pick its targets. If the time runs out without a drawing or a target, it keeps its charge but rests for %d seconds. A bad drawing still casts the spell, but costs 250 points. Every %s points you pick one spell to raise a level.","Cada magia carrega quando você combina o símbolo dela (mostrado à esquerda): pirâmide, lótus, escaravelho e olho. Sol e ankh carregam um pouco todas as magias. Quando a magia estiver cheia, toque nela: o tempo desacelera por %d segundos para desenhar o glifo ou escolher os alvos. Se o tempo acabar sem desenho nem alvo, ela mantém a carga, mas descansa por %d segundos. Um desenho mal feito ainda solta a magia, mas custa 250 pontos. A cada %s pontos você escolhe uma magia para subir de nível."
 SPELL_HOW_RULES_ANUBIS,"Each spell charges when you match its symbol (shown on the left): scarab, lotus, ankh and eye. Sun and pyramid charge all spells a little. When a spell is full, tap it: time slows for %d seconds to draw its glyph or pick its targets. If the time runs out without a drawing or a target, it keeps its charge but rests for %d seconds. A bad drawing still casts the spell, but costs 250 points. Every %s points you pick one spell to raise a level.","Cada magia carrega quando você combina o símbolo dela (mostrado à esquerda): escaravelho, lótus, ankh e olho. Sol e pirâmide carregam um pouco todas as magias. Quando a magia estiver cheia, toque nela: o tempo desacelera por %d segundos para desenhar o glifo ou escolher os alvos. Se o tempo acabar sem desenho nem alvo, ela mantém a carga, mas descansa por %d segundos. Um desenho mal feito ainda solta a magia, mas custa 250 pontos. A cada %s pontos você escolhe uma magia para subir de nível."
 SPELL_ANKH_PICK,Pick a destroyed block,Escolha um bloco destruído
 SPELL_ANKH_PLACE,Tap a block to replace it,Toque num bloco para substituí-lo
@@ -558,6 +575,10 @@ CREDITS_GODOT_PARTS,Godot components,Componentes da Godot
 CREDITS_PARTS_NOTE,"The Godot Engine carries these components, each with its own license. The texts of the licenses come at the end.","A Godot Engine leva estes componentes, cada um com a sua licença. Os textos das licenças vêm no fim."
 BANNER_CHAMELEON_ATTACK,CHAMELEON FALLING!,CAMALEÃO CAINDO!
 BANNER_CHAMELEONS_ATTACK,CHAMELEONS FALLING!,CAMALEÕES CAINDO!
+BANNER_CURSE_DRUM,DRUM!,TAMBOR!
+BANNER_CURSE_SIGNAL,SIGNAL!,SINAL!
+BANNER_CURSE_MALLET,MALLET!,BAQUETA!
+BANNER_CURSE_ORDER,ORDER!,ORDEM!
 BLOCK_CHAMELEON_NAME,Chameleon,Camaleão
 BLOCK_CHAMELEON_DESC,"Matches with its own symbol, stays on the board and turns into another one. It does that 3 times; the 4th match clears it. The bare stone shows how many are left. Tap it to turn it into a common block of another symbol.","Combina com o próprio símbolo, fica no tabuleiro e vira outro. Faz isso 3 vezes; na 4ª combinação, sai. A pedra nua mostra quantas faltam. Toque nele para virar um bloco comum de outro símbolo."
 LESSON_SKIP,Skip,Pular
@@ -724,6 +745,10 @@ CODEX_CURSE_ZENITH,turns the top of a column into sand,transforma em areia o top
 CODEX_CURSE_SUNRISE,raises the stack a whole row,faz a pilha subir uma fileira inteira
 CODEX_CURSE_EYE,punishes swaps without a match with stones,castiga com pedras as trocas sem match
 CODEX_CURSE_FALCON,steals charge from your fullest spell,rouba carga da sua magia mais cheia
+CODEX_CURSE_DRUMBEAT,marks a block as a war drum whose beats weaken its 8 neighbours,marca um bloco como tambor de guerra cujas batidas enfraquecem os 8 vizinhos
+CODEX_CURSE_SIGNAL,turns a block into a grey stone unless you tap it in time,transforma um bloco em pedra se você não tocar nele a tempo
+CODEX_CURSE_MALLET,raises the lowest column twice with the drum mallet,sobe a coluna mais baixa duas vezes com a baqueta
+CODEX_CURSE_ORDER,lights 3 blocks in an order to tap them in the same order,acende 3 blocos em uma ordem para tocar neles na mesma ordem
 CODEX_LORE_BOSS_ANUBIS,"One of his titles was ""he who is upon his mountain"", watching over the tombs.","Um de seus títulos era ""aquele que está sobre a sua montanha"", de vigia sobre as tumbas."
 CODEX_LORE_BOSS_RA,"In one myth, old and tired of the rebellion of men, he sends his own Eye against them.","Num mito, velho e cansado da revolta dos homens, ele manda contra eles o próprio Olho."
 CODEX_LORE_BOSS_SET,He fought Horus for the throne of Egypt in a long trial before the gods.,Disputou com Hórus o trono do Egito num longo processo diante dos deuses.

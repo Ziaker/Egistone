@@ -16,6 +16,7 @@ const CHARACTER_VOICES := {
 	# Anubis (creator's pick 2026-12-20, round 3): A "Uivo do Lobo" and B "Uivo do Guardiao", 50/50 on every play
 	"anubis": ["res://assets/audio/gods/anubis/Anubis-Uivo-do-Lobo.wav",
 		"res://assets/audio/gods/anubis/Anubis-Uivo-do-Guardiao.wav"],
+	"set": "res://assets/audio/gods/set/Set-Hehe.wav",   # "Hehe!" (creator's pick A, 2026-12-25)
 }
 
 ## Group label key -> [[channel id, label key], ...], in the order shown in Settings.
@@ -173,6 +174,9 @@ static func sfx_channel(n: String) -> String:
 		return "shatter"   # metal block (wave / crush) and ink block (wave / charge / paint / clear), same slider as sand and seal
 	if n.begins_with("chameleon_"):
 		return "shatter"   # chameleon block (wave / change / tap / end), same slider as the other block waves
+	if n.begins_with("set_"):
+		# Set: what breaks or comes from the boss goes with the blocks, his own spells with the spells
+		return "shatter" if n.begins_with("set_boss_") or n.begins_with("set_quebra_") or n.begins_with("set_musical_") else "divine_light"
 	if n.begins_with("choice_"):
 		return "ui_cards"  # the choice of a spell upgrade or a relic
 	if n.begins_with("res_"):

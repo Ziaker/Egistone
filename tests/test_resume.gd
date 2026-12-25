@@ -123,10 +123,13 @@ func _run() -> void:
 	var third = game_script.new("ra", false, saved)
 	third.probe_lock = true
 	root.add_child(third)
+	var frozen: bool = third.intro_active and not third.board.running
 	for i in 600:
 		if not third.intro_active:
 			break
+		frozen = frozen and not third.board.running
 		await process_frame
+	check(frozen, "a resumed run's board stays frozen while the entrance plays")
 	check(not third.intro_active and third.board.mummy_count() == 1 and absf(third.mummy_timer - 0.5) < 0.1, "no wave falls during the entrance")
 	await _wait(0.8)
 	check(third.board.mummy_count() > 1, "it falls when its time comes")

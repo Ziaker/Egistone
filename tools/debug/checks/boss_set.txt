@@ -1,0 +1,17 @@
+# The four curses of Set as a boss.
+boss set; waves off; rise off; stops off; god on; wait 1
+expect game.boss != null and game.boss.id == "set" and game.boss.ra == null
+curse drumbeat; wait 2
+expect board.war_drum_count() == 1 and board.war_drum_beats() == 3
+wait 4
+expect board.war_drum_beats() == 2 and board.weak_count() > 0
+boss set; waves off; rise off; stops off; god on; wait 1; curse signal; wait 5
+expect board.set_scale_count() == 1
+wait 3.2
+expect board.set_scale_count() == 2
+boss set; waves off; rise off; stops off; god on; wait 1; curse mallet; wait 2.5
+expect board.mallet_rises >= 1 and board.mallet_col == -1
+boss set; waves off; rise off; stops off; god on; wait 1; curse order; wait 5
+expect board.order_stage == 2 and board.order_lit_count() == 3
+wait 7
+expect board.order_stage == 0 and board.order_bonus_count() == 0 and board.weak_count() == 0

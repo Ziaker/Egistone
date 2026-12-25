@@ -193,7 +193,7 @@ func look(delta: float) -> void:
 		_for_long("combina", kept, 0.25, 1.5, "tabuleiro", "combinação pronta que não estoura")
 	# the run
 	var frozen: bool = kit.frozen or g.process_mode == Node.PROCESS_MODE_DISABLED
-	var held: bool = g.shop.freezes() or g.spells.ankh_phase != "" or g.shop.visiting()
+	var held: bool = g.shop.freezes() or g.spells.ankh_phase != "" or g.shop.visiting() or g.get("rhythm_game") != null
 	_for_long("parado", not b.running and not idle and not g.choosing_upgrade and not held and not frozen and g.boss == null, delta, 4.0, "travou",
 		"tabuleiro parado sem pausa, escolha ou fim de partida")
 	_for_long("escolha", g.choosing_upgrade and not g.counting and g.upgrade_layer == null and g.relic_layer == null and not g.shop.visiting() and not frozen, delta, 4.0,

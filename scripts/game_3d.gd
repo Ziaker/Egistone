@@ -152,7 +152,7 @@ const SEQ_WINDOW := 2.0          # seconds to make the next match and keep the s
 const AIM_SLOW := 0.25           # speed of the game while a spell is being aimed
 const RISE_SPR_P1 := 14.0        # seconds per row to rise at phase 1
 const RISE_SPR_P8 := 2.5         # seconds per row to rise at phase 8 and after
-const BANNER_READ := {"inkwave": 2.3, "mummyblue": 2.5, "chameleonwave": 2.3}   # s these stay on screen; every other ribbon: PHASE_HOLD
+const BANNER_READ := {"inkwave": 2.3, "mummyblue": 2.5, "chameleonwave": 2.3, "set_drum": 1.7, "set_signal": 1.7, "set_mallet": 1.7, "set_order": 1.7}   # s these stay on screen; every other ribbon: PHASE_HOLD
 const StageGoal = preload("res://scripts/ui/stage_goal.gd")
 const PauseScreen := preload("res://scripts/ui/pause_base.gd")
 const COUNT_BACK_DB := -6.0        # the bell of the 3-2-1 after a choice: its last toll is no louder than the pick of the card, so it does not startle
@@ -318,6 +318,9 @@ var coin_shown := 0             # what the counter shows: climbs one coin per la
 var coin_fx: CoinFx
 var metal_fx: MetalFx
 var chameleon_fx: ChameleonFx
+var set_sounds = null             # the sounds of Set (scripts/fx/set_sounds.gd), built with set_fx
+var set_fx = null                 # effects of Set (scripts/fx/set_fx.gd): in a run with him, and from the first fight against him on
+var set_kit = null                # [set_fx, set_sounds] made ready while the run loads; they sleep until he comes
 var coin_card: Control
 var coin_lbl: Label
 var coin_pop := 0.0
@@ -391,6 +394,7 @@ var boss_curse_t := BossFight.CURSE_EVERY
 var boss_last_curse := ""
 var boss_last_drawn := ""   # what the dice said, which is not cast when it has nothing to act on (BossFight.next_curse)
 var boss_beaten := 0             # Endless: the last boss phase already won
+var boss_resume := ""            # Endless: the boss of the saved fight, back after a resume
 var ink_charge_left := 0.0       # s left of the charge before the pulse (INK_CHARGE -> 0)
 var ink_shots: Array = []        # ink drops flying from an ink block to a neighbour {from, to, delay, dur, t, c}
 var seal_deny_t := 0.0
@@ -530,7 +534,7 @@ var ankh_dim_amt := 0.0
 
 
 func _init(p_god_id: String = "ra", is_daily: bool = false, resume: Dictionary = {}, stage_id: String = "") -> void:
-	god_id = p_god_id if p_god_id in ["ra", "anubis"] else "ra"
+	god_id = p_god_id if p_god_id in ["ra", "anubis", "set"] else "ra"
 	daily = is_daily
 	pending_run = resume
 	stage = Journey.stage(stage_id) if stage_id != "" else {}
@@ -601,6 +605,11 @@ func _fetch() -> void:
 	for n in _hudb_names():
 		files.append("res://assets/ui/hud_b/%s.png" % n)
 	files.append_array(PORTRAIT_REACTIONS.get(god_id, {}).values())
+	if god_id == "set" or _may_fight("set"):
+		for d in ["res://assets/audio/set/", "res://assets/art/set_fx/"]:
+			for f in ResourceLoader.list_directory(d):
+				if not f.ends_with("/") and (god_id == "set" or not f in ["cuts.glb", "hoop.glb"]):
+					files.append(d + f)
 	var kept: Array = []
 	var asked: Array = files.filter(func(p: String) -> bool:
 		return ResourceLoader.exists(p) and ResourceLoader.load_threaded_request(p) == OK)
@@ -699,6 +708,8 @@ func _build_run() -> void:
 		RunState.restore(self, pending_run)
 		coin_shown = run_coins
 		pending_run = {}
+		if set_fx == null and set_kit != null and board.weak_count() + board.order_bonus_count() > 0:
+			_build_set_fx()      # his marks outlive the fight: they are seen as long as they count
 		if stage.is_empty():
 			board.types = 6 if phase >= Data.LOTUS_PHASE else 5   # 11. the lotus joins from phase III in free runs
 		_spell_audio_watch(true)   # restored charges stay silent
@@ -1358,6 +1369,44 @@ func _build_world() -> void:
 	chameleon_fx = ChameleonFx.new()
 	world.add_child(chameleon_fx)
 	chameleon_fx.setup(self)
+	if god_id == "set":
+		await _breathe()
+		await _build_set_fx()
+	elif _may_fight("set"):
+		await _breathe()
+		await _make_set_kit()
+
+
+## True when the boss `id` can come in this run: the one of the stage, or any rival in Endless.
+func _may_fight(id: String) -> bool:
+	if not stage.is_empty():
+		return stage.goal.type == "boss" and String(stage.goal.boss) == id
+	return tutorial == null and not daily and Journey.boss_trials and id in BossFight.rivals(god_id)
+
+
+## The effects and the sounds of Set, asleep. They take most of a second to read and make: that is spent under the picture of the loading,
+## and his entrance in the middle of a run stops nothing.
+func _make_set_kit() -> void:
+	var fx = load("res://scripts/fx/set_fx.gd").new()
+	fx.process_mode = Node.PROCESS_MODE_DISABLED
+	world.add_child(fx)
+	await fx.setup(self)
+	await _breathe()
+	var snd = load("res://scripts/fx/set_sounds.gd").new()
+	snd.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(snd)
+	snd.setup(self, fx)
+	set_kit = [fx, snd]
+
+
+## His spells in a run with him, his curses in a fight against him.
+func _build_set_fx() -> void:
+	if set_kit == null:
+		await _make_set_kit()      # no wait at all once the run is on
+	set_fx = set_kit[0]
+	set_sounds = set_kit[1]
+	for n in set_kit:
+		n.process_mode = Node.PROCESS_MODE_INHERIT
 
 
 func _build_well() -> void:
@@ -1918,6 +1967,7 @@ func _build_board() -> void:
 	if not stage.is_empty() or ascension > 0:
 		_apply_rise()
 	board.blocks_cleared.connect(_on_cleared)
+	board.drums_matched.connect(_on_drums_matched)
 	board.gold_cleared.connect(_on_gold_cleared)
 	board.coins_cleared.connect(_on_coins_cleared)
 	board.cells_destroyed.connect(_on_cells_destroyed)
@@ -2381,6 +2431,8 @@ func _sync_pieces(delta: float) -> void:
 	if not new_clears.is_empty():
 		if spells.divine_light_left > 0.0 and spell_fx != null:
 			_apply_plan(spell_fx.divine_match(new_clears, spells.is_divine_gilded()))
+		if set_fx != null:
+			set_fx.drum.matched(new_clears.filter(func(c): return not set_fx.barrel.is_drum(c)))   # a drum block goes its own way
 		new_clears.clear()
 	for uid in pieces.keys():
 		var P = pieces[uid]
@@ -2897,6 +2949,12 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 		pos += rp[0]
 		rot.z += rp[1]
 		sc *= rp[2]
+	if set_fx != null:
+		var sp: Array = set_fx.pose(P, b, delta)   # the spells of Set: [offset, rotation, scale]
+		if not sp.is_empty():
+			pos += sp[0]
+			rot += sp[1]
+			sc *= sp[2]
 	if P.born > 0.0:
 		var k: float = P.born / 0.3
 		sc *= 1.0 + 0.25 * sin((1.0 - k) * PI) - 0.6 * k * k
@@ -2972,6 +3030,8 @@ func _piece_gone(P: Dictionary, uid: int = -1) -> void:
 		ankh_fx = {}
 	if metal_fx != null and metal_fx.take(uid, P):
 		return   # crushed by a metal block: metal_fx presses this same piece under it and returns the mesh to the pool
+	if set_fx != null and set_fx.take(uid, P):
+		return   # a spell of Set shows how it goes
 	var plan: Dictionary = break_plan.get(cell, {})
 	break_plan.erase(cell)
 	mi.visible = false
@@ -3495,6 +3555,8 @@ func _shake(amount: float) -> void:
 
 
 func _impact(frames: int, strength: float, at_canvas: Vector2 = Vector2(360, 640), sound := true) -> void:
+	if set_fx != null and set_fx.copy.keeps(_impact.bind(frames, strength, at_canvas, sound)):
+		return   # the X of Set: the blow comes when it goes off, not when the mallet lands
 	if Settings.flash_mode() == "normal":
 		impact_frames = frames
 		impact_mat.set_shader_parameter("center", (at_canvas + Vector2(0.0, layout_y)) / get_viewport().get_visible_rect().size)
@@ -3772,6 +3834,23 @@ func _place_camera() -> void:
 # Rules, Spells & Upgrades
 # =====================================================================================================
 
+## Set spell 3: drums cleared by a match add their points to the score, shown by the usual points popup.
+func _on_drums_matched(points: int, cells: Array) -> void:
+	if points <= 0:
+		return
+	score += points
+	_gain(points)
+	var at := BOARD_POS
+	if not cells.is_empty():
+		at += board.cell_center(cells[0]) - Vector2(0, 46)   # above the number of the match itself
+	_popup(points, at)
+
+
+func _match_sound(level: int, step: int) -> void:
+	_god_voice(level)   # the vocalization leaves BEFORE the stone note (creator's order)
+	_sfx("note_%02d" % step, 1.0, MATCH_NOTE_DB)
+
+
 func _on_cleared(count: int, chain_level: int, from_power: bool, center: Vector2, _symbol: int = 0) -> void:
 	var duat_blast: bool = board.last_duat_blast
 	# Sequence: an open Sequence counts any non-power match; with none open only the player's swap opens it.
@@ -3794,9 +3873,8 @@ func _on_cleared(count: int, chain_level: int, from_power: bool, center: Vector2
 	# the 1st sequence match note_02, then note_04, note_05, note_07... like consecutive chain levels (creator 2026-12-16).
 	var sound_level: int = maxi(chain_level, seq_level) if seq_hit else chain_level
 	var step: int = LADDER[clampi(sound_level - 1, 0, LADDER.size() - 1)]
-	if not from_power:
-		_god_voice(sound_level)   # the vocalization leaves BEFORE the stone note (creator's order)
-		_sfx("note_%02d" % step, 1.0, MATCH_NOTE_DB)
+	if not from_power and not (set_fx != null and set_fx.copy.keeps(_match_sound.bind(sound_level, step))):   # the X of Set is heard when it goes off
+		_match_sound(sound_level, step)
 	if duat_blast:
 		# Creator's pick 2026-12-20 (kit A "Brasa Azul"): a burned block caught in the match detonates its symbol;
 		# its own detonation sound takes the place of the generic combo impact sound below.
@@ -3813,8 +3891,12 @@ func _on_cleared(count: int, chain_level: int, from_power: bool, center: Vector2
 		pts *= Data.UNIT_DESTROY_SCORE_MULT * _active_power_score_mult
 	elif spells.divine_light_left > 0.0:
 		pts *= 2.0 if spells.is_divine_gilded() else 1.5
+	if not from_power:
+		pts *= spells.drumming_mult() * board.last_match_music_mult
 	if seq_mult > 1:
 		pts *= float(seq_mult)
+	if not from_power:
+		pts = board.apply_match_bonuses(pts)
 	var final_pts := int(round(pts))
 	score += final_pts
 	_gain(final_pts)
@@ -3874,6 +3956,9 @@ func _on_cells_destroyed(_count: int, symbol_counts: Dictionary, radiant_counts:
 		if idx < 0:
 			continue
 		var sym := int(Data.spell_def(sid).symbol)
+		if source_spell == "drum_block":   # the beat of the drum takes this long to reach the blocks it breaks
+			get_tree().create_timer(0.22, false).timeout.connect(_soul_to_spell.bind(center, sym, idx))
+			continue
 		_soul_to_spell(center, sym, idx)
 	if source_spell == "light_burst" and spell_fx != null and not board.last_bursts.is_empty():
 		_apply_plan(spell_fx.light_burst_detonate(board.last_bursts))
@@ -4029,7 +4114,7 @@ func _hold_step(real_delta: float) -> void:
 	if intro_active or counting:
 		return
 	if _stops_due():
-		if phase_hold <= 0.0 and not phase_banner_due and banner_left <= 0.0 and spells.aiming_spell == "" and spells.ankh_phase == "" and shop.ink_choice.is_empty():
+		if phase_hold <= 0.0 and not phase_banner_due and banner_left <= 0.0 and spells.aiming_spell == "" and spells.ankh_phase == "" and shop.ink_choice.is_empty() and rhythm_game == null:
 			_try_open_choices()
 	elif not news_due.is_empty() and not phase_held() and banner_left <= 0.0:
 		_banner(news_due.pop_front())
@@ -4101,7 +4186,7 @@ func _back_to_board() -> void:
 func _play_on() -> void:
 	choosing_upgrade = false
 	last_move = time - stall_time
-	board.running = not paused and not game_over
+	board.running = not paused and not game_over and rhythm_game == null
 	_resume_aim()
 
 
@@ -4296,13 +4381,19 @@ func _roman(n: int) -> String:
 # ---------------- Left Pillar Spell Aiming (4s Slow-Mo + 10s Fail Cooldown) ----------------
 
 func _begin_spell_aim(spell_id: String) -> void:
-	if paused or game_over or choosing_upgrade or spells.ankh_phase != "":
+	if paused or game_over or choosing_upgrade or spells.ankh_phase != "" or rhythm_game != null:
 		return
 	if seal_blocking():
 		# negative seal block: every spell is sealed while one is on the board (creator: "proíbe o jogador de realizar
 		# qualquer magia")
 		seal_deny_t = 0.45
 		_sfx("shatter", 1.7, -18.0)
+		return
+	if spell_id == "rhythm":
+		# Set spell 4: the card starts it at once, no drawing and no slow-motion aim.
+		if spells.aiming_spell != "" or not spells.is_ready("rhythm"):
+			return
+		_start_rhythm()
 		return
 	if not spells.begin_aim(spell_id):
 		return
@@ -4312,6 +4403,7 @@ func _begin_spell_aim(spell_id: String) -> void:
 	aim_drawing = false
 	_draw_cast_t = -1.0
 	mummy_pick.clear()
+	copy_beat_pick.clear()
 	_mummy_step_i = 0
 	sun_beam_col = 2
 	sun_dragging = false
@@ -4331,6 +4423,8 @@ func _begin_spell_aim(spell_id: String) -> void:
 	elif spell_id == "duat_flames":
 		# Creator's pick 2026-12-20 (kit A "Brasa Azul"): Duat Flames' own aim sound.
 		_sfx("anubis_duat_aim", 1.0, -4.0)
+	elif spell_id in ["copy_beat", "drumming", "drum_block"]:
+		pass   # Set stays silent: the artist adds his sounds
 	else:
 		_sfx("cutin", 1.15, -4.0)
 
@@ -4345,6 +4439,7 @@ func _end_aim_ui() -> void:
 	aim_drawing = false
 	_draw_cast_t = -1.0
 	mummy_pick.clear()
+	copy_beat_pick.clear()
 	sun_dragging = false
 	if spell_fx != null:
 		spell_fx.sun_aim_hide()
@@ -4415,6 +4510,16 @@ func _on_aim_input(ev: InputEvent) -> void:
 					aim_strokes.append(aim_points.duplicate())
 				aim_points.clear()
 				_finish_line_cut()
+	elif sid == "copy_beat":
+		# Set spell 1: tap blocks to pick them (1 / 2 / 2 by level); the last pick casts. No drawing glyph.
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed:
+			var cell: Vector2i = board.pos_to_cell((ev.position as Vector2) - BOARD_POS)
+			if cell.x >= 0 and board.can_copy_beat_target(cell):
+				var blk = board.grid[cell.y][cell.x]
+				if blk != null and not copy_beat_pick.any(func(b): return is_same(b, blk)):
+					copy_beat_pick.append(blk)
+					if copy_beat_pick.size() >= spells.copy_beat_target_count():
+						_cast_copy_beat()
 	elif sid == "mummy_path":
 		# Anubis spell 1: tap blocks to mark them (1 / 2 / 3 by level); the Nth tap casts. No drawing glyph.
 		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed:
@@ -4566,6 +4671,11 @@ func _cast_drawing_spell(sid: String) -> void:
 		_duat_mark_fx(df.get("marked", []))
 		# Creator's pick 2026-12-20 (kit A "Brasa Azul"): own cast sound; the grade sound plays on top.
 		_sfx("anubis_duat_cast", 1.0, -4.0)
+	elif sid == "drumming":
+		spells.cast_drumming(board)
+		board.drumming_active = true
+	elif sid == "drum_block":
+		spells.cast_drum_block(board)
 	_end_aim_ui()
 	_portrait_trigger_emotion("spell", 1.5)
 	if sid == "ankh_return":
@@ -4674,6 +4784,13 @@ func _fire_sun_beam(col: int) -> void:
 	_end_aim_ui()
 
 
+## Set spell state (creator, 2026-12-24): picked blocks of copy_beat and the running rhythm mini-game.
+const RhythmGameScript = preload("res://scripts/modes/rhythm_game.gd")
+var copy_beat_pick: Array = []
+var rhythm_game = null
+var rhythm_hits := 0
+var rhythm_last_hits := 0
+
 # =====================================================================================================
 # Anubis spell flows (creator, 2026-12-19)
 # =====================================================================================================
@@ -4704,6 +4821,71 @@ func _cast_mummy_path() -> void:
 		_wrap_start_fx(p, bool(cells[p]))
 	_shake(0.10)
 	_sfx("anubis_mummy_wrap", 1.0, -4.0)
+
+
+## Set spell 1: the picked blocks copy onto their diagonal neighbours (Board.copy_beat).
+func _cast_copy_beat() -> void:
+	var picks: Array = []
+	for b in copy_beat_pick:
+		var c: Vector2i = board.set_block_cell(b)
+		if c.x >= 0:
+			picks.append(c)
+	if set_fx != null:
+		if set_fx.copy.casting():
+			_drop_aim()
+			return
+		if set_fx.copy.cast(picks):
+			return   # the mallet is on its way: the copies happen when it lands
+	var res := spells.cast_copy_beat(board, picks)
+	_end_aim_ui()
+	if not bool(res.get("ok", false)):
+		return
+	_spell_was_cast()
+
+
+## Set spell 4 (rhythm): the board stops completely while the mini-game lasts. The artist gets the
+## events through `rhythm_game` (signals lit / hit / missed / finished) and `rhythm_last_hits`.
+func _start_rhythm() -> void:
+	if not RhythmGameScript.new().has_targets(board):
+		seal_deny_t = 0.45
+		_sfx("shatter", 1.7, -18.0)
+		return
+	var res: Dictionary = spells.cast_rhythm(board)
+	if not bool(res.get("ok", false)):
+		return
+	_spell_was_cast()
+	rhythm_game = RhythmGameScript.new()
+	rhythm_game.hit.connect(_on_rhythm_hit)
+	rhythm_game.finished.connect(_on_rhythm_finished)
+	rhythm_hits = 0
+	rhythm_game.setup(board, int(res.get("marks", 3)), float(res.get("bonus", 0.0)))
+	board.running = false
+	_save_run()
+
+
+func _on_rhythm_hit(_i: int, _cell: Vector2i) -> void:
+	rhythm_hits += 1
+	_save_run()
+
+
+func _on_rhythm_finished(hits: int) -> void:
+	rhythm_hits = hits
+	rhythm_last_hits = hits
+	rhythm_game = null
+	board.running = not paused and not game_over and not choosing_upgrade and not intro_active and not counting
+	_save_run()
+
+
+func _input(ev: InputEvent) -> void:
+	# Set rhythm: taps on the board answer the mini-game while the board is stopped.
+	if rhythm_game == null or paused or game_over or choosing_upgrade:
+		return
+	if ev is InputEventMouseButton:
+		var mb := ev as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			var cell: Vector2i = board.pos_to_cell(mb.position - board.position)   # the board sits layout_y below BOARD_POS
+			if cell.x >= 0 and rhythm_game.tap(cell):
+				get_viewport().set_input_as_handled()
 
 
 ## First beat of the 1.5 s bandaging: a tight ring of linen motes closes around the block.
@@ -4848,7 +5030,7 @@ func _update_ankh_overlay() -> void:
 		# the world is paused while the destroyed-block picker and the placement selection are open
 		if show:
 			board.running = false
-		elif not paused and not choosing_upgrade and not game_over and not intro_active:
+		elif not paused and not choosing_upgrade and not game_over and not intro_active and rhythm_game == null:
 			board.running = true
 	if show:
 		ankh_overlay.queue_redraw()
@@ -7409,6 +7591,13 @@ const PORTRAIT_REACTIONS := {
 		"defeat": "res://assets/ui/hud_b/reactions/anubis_derrota.png",
 		"spell": "res://assets/ui/hud_b/reactions/anubis_magia.png",
 	},
+	"set": {
+		"danger": "res://assets/ui/hud_b/reactions/set_perigo.png",
+		"advantage": "res://assets/ui/hud_b/reactions/set_vantagem.png",
+		"victory": "res://assets/ui/hud_b/reactions/set_vitoria.png",
+		"defeat": "res://assets/ui/hud_b/reactions/set_derrota.png",
+		"spell": "res://assets/ui/hud_b/reactions/set_magia.png",
+	},
 }
 var hudb_score: Control
 var hudb_phase: Control
@@ -7442,7 +7631,7 @@ func _hudb_names() -> Array:
 			for b in 3:
 				names.append("%s_halo_%d" % [n, b])
 	names.append("score_front_hatch")
-	var g := god_id if HUDB_GODS.has(god_id) else "ra"
+	var g := god_id if PORTRAIT_REACTIONS.has(god_id) else "ra"
 	names.append_array(["portrait_" + g, "portrait_%s_shadow" % g])
 	for b in 3:
 		names.append("portrait_%s_halo_%d" % [g, b])
@@ -7578,7 +7767,7 @@ func _portrait_emotion_reset() -> void:
 func _hudb_portrait_tex(ci: Control, col: Color) -> void:
 	if portrait_emotion != "" and portrait_reaction_tex.get(portrait_emotion) != null:
 		return
-	var t := _hudb("portrait_" + (god_id if HUDB_GODS.has(god_id) else "ra"))
+	var t := _hudb("portrait_" + (god_id if PORTRAIT_REACTIONS.has(god_id) else "ra"))
 	var w := 152.0 + 32.0
 	var h := w * float(t.get_height()) / float(t.get_width())
 	ci.draw_texture_rect(t, Rect2(-16, -16, w, h), false, col)
@@ -7601,7 +7790,7 @@ func _draw_hudb_portrait(ci: Control) -> void:
 				return
 			ci.draw_texture_rect(rt, Rect2(0, 44, 152, 152), false)
 			return
-	var g := god_id if HUDB_GODS.has(god_id) else "ra"
+	var g := god_id if PORTRAIT_REACTIONS.has(god_id) else "ra"
 	var t := _hudb("portrait_" + g)
 	var w := 152.0 + 32.0
 	var h := w * float(t.get_height()) / float(t.get_width())
@@ -8092,6 +8281,18 @@ func _chameleon_banner(text: String) -> void:
 	b.setup(text)
 	var tw := b.create_tween().set_ignore_time_scale(true)
 	tw.tween_method(b.step, 0.0, ChameleonBanner.LIFE, ChameleonBanner.LIFE)
+	tw.tween_callback(b.queue_free)
+
+
+## Curses of the boss Set: the band of his war drum in the colour of the curse (scripts/fx/set_banner.gd).
+func _set_banner(text: String, kind: String) -> void:
+	var b = load("res://scripts/fx/set_banner.gd").new()
+	b.set_meta("banner", CALLOUT_UNDER_Y)
+	callouts.add_child(b)
+	b.position = Vector2(0, 232.0)
+	b.setup(text, kind)
+	var tw := b.create_tween().set_ignore_time_scale(true) as Tween
+	tw.tween_method(b.step, 0.0, b.LIFE, b.LIFE)
 	tw.tween_callback(b.queue_free)
 
 
@@ -8783,6 +8984,21 @@ func _draw_aim_overlay(ci: Control) -> void:
 				ci.draw_polyline(PackedVector2Array(st), Color("ff6b2c"), 10.0, true)
 		if aim_points.size() >= 2:
 			ci.draw_polyline(PackedVector2Array(aim_points), Color("ffd678"), 10.0, true)
+	elif sid == "copy_beat":
+		# Set spell 1: picked blocks get a gold ring; the pips above the board show how many are still missing
+		var need := spells.copy_beat_target_count()
+		copy_beat_pick = copy_beat_pick.filter(func(b): return board.set_block_cell(b).x >= 0)
+		for i in copy_beat_pick.size():
+			var p: Vector2i = board.set_block_cell(copy_beat_pick[i])
+			var rc := Rect2(BOARD_POS + Vector2(float(p.x) * Board.CELL, float(p.y) * Board.CELL), Vector2(Board.CELL, Board.CELL))
+			ci.draw_rect(rc.grow(-2.0), Color(1.0, 0.84, 0.45, 0.30))
+			ci.draw_rect(rc.grow(-2.0), Color(1.0, 0.9, 0.62, 0.95), false, 5.0)
+			ci.draw_arc(rc.get_center(), 25.0 + 3.0 * sin(time * 6.0 + float(i)), 0.0, TAU, 24, Color(1.0, 0.9, 0.62, 0.85), 3.0, true)
+		for i in need:
+			var px := BOARD_POS.x + float(Board.COLS) * Board.CELL * 0.5 - float(need - 1) * 14.0 + float(i) * 28.0
+			var py := BOARD_POS.y - 18.0
+			ci.draw_circle(Vector2(px, py), 8.0,
+				Color(1.0, 0.86, 0.5) if i < copy_beat_pick.size() else Color(0.25, 0.16, 0.12, 0.85))
 	elif sid == "mummy_path":
 		# Anubis spell 1: picked blocks get a gold ring; the pips above the board show how many are still missing
 		var need := spells.mummy_target_count()
@@ -8896,7 +9112,7 @@ func _toggle_pause() -> void:
 	if intro_active:
 		return   # an option intro owns the input until it ends (tap skips it; it never pauses the game)
 	paused = not paused
-	board.running = not paused and not choosing_upgrade and not game_over and not counting and spells.ankh_phase == ""
+	board.running = not paused and not choosing_upgrade and not game_over and not counting and spells.ankh_phase == "" and rhythm_game == null
 	_refresh_spindrifts()
 	callouts.process_mode = Node.PROCESS_MODE_DISABLED if paused else Node.PROCESS_MODE_INHERIT   # a ribbon under the pause goes on after it
 	if count_layer != null:
@@ -9158,6 +9374,8 @@ func _animate_callout_slab(root: Control, slab: Panel, hold_sec: float) -> void:
 
 
 func _gain(pts: int) -> void:
+	if set_fx != null and set_fx.copy.keeps(_gain.bind(pts)):
+		return
 	if gain_lbl == null:
 		return
 	gain_sum = gain_sum + pts if gain_t > 0.0 else pts
@@ -9178,6 +9396,9 @@ func _banner(text: String, kind := "sand", hold := 1.0) -> void:
 		return
 	if kind == "chameleonwave":
 		_chameleon_banner(text)
+		return
+	if kind.begins_with("set_"):
+		_set_banner(text, kind)
 		return
 	var root := Control.new()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -9324,6 +9545,8 @@ func _banner_leave(root: Control, tw: Tween = null) -> void:
 
 func _process(delta: float) -> void:
 	var real_delta := delta / maxf(0.05, Engine.time_scale)
+	if rhythm_game != null and not paused and not game_over and not choosing_upgrade:
+		rhythm_game.tick(real_delta)
 	time += delta
 	if paused or intro_active or counting or game_over or choosing_upgrade or collapse or (spells != null and spells.ankh_phase != ""):
 		stall_time += delta
@@ -9365,8 +9588,8 @@ func _process(delta: float) -> void:
 		_hold_step(real_delta)
 		# Ankh of Return: the world stays paused while the destroyed-block picker / placement is open
 		# (and while an eclipse of the shop stops time or its living ink waits for a side)
-		shop.tick(real_delta, delta)
-		var ankh_freeze: bool = spells.ankh_phase != "" or shop.freezes()
+		shop.tick(real_delta, 0.0 if rhythm_game != null else delta)
+		var ankh_freeze: bool = spells.ankh_phase != "" or shop.freezes() or rhythm_game != null
 		if not ankh_freeze:
 			if not portrait_emotion_locked and portrait_emotion != "":
 				portrait_emotion_left -= delta
@@ -9401,9 +9624,16 @@ func _process(delta: float) -> void:
 		if tick_res == "aim_failed":
 			_end_aim_ui()
 			_sfx("shatter", 0.7, -6.0)
+		elif tick_res == "copy_beat_timeout":
+			if not copy_beat_pick.is_empty():
+				_cast_copy_beat()
+			else:
+				spells.fail_aim()
+				_end_aim_ui()
 		elif tick_res == "ankh_expired":
 			_on_ankh_expired()
 		board.top_wrap = spells.is_wrap_active()
+		board.drumming_active = spells.is_drumming_active()
 		if spells.divine_light_left > 0.0:
 			matchable_refresh_t -= delta
 			if matchable_refresh_t <= 0.0:
@@ -9572,7 +9802,7 @@ func _process(delta: float) -> void:
 	else:
 		_sync_pieces(0.0 if paused else delta)
 		# the clock of the survive goal and of the stars: it stops with the board (entrance, 3-2-1, pause, choices, Ankh)
-		if not intro_active and not counting and not game_over and not paused and not choosing_upgrade and spells.ankh_phase == "":
+		if not intro_active and not counting and not game_over and not paused and not choosing_upgrade and spells.ankh_phase == "" and rhythm_game == null:
 			run_time += delta
 	_ankh_hud_tick(real_delta)
 	drag_marks.queue_redraw()
@@ -9650,7 +9880,8 @@ func _process(delta: float) -> void:
 		var gs := lerpf(0.6, 1.15, gp / 0.15) if gp < 0.15 else (lerpf(1.15, 1.0, (gp - 0.15) / 0.15) if gp < 0.3 else 1.0)
 		gain_lbl.scale = Vector2(gs, gs)
 	seq_pop = maxf(0.0, seq_pop - real_delta * 2.4)
-	shown_score = move_toward(shown_score, float(score), maxf(30.0, absf(score - shown_score) * 6.0) * delta)
+	var due := float(score - (set_fx.copy.held_points if set_fx != null else 0))   # points of an X of Set that did not go off yet
+	shown_score = move_toward(shown_score, due, maxf(30.0, absf(due - shown_score) * 6.0) * delta)
 	var stxt := StoneUi.group(int(shown_score))
 	_update_coin_counter(delta)
 	if stxt != _score_text_cached:
@@ -11646,7 +11877,10 @@ func probe_scenario(name: String, probe) -> void:
 # ---------------- Boss fights (GDD §8.4) ----------------
 
 func _start_boss(id: String, from_score: int, target: int) -> void:
+	boss_resume = ""
 	CodexData.note_boss(id)
+	if id == "set" and set_fx == null:
+		_build_set_fx()
 	boss = BossFight.new()
 	add_child(boss)
 	boss.setup(self, id, from_score, target)
@@ -11672,7 +11906,7 @@ func _update_boss(delta: float) -> void:
 			return   # a resumed run first shows the choice it was closed on
 		# Endless: every BossFight.ENDLESS_EVERY phases, once the choices of the phase-up are closed
 		if Journey.boss_trials and stage.is_empty() and not daily and phase % BossFight.ENDLESS_EVERY == 0 and boss_beaten != phase:
-			var id: String = Journey.BOSSES[god_id]
+			var id: String = boss_resume if BossFight.can_fight(boss_resume) and boss_resume != god_id else BossFight.draw_rival(god_id, rng_curses)
 			if BossFight.can_fight(id):
 				var from := Data.phase_start_points(phase)
 				_start_boss(id, from, Data.phase_start_points(phase + 1) - from)
@@ -11801,7 +12035,7 @@ func _stage_continue() -> void:
 	_close_results()
 	board.revive()
 	tower_alarm.hold = true
-	board.running = true
+	board.running = rhythm_game == null
 	continue_offer = false
 	_save_run()   # an app closed right after the ad does not lose the continue
 	_banner(tr("REVIVE_AD"))

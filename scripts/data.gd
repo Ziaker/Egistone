@@ -111,6 +111,45 @@ const ANUBIS_SPELLS := [
 		"marks": [1, 2, 3],
 	},
 ]
+## Set's 4 spells (creator, 2026-12-24). The drummer: same charge/levels/upgrade rules as Ra and Anubis.
+## Symbols: pyramid -> copy beat (1), lotus -> drumming (5), scarab -> drum block (2), eye -> rhythm (4);
+## sun and ankh charge every spell (universal).
+const SET_SPELL_ORDER := ["copy_beat", "drumming", "drum_block", "rhythm"]
+const SET_SPELLS := [
+	{
+		"id": "copy_beat",   # 1: picked blocks copy onto diagonal neighbours; Lv.3 clears diagonal runs of 3+
+		"symbol": 1, # pyramid
+		"name_key": "SPELL_COPY_BEAT_NAME",
+		"universal": false,
+		"max_level": 3,
+		"targets": [1, 2, 2],
+	},
+	{
+		"id": "drumming",   # 2: matches hold the rise 1 s more for 5/7/10 s and score x1.25 (no recharge while active)
+		"symbol": 5, # lotus
+		"name_key": "SPELL_DRUMMING_NAME",
+		"universal": false,
+		"max_level": 3,
+		"duration": [5.0, 7.0, 10.0],
+	},
+	{
+		"id": "drum_block",   # 3: 1/2/3 random plain resting blocks become drums; whole drum taps destroy negative neighbours
+		"symbol": 2, # scarab
+		"name_key": "SPELL_DRUM_BLOCK_NAME",
+		"universal": false,
+		"max_level": 3,
+		"marks": [1, 2, 3],
+	},
+	{
+		"id": "rhythm",   # 4: rules come in another task
+		"symbol": 4, # eye
+		"name_key": "SPELL_RHYTHM_NAME",
+		"universal": false,
+		"max_level": 3,
+		"targets": [3, 4, 5],
+		"bonus": [0.20, 0.35, 0.50],
+	},
+]
 var GODS := [
 	{"id": "ra", "accent": Color("e07a2f"), "region": "ra"},
 	{"id": "isis", "accent": Color("3f9a6e"), "region": "isis"},
@@ -518,10 +557,14 @@ func chameleon_wave_active(phase: int, _time: float) -> bool:
 
 
 static func spell_list(god_id: String) -> Array:
+	if god_id == "set":
+		return SET_SPELLS
 	return ANUBIS_SPELLS if god_id == "anubis" else RA_SPELLS
 
 
 static func spell_order(god_id: String) -> Array:
+	if god_id == "set":
+		return SET_SPELL_ORDER
 	return ANUBIS_SPELL_ORDER if god_id == "anubis" else ["line_cut", "sun_beam", "divine_light", "light_burst"]
 
 
@@ -530,6 +573,9 @@ func spell_def(id: String) -> Dictionary:
 		if sp.id == id:
 			return sp
 	for sp in ANUBIS_SPELLS:
+		if sp.id == id:
+			return sp
+	for sp in SET_SPELLS:
 		if sp.id == id:
 			return sp
 	return {}

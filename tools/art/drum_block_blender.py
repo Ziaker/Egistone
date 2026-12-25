@@ -1,12 +1,9 @@
-"""Set's drum block - three visual prototypes (Egistone, 2026-12-24).
+"""Set's drum block, the "Barril de Guerra" (War Barrel) the creator chose (Egistone, 2026-12-24).
 
 Set's 3rd spell turns board blocks into a drum. One tap lets out a beat that destroys the negative blocks among the 8
 neighbours; after it the drum is torn and stays on the board. The drum keeps the symbol and the colour of the block it was
-(creator, 2026-12-24, docs/decisions.md section 44).
-
-  A  "Aro de Set"        the block rounds into Set's own frame drum, seen from the front;
-  B  "Couro Amarrado"    the block stays square: its painted face becomes a hide laced with rope over a wooden frame;
-  C  "Barril de Guerra"  the block swells into a barrel drum of staves, tipped forward to show the skin on top.
+(creator, 2026-12-24, docs/decisions.md section 44). The block swells into a barrel drum of staves, tipped forward to show the
+skin on top. It was option C of three; A and B were deleted by the creator's order.
 
 The tile itself transforms: every vertex of the drum has a place on the stone block (shape key "pedra"), and the real stone
 albedo turns into the drum paint. Colours read from assets/ui/nilo/full_set.webp (docs/decisions.md, section 23).
@@ -15,7 +12,7 @@ Run inside Blender MCP (execute_blender_code):
     p = r'...\\tools\\art\\drum_block_blender.py'
     globals()['__file__'] = p
     exec(compile(open(p, encoding='utf-8').read(), p, 'exec'), globals())
-    build_close('A'); build_board('A'); build_sheet(); render_range('A_perto', 1, 60)
+    build_close(); build_board(); build_sheet(); render_range('C_perto', 1, 60)
 """
 import math
 import os
@@ -25,7 +22,6 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Euler, Matrix, Vector
-from mathutils.geometry import delaunay_2d_cdt
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 STONES = os.path.join(REPO, "assets", "art", "stones")
@@ -194,138 +190,7 @@ def paint_symbol(cv, sym, gx, gz, area):
     cv.over(rgb(g) * 0.74, m * cv.hatch(0.9, 0.024, 0.18 + 0.45 * ss(0.0, 0.5, gx - gz), 33) * 0.55)
 
 
-def poly_sdf(px, pz, poly):
-    d = np.full(px.shape, 1e9, np.float32)
-    sgn = np.ones(px.shape, np.float32)
-    n = len(poly)
-    for i in range(n):
-        (ax, az), (bx, bz) = poly[i], poly[i - 1]
-        ex, ez = bx - ax, bz - az
-        wx, wz = px - ax, pz - az
-        t = np.clip((wx * ex + wz * ez) / (ex * ex + ez * ez), 0, 1)
-        d = np.minimum(d, np.hypot(wx - ex * t, wz - ez * t))
-        c = ((pz >= az) != (pz >= bz)) & ((px < (bx - ax) * (pz - az) / ((bz - az) or 1e-9) + ax))
-        sgn = np.where(c, -sgn, sgn)
-    return d * sgn
-
-
-def torn_edge(cv, poly):
-    d = poly_sdf(cv.x, cv.z, poly)
-    cv.over(SKIN, ss(0.022, 0.016, np.abs(d + cv.wob)))
-    cv.over(INK, ss(0.0085, 0.006, np.abs(d)))
-
-
-# ------------------------------------------------------------------ A: front picture of the round drum
-A_FIELD, A_LIP, A_BAND, A_WOOD = 0.338, 0.366, 0.462, 0.494
-
-
-def pol(r, deg):
-    return (r * math.cos(math.radians(deg)), r * math.sin(math.radians(deg)))
-
-
-A_HOLE = [pol(.372, 10), (.262, .030), (.222, .072), (.160, .012), (.092, .034), (.030, -.030), (-.185, -.052), (-.010, -.095),
-          (.038, -.140), (.004, -.205), (.050, -.262), pol(.372, -84), pol(.372, -72), pol(.372, -54), pol(.372, -36), pol(.372, -16)]
-
-
-def img_A(sym, torn=False):
-    name = "Tambor_A_%s%s" % (sym, "_rasgado" if torn else "")
-    if bpy.data.images.get(name):
-        return bpy.data.images[name]
-    cv = Canvas()
-    r, th = np.hypot(cv.x, cv.z), np.arctan2(cv.z, cv.x)
-    cv.over(WOOD, np.ones_like(r))
-    grain = vnoise(th * 40, r * 5, 7)
-    cv.over(WOOD_LO, (grain > 0.62) * 0.7)
-    cv.over(WOOD_HI, (grain < 0.2) * 0.5)
-    shade = 0.5 + 0.5 * np.cos(th + math.radians(45))                 # light comes from the upper left
-    cv.over(SKIN, cv.inside(r - A_BAND))
-    band = cv.inside(r - A_BAND) * (1 - cv.inside(r - A_LIP))
-    cv.over(SKIN_SH, band * cv.stipple(0.017, 0.25 + 0.6 * shade, 5) * 0.9)
-    n = 18
-    tri = np.abs(((th / TAU * n) % 1) - 0.5) * 4 - 1
-    rz = (A_LIP + A_BAND) / 2 + 0.026 * tri
-    cv.over(ZIG, band * ss(cv.aa, -cv.aa, np.abs(r - rz + cv.wob * 0.7) - 0.0165))
-    cv.over(rgb(ZIG) * 0.7, band * ss(cv.aa, -cv.aa, np.abs(r - rz + cv.wob * 0.7) - 0.0165) * cv.hatch(0.9, 0.013, shade * 0.8, 8) * 0.7)
-    skin = cv.inside(r - A_LIP)
-    cv.over(MALLET, skin)
-    cv.over(SKIN_SH, skin * shade * 0.5)
-    field = cv.inside(r - A_FIELD + 0.012 * (fbm(th * 9, r * 3, 4) - 0.5))
-    paint_symbol(cv, sym, cv.x / 0.76, cv.z / 0.76, field)
-    cv.mult(1 - 0.20 * field * ss(0.22, 0.34, r) * shade)
-    for rr, w in ((A_FIELD, 0.0035), (A_LIP, 0.0055), (A_BAND, 0.0055), (0.492, 0.006)):
-        cv.over(INK, cv.line(r - rr, w))
-    cv.grain()
-    if torn:
-        torn_edge(cv, A_HOLE)
-    return cv.image(name)
-
-
-# ------------------------------------------------------------------ B: hide and frame pictures
-B_HALF = 0.362          # half side of the hide
-B_K = 5                 # lacing holes per side
-
-
-def frame_edge(t):       # outer silhouette of the frame: slightly drawn in between the corners by the pull of the rope
-    return 0.494 - 0.038 * (1 - (t / 0.494) ** 2)
-
-
-def hide_outline():
-    """Scalloped hide: it reaches out at every lacing hole and sags in between."""
-    pts, step = [], 2 * B_HALF / (B_K - 1)
-    for s in range(4):
-        for k in range(B_K - 1):
-            for j in range(4):
-                u = -B_HALF + (k + j / 4) * step
-                v = B_HALF - 0.022 * math.sin(math.pi * j / 4)
-                p = [(u, -v), (v, u), (-u, v), (-v, -u)][s]
-                pts.append(p)
-    return pts
-
-
-B_HOLE = [(-.42, .165), (-.300, .112), (-.262, .050), (-.190, .042), (-.140, -.030), (-.070, -.052), (-.030, -.128), (.040, -.150),
-          (.070, -.235), (.128, -.268), (.150, -.42), (-.42, -.42)]
-
-
-def img_B(sym, torn=False):
-    name = "Tambor_B_%s%s" % (sym, "_rasgado" if torn else "")
-    if bpy.data.images.get(name):
-        return bpy.data.images[name]
-    cv = Canvas()
-    d = poly_sdf(cv.x, cv.z, hide_outline())
-    d = np.where(d > 0, np.maximum(d, 0), d)
-    cv.over(SKIN, np.ones_like(d))
-    cv.over(SKIN_SH, cv.stipple(0.017, 0.6, 5))
-    field = cv.inside(d + 0.034 + 0.010 * (fbm(cv.x * 12, cv.z * 12, 4) - 0.5))
-    paint_symbol(cv, sym, cv.x / 0.80, cv.z / 0.80, field)
-    pull = ss(-0.13, -0.03, d) * field                                # the skin is strained near the lacing
-    cv.mult(1 - 0.16 * pull * ss(-0.3, 0.4, cv.x - cv.z))
-    cv.over(INK, cv.line(d + 0.034, 0.0035))
-    cv.over(INK, cv.line(d + 0.002, 0.006))
-    cv.grain()
-    if torn:
-        torn_edge(cv, B_HOLE)
-    return cv.image(name)
-
-
-def img_B_frame():
-    if bpy.data.images.get("Tambor_B_madeira"):
-        return bpy.data.images["Tambor_B_madeira"]
-    cv = Canvas()
-    cv.over(WOOD, np.ones_like(cv.x))
-    hor = np.abs(cv.z) > np.abs(cv.x)
-    u, v = np.where(hor, cv.x, cv.z), np.where(hor, cv.z, cv.x)
-    g = fbm(u * 5, v * 60, 7)
-    cv.over(WOOD_LO, ss(0.56, 0.62, g) * 0.85)
-    cv.over(WOOD_HI, ss(0.40, 0.34, g) * 0.6)
-    cv.over(INK, cv.line(np.abs(cv.x) - np.abs(cv.z), 0.004) * (np.maximum(np.abs(cv.x), np.abs(cv.z)) > 0.33))
-    edge = np.maximum(np.abs(cv.x) - frame_edge(cv.z), np.abs(cv.z) - frame_edge(cv.x))
-    cv.over(WOOD_HI, ss(0.026, 0.010, np.abs(edge + 0.022)) * 0.55)
-    cv.over(INK, cv.line(edge + 0.004, 0.006))
-    cv.grain()
-    return cv.image("Tambor_B_madeira")
-
-
-# ------------------------------------------------------------------ C: unrolled barrel and its skin
+# ------------------------------------------------------------------ unrolled barrel and its skin
 C_LEN, C_TILT = 0.80, math.radians(27)
 C_N = 14                # staves
 
@@ -519,15 +384,6 @@ def mat_flat(name, col, noise=0.0):
     return m
 
 
-def mat_ink_hull():
-    m = bpy.data.materials.get("Contorno_tinta")
-    if not m:
-        m, nt, b = new_mat("Contorno_tinta")
-        b.inputs["Base Color"].default_value = lin(INK)
-        m.use_backface_culling = True
-    return m
-
-
 # ================================================================== geometry
 
 def link(ob):
@@ -589,47 +445,6 @@ def grid_faces(nr, nt, wrap, flip=False):
     return f
 
 
-def sheet(outline, hole=None, step=0.028):
-    """Triangulated flat sheet (x, z) with a crisp torn hole. Returns points and triangles facing the camera (-y)."""
-    out = [Vector(p) for p in outline]
-    pts, edges = list(out), [(i, (i + 1) % len(out)) for i in range(len(out))]
-    if hole:
-        b = len(pts)
-        pts += [Vector(p) for p in hole]
-        edges += [(b + i, b + (i + 1) % len(hole)) for i in range(len(hole))]
-    n = int(0.5 / step)
-    g = [(i * step, j * step) for i in range(-n, n + 1) for j in range(-n, n + 1)]
-    gx, gz = np.array(g).T
-    keep = poly_sdf(gx, gz, outline) < -step * 0.45
-    if hole:
-        keep &= poly_sdf(gx, gz, hole) > step * 0.45
-    pts += [Vector((float(a), float(c))) for a, c, k in zip(gx, gz, keep) if k]
-    v, _, f, *_ = delaunay_2d_cdt(pts, edges, [], 0, 1e-6)
-    p = np.array([tuple(q) for q in v])
-    c = np.array([p[list(t)].mean(0) for t in f])
-    ok = poly_sdf(c[:, 0], c[:, 1], outline) < 0
-    if hole:
-        ok &= poly_sdf(c[:, 0], c[:, 1], hole) > 0
-    tris = []
-    for t, k in zip(f, ok):
-        if k:
-            a, b_, d = (p[i] for i in t)
-            cr = (b_[0] - a[0]) * (d[1] - a[1]) - (b_[1] - a[1]) * (d[0] - a[0])
-            tris.append(tuple(t) if cr > 0 else tuple(t[::-1]))      # x to the right, z up: normal towards -y
-    return p, tris
-
-
-def split(tris, p, cls):
-    """Splits a sheet into pieces by class of the triangle centre; yields (points, faces, index)."""
-    c = np.array([p[list(t)].mean(0) for t in tris])
-    k = cls(c[:, 0], c[:, 1])
-    for u in np.unique(k):
-        sel = [t for t, q in zip(tris, k) if q == u]
-        idx = sorted({i for t in sel for i in t})
-        mp = {i: n for n, i in enumerate(idx)}
-        yield idx, [tuple(mp[i] for i in t) for t in sel]
-
-
 def flap(name, p0, p1, length, rho, mat, parent, y0, taper=0.8, seed=1, frame=None, uvf=None, origin=None, nu=15, nv=13, turn=1.0, into=None):
     """A strip of torn skin hinged on p0-p1 that curls towards the camera; shape key "fechada" lays it flat again.
     frame maps (in-plane x, in-plane z, out) to block space; default is the front plane."""
@@ -662,33 +477,6 @@ def flap(name, p0, p1, length, rho, mat, parent, y0, taper=0.8, seed=1, frame=No
                        attrs={"borda": B}, keys={"fechada": fr(F0)}, parent=parent, origin=origin if origin is not None else fr(np.array([[*(p0 + p1) / 2, 0.0]]))[0])
 
 
-def tube(name, path, r, mat, parent, keys=None, sides=6, hull=0.0065, origin=None):
-    """Rope: a tube along a polyline, with an inked outline."""
-    P = np.array(path, float)
-
-    def ring(P_, r_):
-        out = []
-        for i, p in enumerate(P_):
-            t = P_[min(i + 1, len(P_) - 1)] - P_[max(i - 1, 0)]
-            t = t / (np.linalg.norm(t) + 1e-9)
-            a = np.cross(t, (0, 1, 0))
-            a = a / (np.linalg.norm(a) + 1e-9)
-            b = np.cross(t, a)
-            for k in range(sides):
-                q = TAU * k / sides
-                out.append(p + r_ * (a * math.cos(q) + b * math.sin(q)))
-        return np.array(out)
-    v = ring(P, r)
-    f = grid_faces(len(P), sides, True)
-    f += [tuple(range(sides))[::-1], tuple(range(len(v) - sides, len(v)))]
-    nf = len(f)
-    vh = ring(P, r + hull)
-    f2 = [tuple(i + len(v) for i in q[::-1]) for q in f]
-    ks = {n: np.vstack([ring(np.array(k, float), r), ring(np.array(k, float), r + hull)]) for n, k in (keys or {}).items()}
-    return mesh_object(name, np.vstack([v, vh]), f + f2, [mat, mat_ink_hull()], keys=ks or None, parent=parent, origin=origin,
-                       fmat=[0] * nf + [1] * nf)
-
-
 def empty(name, loc=(0, 0, 0), parent=None):
     ob = link(bpy.data.objects.new(name, None))
     ob.empty_display_size = 0.2
@@ -696,184 +484,7 @@ def empty(name, loc=(0, 0, 0), parent=None):
     return ob
 
 
-# ------------------------------------------------------------------ option A
-
-A_PROF = [(r_, -0.232 - 0.012 * (1 - (r_ / A_FIELD) ** 2)) for r_ in np.linspace(0.0, A_FIELD, 13)] + \
-         [(0.350, -0.243), (A_LIP, -0.234), (0.395, -0.205), (0.430, -0.165), (A_BAND, -0.125), (0.472, -0.128), (A_WOOD, -0.105), (A_WOOD, 0.20), (0.45, 0.225), (0.0, 0.225)]
-
-
-def revolve(a0, a1, prof, n, wrap):
-    ang = np.linspace(a0, a1, n, endpoint=not wrap)
-    r = np.array([p[0] for p in prof])[:, None]
-    y = np.array([p[1] for p in prof])[:, None] * np.ones((1, n))
-    return (r * np.cos(ang)), y, (r * np.sin(ang)), ang
-
-
-def build_A(sym, name, root):
-    n = 96
-    x, y, z, ang = revolve(0, TAU, A_PROF, n, True)
-    R = np.array([p[0] for p in A_PROF])[:, None] * np.ones((1, n))
-    ring = np.arange(len(A_PROF))[:, None] * np.ones((1, n))
-    q = 1 / np.maximum(np.abs(np.cos(ang)), np.abs(np.sin(ang)))
-    side = ring >= len(A_PROF) - 3
-    rs = np.where(ring < len(A_PROF) - 4, np.minimum(R / A_BAND * 0.485, 0.485), 0.5)
-    rs = np.where(ring == len(A_PROF) - 1, 0.0, rs)
-    sx, sz = rs * q * np.cos(ang), rs * q * np.sin(ang)
-    sy = np.where(ring < len(A_PROF) - 4, -0.225, np.where(ring == len(A_PROF) - 4, -0.205, 0.225))
-    ru = np.minimum(R, 0.482)
-    ru = np.where(side, 0.482, ru)
-    V = np.c_[x.ravel(), y.ravel(), z.ravel()]
-    r = R.ravel()
-    head = np.clip(1 - (r / A_FIELD) ** 2, 0, 1) * ~side.ravel()
-    dent, bulge = V.copy(), V.copy()
-    dent[:, 1] += 0.15 * head ** 0.7
-    bulge[:, 1] -= 0.13 * head
-    ob = mesh_object(name + "_inteiro", V, grid_faces(len(A_PROF), n, True), [mat_paint("Tinta_A_" + sym, img_A(sym), sym)],
-                     uv=uv_front((ru * np.cos(ang)).ravel(), (ru * np.sin(ang)).ravel()), uv_stone=uv_stone_of(sx.ravel(), sz.ravel()),
-                     attrs={"ordem": np.clip(r / 0.5, 0, 1)}, keys={"pedra": np.c_[sx.ravel(), sy.ravel(), sz.ravel()], "batida": dent, "estufa": bulge}, parent=root)
-    whole = [ob]
-    # --- torn: skin with a real hole, flaps, a hoop in 8 staves with one gone
-    torn, mt = [], mat_paint("Rasgo_A_" + sym, img_A(sym, True), None, torn=True, back=True)
-    p, tris = sheet([pol(A_LIP, a) for a in np.linspace(0, 360, 72, endpoint=False)], A_HOLE)
-    for i, (idx, f) in enumerate(split(tris, p, lambda a, b: np.floor((np.arctan2(b, a) + 0.35 * np.sin(np.hypot(a, b) * 22)) / TAU * 5))):
-        s = p[idx]
-        slack = 0.05 * np.exp(-np.maximum(poly_sdf(s[:, 0], s[:, 1], A_HOLE), 0) / 0.05)
-        v = np.c_[s[:, 0], -0.236 + slack, s[:, 1]]
-        torn.append(mesh_object("%s_pele%d" % (name, i), v, f, [mt], uv=uv_front(s[:, 0], s[:, 1]), attrs={"borda": np.zeros(len(s))}, parent=root, origin=v.mean(0), smooth=False))
-    for i, (a, b, L, rho) in enumerate((((.150, .010), pol(.362, 9), .36, .085), ((.040, -.275), (.010, -.085), .36, .085),
-                                        (pol(.35, -30), pol(.35, -66), .27, .13))):
-        fl = flap("%s_aba%d" % (name, i), b, a, L, rho, mt, root, -0.236 if i < 2 else -0.215, seed=(3, 4, 6)[i], taper=0.45, into=(.10, -.12) if i < 2 else (.4, -.45), turn=1.0 if i < 2 else 0.7)
-        torn.append(fl)
-    prof = A_PROF[13:-1]
-    cap, mh = mat_flat("Lasca_madeira", "#b9805f", 0.3), mat_paint("Rasgo_A_aro_" + sym, img_A(sym, True), None, torn=True, back="#5f362d")
-    for k in range(8):
-        a0, a1 = math.radians(-22 + 45 * k), math.radians(-22 + 45 * (k + 1))
-        if k == 7:                                    # the stave at the lower right is gone
-            continue
-        g = 0.012
-        x, y, z, ang = revolve(a0 + g, a1 - g, prof, 13, False)
-        v = np.c_[x.ravel(), y.ravel(), z.ravel()]
-        ru = np.minimum(np.hypot(x, z), 0.482)
-        f = grid_faces(len(prof), 13, False, flip=True)
-        nf = len(f)
-        f += [tuple(i * 13 for i in range(len(prof))), tuple(i * 13 + 12 for i in range(len(prof)))[::-1]]
-        ob = mesh_object("%s_aro%d" % (name, k), v, f, [mh, cap], uv=uv_front((ru * np.cos(ang)).ravel(), (ru * np.sin(ang)).ravel()),
-                         attrs={"borda": np.zeros(len(v))}, parent=root, origin=v.mean(0), smooth=False, fmat=[0] * nf + [1, 1])
-        if k in (0, 6):                               # its neighbours sprang open
-            ob.rotation_euler = (0, math.radians(-13 if k == 0 else 13), 0)
-            m = math.radians(-22 + 45 * k + 22)
-            ob.location += Vector((math.cos(m) * 0.022, -0.01, math.sin(m) * 0.022))
-        torn.append(ob)
-    x, y, z, ang = revolve(0, TAU, [(0.0, 0.10), (0.30, 0.10), (0.368, -0.10), (0.368, 0.2), (0.0, 0.2)], 48, True)
-    torn.append(mesh_object(name + "_oco", np.c_[x.ravel(), y.ravel(), z.ravel()], grid_faces(5, 48, True), [mat_flat("Oco", HOLLOW, 0.35)], parent=root))
-    return whole, torn
-
-
-# ------------------------------------------------------------------ option B
-
-def lacing():
-    """Eyelets of the hide and turning points on the frame, clockwise, one list per side: zigzag of the rope."""
-    step, sides = 2 * B_HALF / (B_K - 1), []
-    for s in range(4):
-        path = []
-        for k in range(B_K):
-            u = -B_HALF + k * step
-            path.append((u * 0.965, -B_HALF * 0.965, -0.262))
-            if k < B_K - 1:
-                w = u + step / 2
-                path.append((w * 1.10, -frame_edge(w * 1.1) - 0.002, -0.205))
-        R = [lambda a, b: (a, b), lambda a, b: (-b, a), lambda a, b: (-a, -b), lambda a, b: (b, -a)][s]
-        sides.append([(R(a, b)[0], c, R(a, b)[1]) for a, b, c in path])
-    return sides
-
-
-def frame_bar(name, s, mat, parent, keys=True):
-    """One side of the wooden frame (mitred, drawn in at the middle)."""
-    n = 13
-    V, S = [], []
-    R = [lambda a, b: (a, b), lambda a, b: (-b, a), lambda a, b: (-a, -b), lambda a, b: (b, -a)][s]
-    for i in range(n):
-        t = -1 + 2 * i / (n - 1)
-        o = frame_edge(t * 0.494)
-        for (ii, b, y, sb) in ((0.30, 0.30, -0.150, 0.36), (0.315, 0.315, -0.205, 0.36), (0.478, o - 0.012, -0.212, 0.488), (0.494, o, -0.190, 0.5), (0.494, o, 0.215, 0.5), (0.30, 0.30, 0.215, 0.36)):
-            a = t * ii
-            V.append((R(a, -b)[0], y, R(a, -b)[1]))
-            S.append((R(t * sb, -sb)[0], -0.225 if y < -0.17 else y, R(t * sb, -sb)[1]))
-    f = []
-    for i in range(n - 1):
-        for j in range(6):
-            a, b = i * 6 + j, i * 6 + (j + 1) % 6
-            f.append((a, a + 6, b + 6, b))
-    f += [tuple(range(6)), tuple(range((n - 1) * 6 + 5, (n - 1) * 6 - 1, -1))]
-    V, S = np.array(V), np.array(S)
-    return mesh_object(name, V, f, [mat], uv=uv_front(V[:, 0], V[:, 2]), uv_stone=uv_stone_of(S[:, 0], S[:, 2]), attrs={"ordem": np.full(len(V), 0.1), "borda": np.zeros(len(V))},
-                       keys={"pedra": S} if keys else None, parent=parent, origin=None if keys else V.mean(0), smooth=False)
-
-
-def build_B(sym, name, root):
-    out = hide_outline()
-    p, tris = sheet(out)
-    d = np.clip(-poly_sdf(p[:, 0], p[:, 1], out) / 0.33, 0, 1)
-    v = np.c_[p[:, 0], -0.226 - 0.030 * d ** 0.6, p[:, 1]]
-    k = 0.462 / B_HALF
-    st = np.c_[np.clip(p[:, 0] * k, -.485, .485), np.full(len(p), -0.2255), np.clip(p[:, 1] * k, -.485, .485)]
-    dent, bulge = v.copy(), v.copy()
-    dent[:, 1] += 0.16 * d ** 0.8
-    bulge[:, 1] -= 0.15 * d ** 0.6
-    whole = [mesh_object(name + "_couro", v, tris, [mat_paint("Tinta_B_" + sym, img_B(sym), sym)], uv=uv_front(p[:, 0], p[:, 1]),
-                         uv_stone=uv_stone_of(st[:, 0], st[:, 2]), attrs={"ordem": np.clip(1 - d, 0, 1) * 0.0 + np.clip(np.hypot(p[:, 0], p[:, 1]) / 0.5, 0, 1)},
-                         keys={"pedra": st, "batida": dent, "estufa": bulge}, parent=root)]
-    mw = mat_paint("Madeira_B_" + sym, img_B_frame(), sym)
-    for s in range(4):
-        whole.append(frame_bar("%s_barra%d" % (name, s), s, mw, root))
-    hollow = mat_flat("Oco", HOLLOW, 0.35)
-    bx = lambda nm, h, y0, y1, m: mesh_object(nm, [(-h, y0, -h), (h, y0, -h), (h, y0, h), (-h, y0, h), (-h, y1, -h), (h, y1, -h), (h, y1, h), (-h, y1, h)],
-                                              [(0, 1, 2, 3), (7, 6, 5, 4)], [m], parent=root, smooth=False)
-    whole.append(bx(name + "_fundo", 0.34, 0.05, 0.2, hollow))
-    rope = mat_flat("Corda", MALLET, 0.22)
-    lace = lacing()
-    ropes = []
-    for s, path in enumerate(lace):
-        c0 = [(path[0][0], -0.10, path[0][2])] * len(path)
-        ropes.append(tube("%s_corda%d" % (name, s), path, 0.0165, rope, root, keys={"guardada": c0}))
-    whole += ropes
-    # --- torn: the lower left corner let go; hide ripped and rolled, frame joint open, rope snapped
-    torn, mt = [], mat_paint("Rasgo_B_" + sym, img_B(sym, True), None, torn=True, back=True)
-    p, tris = sheet(out, B_HOLE)
-    for i, (idx, f) in enumerate(split(tris, p, lambda a, b: (a > 0.02 + 0.05 * np.sin(b * 21)).astype(int) + 2 * (b > 0.05 + 0.05 * np.sin(a * 19)).astype(int))):
-        s = p[idx]
-        slack = 0.05 * np.exp(-np.maximum(poly_sdf(s[:, 0], s[:, 1], B_HOLE), 0) / 0.05)
-        v = np.c_[s[:, 0], -0.240 + slack, s[:, 1]]
-        torn.append(mesh_object("%s_couro%d" % (name, i), v, f, [mt], uv=uv_front(s[:, 0], s[:, 1]), attrs={"borda": np.zeros(len(s))}, parent=root, origin=v.mean(0), smooth=False))
-    for i, (a, b, L, rho) in enumerate((((.135, -.325), (-.045, -.095), .52, .078), ((-.020, -.105), (-.325, .120), .60, .092))):
-        torn.append(flap("%s_aba%d" % (name, i), a, b, L, rho, mt, root, -0.240, taper=0.30, seed=i + 8, into=(-.16, -.19)))
-    mw2 = mat_paint("Rasgo_B_madeira", img_B_frame(), None, torn=True)
-    for s in range(4):
-        ob = frame_bar("%s_quebra%d" % (name, s), s, mw2, root, keys=False)
-        if s == 0:                                    # bottom bar hangs from its right end
-            ob.rotation_euler = (0, math.radians(-9), 0)
-            ob.location += Vector((0.035, -0.01, -0.030))
-        if s == 3:                                    # left bar leans out from its top end
-            ob.rotation_euler = (0, math.radians(7), 0)
-            ob.location += Vector((-0.015, -0.01, 0.02))
-        torn.append(ob)
-    torn.append(bx(name + "_oco", 0.31, 0.05, 0.2, hollow))
-    brace = mat_flat("Trava", "#8a5140", 0.3)
-    torn.append(tube(name + "_trava", [(-0.34, 0.0, -0.33), (0.02, 0.0, 0.02)], 0.028, brace, root, origin=(-0.16, 0.0, -0.15)))
-    for s, path in enumerate(lace):
-        path = [np.array(q) for q in path]
-        if s == 0:
-            path = path[4:]
-            path = [path[0] + np.array((-.13, -.02, -.075)), path[0] + np.array((-.085, -.03, -.015)), path[0] + np.array((-.03, -.02, .012))] + path
-        if s == 3:
-            path = path[:5]
-            path = path + [path[-1] + np.array((-.03, -.03, -.05)), path[-1] + np.array((-.015, -.035, -.12)), path[-1] + np.array((-.055, -.03, -.185)), path[-1] + np.array((-.045, -.03, -.225))]
-        P = np.array(path)
-        torn.append(tube("%s_ponta%d" % (name, s), P, 0.0165, rope, root, origin=P.mean(0)))
-    return whole, torn
-
-
-# ------------------------------------------------------------------ option C
+# ------------------------------------------------------------------ the barrel
 
 C_ROT = np.array(Euler((C_TILT, 0, 0)).to_matrix())
 C_OFF = np.array((0.0, 0.0, -0.055))
@@ -959,8 +570,7 @@ def build_C(sym, name, root):
     return whole, torn
 
 
-BUILD = {"A": build_A, "B": build_B, "C": build_C}
-SETTLE = {"A": 7.0, "B": 4.0, "C": -6.0}        # the torn drum never stands straight again (degrees)
+SETTLE = -6.0        # the torn drum never stands straight again (degrees)
 
 
 # ================================================================== stones, shattering
@@ -1080,15 +690,15 @@ def shatter(kind, name, loc, f0, src, power=1.0, dur=14):
         burst(ob, f0, i * 7 + int(loc[0] * 10), out=c, power=power, dur=dur, base=loc)
 
 
-def drum(opt, sym, name, loc, t0=14, tb=76, tm=142, animate=True, state=None):
+def drum(sym, name, loc, t0=14, tb=76, tm=142, animate=True, state=None):
     """Life of one drum: stone until t0, turns in 18 frames, idles with a double beat, is tapped at tb, breaks at tm."""
     root = empty(name, loc)
-    whole, torn = BUILD[opt](sym, name, root)
+    whole, torn = build_C(sym, name, root)
     if not animate:
         for ob in (torn if state == "inteiro" else whole):
             bpy.data.objects.remove(ob)
         if state == "rasgado":
-            root.rotation_euler = (0, math.radians(SETTLE[opt]), 0)
+            root.rotation_euler = (0, math.radians(SETTLE), 0)
         return root
     st = stone(sym, name + "_pedra", (0, 0, 0), root)
     ts, hit = t0 + 5, tb + 5                                           # swap on the squash; the skin gives way at `hit`
@@ -1097,24 +707,18 @@ def drum(opt, sym, name, loc, t0=14, tb=76, tm=142, animate=True, state=None):
         show(ob, (1, False), (ts, True), (hit, False))
         K(ob, "virada", (ts, 0.0), (ts + 11, 1.0))
         K(ob, "key:pedra", (ts, 1.0), (ts + 7, -0.10), (ts + 11, 0.03), (ts + 14, 0.0))
-        if "corda" in ob.name:                                        # the rope threads one side after the other
-            s = int(ob.name[-1])
-            show(ob, (ts, False), (ts + 5 + 2 * s, True))
-            K(ob, "key:guardada", (ts + 5 + 2 * s, 1.0), (ts + 10 + 2 * s, 0.0))
-    turn = {"A": 0.0, "B": 0.0, "C": 0.0}[opt]
     sq = [(1, (1, 1, 1)), (t0, (1, 1, 1)), (ts, (1.05, 1, 0.88)), (ts + 5, (0.90, 1, 1.10)), (ts + 9, (1.05, 1, 0.96)), (ts + 13, (1, 1, 1))]
     rot = [(1, 0.0), (t0, 0.0), (t0 + 2, -4), (t0 + 4, 4), (ts + 4, -6), (ts + 9, 3), (ts + 13, 0)]
     f = ts + 18
     while f + 18 <= tb:                                               # "tum-tum": two swells, then a rest
         sq += [(f, (1, 1, 1)), (f + 2, (0.95, 1, 0.95)), (f + 4, (1.05, 1, 1.05)), (f + 7, (0.95, 1, 0.95)), (f + 9, (1.07, 1, 1.07)), (f + 14, (1, 1, 1))]
-        if opt == "C":
-            rot += [(f, 0), (f + 4, -5), (f + 9, 5), (f + 14, 0)]
+        rot += [(f, 0), (f + 4, -5), (f + 9, 5), (f + 14, 0)]
         for ob in whole:
             K(ob, "key:batida", (f, 0), (f + 2, 0.55), (f + 4, -0.1), (f + 7, 0.75), (f + 9, -0.15), (f + 13, 0))
             K(ob, "pulso", (f, 0), (f + 2, 0.0), (f + 4, 0.6), (f + 7, 0.2), (f + 9, 1.0), (f + 16, 0))
         f += 23
     sq += [(tb, (1, 1, 1)), (tb + 3, (0.86, 1, 0.86)), (hit, (1.13, 1, 1.13)), (hit + 4, (0.94, 1, 0.94)), (hit + 8, (1.02, 1, 1.02)), (hit + 12, (1, 1, 1))]
-    s = SETTLE[opt]
+    s = SETTLE
     rot += [(hit - 1, 0), (hit + 3, s * 1.9), (hit + 7, s * 0.4), (hit + 11, s * 1.15), (hit + 14, s)]
     for ob in whole:
         K(ob, "key:batida", (tb, 0), (tb + 3, 1.0), (hit, 0.0))
@@ -1130,10 +734,8 @@ def drum(opt, sym, name, loc, t0=14, tb=76, tm=142, animate=True, state=None):
             show(ob, (tm + 8, False))
             continue
         lo, ro = ob.location.copy(), ob.rotation_euler.copy()
-        if any(ob.rotation_euler) or opt == "C":                       # what sprang open does it on the hit
-            base = Vector((0, 0, 0)) if opt == "C" else lo
-            K(ob, "location", (hit, lo * 0.93), (hit + 3, lo * 1.05), (hit + 7, lo))
-            K(ob, "rotation_euler", (hit, (0, 0, 0)), (hit + 3, tuple(1.6 * a for a in ro)), (hit + 7, tuple(ro)))
+        K(ob, "location", (hit, lo * 0.93), (hit + 3, lo * 1.05), (hit + 7, lo))      # what sprang open does it on the hit
+        K(ob, "rotation_euler", (hit, (0, 0, 0)), (hit + 3, tuple(1.6 * a for a in ro)), (hit + 7, tuple(ro)))
         ob.location, ob.rotation_euler = lo, ro
         burst(ob, tm, i * 3 + 1, out=(lo.x, 0, lo.z), power=0.95, dur=16)
     K(root, "scale", (tm - 4, (1, 1, 1)), (tm, (0.90, 1, 0.90)), (tm + 3, (1, 1, 1)))
@@ -1199,13 +801,13 @@ def wall(cx, cz, w, h):
 END = 168
 
 
-def build_close(opt):
-    sc = new_scene(opt + "_perto", 1200, 440)
+def build_close():
+    sc = new_scene("C_perto", 1200, 440)
     sc.frame_start, sc.frame_end = 1, END
     camera(sc, 4.1)
     wall(0, 0, 3.2, 3.2)
     for i, s in enumerate(("sun", "eye", "scarab")):
-        drum(opt, s, "%s_%s" % (opt, s), ((i - 1) * 1.32, 0, 0), t0=12 + 3 * i, tb=76 + 3 * i, tm=138 + 3 * i)
+        drum(s, "C_" + s, ((i - 1) * 1.32, 0, 0), t0=12 + 3 * i, tb=76 + 3 * i, tm=138 + 3 * i)
     return sc
 
 
@@ -1213,9 +815,9 @@ BOARD = ["sun eye pyramid ankh sun lotus", "eye mummy scale pyramid eye ankh", "
          "pyramid lotus sun mummy lotus eye", "sun eye ankh lotus pyramid sun"]
 
 
-def build_board(opt):
+def build_board():
     """6 x 5 corner of the board. The beat breaks 3 negatives (2 red mummies, 1 stone), the columns fall, a swap makes a match."""
-    sc = new_scene(opt + "_tabuleiro", 1040, 880)
+    sc = new_scene("C_tabuleiro", 1040, 880)
     sc.frame_start, sc.frame_end = 1, END
     camera(sc, 6.5, cz=0.0)
     wall(0, 0, 4.2, 4.2)
@@ -1225,9 +827,9 @@ def build_board(opt):
     grid = [row.split() for row in BOARD]
     for r in range(5):
         for c in range(6):
-            k, nm, p = grid[r][c], "%s_t%d%d" % (opt, r, c), pos(r, c)
+            k, nm, p = grid[r][c], "C_t%d%d" % (r, c), pos(r, c)
             if k == "DRUM":
-                drum(opt, "scarab", opt + "_tambor", p, t0, tb, tm)
+                drum("scarab", "C_tambor", p, t0, tb, tm)
                 continue
             ob = stone(k, nm, p)
             d = Vector((p.x - pos(2, 2).x, 0, p.z - pos(2, 2).z))
@@ -1261,16 +863,16 @@ def build_board(opt):
 
 
 def build_sheet():
-    """Every symbol, every option: rows normal / A whole / A torn / B whole / B torn / C whole / C torn."""
-    sc = new_scene("leitura", 520, 600)
+    """Every symbol: rows normal / whole / torn."""
+    sc = new_scene("leitura", 520, 260)
     sc.frame_start = sc.frame_end = 1
     camera(sc, 6.5, cz=0.0)
     wall(0, 0, 4.2, 4.2)
     for c, s in enumerate(SYMS):
         x = c - 2.5
-        stone(s, "ref_" + s, (x, 0, 3))
-        for k, (o, st) in enumerate((o, st) for o in "ABC" for st in ("inteiro", "rasgado")):
-            drum(o, s, "L_%s_%s_%s" % (o, st, s), (x, 0, 2 - k), animate=False, state=st)
+        stone(s, "ref_" + s, (x, 0, 1))
+        for k, st in enumerate(("inteiro", "rasgado")):
+            drum(s, "L_C_%s_%s" % (st, s), (x, 0, -k), animate=False, state=st)
     return sc
 
 
@@ -1294,11 +896,11 @@ def save_blend(path=None):
 
 
 def build_zoom(sym="ankh"):
-    """Work view: whole and torn of the three options, large."""
-    sc = new_scene("zoom", 1260, 840)
+    """Work view: whole and torn, large."""
+    sc = new_scene("zoom", 420, 840)
     sc.frame_start = sc.frame_end = 1
-    camera(sc, 3.45)
+    camera(sc, 1.15)
     wall(0, 0, 3.2, 3.2)
-    for i, o in enumerate("ABC"):
-        drum(o, sym, "Z_%s_i" % o, ((i - 1) * 1.12, 0, 0.56), animate=False, state="inteiro")
-        drum(o, sym, "Z_%s_r" % o, ((i - 1) * 1.12, 0, -0.56), animate=False, state="rasgado")
+    drum(sym, "Z_C_i", (0, 0, 0.56), animate=False, state="inteiro")
+    drum(sym, "Z_C_r", (0, 0, -0.56), animate=False, state="rasgado")
+    return sc

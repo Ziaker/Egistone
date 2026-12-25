@@ -229,7 +229,7 @@ func _on_cleared(cell: Vector2i, sp: String, t: int, _reason: String) -> void:
 
 ## Linen Bindings only recharges after its own effect ends (creator, 2026-12-19): the vessel waits for it.
 func _busy(sid: String) -> bool:
-	return sid == "linen_wrap" and game.spells.is_wrap_active()
+	return (sid == "linen_wrap" and game.spells.is_wrap_active()) or (sid == "drumming" and game.spells.is_drumming_active())
 
 
 func _fill(sid: String) -> void:

@@ -1,8 +1,8 @@
 extends SceneTree
-## Character-selection themes (scripts/menu.gd, creator 2026-12-20): Ra and Anubis ship their themes now; Isis, Set
+## Character-selection themes (scripts/menu.gd, creator 2026-12-20): Ra, Anubis and Set ship their themes now; Isis
 ## and Sobek stay planned (no files). Headless:
 ## godot --headless --path . -s res://tests/test_theme_music.gd -- --fresh
-## Checks the 2 shipped MP3s (unmodified, durations, loop off), the theme map, and the live gods screen: plays the
+## Checks the 3 shipped MP3s (unmodified, durations, loop off), the theme map, and the live gods screen: plays the
 ## highlighted god on the Music bus, ~0.4 s crossfade on every switch, silence for gods without a theme, stays silent
 ## once a theme ends, no restart on rebuild, fade-out on back and on confirming the god, Music volume applies.
 ## Tween waits poll for conditions instead of sampling fixed instants, so a slow windowed frame cannot fake a failure.
@@ -10,10 +10,13 @@ extends SceneTree
 const THEMES_DIR := "res://assets/audio/themes/"
 const PATH_RA := "res://assets/audio/themes/theme_ra.mp3"
 const PATH_ANUBIS := "res://assets/audio/themes/theme_anubis.mp3"
+const PATH_SET := "res://assets/audio/themes/theme_set.mp3"
 const MD5_RA := "eae6aeab456e3d04179817f7a8aeee43"
 const MD5_ANUBIS := "f3eafdbf71b6b88c173c20a374222bfe"
+const MD5_SET := "6b6abd680e2e0fe175c9f62f6f661683"
 const DUR_RA := 76.846
 const DUR_ANUBIS := 80.800
+const DUR_SET := 80.104333
 const TIMEOUT_S := 150.0
 
 var passes := 0
@@ -102,25 +105,30 @@ func _run() -> void:
 	save.selected_god = "ra"
 	await _wait(0.05)
 
-	# 1. the two shipped themes: byte-identical to the creator's pack, unmodified, loop off
-	check(FileAccess.file_exists(PATH_RA) and FileAccess.file_exists(PATH_ANUBIS), "theme_ra.mp3 and theme_anubis.mp3 are in assets/audio/themes")
+	# 1. the three shipped themes: byte-identical to the creator's pack, unmodified, loop off
+	check(FileAccess.file_exists(PATH_RA) and FileAccess.file_exists(PATH_ANUBIS) and FileAccess.file_exists(PATH_SET),
+		"theme_ra.mp3, theme_anubis.mp3 and theme_set.mp3 are in assets/audio/themes")
 	check(FileAccess.get_md5(PATH_RA).to_lower() == MD5_RA, "theme_ra.mp3 is byte-identical to the pack file (MD5)")
 	check(FileAccess.get_md5(PATH_ANUBIS).to_lower() == MD5_ANUBIS, "theme_anubis.mp3 is byte-identical to the pack file (MD5)")
-	for planned in ["isis", "set", "sobek"]:
+	check(FileAccess.get_md5(PATH_SET).to_lower() == MD5_SET, "theme_set.mp3 is byte-identical to the pack file (MD5)")
+	for planned in ["isis", "sobek"]:
 		check(not FileAccess.file_exists(THEMES_DIR + "theme_" + planned + ".mp3"),
 			"theme_%s.mp3 is not shipped (planned only, no file in the project)" % planned)
-	check(MenuScript.THEMES.size() == 2 and MenuScript.THEMES.get("ra") == PATH_RA and MenuScript.THEMES.get("anubis") == PATH_ANUBIS,
-		"menu theme map has exactly Ra and Anubis")
-	check(not MenuScript.THEMES.has("isis") and not MenuScript.THEMES.has("set") and not MenuScript.THEMES.has("sobek"),
-		"Isis, Set and Sobek have no theme mapping yet")
+	check(MenuScript.THEMES.size() == 3 and MenuScript.THEMES.get("ra") == PATH_RA and MenuScript.THEMES.get("anubis") == PATH_ANUBIS
+		and MenuScript.THEMES.get("set") == PATH_SET, "menu theme map has exactly Ra, Anubis and Set")
+	check(not MenuScript.THEMES.has("isis") and not MenuScript.THEMES.has("sobek"),
+		"Isis and Sobek have no theme mapping yet")
 	check(is_equal_approx(MenuScript.THEME_CROSSFADE, 0.4), "crossfade constant is 0.4 s (%.2f)" % MenuScript.THEME_CROSSFADE)
 	var sr: AudioStreamMP3 = load(PATH_RA)
 	var sa: AudioStreamMP3 = load(PATH_ANUBIS)
-	check(sr != null and sr is AudioStreamMP3 and sa != null and sa is AudioStreamMP3, "both files import as AudioStreamMP3")
-	if sr != null and sa != null:
+	var ss: AudioStreamMP3 = load(PATH_SET)
+	check(sr != null and sr is AudioStreamMP3 and sa != null and sa is AudioStreamMP3 and ss != null and ss is AudioStreamMP3,
+		"all three files import as AudioStreamMP3")
+	if sr != null and sa != null and ss != null:
 		check(absf(sr.get_length() - DUR_RA) < 0.15, "Ra theme length %.2f s (expected %.2f)" % [sr.get_length(), DUR_RA])
 		check(absf(sa.get_length() - DUR_ANUBIS) < 0.15, "Anubis theme length %.2f s (expected %.2f)" % [sa.get_length(), DUR_ANUBIS])
-		check(not sr.loop and not sa.loop, "both import with loop off")
+		check(absf(ss.get_length() - DUR_SET) < 0.15, "Set theme length %.2f s (expected %.2f)" % [ss.get_length(), DUR_SET])
+		check(not sr.loop and not sa.loop and not ss.loop, "all three import with loop off")
 
 	# 2. menu starts on the title playing the selected god's theme (Ra) with fade-in
 	menu = MenuScript.new()

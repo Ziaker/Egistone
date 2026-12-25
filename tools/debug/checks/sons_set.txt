@@ -1,0 +1,21 @@
+# Every sound of Set at its moment (scripts/fx/set_sounds.gd).
+run set 3; waves off; rise off; stops off; hint off; curses off
+expect game.set_sounds.complete() and game.voices_of("set").size() == 1 and game.god_voice_streams.size() == 1
+level all 3; board 0 2 4 1 3 5/3 5 1 0 2 4/1 4 2 5 0 3/2 0 3 4 1 5/5 1 0 2 4 3/4 3 5 1 0 2/0 2 4 3 5 1; wait 0.5
+strike 2 7 4 8; until game.sfx_last.has("set_copia_batida") 3
+expect not (game.sfx_last.has("note_00") or game.sfx_last.has("note_02"))
+until game.sfx_last.has("set_copia_vira") 3
+wait 2
+expect game.sfx_last.has("note_00") or game.sfx_last.has("note_02")
+level all 2; board 0 0 4 0 5 3/1 1 3 1 2 5/2 2 5 2 4 1/3 3 1 3 0 4/4 4 2 4 5 0/5 1 3 0 2 3/1 5 0 2 3 4/0 3 4 1 5 2; wait 0.5
+cast rhythm; marks 1 5 4 8 3 5 0 7; tempo hit early hit hit; wait 0.6
+expect game.sfx_last.has("set_ritmo_acende") and game.sfx_last.has("set_ritmo_acerto_3") and game.sfx_last.has("set_ritmo_erro") and not game.sfx_last.has("set_ritmo_acerto_4")
+level all 1; setlook drum 1; cast drumming limpo; wait 0.6
+expect game.sfx_last.has("set_batucada_comeca")
+swap 2 5; wait 1.4
+expect game.sfx_last.has("set_quebra_pele") and game.sfx_last.has("set_musical_match")
+until game.sfx_last.has("set_batucada_acaba") 12
+board 0 1 2 3 4 5/1 3 4 0 5 0/3 5 5 2 5 4/4 2 3 0 1 3/0 3 1 1 4 1; wait 0.4; drums 2 9 3 11; wait 1.2
+expect game.sfx_last.has("set_tambor_vira")
+touch 2 9; wait 0.6
+expect game.sfx_last.has("set_tambor_batida")

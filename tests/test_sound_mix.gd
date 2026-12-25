@@ -4,6 +4,7 @@ extends SceneTree
 ## godot --headless --path . -s res://tests/test_sound_mix.gd -- --fresh
 
 const SoundMix = preload("res://scripts/sound_mix.gd")
+const SetSounds = preload("res://scripts/fx/set_sounds.gd")
 const TIMEOUT_S := 90.0
 
 var passes := 0
@@ -80,6 +81,9 @@ func _test_catalog() -> void:
 	check(SoundMix.CHARACTER_VOICES.has("anubis") and SoundMix.voice_channel("anubis") == "voice_anubis"
 		and ("voice_anubis" in ids) and settings.DEFAULTS.has("snd_voice_anubis"),
 		"Anubis has its own voice_anubis channel and setting (two approved howls)")
+	check(SoundMix.CHARACTER_VOICES.has("set") and SoundMix.voice_channel("set") == "voice_set"
+		and ("voice_set" in ids) and settings.DEFAULTS.has("snd_voice_set"),
+		"Set has its own voice_set channel and setting")
 	check(SoundMix.gain("voice_future_character") == 1.0, "a future character voice without a setting yet defaults to 100%")
 	for id in ids:
 		var key: String = SoundMix.setting(String(id))
@@ -104,6 +108,14 @@ func _test_catalog() -> void:
 	check(SoundMix.sfx_channel("note_07") == "match_notes" and SoundMix.sfx_channel("coin_a1_ching") == "coin_ching"
 		and SoundMix.sfx_channel("coin_clink_3") == "coin_clink" and SoundMix.sfx_channel("grade_miss") == "grade_miss",
 		"families map to their channel (notes, coin ching/clink, grade)")
+	var set_wrong := []
+	for part in SetSounds.PARTS:
+		var n := "set_" + String(part)
+		var want := "shatter" if n.begins_with("set_boss_") or n.begins_with("set_quebra_") or n.begins_with("set_musical_") else "divine_light"
+		if SoundMix.sfx_channel(n) != want or not (want in ids):
+			set_wrong.append(n)
+	check(SetSounds.PARTS.size() == 29 and set_wrong.is_empty(),
+		"Set's 29 sounds map to existing shatter / divine_light channels %s" % str(set_wrong.slice(0, 4)))
 	var silent := []
 	for key in settings.DEFAULTS:
 		if String(key).begins_with("snd_") and not String(key).trim_prefix("snd_") in ids:
@@ -378,7 +390,8 @@ func _test_menu_screen() -> void:
 				"search normalizer folds case and accents")
 			le.text = "character"
 			le.text_changed.emit("character")
-			check(vis_count.call() == 2, "search 'character' finds the 2 character voice sliders (%d)" % vis_count.call())
+			check(vis_count.call() == SoundMix.CHARACTER_VOICES.size(),
+				"search 'character' finds the %d character voice sliders (%d)" % [SoundMix.CHARACTER_VOICES.size(), vis_count.call()])
 			le.text = "shop"
 			le.text_changed.emit("shop")
 			check(vis_count.call() == 9, "search 'shop' finds the 9 shop sound sliders (%d)" % vis_count.call())

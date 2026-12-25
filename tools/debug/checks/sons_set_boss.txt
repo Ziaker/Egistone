@@ -1,0 +1,14 @@
+# The sounds of Set as a boss.
+boss set ra; curses off; waves off; rise off; stops off; god on; wait 1
+expect game.set_sounds != null and game.boss._voices.size() == 1
+curse drumbeat; until game.sfx_last.has("set_boss_batuque") 7
+curse signal; until game.sfx_last.has("set_boss_sinal") 3
+until game.sfx_last.has("set_boss_pedra") 5
+boss set ra; curses off; waves off; rise off; stops off; god on; wait 1
+curse mallet; until game.sfx_last.has("set_boss_baqueta") 4
+# the air of the mallet begins before the blow, so that both fall together
+expect game.set_fx.curses._mallet != null and not game.set_fx.curses._mallet.struck
+boss set ra; curses off; waves off; rise off; stops off; god on; wait 1
+curse order; until game.sfx_last.has("set_boss_ordem_3") 6
+wait 7
+expect not game.sfx_last.has("set_boss_ordem_errada") and not game.sfx_last.has("set_boss_ordem_certa")

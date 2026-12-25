@@ -122,7 +122,7 @@ static func _powers(skin, col: Control) -> void:
 		side.add_child(_text(skin, _tr("SPELL_HOW_" + sid), 22, "body", skin.SOFT))
 		side.add_child(_text(skin, _tr("SPELL_HOW_MAX") if lv >= int(def.max_level) else _tr("SPELL_HOW_NEXT") % _tr("SPELL_NEXT_%s_%d" % [sid, lv + 1]), 21, "body", skin.strong()))
 	_gap(col, 26)
-	var key := "SPELL_HOW_RULES_ANUBIS" if game.god_id == "anubis" else "SPELL_HOW_RULES"
+	var key: String = {"anubis": "SPELL_HOW_RULES_ANUBIS", "set": "SPELL_HOW_RULES_SET"}.get(game.god_id, "SPELL_HOW_RULES")
 	if game.modifiers != null and 3 in game.event_mods:
 		key = "SPELL_HOW_RULES_MIX" if game.stage.is_empty() else "SPELL_HOW_RULES_MIX_BOSS"      # a fight has no phases
 	var rules := MarginContainer.new()

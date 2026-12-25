@@ -1,0 +1,30 @@
+# Curses 2, 3 and 4 of Set as a boss: each effect starts, answers the player and leaves nothing behind.
+boss set ra; curses off; waves off; rise off; stops off; hint off; god on
+board 3 . . . . ./0 1 . . 4 5/3 4 0 . 5 0/2 0 1 5 3 4/5 3 0 2 0 1/1 2 5 0 3 4/4 0 1 3 5 2; dice 5; wait 0.4
+# signal: one tapped, two turned into stone
+curse signal; wait 1.4
+expect game.set_fx.curses.looks() == ["signal on"]
+touch signal; wait 0.2
+expect game.set_fx.curses.looks().has("signal safe")
+wait 8
+expect game.set_fx.curses.looks() == []
+# mallet: the board waits for the blow, then the lowest column rises twice
+board 3 . . . . ./0 1 . . 4 5/3 4 0 . 5 0/2 0 1 5 3 4/5 3 4 2 0 1/1 2 5 0 3 4/4 0 1 3 5 2; dice 5; wait 0.4
+curse mallet; wait 0.6
+expect game.set_fx.curses.looks() == ["mallet"] and game.board.grid[8][3] != null and game.board.grid[7][3] == null
+wait 3
+expect game.set_fx.curses.looks() == [] and game.board.grid[6][3] != null and game.board.grid[5][3] == null
+# order, right: the three keep the prize, and it pays in a match
+board 3 . . . . ./0 1 . . 4 5/3 4 0 . 5 0/2 0 1 5 3 4/5 3 0 2 0 1/1 2 5 0 3 4/4 0 1 3 5 2; dice 5; wait 0.4
+curse order; wait 3.4; touch order 1; wait 0.3; touch order 2; wait 0.3; touch order 3; wait 2
+expect game.set_fx.curses.looks() == ["prize", "prize", "prize"]
+swap 1 8; wait 2.5
+expect game.set_fx.curses.looks() == ["prize", "prize"]
+# order, wrong: three cracked blocks
+board 3 . . . . ./0 1 . . 4 5/3 4 0 . 5 0/2 0 1 5 3 4/5 3 0 2 0 1/1 2 5 0 3 4/4 0 1 3 5 2; dice 5; wait 0.4
+curse order; wait 3; touch order 2; wait 2
+expect game.set_fx.curses.looks() == [] and game.set_fx.barrel.weak.size() == 3
+# order, nobody answers: the blocks are as before
+board 3 . . . . ./0 1 . . 4 5/3 4 0 . 5 0/2 0 1 5 3 4/5 3 0 2 0 1/1 2 5 0 3 4/4 0 1 3 5 2; dice 5; wait 0.4
+curse order; wait 9.6
+expect game.set_fx.curses.looks() == [] and game.set_fx.barrel.weak.size() == 0 and game.board.order_bonus_count() == 0

@@ -913,6 +913,8 @@ func _test_burn() -> void:
 
 
 func _test_endless() -> void:
+	var J = load("res://scripts/journey.gd")
+	var BF = load("res://scripts/boss_fight.gd")
 	game = await _open("ra", "")
 	game.spells.next_upgrade_score = 1000000   # no spell upgrade is due: it would open before the boss, also after a resume
 	game.score = 85000
@@ -948,7 +950,8 @@ func _test_endless() -> void:
 			game.board.running = true
 		await create_timer(0.05, true, false, true).timeout
 	check(stops > 0 and not game.shop_pending, "endless: every stop of the phase opened before the boss (%d)" % stops)
-	check(game.boss != null and game.boss.target == 15000 and game.boss.from_score == 85000, "endless: then the boss comes, 15,000 points")
+	check(game.boss != null and game.boss.id in BF.rivals("ra") and game.boss.target == 15000 and game.boss.from_score == 85000,
+		"endless: then a rival of Ra comes, 15,000 points (%s)" % (game.boss.id if game.boss != null else "none"))
 	# the run is closed in the fight and resumed: the boss is only back after the entrance, and no wave may fall before it
 	game.mummy_timer = 0.5
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(game.RunState.serialize(game)))
@@ -966,7 +969,8 @@ func _test_endless() -> void:
 			game.choosing_upgrade = false
 			game.board.running = true
 		await create_timer(0.05, true, false, true).timeout
-	check(game.boss != null and game.board.mummy_count() == 0 and is_equal_approx(game.mummy_timer, 0.5), "endless: a resumed fight gets no wave")
+	check(game.boss != null and game.boss.id == String(saved.get("boss", "")) and game.board.mummy_count() == 0
+		and is_equal_approx(game.mummy_timer, 0.5), "endless: a resumed fight gets the same rival and no wave")
 	game.boss.enter_t = game.boss.ENTER
 	game.score = 100000
 	game._check_phase()
@@ -980,10 +984,32 @@ func _test_endless() -> void:
 	check(game.boss == null and game.boss_beaten == 10 and game.phase == 11, "endless: beaten, the run goes on in phase 11")
 	game.queue_free()
 	await _frames(2)
+	var pools_ok := true
+	for g in J.CURSES:
+		var god := String(g)
+		var pool: Array = BF.rivals(god)
+		pools_ok = pools_ok and not (god in pool) and pool.size() == J.CURSES.size() - 1 and pool.all(func(r): return J.CURSES.has(String(r)))
+	check(pools_ok, "endless: rivals are the gods with curses, never the player's own")
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 11
+	var draw_ok := true
+	var all_rivals_seen := true
+	for g in J.CURSES:
+		var who := String(g)
+		var seen := {}
+		var pool2: Array = BF.rivals(who)
+		for i in 60:
+			var r: String = BF.draw_rival(who, dice)
+			draw_ok = draw_ok and r != who and r in pool2
+			seen[r] = true
+		all_rivals_seen = all_rivals_seen and seen.size() == pool2.size()
+	check(draw_ok, "endless: the draw never picks the player's own god and picks only gods with curses")
+	check(all_rivals_seen, "endless: every rival of a god can be drawn (random, not fixed)")
 	game = await _open("anubis", "")
 	game.phase = 10
 	game.score = 85000
 	await _frames(6)
-	check(game.boss != null and game.boss.id == "ra" and game.boss.target == 15000, "endless: Anubis fights Ra on phase 10")
+	check(game.boss != null and game.boss.id in BF.rivals("anubis") and game.boss.target == 15000,
+		"endless: Anubis fights a drawn rival (never himself) on phase 10 (%s)" % (game.boss.id if game.boss != null else "none"))
 	game.queue_free()
 	await _frames(2)

@@ -15,9 +15,9 @@ const Facts = preload("res://scripts/transitions/facts_data.gd")
 ## name: [group, arguments, what it does]
 const HELP := {
 	"go": ["Ir para", "TELA", "abre uma tela do menu: title missions gods event journey duat achievements altar settings settings_sound credits curiosities"],
-	"run": ["Ir para", "[ra|anubis] [FASE]", "partida infinita, já no tabuleiro"],
+	"run": ["Ir para", "[ra|anubis|set] [FASE]", "partida infinita, já no tabuleiro"],
 	"stage": ["Ir para", "ID [deus]", "fase da Jornada (ra_1 ... anubis_trial, duat_belly)"],
-	"boss": ["Ir para", "[ra|anubis]", "a luta do deus contra o outro"],
+	"boss": ["Ir para", "[ra|anubis|set] [deus]", "a luta do deus contra o outro (set: contra o Set, com o próprio Set ou com o deus pedido)"],
 	"daily": ["Ir para", "[AAAA-MM-DD]", "o evento diário, de hoje ou do dia pedido"],
 	"lesson": ["Ir para", "", "a lição do começo"],
 	"loading": ["Ir para", "[desert|grains|marble|suns] [s]", "a tela de carregamento, pulada aos s segundos (padrão 1.5)"],
@@ -34,8 +34,17 @@ const HELP := {
 	"coins": ["Partida", "N", "ouro do perfil"],
 	"god": ["Partida", "on|off", "imortal: a pilha nunca derruba"],
 	"mods": ["Partida", "1,5 | none", "modificadores do evento diário nesta partida"],
-	"curse": ["Partida", "NOME", "maldição do boss agora (scorch bind doom blue zenith sunrise eye falcon)"],
-	"cast": ["Partida", "magia|1-4 [coluna]", "carrega e lança a magia, com o desenho certo"],
+	"curse": ["Partida", "NOME", "maldição do boss agora (scorch bind doom blue zenith sunrise eye falcon drumbeat signal mallet order)"],
+	"cast": ["Partida", "magia|1-4 [coluna|limpo]", "carrega e lança a magia, com o desenho certo; limpo = a Batucada liga sem a tela de desenho e sem a nota dele (para filmar)"],
+	"rhythm": ["Partida", "hit|miss", "responde o bloco aceso do Ritmo (acerto ou erro)"],
+	"marks": ["Partida", "C L [C L ...]", "põe os blocos do Ritmo ativo nas casas escolhidas"],
+	"tempo": ["Partida", "hit miss ...", "toca com o dedo os blocos do Ritmo na hora certa (hit), cedo demais (early) ou não toca (miss)"],
+	"strike": ["Partida", "C L [C L]", "Set: abre a magia 1 e escolhe os blocos com o dedo"],
+	"drums": ["Partida", "C L [C L ...]", "a magia 3 do Set nas casas escolhidas (o nível é o número de blocos)"],
+	"wardrum": ["Partida", "C L", "a maldição do tambor (boss Set) na casa escolhida"],
+	"touch": ["Partida", "C L | signal | order N", "o dedo toca o bloco da casa, o bloco do sinal do Set ou o bloco N da ordem dele"],
+	"dice": ["Partida", "N", "os sorteios do tabuleiro (casas das maldições) saem sempre iguais"],
+	"setlook": ["Partida", "copy|rhythm A|B, drum 0-5", "Set: visual dos protótipos das magias"],
 	"trace": ["Partida", "magia|1-4 [parte 0..1] [hold|lift]", "carrega, abre a mira e desenha o guia com o dedo até a fração parte (padrão 1); hold segura o dedo no fim (padrão), lift solta"],
 	"board": ["Tabuleiro", "LINHAS | NOME", "monta o tabuleiro. Linhas separadas por / (de cima para baixo) ou um pronto: match3 line4 line5 chain2 chain3 specials empty"],
 	"dump": ["Tabuleiro", "", "escreve o tabuleiro no formato que board aceita"],
@@ -47,6 +56,8 @@ const HELP := {
 	"wave": ["Tabuleiro", "TIPO [N]", "onda agora: apep mummy sand seal ink metal chameleon"],
 	"card": ["Tabuleiro", "TIPO [s]", "a carta de aviso da onda, faltando s segundos (padrão 9)"],
 	"waves": ["Tabuleiro", "on|off", "liga ou desliga todas as ondas"],
+	"hint": ["Partida", "on|off", "a dica de jogada (dois blocos que brilham sozinhos); off para filmar um efeito sem ela"],
+	"curses": ["Partida", "on|off|next NOME [C L]", "as maldições que o boss lança sozinho; off para testar uma de cada vez; next = o relógio dele corre, a pedida sai no próximo zero (drumbeat aceita a casa) e as seguintes ficam seguras"],
 	"stops": ["Partida", "on|off", "as paradas do jogo (escolha de magia, relíquia, feira); off deixa a partida seguir direto"],
 	"open": ["Telas", "TELA", "por cima da partida: upgrade relic cursed fair pause powers settings over offer won lost"],
 	"equip": ["Telas", "[ID]", "o visual da entrada e da pausa: desert grains marble suns (marble deixa a pausa de tinta)"],
@@ -76,6 +87,7 @@ const HELP := {
 	"get": ["Ver", "EXPR", "valor de qualquer coisa: game.score, board.types, spells.get_level(\"sun_beam\")"],
 	"expect": ["Ver", "EXPR", "confere; se for falso, a execução termina com erro"],
 	"shot": ["Ver", "NOME", "foto da tela"],
+	"film": ["Ver", "NOME S [N]", "grava S segundos em fotos (uma a cada N quadros) sem parar o console"],
 	"strip": ["Ver", "NOME N DT", "N fotos a cada DT segundos, numa imagem só"],
 	"pillar": ["Ver", "NOME", "troca os pilares da partida, também os que o perfil não comprou"],
 	"layers": ["Ver", "NOME [NÓ ...]", "fotos cruas da mesma cena com tudo, sem o HUD dos pilares e depois sem o efeito (os nós) ou, se não há nó, sem a sombra e sem os pilares; é o que dbg pillars compara"],
@@ -125,6 +137,10 @@ var frozen := false
 var keep_intro := false
 var immortal := false
 var no_stops := false              # the choices of the run never open by themselves
+var no_hint := false               # the idle hint never lights up (films)
+var no_curses := false             # the boss casts nothing by himself
+var clock_runs := false            # with no_curses: his clock still counts down
+var next_curse: Array = []         # the curse that leaves when it gets to zero: [name, column, row]
 var fixed_seed := -1               # the stack of the next runs (command seed)
 var bot := 0.0
 var last_shot := ""
@@ -331,7 +347,17 @@ func c_stage(a: Array) -> String:
 
 
 func c_boss(a: Array) -> String:
-	return await c_stage([("%s_trial" % (a[0] if not a.is_empty() else "ra"))])
+	var who: String = a[0] if not a.is_empty() else "ra"
+	if who == "set":
+		normal()
+		Save.clear_all_runs()
+		Save.tutorial_done = true
+		main.start_game(a[1] if a.size() > 1 else "set")
+		await _entered()
+		game._start_boss("set", 0, 3000)
+		await frames(2)
+		return ""
+	return await c_stage([("%s_trial" % who)])
 
 
 func c_daily(a: Array) -> String:
@@ -544,6 +570,26 @@ func c_god(a: Array) -> String:
 	return "on" if immortal else "off"
 
 
+func c_hint(a: Array) -> String:
+	no_hint = not _on(a, no_hint)
+	return ""
+
+
+func c_curses(a: Array) -> String:
+	if not a.is_empty() and a[0] == "next":
+		if a.size() < 2 or game.boss == null or not a[1] in Journey.CURSES[game.boss.id]:
+			return fail("curses next NOME, com uma maldição do boss desta luta")
+		next_curse = a.slice(1)
+		no_curses = true
+		clock_runs = true
+		game.boss_curse_t = 0.8
+		return ""
+	clock_runs = false
+	next_curse = []
+	no_curses = not _on(a, no_curses)
+	return ""
+
+
 func c_stops(a: Array) -> String:
 	no_stops = not _on(a, no_stops)
 	if not no_stops and game != null:
@@ -578,6 +624,14 @@ func c_cast(a: Array) -> String:
 		return fail("magias desta partida: " + ", ".join(g.spells.order))
 	var sid: String = _spells(a[0])[0]
 	c_charge([sid])
+	if sid == "rhythm":
+		g._begin_spell_aim(sid)
+		if g.rhythm_game == null:
+			return fail("o Ritmo não abriu (pausa, escolha, selo no tabuleiro ou outra mira)")
+		return ""
+	if sid == "drumming" and a.size() > 1 and a[1] == "limpo":
+		g.spells.cast_drumming(g.board)   # what _cast_drawing_spell does for it, without the guide and the grade of the drawing
+		return ""
 	g._begin_spell_aim(sid)
 	if g.spells.aiming_spell != sid:
 		return fail("a mira não abriu (pausa, escolha, selo no tabuleiro ou outra mira)")
@@ -597,9 +651,167 @@ func c_cast(a: Array) -> String:
 					if g.mummy_pick.size() < g.spells.mummy_target_count() and g.board.can_mummy_target(Vector2i(c, r)):
 						g.mummy_pick.append(Vector2i(c, r))
 			g._cast_mummy_path()
+		"copy_beat":
+			for r in range(Board.ROWS - 1, -1, -1):
+				for c in Board.COLS:
+					if g.copy_beat_pick.size() < g.spells.copy_beat_target_count() and g.board.can_copy_beat_target(Vector2i(c, r)):
+						g.copy_beat_pick.append(g.board.grid[r][c])
+			g._cast_copy_beat()
 		_:
 			g.aim_strokes = g.spells.stencil_segments(sid).map(func(s): return [mid + s[0], mid + s[1]])
 			g._cast_drawing_spell(sid)
+	return ""
+
+
+func c_rhythm(a: Array) -> String:
+	if not _in_run():
+		return ""
+	if game.rhythm_game == null:
+		return fail("não há Ritmo ativo")
+	var ok: bool = a.is_empty() or a[0] != "miss"
+	if not game.rhythm_game.answer(ok):
+		return fail("o Ritmo já não tem bloco aceso para responder")
+	return "acerto" if ok else "erro"
+
+
+## Moves the blocks of the running Ritmo to chosen cells, so a check or a film is always the same.
+func c_marks(a: Array) -> String:
+	if not _in_run():
+		return ""
+	var R = game.rhythm_game
+	if R == null:
+		return fail("não há Ritmo ativo")
+	for i in mini(a.size() / 2, R.cells.size()):
+		R.cells[i] = Vector2i(int(a[i * 2]), int(a[i * 2 + 1]))
+	if game.set_fx != null:
+		game.set_fx.rhythm.now.clear()
+		game.set_fx.rhythm.map(R)
+	return str(R.cells)
+
+
+## The finger taps each lit block: hit = at the moment, early = half a beat before, miss = lets it pass.
+func c_tempo(a: Array) -> String:
+	if not _in_run():
+		return ""
+	var g = game
+	var R = g.rhythm_game
+	if R == null:
+		return fail("não há Ritmo ativo")
+	g._finger_setup()
+	for i in mini(a.size(), R.cells.size()):
+		while not R.is_lit(i):
+			await frames()
+		var at: Vector2 = g.board.position + g.board.cell_center(R.cells[i])
+		if a[i] == "miss":
+			while String(R.results[i]) == "":
+				await frames()
+			continue
+		while R.moment_time(i) - R.elapsed > (0.45 if a[i] == "early" else 0.02) + 0.15:
+			await frames()                       # the finger comes only for the tap: it would hide the block
+		await g._finger_move(at + Vector2(18, 26), 0.13, false)
+		await g._finger_press(true)
+		await frames(4)
+		await g._finger_press(false)
+		g._finger = Vector2(-99, -99)
+		g._finger_layer.queue_redraw()
+	g._finger = Vector2(-99, -99)
+	g._finger_layer.queue_redraw()
+	return " ".join(R.results)
+
+
+func c_strike(a: Array) -> String:
+	if not _in_run():
+		return ""
+	var g = game
+	c_charge(["copy_beat"])
+	g._begin_spell_aim("copy_beat")
+	if g.spells.aiming_spell != "copy_beat":
+		return fail("a mira não abriu")
+	g._finger_setup()
+	for i in range(0, a.size() - 1, 2):
+		var c := Vector2i(int(a[i]), int(a[i + 1]))
+		await g._finger_move(g.board.position + g.board.cell_center(c) + Vector2(8, 12), 0.35, false)
+		await g._finger_press(true)
+		await frames(5)
+		await g._finger_press(false)
+	g._finger = Vector2(-99, -99)
+	g._finger_layer.queue_redraw()
+	return ""
+
+
+## Spell 3 on chosen blocks: what board.mark_drum_blocks does, without the draw.
+func c_drums(a: Array) -> String:
+	if not _in_run():
+		return ""
+	for i in range(0, a.size() - 1, 2):
+		var b = game.board.grid[int(a[i + 1])][int(a[i])]
+		if not game.board._drum_candidate(b):
+			return fail("a casa %s %s não pode virar tambor" % [a[i], a[i + 1]])
+		b.drum = 1
+		b.drum_lv = clampi(a.size() / 2, 1, 3)
+		b.pop = Board.POP_TIME
+	return ""
+
+
+## The curse "drumbeat" on a chosen block: what board.cast_drumbeat does, without the draw.
+func c_wardrum(a: Array) -> String:
+	if not _in_run():
+		return ""
+	if a.size() < 2 or game.boss == null or game.boss.id != "set":
+		return fail("só na luta contra o Set: boss set; wardrum C L")
+	var c := Vector2i(int(a[0]), int(a[1]))
+	var b = game.board.grid[c.y][c.x]
+	if not game.board._set_plain(b):
+		return fail("a casa não tem um bloco comum parado")
+	game.boss.cast("drumbeat")
+	game.boss.casting = ""                 # he does everything he does for a curse, and the drum goes to the chosen block
+	while game.boss != null and game.boss.release_t >= 0.0:
+		await frames()
+	if game.boss == null or not game.board._set_plain(b):
+		return ""
+	b.war_drum = Board.DRUM_BEATS
+	b.war_drum_t = Board.DRUM_EVERY
+	game.board.set_drumbeat_started.emit(c)
+	return ""
+
+
+func c_dice(a: Array) -> String:
+	if not _in_run():
+		return ""
+	game.board.rng.seed = int(a[0]) if not a.is_empty() else 7
+	return ""
+
+
+func c_touch(a: Array) -> String:
+	if not _in_run():
+		return ""
+	if not a.is_empty() and a[0] in ["signal", "order"]:
+		var p := Vector2i(-1, -1)
+		if a[0] == "signal":
+			p = game.board.set_block_cell(game.board.signal_block)
+		elif game.board.order_cells.size() == 3:
+			p = game.board.order_cells[clampi(int(a[1]) - 1 if a.size() > 1 else 0, 0, 2)]
+		if p.x < 0:
+			return fail("não há bloco de %s agora" % a[0])
+		a = [p.x, p.y]
+	var g = game
+	g._finger_setup()
+	var c := Vector2i(int(a[0]), int(a[1]))
+	await g._finger_move(g.board.position + g.board.cell_center(c) + Vector2(10, 14), 0.22, false)
+	await g._finger_press(true)
+	await frames(4)
+	await g._finger_press(false)
+	g._finger = Vector2(-99, -99)
+	g._finger_layer.queue_redraw()
+	return ""
+
+
+func c_setlook(a: Array) -> String:
+	if not _in_run():
+		return ""
+	if game.set_fx == null or a.size() < 2:
+		return fail("só numa partida de Set: setlook copy A")
+	game.set_fx.set_look(a[0], a[1])
 	return ""
 
 
@@ -1463,6 +1675,37 @@ func c_shot(a: Array) -> String:
 	return last_shot
 
 
+var _film := {}
+
+
+## Pictures of every Nth frame in OUT/NAME/00000.jpg, while the next commands run (`film stop` ends it early). ffmpeg makes the video.
+func c_film(a: Array) -> String:
+	if DisplayServer.get_name() == "headless":
+		return fail("sem janela não há filme (tire o --headless)")
+	if a.is_empty() or a[0] == "stop":
+		_film = {}
+		return ""
+	var dir := out.path_join(a[0].validate_filename())
+	DirAccess.make_dir_recursive_absolute(dir)
+	_film = {"dir": dir, "left": int((float(a[1]) if a.size() > 1 else 5.0) * 60.0), "n": 0, "every": maxi(1, int(a[2]) if a.size() > 2 else 2), "k": 0}
+	_roll()
+	return dir
+
+
+func _roll() -> void:
+	var F := _film
+	while not F.is_empty() and F == _film and F.left > 0:
+		await RenderingServer.frame_post_draw
+		if F.k % F.every == 0:
+			get_viewport().get_texture().get_image().save_jpg("%s/%05d.jpg" % [F.dir, F.n], 0.93)
+			F.n += 1
+		F.k += 1
+		F.left -= 1
+		await get_tree().process_frame
+	if F == _film:
+		_film = {}
+
+
 func c_pillar(a: Array) -> String:
 	if not _in_run():
 		return ""
@@ -1762,6 +2005,18 @@ func _process(delta: float) -> void:
 	if game != null:
 		if immortal:
 			game.board.grace = 0.0
+		if no_curses and game.boss != null:
+			if not clock_runs:
+				game.boss_curse_t = BossFight.CURSE_EVERY
+			elif game.boss_curse_t < 0.05:           # the frame before the boss would draw one himself
+				game.boss_curse_t = BossFight.CURSE_EVERY
+				if next_curse.size() >= 3 and next_curse[0] == "drumbeat":
+					c_wardrum(next_curse.slice(1))
+				elif not next_curse.is_empty():
+					game.boss.cast(next_curse[0])
+				next_curse = []
+		if no_hint:
+			game.last_move = game.time - game.stall_time
 		if no_stops and not game.choosing_upgrade:
 			game.spells.next_upgrade_score = 1 << 40
 			game.relic_offers_pending = 0

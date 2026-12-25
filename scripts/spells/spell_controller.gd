@@ -13,6 +13,7 @@ signal spent(spell_id: String)
 const DataScript = preload("res://scripts/data.gd")
 const SPELL_ORDER := ["line_cut", "sun_beam", "divine_light", "light_burst"]   # Ra (kept as the default order)
 const ANUBIS_SPELL_ORDER := ["mummy_path", "linen_wrap", "ankh_return", "duat_flames"]
+const SET_SPELL_ORDER := ["copy_beat", "drumming", "drum_block", "rhythm"]
 const ANKH_CHOOSE_TIME := 3.0
 const BASE_CHARGE_PER_BLOCK := 10.0
 const UNIVERSAL_SHARE := 0.4
@@ -61,6 +62,9 @@ var radiant_heart_stacks := 0   # shop card "Coração Radiante": 0..3 extra +1x
 # ---- Anubis spell state (2026-12-19) ----
 var wrap_left := 0.0          # linen_wrap: seconds the top stays locked; no recharge while > 0
 var wrap_total := 0.0
+# ---- Set spell state (2026-12-24) ----
+var drum_left := 0.0          # drumming: seconds the score/drum-stop effect lasts; no recharge while > 0
+var drum_total := 0.0
 var ankh_phase := ""          # "" | "choose" (3s pick of a destroyed block) | "place" (click a board block)
 var ankh_choose_left := 0.0
 var ankh_choices: Array = []  # [{t, sp}] oldest -> newest among the offered destroyed blocks
@@ -68,7 +72,7 @@ var ankh_pick := -1
 
 
 func _init(p_god_id: String = "ra") -> void:
-	god_id = p_god_id if p_god_id in ["ra", "anubis"] else "ra"
+	god_id = p_god_id if p_god_id in ["ra", "anubis", "set"] else "ra"
 	defs = DataScript.spell_list(god_id)
 	order = DataScript.spell_order(god_id)
 	reset()
@@ -79,6 +83,9 @@ static func _spell_def(id: String) -> Dictionary:
 		if sp.id == id:
 			return sp
 	for sp in DataScript.ANUBIS_SPELLS:
+		if sp.id == id:
+			return sp
+	for sp in DataScript.SET_SPELLS:
 		if sp.id == id:
 			return sp
 	return {}
@@ -137,14 +144,28 @@ static func stencil_segments(spell_id: String) -> Array:
 			[Vector2(62, -62), Vector2(94, -14)],
 			[Vector2(94, -14), Vector2(126, -62)],
 		]
+	if spell_id == "drumming":
+		# Set drumming: narrow upright rectangle (the handle) with a circle on top
+		var segs := _ellipse_segments(Vector2(0, -64), 46, 46, 20)
+		segs.append_array([[Vector2(-13, -18), Vector2(-13, 118)], [Vector2(-13, 118), Vector2(13, 118)],
+			[Vector2(13, 118), Vector2(13, -18)], [Vector2(13, -18), Vector2(-13, -18)]])
+		return segs
+	if spell_id == "drum_block":
+		# Set drum_block: 3 circles side by side
+		var segs2 := []
+		for cx in [-96.0, 0.0, 96.0]:
+			segs2.append_array(_ellipse_segments(Vector2(cx, 0), 40, 40, 18))
+		return segs2
 	return []
 
 
 ## How many strokes the drawing takes: the triangle is one continuous outline, the X is two diagonals.
 ## Anubis: infinity = 1 continuous stroke, compact ankh = 2 (stem+loop, crossbar), angular scales = 2 (post, beam+pans).
 static func stencil_strokes(spell_id: String) -> int:
-	if spell_id == "light_burst" or spell_id == "ankh_return" or spell_id == "duat_flames":
+	if spell_id == "light_burst" or spell_id == "ankh_return" or spell_id == "duat_flames" or spell_id == "drumming":
 		return 2
+	if spell_id == "drum_block":
+		return 3
 	return 1
 
 
@@ -244,6 +265,8 @@ func reset() -> void:
 	radiant_heart_stacks = 0
 	wrap_left = 0.0
 	wrap_total = 0.0
+	drum_left = 0.0
+	drum_total = 0.0
 	ankh_phase = ""
 	ankh_choose_left = 0.0
 	ankh_choices = []
@@ -332,6 +355,8 @@ func add_charge_from_clear(symbol_counts: Dictionary, radiant_counts: Dictionary
 				continue
 			if sid == "linen_wrap" and wrap_left > 0.0:
 				continue   # the bandage spell only recharges after its effect ends (creator, 2026-12-19)
+			if sid == "drumming" and drum_left > 0.0:
+				continue   # Set's drumming spell only recharges after its effect ends
 			var st: Dictionary = spells[sid]
 			var before := float(st.charge)
 			st.charge = minf(100.0, before + raw_amount)
@@ -362,6 +387,8 @@ func tick(real_delta: float, game_delta: float) -> String:
 		divine_light_left = maxf(0.0, divine_light_left - game_delta)
 	if wrap_left > 0.0:
 		wrap_left = maxf(0.0, wrap_left - game_delta)
+	if drum_left > 0.0:
+		drum_left = maxf(0.0, drum_left - game_delta)
 	if ankh_phase == "choose":
 		ankh_choose_left = maxf(0.0, ankh_choose_left - real_delta)
 		if ankh_choose_left <= 0.0:
@@ -372,6 +399,9 @@ func tick(real_delta: float, game_delta: float) -> String:
 	if aiming_spell != "":
 		aim_time_left -= real_delta
 		if aim_time_left <= 0.0:
+			if aiming_spell == "copy_beat":
+				aim_time_left = 0.0
+				return "copy_beat_timeout"   # the game casts with the picks already made, if any
 			fail_aim()
 			return "aim_failed"
 	return ""
@@ -408,6 +438,12 @@ func _consume(spell_id: String) -> void:
 func _pay(spell_id: String) -> void:
 	if not _paid.erase(spell_id):
 		_consume(spell_id)
+
+
+## A cast that never reached the board (the target changed while its FX played): the paid charge comes back.
+func refund_paid(spell_id: String) -> void:
+	if _paid.erase(spell_id) and spells.has(spell_id):
+		spells[spell_id].charge = 100.0
 
 
 func cast_line_cut(board, cells: Array) -> Dictionary:
@@ -591,6 +627,85 @@ func cancel_ankh() -> void:
 	ankh_choose_left = 0.0
 
 
+# =====================================================================================================
+# Set spells (creator, 2026-12-24)
+# =====================================================================================================
+
+## Set spell 1 targets at the current level: 1 block at Lv.1, 2 at Lv.2 and Lv.3.
+func copy_beat_target_count() -> int:
+	var def: Dictionary = _spell_def("copy_beat")
+	var lvl := clampi(get_level("copy_beat"), 1, int(def.max_level))
+	return int(def.targets[lvl - 1])
+
+
+## Set spell 1 (copy_beat): each picked block becomes the fresh source of exact copies on its 4 diagonal neighbours
+## (special kind included; negatives on the diagonal become copies too). At Lv.3 it also closes diagonal runs of 3+
+## that contain a copy or its picked block as a real match, together with any normal line.
+func cast_copy_beat(board, cells: Array) -> Dictionary:
+	var def: Dictionary = _spell_def("copy_beat")
+	var lvl := clampi(get_level("copy_beat"), 1, int(def.max_level))
+	if cells.is_empty():
+		var failed: String = fail_aim()
+		return {"ok": false, "failed": failed}
+	var count := int(def.targets[lvl - 1])
+	var picked: Array = []
+	for p in cells:
+		if picked.size() >= count:
+			break
+		var c: Vector2i = p
+		if board.can_copy_beat_target(c) and not picked.has(c):
+			picked.append(c)
+	if picked.is_empty():
+		var failed2: String = fail_aim()
+		return {"ok": false, "failed": failed2}
+	_pay("copy_beat")
+	var res: Dictionary = board.copy_beat(picked, lvl)
+	return {"ok": true, "picked": picked, "copied": res.get("copied", []),
+		"diagonal": res.get("diagonal", []), "level": lvl}
+
+
+## Set spell 2 (drumming): every match holds the rise 1.0 s more for 5 / 7 / 10 s and scores x1.25.
+## It does not recharge while active (see add_charge_from_clear).
+func cast_drumming(board) -> Dictionary:
+	var def: Dictionary = _spell_def("drumming")
+	var lvl := clampi(get_level("drumming"), 1, int(def.max_level))
+	_consume("drumming")
+	drum_total = float(def.duration[lvl - 1])
+	drum_left = drum_total
+	if board != null:
+		board.drumming_active = true
+	return {"ok": true, "duration": drum_left, "level": lvl}
+
+
+func is_drumming_active() -> bool:
+	return drum_left > 0.0
+
+
+## Score multiplier of Set spell 2: 1.25 while drumming is active, 1.0 otherwise.
+func drumming_mult() -> float:
+	return 1.25 if drum_left > 0.0 else 1.0
+
+
+## Set spell 3 (drum_block): turns 1 / 2 / 3 random plain resting blocks into whole drums of this cast's level.
+func cast_drum_block(board) -> Dictionary:
+	var def: Dictionary = _spell_def("drum_block")
+	var lvl := clampi(get_level("drum_block"), 1, int(def.max_level))
+	_consume("drum_block")
+	var marked: Array = board.mark_drum_blocks(int(def.marks[lvl - 1]), lvl)
+	return {"ok": true, "marked": marked, "level": lvl}
+
+
+## Set spell 4 (rhythm): the card starts it at once; the mini-game lights 3 / 4 / 5 plain resting blocks and
+## each hit block becomes musical with the level's bonus (0.20 / 0.35 / 0.50).
+func cast_rhythm(board) -> Dictionary:
+	var def: Dictionary = _spell_def("rhythm")
+	var lvl := clampi(get_level("rhythm"), 1, int(def.max_level))
+	if not is_ready("rhythm"):
+		return {"ok": false}
+	_consume("rhythm")
+	return {"ok": true, "marks": int(def.targets[lvl - 1]), "bonus": float(def.bonus[lvl - 1]), "level": lvl}
+
+
 func check_upgrade_milestone(score: int) -> Array:
 	if score < next_upgrade_score:
 		return []
@@ -618,6 +733,8 @@ func to_dict() -> Dictionary:
 		"radiant_heart_stacks": radiant_heart_stacks,
 		"wrap_left": wrap_left,
 		"wrap_total": wrap_total,
+		"drum_left": drum_left,
+		"drum_total": drum_total,
 	}
 
 
@@ -641,6 +758,8 @@ func from_dict(d: Dictionary) -> void:
 	set_radiant_heart_stacks(int(d.get("radiant_heart_stacks", 0)))
 	wrap_left = maxf(0.0, float(d.get("wrap_left", 0.0)))
 	wrap_total = maxf(wrap_left, float(d.get("wrap_total", wrap_left)))
+	drum_left = maxf(0.0, float(d.get("drum_left", 0.0)))
+	drum_total = maxf(drum_left, float(d.get("drum_total", drum_left)))
 	# the ankh selection is a transient gesture, never restored mid-flight
 	ankh_phase = ""
 	ankh_choices = []

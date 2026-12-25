@@ -24,6 +24,7 @@ const BLUE := Color("2f66e0")
 const CHARGE := 0.6
 const RELEASE := 0.30
 const FLIGHT := 0.40
+const MALLET_WINDUP := 1.05      # s of flight and wind-up of Set's mallet: the first rise waits for the blow
 const ENTER := 0.95
 const ENTER_HIT := 0.62
 # HUD of the fight (creator, 2026-12-22): both portraits lower than in a normal run and apart from each other, but no wider
@@ -74,6 +75,24 @@ var _gain_at := 0                # place of the "+points" label among the cards,
 
 static func can_fight(god: String) -> bool:
 	return Journey.CURSES.has(god)
+
+
+## Gods that can fight `god` in Endless: every god with curses, never the player's own. Works for a player god
+## outside the Journey (e.g. "set": Ra and Anubis); the Journey's fixed rivals stay in Journey.BOSSES.
+static func rivals(god: String) -> Array:
+	var out := []
+	for id in Journey.CURSES:
+		if id != god and can_fight(id):
+			out.append(id)
+	return out
+
+
+## A random rival of `god` by `dice` ("" when none can fight).
+static func draw_rival(god: String, dice: RandomNumberGenerator) -> String:
+	var pool := rivals(god)
+	if pool.is_empty():
+		return ""
+	return pool[dice.randi_range(0, pool.size() - 1)]
 
 
 func setup(p_game, p_id: String, p_from: int, p_target: int) -> void:
@@ -131,7 +150,9 @@ func update(delta: float) -> bool:
 	game.boss_curse_t -= delta
 	if game.boss_curse_t <= 0.0:
 		game.boss_curse_t = CURSE_EVERY
-		cast(next_curse())
+		var nc := next_curse()
+		if nc != "":
+			cast(nc)
 	return false
 
 
@@ -149,6 +170,8 @@ func next_curse() -> String:
 	ahead.state = dice.state
 	var after := _drawn(ahead, curse)
 	var others: Array = (Journey.CURSES[id] as Array).filter(func(c): return c != curse and _castable(c))
+	if others.is_empty():
+		return ""
 	var free := others.filter(func(c): return c != after)
 	return (free if not free.is_empty() else others)[0]
 
@@ -159,7 +182,13 @@ func _drawn(dice: RandomNumberGenerator, last: String) -> String:
 
 
 func _castable(curse: String) -> bool:
-	return curse != game.boss_last_curse and (ra == null or ra.can_cast(curse))
+	if curse == game.boss_last_curse:
+		return false
+	if ra != null:
+		return ra.can_cast(curse)
+	if id == "set":
+		return game.board.can_cast_set(curse)
+	return true
 
 
 ## The boss changes to the magic icon, winds up, and RELEASE s later the curse leaves its hands.
@@ -189,6 +218,10 @@ func _release() -> void:
 	if ra != null:
 		game._shake(0.12)
 		ra.release(casting)
+		return
+	if id == "set":
+		game._shake(0.12)
+		_release_set()
 		return
 	var b = game.board
 	var from: Vector3 = game._coin_fx_world(_portrait_px() + Vector2(0, 24))
@@ -329,6 +362,22 @@ func _on_doom_dropped(count: int) -> void:
 	_hurt_player(0.24 + 0.03 * count)
 
 
+## Curses of Set leave his hands straight into the board: the rules are in scripts/board.gd, the look listens to its
+## signals and reads the block fields (`weak`, `war_drum`, `signal_t`, `order_lit`, `order_bonus`).
+func _release_set() -> void:
+	var b = game.board
+	match casting:
+		"drumbeat":
+			b.cast_drumbeat()
+		"signal":
+			b.cast_signal()
+		"mallet":
+			if b.cast_mallet():
+				b.mallet_t = MALLET_WINDUP   # board.gd counts this same clock between the two rises
+		"order":
+			b.cast_order()
+
+
 ## Every score of the player flies to the boss's portrait and knocks it back, harder with more points.
 func on_player_hit(pts: int, at: Vector2) -> void:
 	if defeated or enter_t < ENTER:
@@ -380,8 +429,13 @@ func clear_curses() -> void:
 				b.bound = 0.0
 				b.scorch = 0.0
 				b.lit = false
+				b.war_drum = 0
+				b.war_drum_t = 0.0
+				b.signal_t = 0.0
+				b.order_lit = 0
 	for k in game.RunState.BOARD_RA:
 		game.board.set(k, game.RunState.BOARD_RA[k])
+	game.board.clear_set_state()
 
 
 ## Endless: the run goes on without the boss.
@@ -406,15 +460,27 @@ func leave() -> void:
 func _load_icons() -> void:
 	var base := "res://assets/ui/hud_b/portrait_%s" % id
 	_tex[""] = _icon_set(base + ".png")
-	for e in game.PORTRAIT_REACTIONS[id]:
-		_tex[e] = _icon_set(String(game.PORTRAIT_REACTIONS[id][e]))
+	var reactions: Dictionary = game.PORTRAIT_REACTIONS.get(id, {})
+	for e in ["danger", "advantage", "victory", "defeat", "spell"]:
+		if reactions.has(e):
+			_tex[e] = _icon_set(String(reactions[e]))
+		else:
+			_tex[e] = _tex[""]
+
+
+func _tex_load(path: String) -> Texture2D:
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
 
 func _icon_set(path: String) -> Dictionary:
 	var base := path.get_basename()
-	var out := {"tex": load(path), "shadow": load(base + "_shadow.png"), "halos": []}
+	var tex := _tex_load(path)
+	if tex == null:   # a boss without art yet falls back to Ra's portrait, never crashes
+		base = "res://assets/ui/hud_b/portrait_ra"
+		tex = _tex_load(base + ".png")
+	var out := {"tex": tex, "shadow": _tex_load(base + "_shadow.png"), "halos": []}
 	for i in 3:
-		out.halos.append(load("%s_halo_%d.png" % [base, i]))
+		out.halos.append(_tex_load("%s_halo_%d.png" % [base, i]))
 	return out
 
 
@@ -567,6 +633,8 @@ func _enter(real: float) -> void:
 
 ## The boss looks at the player: its art is mirrored.
 func _portrait_quad(ci: Control, t: Texture2D, col := Color.WHITE, off := Vector2.ZERO) -> void:
+	if t == null:
+		return
 	var w := 184.0
 	var h := w * float(t.get_height()) / float(t.get_width())
 	ci.draw_set_transform(Vector2(152, 0) + off, 0.0, Vector2(-1, 1))

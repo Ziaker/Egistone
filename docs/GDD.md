@@ -347,17 +347,19 @@ the spell emblems and the cast gesture):**
 ### 6.2 Gods in the gallery (not playable yet)
 
 The gods with art are **Ra, Isis, Anubis, Set, Sobek and Horus** (`Data.GOD_IDS`). Isis, Set, Sobek and Horus appear
-in the Gods screen as upcoming ("Coming in a future update") and have no playable kit yet. **Thoth, Sekhmet and Bastet
-were removed from the game** (2D purge, 2026-12-20).
+in the Gods screen as upcoming ("Coming in a future update"). Set's kit is whole in the code and waits only for his unlock; the other
+three have no playable kit yet. **Thoth, Sekhmet and Bastet were removed from the game** (2D purge, 2026-12-20).
 
-**Set, the drummer (creator, 2026-12-24) — in development, not playable yet.** Same charge, levels and upgrade rules as the other gods (§6.1).
+**Set, the drummer (creator, 2026-12-24) — in the game since 2026-12-25 as a boss of Endless (§8.4), not playable yet.** Same charge, levels and
+upgrade rules as the other gods (§6.1). Rules in `scripts/spells/spell_controller.gd`, `scripts/board.gd` and `scripts/modes/rhythm_game.gd`, looks in
+`scripts/fx/set_fx.gd` and its parts, sounds in `scripts/fx/set_sounds.gd` (§11).
 
 | # | Spell | Symbol | Lv.1 | Lv.2 | Lv.3 |
 |---|---|---|---|---|---|
-| 1 | **Copy beat** | Pyramid | Tap a block: the blocks on its 4 diagonals become exact copies of it, special kind and musical bonus included. Negative blocks on a diagonal become copies too; a negative block cannot be the one tapped. Look: a drum mallet strikes the block, with a ring of sound and particles. | One more block to tap. | The copies also match in diagonal lines of 3 or more, and go off at once. |
-| 2 | **Drumming** | Lotus | Draw a rectangular handle and a circle: for 5 s every match breaks with a different drum effect, holds the rise for 1 s more (each match) and scores 25 % more. | 7 s. | 10 s. |
+| 1 | **Copy beat** | Pyramid | Tap a block: the blocks on its 4 diagonals become exact copies of it, special kind and musical bonus included. Negative blocks on a diagonal become copies too; a negative block cannot be the one tapped. Look (approved 2026-12-24, "Pele e areia"): a drum mallet strikes the block, a ring of sound passes, and the paint of the neighbours comes off in grains and settles as the copy. | One more block to tap. | The copies also match in diagonal lines of 3 or more, and go off at once. |
+| 2 | **Drumming** | Lotus | Draw a rectangular handle and a circle: for 5 s every match breaks with a different drum effect (five, drawn at random, never the same twice in a row: Skin, Sand, Wave, Echo, Waist), holds the rise for 1 s more (each match) and scores 25 % more. | 7 s. | 10 s. |
 | 3 | **Drum block** | Scarab | Draw 3 circles: 1 random block becomes a drum and keeps its symbol and colour. Look: the **War Barrel** (creator, 2026-12-24). One tap only: its beat destroys the negative blocks among its 8 neighbours and the skin tears. A match with the drum, whole or torn, gives 50 extra points. | 2 blocks, 100 points. | 3 blocks, 150 points. |
-| 4 | **Rhythm** | Eye | The board stops and 3 blocks light up, each to be tapped at the right time. A block hit in time turns musical: the match it is in scores 20 % more. A miss loses only that block. | 4 blocks, 35 %. | 5 blocks, 50 %. |
+| 4 | **Rhythm** | Eye | The board stops and 3 blocks light up, each to be tapped at the right time. A block hit in time turns musical: the match it is in scores 20 % more. A miss loses only that block. Look (approved 2026-12-24, "Salto"): the block jumps, the right time is its landing, and a musical block becomes a tambourine. | 4 blocks, 35 %. | 5 blocks, 50 %. |
 
 The names are working names. **Unlock:** in the Journey (creator), not by a phase of Endless; how and where is decided later.
 
@@ -553,7 +555,7 @@ the boss curses the board.
 
 - **Where:** the Trials of the Journey (Ra's Trial: the player is Ra, the boss is **Anubis**; Anubis's Trial: the player
   is Anubis, the boss is **Ra**; Set's rival is meant to be **Horus**), Endless every 10 phases, where the boss is **always drawn at random**
-  (creator, 2026-12-24; not in the code yet), after the shop (§8.1), and the weekly boss day of the daily
+  (creator, 2026-12-24) among Anubis, Ra and Set, never the player's own god, after the shop (§8.1), and the weekly boss day of the daily
   challenge, with modifiers (§8.2).
 - **Winning:** reach the points of the fight. Journey: **4,000 points, +2,000 per difficulty level**, the level being
   the order of the boss in the Journey (Ra's Trial 4,000, Anubis's Trial 6,000, the next boss 8,000). Endless: the
@@ -575,7 +577,9 @@ the boss curses the board.
 **Curses of Ra:** four are in the code (`zenith`, `sunrise`, `eye`, `falcon`: rules in `scripts/board.gd`, look in
 `scripts/fx/ra_curses.gd`), so the fight against Ra can be played, also on the boss day.
 
-**Curses of Set (creator, 2026-12-24; not in the code yet, answers in decisions §44):**
+**Curses of Set (creator, 2026-12-24; in the game since 2026-12-25, answers in decisions §44):** `drumbeat`, `signal`, `mallet` and `order`: rules in
+`scripts/board.gd`, look in `scripts/fx/set_curses_fx.gd` and `scripts/fx/set_barrel_fx.gd` (the drum). When he falls, the drum heads of the order and the
+mallet leave with him; what a block gained or lost stays on it. Everything of his is made ready while an Endless run loads, so his entrance stops nothing.
 
 | # | Curse |
 |---|---|
@@ -675,11 +679,11 @@ Everything is scaled by the Settings (screen shake, flash mode, reduce motion).
 - **Buses:** Master (with a hard limiter at −0.8 dB) / Music / SFX; volumes in Settings; "Mute all".
 - **Music:** two looping beds generated by code (`assets/audio/duat/music_calm.wav`,
   `music_tension.wav`), crossfaded by phase and danger (calm at −9 dB, tension rises with phase/danger).
-- **Character-selection themes (Gods screen, creator 2026-12-20):** Ra and Anubis play their themes
-  (`assets/audio/themes/theme_ra.mp3` 1:17 / `theme_anubis.mp3` 1:21; pack files unmodified, 192 kbps stereo
+- **Character-selection themes (Gods screen, creator 2026-12-20):** Ra, Anubis and Set play their themes
+  (`assets/audio/themes/theme_ra.mp3` 1:17 / `theme_anubis.mp3` 1:21 / `theme_set.mp3` 1:20; pack files unmodified, 192 kbps stereo
   48 kHz, loudness-matched at −11.3 to −11.7 LUFS) while highlighted on the Gods screen. Switching the highlighted
-  god crossfades the old theme into the new one in 0.4 s; a god without a theme (Isis, Set, Sobek — planned for
-  when they become playable, MP3s not shipped) fades to silence. Each theme plays once on the Music bus (pitch 1.0,
+  god crossfades the old theme into the new one in 0.4 s; a god without a theme (Isis and Sobek — planned for
+  when they become playable, MP3s not shipped; Horus has none) fades to silence. Each theme plays once on the Music bus (pitch 1.0,
   Music volume slider, no extra dB offset) and stays silent when it ends until the highlighted god changes.
   Going back or confirming the god fades the theme out. Implementation: `scripts/menu.gd` (`THEMES`,
   `THEME_CROSSFADE`, `_sync_theme`, two-player crossfade).
@@ -688,11 +692,13 @@ Everything is scaled by the Settings (screen shake, flash mode, reduce motion).
   (`LADDER = [0, 2, 4, 5, 7, 9, 10, 11]` → `note_00` … `note_11`); SFX with pitch variation and round-robin
   voice stealing.
 - **Character voices (chain ≥ 4):** Ra — "Ancestral Falcon" (1 WAV); Anubis — "Uivo do Lobo" + "Uivo do
-  Guardião" (50/50 per play, ≤ 0.8 s, dedicated player, never overlaps itself). A boss also casts with it (§8.4).
+  Guardião" (50/50 per play, ≤ 0.8 s, dedicated player, never overlaps itself); Set — "Hehe!" (1 WAV, 0.35 s). A boss also casts with it (§8.4).
 - **Anubis spell audio kits:** Mummy Path (kit C "Sopro do Duat"), Linen Bindings (kit B "Tranca do
   Sarcófago", with a 2.0 s loop bed), Ankh of Return (kit A "Pulso do Ankh"), Duat Flames (kit A "Brasa Azul",
   with a 2.0 s loop bed). Sand block: option B "Ampulheta". Seal block: option A "Barro Seco" (tap/break/wave).
   Ink block: kit A "Tinta Líquida" (wave/charge/paint/clear). Metal block: kit B "Prensa de Ferro" (wave/crush).
+- **Set audio kit (creator, 2026-12-25):** kit B "Trovão do Deserto", 29 WAVs in `assets/audio/set` for his spells and his curses. The boss's drum and
+  mallet begin to sound 0.36 s and 0.24 s before their blow, so that the blow is heard when it is seen.
 - **Advanced sound options:** one 0–100 % slider per in-game channel (`SoundMix.GROUPS`, stored as `snd_<id>`
   in Settings) plus one per character voice, with a search field; Master/Music/SFX/Mute still apply on top.
 - **Credits and licenses:** [audio-credits.md](audio-credits.md).
@@ -730,9 +736,10 @@ the same delivery (rule at the top).
 
 **Not built**
 
-1. **Set (in development):** the four spells of §6.2, his sounds, voice and theme, and his unlock in the Journey. **Random boss in Endless** (§8.4).
-2. **Gods:** Isis, Set, Sobek and Horus have art and appear in the gallery, but have no spells, theme music or voice and cannot be played. Their 192
-   achievements stay out of the list until then.
+1. **Set's unlock in the Journey** (§6.2): the campaign is not defined yet (creator, 2026-12-25: "ignore por ora"). Until then his spells are in the code, he
+   fights only as a boss, and his Codex page keeps saying that he has not arrived in the story yet.
+2. **Gods:** Isis, Sobek and Horus have art and appear in the gallery, but have no spells, theme music or voice and cannot be played. Their
+   achievements, and Set's, stay out of the list (192 in all) until each of them can be played.
 3. **Loading palettes:** Set, Isis and Sobek have their colours read from the art (§3), but which one goes to sky, sand, line or star is the
    creator's call. Horus has no palette defined.
 4. **Horus's main icon:** the swap waits for the creator's corrected art (§6.2).

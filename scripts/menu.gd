@@ -45,6 +45,7 @@ const TOAST_FOOT := 171.0          # between a notice and the bottom edge
 const THEMES := {
 	"ra": "res://assets/audio/themes/theme_ra.mp3",
 	"anubis": "res://assets/audio/themes/theme_anubis.mp3",
+	"set": "res://assets/audio/themes/theme_set.mp3",
 }
 const THEME_CROSSFADE := 0.4       # crossfade between the old and the new god (~0.4 s, pack README)
 const THEME_LEAVE_FADE := 0.35     # short fade-out on leaving the gods screen
