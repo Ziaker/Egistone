@@ -1198,8 +1198,8 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   - **Contra um chefe:** "deixar na esquerda faz mais sentido": à esquerda do retrato do jogador. 18% menor é proposta do agente, mostrada na montagem: no tamanho normal encosta no ouro e
     cobre a ponta do friso.
   - **Relógio da maldição do chefe:** "opção 2": no canto de cima do retrato dele. Antes ficava no canto de baixo.
-  - "bobagem só commita": sem vídeo antes. Código: `scripts/ui/seq_reflection.gd` e `TIMER_AT` em `scripts/boss_fight.gd`. Entrou sem abrir o jogo; os
-    testes `test_sequence` e `test_boss_fight` ainda precisam rodar.
+  - "bobagem só commita": sem vídeo antes. Código: `scripts/ui/seq_reflection.gd` e `TIMER_AT` em `scripts/boss_fight.gd`. Entrou sem vídeo; os
+    testes `test_sequence` e `test_boss_fight` cobrem os dois lugares e passaram.
 - **Defeito à parte, não corrigido:** nos mapas construídos em 3D a construção cobre o xN mesmo com a torre baixa.
 - **Pendente com o criador** (mesma página, nada implementado): uma conquista que sai com a torre alta é talhada no pilar por cima da cabeça ou da volta do
   corpo.

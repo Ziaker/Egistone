@@ -100,7 +100,7 @@ func _run() -> void:
 	check(not game.seq_widget.visible, "and the reflection fades out with it")
 	check(game.score == s4, "expiring scores nothing")
 
-	# --- the reflection: x N on the river, always over the pile ---
+	# --- the reflection: x N over the pile, or beside the portrait when the river is full ---
 	var data = root.get_node("Data")
 	for rows in [4, 7, 10]:
 		game.demo_reset(12, rows)
@@ -116,14 +116,43 @@ func _run() -> void:
 			check(game.seq_widget.word.size.x <= game.seq_widget.AREA.x, "×%d fits the river" % data.seq_mult(lv))
 		await _wait(0.6)
 		var w: Control = game.seq_widget
-		var top := 2000.0
-		for uid in game.pieces:
-			var P = game.pieces[uid]
-			if P.mi.visible:
-				top = minf(top, b.position.y - P.mi.global_position.y * 80.0 - 40.0)
-		var glyph_foot: float = w.position.y + w.scale.y * 256.0
-		check(glyph_foot <= top + 2.0, "%d rows: the word ends over the pile (%.0f, pile %.0f)" % [rows, glyph_foot, top])
-		check(w.position.y > 180.0, "%d rows: and under the portrait (%.0f)" % [rows, w.position.y])
+		var off: bool = b.row_occupied(0) or b.row_occupied(1)
+		if off:
+			game.seq_timer = game._seq_window()
+			await _wait(1.2)
+		check(w.beside == off, "%d rows: beside is %s" % [rows, w.beside])
+		if off:
+			check(w.get_parent() == game.hud, "%d rows: the word is in the HUD" % rows)
+			var mid: Vector2 = w.position + w.AREA * 0.5 * w.scale.x
+			check(mid.distance_to(w.BESIDE + Vector2(0, game.BOARD_POS.y)) <= 3.0, "%d rows: the word sits beside the portrait (%.0f, %.0f)" % [rows, mid.x, mid.y])
+			check(absf(w.scale.x - w.BESIDE_SCALE) <= 0.01, "%d rows: the word beside the portrait is small (%.2f)" % [rows, w.scale.x])
+		else:
+			var top := 2000.0
+			for uid in game.pieces:
+				var P = game.pieces[uid]
+				if P.mi.visible:
+					top = minf(top, b.position.y - P.mi.global_position.y * 80.0 - 40.0)
+			var glyph_foot: float = w.position.y + w.scale.y * 256.0
+			check(glyph_foot <= top + 2.0, "%d rows: the word ends over the pile (%.0f, pile %.0f)" % [rows, glyph_foot, top])
+			check(w.position.y > 180.0, "%d rows: and under the portrait (%.0f)" % [rows, w.position.y])
+			check(w.get_parent() == w.river, "%d rows: the word stays on the river" % rows)
+	game.demo_reset(12, 10)
+	b = game.board
+	b.rise_pause = 1e9
+	b.running = false
+	await _wait(0.9)
+	game.seq_level = 2
+	game.seq_timer = game._seq_window()
+	await _wait(1.2)
+	game.demo_reset(12, 4)
+	b = game.board
+	b.rise_pause = 1e9
+	b.running = false
+	game.seq_level = 2
+	game.seq_timer = game._seq_window()
+	await _wait(0.9)
+	check(not game.seq_widget.beside, "back to a low pile: the word leaves the portrait")
+	check(game.seq_widget.get_parent() == game.seq_widget.river, "back to a low pile: the word returns to the river")
 	# stones that drop in from the sky pass in front of the word, they do not push it
 	game.demo_reset(12, 4)
 	b = game.board

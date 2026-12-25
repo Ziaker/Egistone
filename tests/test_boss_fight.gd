@@ -774,6 +774,48 @@ func _open_under(marks: Array) -> bool:
 	return ok and is_equal_approx(game.callouts.get_child(-1).position.y, 228.0)
 
 
+## With a tall tower the xN goes to the left of the player's portrait, clear of it and of the boss's timer (creator, 2026-12-25).
+func _test_word_beside(f) -> void:
+	var w = game.seq_widget
+	var old_running: bool = game.board.running
+	var old_rise_pause: float = game.board.rise_pause
+	var saved: Array = []
+	for row in game.board.grid:
+		saved.append(row.duplicate())
+	game.board.running = false
+	game.board.rise_pause = 1e9
+	var rows: Array = []
+	for r in Board_ROWS():
+		rows.append("010101" if r % 2 == 0 else "101010")
+	fill(game.board, rows)
+	game.seq_level = 5
+	game.seq_timer = 5.0
+	await _frames(80)
+	game.seq_timer = 5.0
+	var at: Vector2 = w.FIGHT + Vector2(0.0, game.BOARD_POS.y)
+	var small: float = w.FIGHT_SCALE
+	var mid: Vector2 = w.position + w.AREA * 0.5 * w.scale.x
+	check(w.beside, "word beside: a full board takes the xN out of the river")
+	check(w.get_parent() == game.hud, "word beside: it lives in the HUD (parent %s)" % w.get_parent())
+	check(mid.distance_to(at) <= 3.0, "word beside: in a fight the middle rests at %s (is %s)" % [at, mid])
+	check(absf(w.scale.x - small) <= 0.01 and absf(w.scale.y - small) <= 0.01, "word beside: in a fight it is taken down to %.2f (is %.3f)" % [small, w.scale.x])
+	var hud_inv: Transform2D = game.hud_top.get_global_transform_with_canvas().affine_inverse()
+	var ink: Rect2 = hud_inv * w.get_global_transform_with_canvas() * Rect2(Vector2(w.word.position.x, w.AREA.y * 0.5 - 90.0), Vector2(w.word.size.x, 180.0))
+	var face: Rect2 = Rect2(hud_inv * _centre(game.hudb_portrait) - Vector2(64.0, 64.0), Vector2(128.0, 128.0))
+	var tc: Vector2 = f.TIMER_AT
+	var timer_box: Rect2 = Rect2(tc - Vector2(34.0, 34.0), Vector2(68.0, 68.0))
+	check(not ink.intersects(face), "word beside: the xN does not cross the player's portrait (word %s, portrait %s)" % [ink, face])
+	check(not ink.intersects(timer_box), "word beside: the xN does not cross the timer (word %s, timer %s)" % [ink, timer_box])
+	check(ink.position.x >= 0.0, "word beside: the xN starts inside the screen (left edge %.1f)" % ink.position.x)
+	game._end_sequence()
+	await _frames(40)
+	for r in saved.size():
+		for c in 6:
+			game.board.grid[r][c] = saved[r][c]
+	game.board.running = old_running
+	game.board.rise_pause = old_rise_pause
+
+
 func _test_hud() -> void:
 	game = await _open("ra", "")
 	check(_near(_centre(game.hudb_portrait), Vector2(360, 144)), "hud: normal run, the portrait 30 px lower %s" % _centre(game.hudb_portrait))
@@ -823,6 +865,7 @@ func _test_hud() -> void:
 		"hud: in a fight, the banners and callouts open under the portraits and the timer")
 	await _test_together("hud, in a fight")
 	check(268.0 < _board_top() and f.TIMER_AT.y + 38.0 < _board_top(), "hud: in a fight, the icons and the timer end above the board")
+	await _test_word_beside(f)
 	# the last points come while a spell is being aimed and a banner is open: both leave, and the spell keeps its charge
 	var sid: String = game.spells.order[0]
 	game.spells.spells[sid].charge = 100.0
