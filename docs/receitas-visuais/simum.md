@@ -2,7 +2,9 @@
 
 ![O Simum no topo da torre](simum.jpg)
 
-**Não escolhido; o protótipo foi apagado em 2026-12-24.** O código completo está no fim desta página.
+**Não escolhido; o protótipo foi apagado em 2026-12-24.** O código completo está no fim desta página; as imagens prontas continuam no Git
+(`4f54430:prototypes/pilha-alta/art/`). Vídeos: [dia](../art-previews/pilha-alta-3-opcoes-2026-12-24/video/3_dia.mp4) e
+[noite](../art-previews/pilha-alta-3-opcoes-2026-12-24/video/3_noite.mp4).
 
 **Obra:** [Approach of the Simoon](https://www.clevelandart.org/art/2012.263), David Roberts e Louis Haghe, 1849 (Cleveland 2012.263, CC0). A forma da
 parede segue uma [haboob](https://glossary.ametsoc.org/wiki/Haboob) de verdade: lóbulos sobre lóbulos que sobem e rolam.
@@ -11,7 +13,8 @@ parede segue uma [haboob](https://glossary.ametsoc.org/wiki/Haboob) de verdade: 
 
 ## Bola de poeira que rola de verdade
 
-1. Em Python, somar esferas sobre uma esfera em três tamanhos (30, 170 e 700). Guardar a direção da superfície e a altura num quadrado de
+1. Em Python, somar esferas sobre uma esfera de raio 1 em três tamanhos: 30 grandes (raio 0,30 a 0,46), 170 médias (0,095 a 0,185) e 700 pequenas
+   (0,035 a 0,075). Guardar a direção da superfície e a altura num quadrado de
    512 px que se dobra em esfera (octaedro), com borda repetida para não aparecer costura.
 2. No sombreador, cada bola é um quadrado. Para cada pixel, três passos encontram a superfície, a rotação gira a textura e a luz é calculada de novo.
    A bola **rola**, em vez de a imagem girar.
@@ -55,8 +58,18 @@ linha e depois a deixa transbordar: primeiro os morros, depois as pirâmides, qu
 ## Código
 
 As imagens saem da litografia
-([2012.263_print.jpg](https://openaccess-cdn.clevelandart.org/2012.263/2012.263_print.jpg), salva como `simoon.jpg`) com o programa abaixo. `s` em
-`tick(dt, s)` traz o mesmo que na ficha dos [Olhos](olhos.md). Os caminhos `prototypes/pilha-alta/` não existem mais: trocar pelos novos.
+([2012.263_print.jpg](https://openaccess-cdn.clevelandart.org/2012.263/2012.263_print.jpg), salva como `simoon.jpg`) com o programa do fim da
+página: `python PROGRAMA.py PASTA_DA_FOTO`. Ele grava em `art/`, ao lado do programa. `skyline()` lê também a pintura do Nilo do jogo,
+`assets/ui/nilo/bg_game.webp`, dois níveis acima do programa: salvá-lo em `tools/art/`, ou acertar esse caminho.
+
+O encaixe no jogo é o da ficha dos [Olhos](olhos.md), também sem `_group()`: `simum_luz` multiplica o que já está na tela para escurecer os pilares, e
+dentro de um grupo não alcançaria nada. O campo `flash` não é usado aqui. O que muda:
+
+- **Mapas em 3D:** `mid` é o `SubViewport` da folha entre o mapa e as pedras (`_build_sheet` e `_fit_sheet` em `scripts/fx/apep_alarm.gd`); nos outros
+  fica vazio. Preencher `mid` **antes** de chamar `setup()`, que cria nele o véu e a segunda parede.
+- **Quando a folha aparece:** trocar `out > 0.0` por `gone < 1.0`, e a `opacity` da folha por 1,0.
+- **Loading:** as bolas são um `MultiMeshInstance2D`, e `_draw_shape` de `scripts/transitions/warmup.gd` não tem essa forma. Criar uma, com um
+  `MultiMesh` pequeno e dados próprios, e ligá-la a `simum_poeira` em `SHAPES`; sem isso a tempestade pode travar o jogo na estreia.
 
 ### `simum.gd`
 
@@ -643,6 +656,7 @@ from scipy.ndimage import gaussian_filter1d, median_filter, minimum_filter1d
 
 SRC = Path(sys.argv[1])
 OUT = Path(__file__).resolve().parent / "art"
+OUT.mkdir(parents=True, exist_ok=True)
 LUM = np.array([.114, .587, .299], np.float32)
 
 

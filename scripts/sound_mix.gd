@@ -105,6 +105,7 @@ const GROUPS := [
 ## game_3d `_sfx(name)` -> channel id. The note, coin and grade families are matched by name in `sfx_channel`.
 const SFX_CHANNELS := {
 	"swap": "swap", "land": "land", "raise": "raise", "impact": "impact", "shatter": "shatter",
+	"brim_hit": "impact",      # a stone hits the frieze at the top of the tower
 	"slam": "slam", "heart": "heart", "phase": "phase", "sun_full": "sun_full", "card_pick": "sun_full",
 	"sand_wear": "swap", "sand_crumble": "shatter",   # negative sand block SFX (option B "Ampulheta")
 	# negative seal block SFX (option A "Barro Seco", creator's pick 2026-12-20): tap / break / wave on the shatter channel

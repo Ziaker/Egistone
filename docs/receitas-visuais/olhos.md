@@ -2,7 +2,9 @@
 
 ![Os olhos no topo da torre](olhos.jpg)
 
-**Não escolhido; o protótipo foi apagado em 2026-12-24.** O código completo está no fim desta página.
+**Não escolhido; o protótipo foi apagado em 2026-12-24.** O código completo está no fim desta página; as imagens prontas continuam no Git
+(`4f54430:prototypes/pilha-alta/art/`). Vídeos: [dia](../art-previews/pilha-alta-3-opcoes-2026-12-24/video/2_dia.mp4) e
+[noite](../art-previews/pilha-alta-3-opcoes-2026-12-24/video/2_noite.mp4).
 
 **Obra:** olhos do [caixão de Khnumnakht](https://www.metmuseum.org/art/collection/search/544326) (MET 15.2.2a, b, c. 1850–1750 a.C., domínio
 público), feitos para o morto enxergar para fora.
@@ -16,8 +18,8 @@ pixels são puxados para cima e comprimidos conforme ele abre. Por isso funciona
 
 ## Preparo da arte
 
-1. Marcar três curvas em cada olho: borda de cima do branco, borda de baixo e topo do kohl. Elas viram uma textura de 1 px de altura com três números
-   por coluna (`olho_*_curvas.bin`), que diz ao sombreador onde está cada borda.
+1. Marcar três curvas em cada olho: borda de cima do branco, borda de baixo e topo do kohl. Elas viram uma textura de 1 px de altura com quatro
+   números por coluna (`olho_*_curvas.bin`): borda de cima, borda de baixo, topo do kohl e se a coluna está dentro do olho.
 2. Separar quatro imagens: tinta parada (marcas do falcão, linha de baixo), sobrancelha, linha de cima do kohl (viaja com a pálpebra) e branco.
 3. Tapar a rachadura da madeira do caixão copiando 11 px de cima.
 4. O branco perde a íris: o buraco é preenchido com a cor dos dois lados. A íris vira uma imagem à parte, completada por espelho.
@@ -47,16 +49,26 @@ O olhar segue a pedra mais alta com saltos pequenos e irregulares, como um olho 
 
 - Areia da mesma cor da seta de subir passava por cima dela: o fio da direita foi encurtado (58 px; 17 no Djed).
 - No Djed os anéis são mais largos que a caixa do efeito e a borda ficava cortada reta: a tinta passou a se gastar em grão antes do limite (`worn`).
-- O Djed começa mais baixo: olho 62 px abaixo e sobrancelha 15 px abaixo.
+- O Djed começa mais baixo: olho 62 px abaixo, e a ponta de dentro da sobrancelha 15 px abaixo.
 - Limite da ideia: o aviso mora só nos lados. Quem olha para o meio demora a notar.
 
 ## Código
 
 As imagens saem da foto do museu
-([DP354911.jpg](https://images.metmuseum.org/CRDImages/eg/original/DP354911.jpg), salva como `khnumnakht.jpg`) com o programa abaixo. `s` em
-`tick(dt, s)` traz: passo, borda do poço, altura de cada coluna, pedra mais alta, noite, menos movimento, efeitos de ambiente e força dos clarões.
-Os caminhos `prototypes/pilha-alta/` não existem mais: trocar pelos novos. `Grains` hoje é `scripts/fx/loose_sand.gd`, e `Mount.art` só carregava
-uma imagem do disco.
+([DP354911.jpg](https://images.metmuseum.org/CRDImages/eg/original/DP354911.jpg), salva como `khnumnakht.jpg`) com o programa do fim da página: `python PROGRAMA.py PASTA_DA_FOTO`. Ele grava em
+`art/`, ao lado do programa.
+
+Para montar no jogo, usar como modelo `scripts/fx/apep_alarm.gd`, com estas diferenças:
+
+- **Sem `_group()`.** Criar as duas `CanvasLayer` (−6 atrás das pedras, 3 sobre os pilares) e passar as próprias camadas: `setup(back, front, game)`.
+  O sombreador do olho lê a tela já pintada, e dentro de um `CanvasGroup` não haveria pedra para dobrar.
+- **Todo quadro:** `tick(0.0 if game.paused or game.choosing_upgrade else dt, s)`. Com 0 o olho para junto com a partida.
+- **`s`** é a classe `State` de `apep_alarm.gd`, preenchida como em `_read()`, mais o campo `flash` (clarões: 1 normal, 0,45 reduzidos, 0 desligados).
+- **Imagens:** os caminhos `prototypes/pilha-alta/` não existem mais, trocar pelos novos. `Mount.art(nome)` carregava uma imagem de `art/` e criava os
+  mipmaps; no jogo, importar os PNG com `mipmaps/generate=true` e usar `load()`. Sem mipmaps a imagem reduzida cintila.
+- **Arquivos `.bin`:** o Godot não os leva para o jogo exportado. Incluí-los em `include_filter` nos três perfis de `export_presets.cfg`, ou guardar
+  as curvas como recurso.
+- `Grains` é `scripts/fx/loose_sand.gd`.
 
 ### `olhos.gd`
 
@@ -427,6 +439,7 @@ from scipy.ndimage import gaussian_filter1d, median_filter, minimum_filter1d
 
 SRC = Path(sys.argv[1])
 OUT = Path(__file__).resolve().parent / "art"
+OUT.mkdir(parents=True, exist_ok=True)
 LUM = np.array([.114, .587, .299], np.float32)
 
 

@@ -126,6 +126,22 @@ func _test_board_alone() -> void:
 	check(b.over and topped == 1, "the stack back at row 0 tops out after the whole time")
 	b.free()
 
+	for from in [0.0, 37.0]:     # a push of a tower that had already climbed a part of the row
+		b = _stack_board()
+		b.grid[0][0] = null
+		b.step(DT)
+		b.rise_offset = from
+		b.raise_now()
+		var highest := 0.0
+		guard = 0
+		while b.push_active and guard < 240:
+			b.step(DT)
+			highest = maxf(highest, b.rise_offset)
+			guard += 1
+		check(highest < b.CELL and b.row_occupied(0), "push from %d px: the stone never goes through the brim" % int(from))
+		check(is_zero_approx(b.rise_offset) and guard * DT < b.PUSH_TIME, "push from %d px: it stops where it meets the brim" % int(from))
+		b.free()
+
 	b = _stack_board()
 	b.grace = 1.8
 	b.rise_pause = 2.0

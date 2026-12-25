@@ -1,0 +1,72 @@
+# The tall-tower warning: game.apep_alarm, the serpent that shows how high the stack has reached.
+# 1. A low stack (highest stone in row 9): calm, no serpent.
+run ra 5; waves off; stops off
+board ....../....../....../....../....../....../....../....../....../012345/234501/450123
+rise off
+expect game.apep_alarm.state.step == 0
+expect game.apep_alarm.out == 0.0
+expect not game.apep_alarm.head.visible
+# 2. The highest stone in row 2, then row 1, then row 0, in the same run: step 1 / 2 / 3, head only from step 2, gape > 5 at the brim.
+run ra 5; waves off; stops off
+board ....../....../450123/012345/234501/450123/012345/234501/450123/012345/234501/450123
+rise off
+expect game.apep_alarm.state.step == 1
+ff 1.5
+expect game.apep_alarm.gape.x < 1
+expect not game.apep_alarm.head.visible
+expect game.apep_alarm.out > 2.1 and game.apep_alarm.out < 2.3
+board ....../234501/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123
+rise off
+expect game.apep_alarm.state.step == 2
+ff 1.5
+# The head drops in from above with a spring, so it only shows after some time past the step change.
+expect game.apep_alarm.head.visible
+expect game.apep_alarm.gape.x < 1
+expect game.apep_alarm.out > 2.1 and game.apep_alarm.out < 2.3
+board 012345/234501/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123
+rise off
+expect game.apep_alarm.state.step == 3
+god on
+ff 1.5
+expect game.apep_alarm.head.visible
+expect game.apep_alarm.gape.x > 5
+expect game.apep_alarm.out > 2.1 and game.apep_alarm.out < 2.3
+god off
+# 3. The tower is saved (low board again): the serpent runs down in 2.2 s and hides.
+board ....../....../....../....../....../....../....../....../....../012345/234501/450123
+rise off
+expect game.apep_alarm.state.step == 0
+ff 3
+expect game.apep_alarm.out == 0.0
+expect not game.apep_alarm.head.visible
+# 4. Side of the head: a lone high stone in column 1 gives right == false.
+run ra 5; waves off; stops off
+board ....../....../.1..../012345/234501/450123/012345/234501/450123/012345/234501/450123
+rise off
+ff 1.5
+expect game.apep_alarm.state.step == 1
+expect not game.apep_alarm.right
+# 4b. A lone high stone in column 4 gives right == true.
+run ra 5; waves off; stops off
+board ....../....../....4./012345/234501/450123/012345/234501/450123/012345/234501/450123
+rise off
+ff 1.5
+expect game.apep_alarm.state.step == 1
+expect game.apep_alarm.right
+# 5. Anubis's linen wrap over an occupied top row: warning at step 3, then 4 s pass with no loss, step 0 and out 0.0.
+run anubis 5; waves off; stops off
+board 012345/234501/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123
+rise off
+god on
+expect game.apep_alarm.state.step == 3
+ff 1.5
+expect game.apep_alarm.state.step == 3
+expect game.apep_alarm.head.visible
+expect game.apep_alarm.gape.x > 5
+expect game.apep_alarm.out > 2.1 and game.apep_alarm.out < 2.3
+cast linen_wrap
+ff 4
+expect spells.is_wrap_active()
+expect game.apep_alarm.state.step == 0
+expect game.apep_alarm.out == 0.0
+god off

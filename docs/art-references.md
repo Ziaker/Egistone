@@ -813,14 +813,14 @@ Creator: other options for the line, more different from each other. Each one li
   and the game's own Reflexo.
 - Chosen by the creator on 2026-12-24 among five prototypes. Page `docs/art-previews/pausa-2026-12-24/index.html`.
 
-## 38. Tall-tower warning: three prototypes - 2026-12-24 (`prototypes/pilha-alta/`)
+## 38. Tall-tower warning: Apep, the Eyes and the Simoom - 2026-12-24
 
 The first version (cracks in carmine ink on the pillars) was rejected by the creator. Each new option is cut from one real work, free to use;
-`prototypes/pilha-alta/arte.py` makes every picture from the museum's own file.
+a program makes every picture from the museum's own file: `tools/art/apep_from_painting.py` for Apep, the last part of the recipe for the other two.
 
 - **Apep:** [Cat Killing a Serpent, tomb of Inherkhau](https://www.metmuseum.org/art/collection/search/548564), facsimile by Charles K. Wilkinson
-  (MET 30.4.1, CC0). The skin and the head are the painted ones; in the painting too the serpent hangs in long drops. The jaw, the inside of the
-  mouth, the fangs and the tongue are drawn over it, in its own ink.
+  (MET 30.4.1, CC0). The skin and the head are the painted ones; in the painting too the serpent hangs in long drops. The head and the jaw
+  are two cuts of the painting; the inside of the mouth, the fangs and the tongue are drawn over it, in its own ink.
 - **Os olhos:** [eye panel of the coffin of Khnumnakht](https://www.metmuseum.org/art/collection/search/544326) (MET 15.2.2a, b, ca. 1850-1750 BC,
   public domain): eyes painted so that the dead could look out. The white is shaded with small red dots, a halftone of 3,800 years ago. The
   lids are the stone of the pillar itself, read from the screen and folded back.
@@ -828,7 +828,7 @@ The first version (cracks in carmine ink on the pillars) was rejected by the cre
   2012.263, CC0). Its sky comes in over the sky of the game; its colours and the grain of its crayon tone the dust. The wall of dust is
   built as a real [haboob](https://glossary.ametsoc.org/wiki/Haboob): lobes on lobes that rise and roll over.
 - Page `docs/art-previews/pilha-alta-3-opcoes-2026-12-24/index.html`. The creator chose Apep, 20% less opaque; it is in the game
-  (`scripts/fx/apep_alarm.gd`).
+  (`scripts/fx/apep_alarm.gd`). The prototypes were deleted; how the three were made, with the full code of the other two: `docs/receitas-visuais/`.
 
 ## Set's drum block: War Barrel - 2026-12-24
 

@@ -1,0 +1,199 @@
+[
+ {
+  "out": "x_cheia",
+  "node": "res://prototypes/friso-quebra/quebra.gd",
+  "opt": "pedra",
+  "set": "run ra 3; waves off; stops off; board 012345/234501/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123; rise off",
+  "wait": 1.2,
+  "plan": [
+   [
+    0.0,
+    "conf",
+    {}
+   ],
+   [
+    0.4,
+    "cmd",
+    "rise on"
+   ]
+  ],
+  "sec": 2.7,
+  "stills": [
+   [
+    1.0,
+    "x_cheia_0.png"
+   ],
+   [
+    1.6,
+    "x_cheia_1.png"
+   ],
+   [
+    2.1,
+    "x_cheia_2.png"
+   ],
+   [
+    2.4499999999999997,
+    "x_cheia_3.png"
+   ]
+  ]
+ },
+ {
+  "out": "x_templo",
+  "node": "res://prototypes/friso-quebra/quebra.gd",
+  "opt": "paredes",
+  "set": "run ra 3; waves off; stops off; board 0...../3...../1..4../150142/203351/412503/351240/042135/510324/235041/104253/421530; rise off",
+  "wait": 1.2,
+  "plan": [
+   [
+    0.0,
+    "conf",
+    {
+     "map_style": "templo"
+    }
+   ],
+   [
+    0.4,
+    "cmd",
+    "rise on"
+   ]
+  ],
+  "sec": 2.7,
+  "stills": [
+   [
+    1.0,
+    "x_templo_0.png"
+   ],
+   [
+    1.6,
+    "x_templo_1.png"
+   ],
+   [
+    2.1,
+    "x_templo_2.png"
+   ],
+   [
+    2.4499999999999997,
+    "x_templo_3.png"
+   ]
+  ]
+ },
+ {
+  "out": "x_papiro",
+  "node": "res://prototypes/friso-quebra/quebra.gd",
+  "opt": "paredes",
+  "set": "run ra 3; waves off; stops off; board 0...../3...../1..4../150142/203351/412503/351240/042135/510324/235041/104253/421530; rise off",
+  "wait": 1.2,
+  "plan": [
+   [
+    0.0,
+    "conf",
+    {
+     "pillar_style": "papiro",
+     "map_style": "nilo"
+    }
+   ],
+   [
+    0.4,
+    "cmd",
+    "rise on"
+   ]
+  ],
+  "sec": 2.7,
+  "stills": [
+   [
+    1.0,
+    "x_papiro_0.png"
+   ],
+   [
+    1.6,
+    "x_papiro_1.png"
+   ],
+   [
+    2.1,
+    "x_papiro_2.png"
+   ],
+   [
+    2.4499999999999997,
+    "x_papiro_3.png"
+   ]
+  ]
+ },
+ {
+  "out": "x_noite",
+  "node": "res://prototypes/friso-quebra/quebra.gd",
+  "opt": "desaba",
+  "set": "run anubis 9; waves off; stops off; hour 1; board 0...../3...../1..4../150142/203351/412503/351240/042135/510324/235041/104253/421530; rise off",
+  "wait": 1.2,
+  "plan": [
+   [
+    0.0,
+    "conf",
+    {}
+   ],
+   [
+    0.4,
+    "cmd",
+    "rise on"
+   ]
+  ],
+  "sec": 2.7,
+  "stills": [
+   [
+    1.0,
+    "x_noite_0.png"
+   ],
+   [
+    1.6,
+    "x_noite_1.png"
+   ],
+   [
+    2.1,
+    "x_noite_2.png"
+   ],
+   [
+    2.4499999999999997,
+    "x_noite_3.png"
+   ]
+  ]
+ },
+ {
+  "out": "x_calma",
+  "node": "res://prototypes/friso-quebra/quebra.gd",
+  "opt": "pedra",
+  "set": "run ra 3; waves off; stops off; board 0...../3...../1..4../150142/203351/412503/351240/042135/510324/235041/104253/421530; rise off",
+  "wait": 1.2,
+  "plan": [
+   [
+    0.0,
+    "conf",
+    {
+     "reduce_motion": true
+    }
+   ],
+   [
+    0.4,
+    "cmd",
+    "rise on"
+   ]
+  ],
+  "sec": 2.7,
+  "stills": [
+   [
+    1.0,
+    "x_calma_0.png"
+   ],
+   [
+    1.6,
+    "x_calma_1.png"
+   ],
+   [
+    2.1,
+    "x_calma_2.png"
+   ],
+   [
+    2.4499999999999997,
+    "x_calma_3.png"
+   ]
+  ]
+ }
+]

@@ -1,0 +1,89 @@
+# The portrait shows danger while the tower is tall.
+# 1. Low stack: neutral.
+run ra 5
+waves off
+stops off
+board ....../....../....../....../....../....../....../....../....../012345/234501/450123
+rise off
+wait 0.2
+expect game.tower_alarm.step() == 0
+expect game.portrait_emotion == ""
+# 2. Third row, second row, brim: danger, not locked. At the brim, still danger after ff 3.
+board ....../....../450123/012345/234501/450123/012345/234501/450123/012345/234501/450123
+rise off
+wait 0.2
+expect game.tower_alarm.step() == 1
+expect game.portrait_emotion == "danger"
+expect not game.portrait_emotion_locked
+board ....../234501/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123
+rise off
+wait 0.2
+expect game.tower_alarm.step() == 2
+expect game.portrait_emotion == "danger"
+expect not game.portrait_emotion_locked
+board 012345/234501/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123
+rise off
+god on
+wait 0.2
+expect game.tower_alarm.step() == 3
+expect game.portrait_emotion == "danger"
+expect not game.portrait_emotion_locked
+ff 3
+expect game.portrait_emotion == "danger"
+# 3. A short reaction shows, then danger returns.
+get game._portrait_trigger_emotion("spell", 1.5)
+wait 0.3
+expect game.portrait_emotion == "spell"
+ff 2
+expect game.portrait_emotion == "danger"
+get game._portrait_trigger_emotion("advantage", 2.0)
+wait 0.3
+expect game.portrait_emotion == "advantage"
+ff 2.5
+expect game.portrait_emotion == "danger"
+# 4. The tower is saved: step 0 and neutral.
+board ....../....../....../....../....../....../....../....../....../012345/234501/450123
+rise off
+god off
+wait 0.2
+expect game.tower_alarm.step() == 0
+expect game.portrait_emotion == ""
+# 5. An attack's own danger is not cut short on a low board.
+get game._portrait_trigger_emotion("danger", 2.0)
+wait 0.3
+expect game.portrait_emotion == "danger"
+ff 2.5
+expect game.portrait_emotion == ""
+# 6. Anubis's linen wrap clears the brim: step 0 and neutral.
+run anubis 5
+waves off
+stops off
+board 012345/234501/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123
+rise off
+god on
+wait 0.2
+expect game.tower_alarm.step() == 3
+expect game.portrait_emotion == "danger"
+cast linen_wrap
+ff 4
+expect spells.is_wrap_active()
+expect game.tower_alarm.step() == 0
+expect game.portrait_emotion == ""
+god off
+# 7. End of a run: defeat and locked; continue clears both.
+run ra 5
+waves off
+stops off
+god off
+board 012345/234501/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123
+rise on
+ff 2.6
+expect board.over
+wait 1
+expect game.portrait_emotion == "defeat"
+expect game.portrait_emotion_locked
+get game._stage_continue()
+wait 0.2
+expect game.tower_alarm.step() == 0
+expect game.portrait_emotion == ""
+expect not game.portrait_emotion_locked

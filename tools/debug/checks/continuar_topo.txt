@@ -1,0 +1,121 @@
+# Start a run with no waves or stops.
+run ra 5
+waves off
+stops off
+# Fill the board so the tower reaches the brim.
+board 012345/234501/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123
+rise on
+# Let the run end at the brim.
+ff 2.6
+expect board.over
+# Wait until the serpent has left.
+wait 3
+expect game.apep_alarm.out == 0.0
+# Continue from the ad button.
+get game._stage_continue()
+# Right after the continue the warning stays calm.
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+wait 0.2
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+wait 0.3
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+wait 0.4
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+wait 0.6
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+# Put the same full board back: the warning still works.
+board 012345/234501/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123
+rise off
+god on
+wait 0.3
+expect game.tower_alarm.step() == 3
+
+# Grey rocks left in the top rows after the continue: the warning stays calm while they fall.
+run ra 5
+waves off
+stops off
+god off
+board r0 1 2 3 4 5/2 r1 4 5 0 1/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123
+rise on
+ff 2.6
+expect board.over
+wait 3
+expect game.apep_alarm.out == 0.0
+get game._stage_continue()
+wait 0.1
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+wait 0.1
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+wait 0.1
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+wait 0.1
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+wait 0.1
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+wait 0.1
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+wait 0.1
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+wait 0.1
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+wait 0.1
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+wait 0.1
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+wait 0.1
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+wait 0.1
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+wait 0.1
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+wait 0.1
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+wait 0.1
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+wait 0.1
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+wait 0.1
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+wait 0.1
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+wait 0.1
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+wait 0.1
+expect game.tower_alarm.step() == 0
+expect game.apep_alarm.out == 0.0
+
+# Hold never hides a tower at rest: a full board at the brim warns at once.
+run ra 5
+waves off
+stops off
+god off
+board 012345/234501/450123/012345/234501/450123/012345/234501/450123/012345/234501/450123
+rise off
+god on
+set game.tower_alarm.hold true
+wait 0.1
+expect game.tower_alarm.step() == 3

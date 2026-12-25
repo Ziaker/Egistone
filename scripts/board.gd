@@ -539,6 +539,10 @@ func _update_push(delta: float) -> void:
 	var c3 := c1 + 1.0
 	var e := 1.0 + c3 * m * m * m + c1 * m * m
 	rise_offset = push_from + CELL * e
+	if rise_offset >= CELL and row_occupied(1) and not row_occupied(0):
+		push_active = false   # the first stone meets the brim: the push stops there, instead of going through it and jumping back
+		_shift_up()
+		return
 	if k >= 1.0:
 		if row_occupied(0):
 			push_active = false

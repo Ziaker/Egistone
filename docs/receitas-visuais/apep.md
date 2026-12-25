@@ -24,7 +24,7 @@ Uma linha de pontos vira uma fita de triângulos. `UV.x` corre pelo comprimento,
 barriga, e a cor de cada vértice guarda para que lado fica a barriga. Com isso o sombreador finge um corpo redondo: luz de um lado, sombra em
 dois degraus, riscos que contornam a forma e linha de tinta irregular na borda. O corpo incha de leve ao longo do comprimento.
 
-As curvas têm 5 a 15 pontos de controle calculados a cada quadro. A emenda da pele fica presa num ponto fixo da linha (`origin`), senão as pintas
+As curvas têm 6 (pescoço), 8 (volta do pilar) ou 13 (laços) pontos de controle, calculados a cada quadro. A emenda da pele fica presa num ponto fixo da linha (`origin`), senão as pintas
 correm quando a linha cresce.
 
 ## Cabeça
@@ -35,11 +35,12 @@ ponta redonda atrás da junta, escondida pela cabeça, para não abrir fresta. O
 
 ## Vida
 
-- **Bote:** recua por 0,2 s, avança em 0,06 s, volta devagar. Espera de 1,0 a 1,9 s, sempre sorteada.
-- **Língua:** duas batidas de 0,55 s, em intervalos irregulares.
+- **Bote:** recua por 0,2 s, avança em 0,06 s, volta devagar; dura 0,62 s. O seguinte começa de 1,0 a 1,9 s depois do início do anterior, sempre
+  sorteado.
+- **Língua:** uma batida de 0,55 s, a cada 1,6 a 3,4 s (0,8 a 2,0 s no topo).
 - **Olhar:** a cabeça inclina para a pedra mais alta e escolhe o pilar do lado dela.
 - **Peso:** areia cai quando a volta do corpo bate no pilar.
-- **Sombra:** cópia do corpo e da cabeça, deslocada 10 × 14 px, em riscos.
+- **Sombra:** cópia em riscos, deslocada 10 × 14 px na cabeça e no pescoço e 9 × 12 px na volta do pilar.
 
 ## Erros que apareceram
 

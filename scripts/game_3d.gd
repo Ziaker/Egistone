@@ -9563,6 +9563,8 @@ func _process(delta: float) -> void:
 	if not paused and not choosing_upgrade and not intro_active:
 		danger = move_toward(danger, 1.0 if board.in_danger() and not board.top_wrap else 0.0, delta * 2.0)
 	tower_alarm.update(delta, board, game_over)
+	if tower_alarm.step() > 0 and portrait_emotion == "":
+		_portrait_trigger_emotion("danger", 0.0)   # the resting face while Apep is out; it expires, and is asked again, each frame
 	if collapse:
 		if mummy_fx != null:
 			mummy_fx.clear()
@@ -11798,6 +11800,7 @@ func _stage_continue() -> void:
 	Settings.set_playing(true)
 	_close_results()
 	board.revive()
+	tower_alarm.hold = true
 	board.running = true
 	continue_offer = false
 	_save_run()   # an app closed right after the ad does not lose the continue

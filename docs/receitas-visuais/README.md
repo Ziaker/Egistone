@@ -6,10 +6,11 @@ documentos a forma como criou eles para implementação em outras questões futu
 | Receita | O que ensina | Onde está |
 |---|---|---|
 | [Apep](apep.md) | Bicho vivo feito de uma pintura: corpo que se dobra, cabeça recortada, boca que abre | **No jogo** (`scripts/fx/apep_alarm.gd`) |
-| [Os olhos](olhos.md) | Mexer na pedra que já está na tela: pálpebras, brasa, areia escorrendo de uma marca | Só aqui: o protótipo foi apagado |
-| [Simum](simum.md) | Tempestade: bolas de poeira que rolam, céu trocado, parede que passa por trás das montanhas | Só aqui: o protótipo foi apagado |
+| [Os olhos](olhos.md) | Mexer na pedra que já está na tela: pálpebras, brasa, areia escorrendo de uma marca | Aqui, com o código; o protótipo saiu da pasta |
+| [Simum](simum.md) | Tempestade: bolas de poeira que rolam, céu trocado, parede que passa por trás das montanhas | Aqui, com o código; o protótipo saiu da pasta |
 
-As fichas dos Olhos e do Simum trazem o código completo, porque ele não existe em outro lugar.
+As fichas dos Olhos e do Simum trazem o código completo. As imagens prontas e o encaixe que o protótipo usava continuam no histórico do Git:
+`git show 4f54430:prototypes/pilha-alta/mount.gd` (a lista sai com `git ls-tree -r --name-only 4f54430 prototypes/pilha-alta`).
 
 ## O método, na ordem
 
@@ -26,16 +27,19 @@ As fichas dos Olhos e do Simum trazem o código completo, porque ele não existe
 ## Técnicas que servem para qualquer efeito
 
 **Camadas da partida.** O Nilo pintado fica na camada −10. As pedras e os pilares são 3D. A camada −6 desenha atrás das pedras; a 3 desenha sobre os
-pilares e por baixo do HUD, que é a 5. A camada da frente acompanha o balanço da câmera:
-`offset = Vector2(-(cam.x - 3), cam.y - EYE_Y) * 80`.
+pilares e por baixo do HUD, que é a 5. A camada da frente acompanha a câmera da partida no balanço, na aproximação e na inclinação dos impactos:
+`_follow()` em `scripts/fx/apep_alarm.gd`. Só com o balanço, o desenho escorrega sobre o pilar a cada corrente grande.
 
-**Mapas em 3D.** Só Deserto e Nilo são pintura. Pirâmide, vila, templo e oásis são construídos em 3D e tapam a camada −6. Neles o efeito é desenhado
+**Mapas em 3D.** Deserto é só pintura. Nilo é pintura no alto, com rio, cais e barcos em 3D que tapam a camada −6 de uns 530 px para baixo. Pirâmide,
+vila, templo e oásis são construídos em 3D e tapam a camada inteira. Neles o efeito é desenhado
 num `SubViewport` e mostrado numa folha em `z = -0,75`, entre o mapa e as pedras. A câmera olha de fora do eixo, então a folha precisa ser maior e
 descer: `longe = (CAM_D + Z_MAP - z) / CAM_D`, tamanho × `longe`, meio em `EYE_Y + (meio - EYE_Y) * longe`. Sem isso o desenho fica alguns pixels
-fora do lugar. A imagem do `SubViewport` já vem multiplicada pelo alfa: dividir antes de usar. Código em `scripts/fx/apep_sheet.gdshader`.
+fora do lugar. A imagem do `SubViewport` já vem multiplicada pelo alfa: dividir antes de usar. E o 3D mistura as cores em luz linear: uma tinta escura a 80% sobre um céu claro fica bem mais lavada ali do que num mapa
+pintado. O sombreador da folha refaz a conta da mistura em 2D (`behind` é o brilho médio do mapa). Código em `scripts/fx/apep_sheet.gdshader`.
 
 **Opacidade de um conjunto.** Baixar o alfa de cada peça deixa uma aparecer através da outra. Tudo entra num `CanvasGroup` e só o `self_modulate.a`
-dele muda (o `modulate` passa para os filhos e estraga o resultado).
+dele muda (o `modulate` passa para os filhos e estraga o resultado). Dentro do grupo o sombreador não enxerga a tela já pintada e a mistura
+`blend_mul` só alcança o próprio grupo: efeito que lê ou multiplica a tela fica fora dele.
 
 **Retícula do jogo.** Pontos a 45°, célula de 9 px, raio `0,8 * sqrt(g)`. Qualquer coisa que nasce do escuro do alto usa a mesma grade, senão os
 pontos não casam com os da faixa do HUD. Código em `scripts/fx/apep_dusk.gdshaderinc`.
@@ -44,7 +48,7 @@ pontos não casam com os da faixa do HUD. Código em `scripts/fx/apep_dusk.gdsha
 `risco = abs(fract(u) - 0,5) * 2` comparado com a espessura. O `u` segue a forma (o corpo, o globo do olho), e um grão quebra a borda.
 
 **Movimento com peso.** Mola amortecida em vez de curva pronta: `v += ((alvo - x) * k - v * d) * dt; x += v * dt`, em passos de no máximo 8 ms.
-Pesado e lento: `k` 14 a 26, `d` 6 a 7. Bote ou susto: `k` 260, `d` 22.
+Pesado e lento: `k` 14 a 26, `d` 5,6 a 7,5. Bote ou susto: `k` 260, `d` 22.
 
 **Noite.** Multiplicar a tinta por um lilás (`0,60 0,60 0,86`), nunca o que é luz (brasa, olho que brilha).
 
@@ -54,7 +58,9 @@ Pesado e lento: `k` 14 a 26, `d` 6 a 7. Bote ou susto: `k` 260, `d` 22.
 areia solta.
 
 **Primeira vez que aparece.** Sombreador novo trava o jogo na estreia. Se o arquivo estiver em `scripts/fx/`, o loading já o prepara; quando ele
-desenha algo além de retângulos, acrescentar as formas em `SHAPES` de `scripts/transitions/warmup.gd`.
+desenha algo além de retângulos, acrescentar as formas em `SHAPES` de `scripts/transitions/warmup.gd`. O que fica dentro de um `CanvasGroup` é preparado
+à parte: o nome entra também em `IN_GROUP`. Para conferir, ler `Performance.PIPELINE_COMPILATIONS_CANVAS` depois do loading e a cada passo do efeito: o
+número não pode subir.
 
 **Conferir sempre:** a areia sobre a seta de subir (mesma cor), cortes retos onde o desenho acaba, o Djed (topo mais baixo, anéis mais largos que o
 pilar), foto tirada no meio de uma piscada.

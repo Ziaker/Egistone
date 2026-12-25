@@ -1169,7 +1169,7 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   troca errada apaga. Sequência nova, chance nova. O fim do tempo sempre encerra.
 - **Teste:** `tests/test_relics_new.gd` e a cena `sistrum` de `tools/debug/checks/`.
 
-## 37. Topo da torre: 2 s de reflexo, relíquia que aumenta e aviso na pedra (criador, 2026-12-24)
+## 37. Topo da torre: 2 s de reflexo, relíquia que aumenta e Apep como aviso (criador, 2026-12-24)
 
 - **Pedido:** timer invisível de 2 s no limite máximo da torre, relíquia rara que leva o limite a 3, 4 e 5 s, e um aviso visual quando a pilha
   está muito alta.
@@ -1179,19 +1179,35 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Aviso, primeira versão REPROVADA (criador, 2026-12-24):** fissuras a traço nos pilares com tinta carmim em pontos. Criador: "Não aprovo o
   visual, quero que você sozinho refaça do zero com 3 opções bem feitas". O desenho saiu do jogo; ficou só a medida da altura
   (`scripts/fx/tower_alarm.gd`: 3ª fileira, 2ª fileira, topo) e o brilho e o tremor vermelhos que já existiam antes.
-- **Aviso, escolha do criador (2026-12-24): Apep, com 20% menos opacidade.** Está no jogo em `scripts/fx/apep_alarm.gd`, no lugar da vinheta, do
-  brilho e do tremor vermelhos. Como foi feito, e as receitas das outras duas: `docs/receitas-visuais/`.
+- **Aviso, escolha do criador (2026-12-24): Apep.** "escolho apep com 20% menos opacidade, quanto ao restante, guarde em documentos a forma como criou
+  eles para implementação em outras questões futuras, atualize o gdd, apep aprovado, o resto descarte depois de documentar como fez eles".
+  - Está no jogo em `scripts/fx/apep_alarm.gd` (`OPACITY` = 0,8), no lugar da vinheta, do brilho e do tremor vermelhos. O som de coração ficou.
+  - Os 20% valem para tudo o que ela traz: o corpo, a cabeça, o escuro que desce com ela e a areia solta. Valem igual nos seis mapas: nos quatro
+    construídos em 3D a mistura de cores é outra, e a folha (`apep_sheet.gdshader`) corrige a diferença.
+  - No loading, os desenhos dela são preparados também dentro do grupo de opacidade (`IN_GROUP` em `scripts/transitions/warmup.gd`).
+  - Ao continuar com o anúncio, ela não desce de novo enquanto as fileiras salvas estouram (`hold` em `scripts/fx/tower_alarm.gd`).
+  - Como as três foram feitas: `docs/receitas-visuais/`. O código dos Olhos e do Simum está ali; os protótipos saíram da
+    pasta e continuam no histórico do Git (`4f54430`).
+- **Apep no jogo, aprovada (criador, 2026-12-24):** "de resto aprovo", sobre a página `docs/art-previews/aviso-apep-2026-12-24/index.html`.
+- **Retrato em perigo (criador, 2026-12-24):** "o personagem devia trocar pro icone de perigo durante esses momentos". Enquanto o aviso está ligado (3ª
+  fileira, 2ª fileira, topo), o rosto de repouso do deus no HUD é o de perigo. As reações curtas (magia, vantagem, vitória) aparecem pelo tempo
+  delas e o perigo volta. Torre salva ou topo preso pelas faixas de Anúbis: rosto normal. Contra um chefe, ele mostra vantagem ao mesmo tempo, pela regra
+  que já existia. Código: `scripts/game_3d.gd`, logo depois de `tower_alarm.update`. Cena: `retrato_perigo`.
+- **Pendente com o criador** (mesma página, nada implementado):
+  1. O número da Sequência (xN) sobe para trás do friso (§47) e de Apep: cortado na 2ª fileira, some no topo. A: o número na frente dos dois. B: a partir
+     da 2ª fileira, ao lado do retrato do deus. Protótipo: `prototypes/xn-topo`.
+     Defeito à parte, visto no templo: nos mapas construídos em 3D a construção cobre o número mesmo com a torre baixa.
+  2. Uma conquista que sai com a torre alta é talhada no pilar por cima da cabeça ou da volta do corpo.
 - **Aviso, as três opções apresentadas:** cada uma sai de uma obra real, em domínio público, e cresce a cada fileira
-  (3ª, 2ª, topo). Página: `docs/art-previews/pilha-alta-3-opcoes-2026-12-24/index.html`; código em `prototypes/pilha-alta/`; para jogar com
-  elas, `prototypes/pilha-alta/EXPERIMENTAR.bat`.
+  (3ª, 2ª, topo). Página: `docs/art-previews/pilha-alta-3-opcoes-2026-12-24/index.html`.
   1. **Apep:** a serpente que empurra as pedras (GDD §1) desce do escuro do alto, em laços atrás da torre; depois a cabeça num pilar; no topo,
      as mandíbulas. Pele e cabeça da tumba de Inherkhau.
   2. **Os olhos:** os olhos pintados no caixão de Khnumnakht se abrem na pedra dos dois pilares e olham para a pedra mais alta; no topo ardem e
      choram areia.
   3. **Simum:** a tempestade de David Roberts nasce atrás das montanhas, engole as pirâmides e entra no templo.
 - **Regra das três:** nenhuma mostra quanto do tempo de reflexo resta; nada passa por cima das pedras do poço; somem com as faixas de linho de
-  Anúbis; com "menos movimento" ficam paradas. Nos protótipos o banho vermelho de antes (vinheta, brilho e tremor das pedras) está desligado.
-- **Teste:** `tests/test_top_out_grace.gd` e a cena `topo` de `tools/debug/checks/`.
+  Anúbis; com "menos movimento" os passos continuam, sem balanço.
+- **Teste:** `tests/test_top_out_grace.gd`, as cenas `topo`, `aviso_apep`, `continuar_topo` e `retrato_perigo` de `tools/debug/checks/` e as cenas `apep_*` de `tools/debug/pillars.txt`.
 
 ## 38. Um Godot por vez para os agentes (criador, 2026-12-24)
 
@@ -1290,6 +1306,9 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
     **pedra**. 3: sobe só "aquela coluna", "sempre busca subir a mais baixa, aleatória caso tenha mais" de uma. 4: 6 s.
 - **Pedra é só pedra (criador, 2026-12-24):** "são PEDRAS, APENAS PEDRAS". O bloco cinza não se chama "de Apep" em nenhum texto do jogo nem documento;
   `apep` e `scale` ficam só como ids no código.
+- **Sons (criador, 2026-12-24):** "Mantenha estes guardados para quando outro agente tiver todos efeitos prontos para eu ver qual escolher in-game". Os três ficam
+  guardados, nenhum se apaga, e a escolha é dentro do jogo, com os efeitos visuais prontos e troca de kit na hora. São três kits com os mesmos 29 momentos em `docs/art-previews/sons-set-2026-12-24/index.html`: A "Couro e Madeira", B "Trovão do
+  Deserto", C "Festa do Tambor". Gerador `tools/audio/set_sfx.py`. **Tema:** `theme_set.mp3` do pacote do criador de 2026-12-20, sem mudança. **Voz:** a definir.
 
 ## 45. Curiosidades: título em cima (criador, 2026-12-24)
 
@@ -1322,3 +1341,20 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Saíram:** a corda e o céu (§47), as fissuras nos pilares reprovadas (§37, página `topo-da-torre-2026-12-24`), a versão A e o protótipo das
   Curiosidades (§45), e as capturas velhas de `captures/debug`. O que estava no git volta com `git show 779c0cd:<caminho>`.
 - **Ficaram:** o aprovado, o guardado a pedido (Cheia, os três kits de sons de Set, as receitas dos Olhos e do Simum) e o que ainda espera o criador.
+
+## 49. Friso que quebra nos 2 segundos (criador, 2026-12-24)
+
+- **Pedido:** "bem que poderia ter uma animação do friso quebrando pra indicar o intervalo de 2 segundos". Muda a regra da §37 de que nada mostra esse tempo.
+- **Escolha, entre das paredes para o meio, a partir da pedra e racha inteiro:** "A partir da pedra". Página: `docs/art-previews/friso-quebra-2026-12-24/index.html`.
+- **No jogo:** `scripts/fx/brim_break.gd`. Os pedaços caem um por vez, do mais perto da pedra que encostou ao mais longe, no ritmo do tempo de reflexo (2 s, ou 3, 4 e
+  5 s com o Anel Shen), sempre atrás das pedras. Se a torre é salva, voltam para o lugar. Teste: cena `friso_quebra` de `tools/debug/checks/`.
+
+## 50. Batida no topo da torre (criador, 2026-12-24)
+
+- **Pedido:** "faz ter um feedback quando o bloco colide no topo, um shaking e até um som caracteristico".
+- **No jogo, aguardando o julgamento do criador:** no instante da batida a tela treme, o friso salta, a pedra amassa, lascas de reboco voam para os lados e o celular
+  vibra. Com "menos movimento" nada treme. Código: `_hit` em `scripts/fx/brim_break.gd`.
+- **Subida manual:** agora para no instante em que a primeira pedra encosta no topo. Antes a pedra atravessava o limite e voltava, e o tempo de reflexo só começava cerca
+  de 0,1 s depois do toque; os 2 s continuam os mesmos. Código: `_update_push` em `scripts/board.gd`; teste: `tests/test_top_out_grace.gd`.
+- **Som, aguardando a escolha** (página `docs/art-previews/batida-topo-2026-12-24/index.html`, gerador `tools/audio/brim_hit_sfx.py`): A "Lintel", pedra contra pedra; B "Laje
+  que Ressoa", pedra que fica soando; C "Tambor da Serpente", tambor e chiado de areia. Até lá a batida não tem som próprio no jogo.

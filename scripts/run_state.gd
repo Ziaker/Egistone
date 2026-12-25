@@ -170,6 +170,7 @@ static func restore(game, d: Dictionary) -> void:
 	var drawn = d.get("drawn_rows", [])
 	if drawn is Array and drawn.size() == 2:
 		game.board.drawn_rows = drawn.map(func(two): return two.map(func(row): return row.map(func(t): return int(t))))
+	game.tower_alarm.hold = true      # a run saved while the top rows burst: the warning waits for them to settle
 	var ct = d.get("counters", {})
 	if ct is Dictionary:
 		for k in COUNTER_I:

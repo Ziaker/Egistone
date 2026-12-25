@@ -18,6 +18,7 @@ const SHAPES := {      # the others are drawn on rectangles only
 	"stone_sheen": ["slab"], "burn_banner": ["rect", "polygon", "line soft"], "ra_falcon": ["polygon texture"],
 	"apep_body": ["polygon both"], "apep_head": ["rect", "polygon", "polygon colours", "line soft"], "blue_comet": ["sparks"], "sun_comet": ["sparks"],
 }
+const IN_GROUP := ["apep_body", "apep_head", "apep_dark"]      # also drawn inside a CanvasGroup
 const RIBBONS := ["vfx_master", "vfx_ink", "fx_ribbon", "mummy_cloth"]      # drawn on ribbons as well as on squares
 const SHAPE := ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
 const BURSTS := [["spark", SHAPE], ["dust", SHAPE], ["glow", SHAPE], ["glow", ParticleProcessMaterial.EMISSION_SHAPE_SPHERE_SURFACE],
@@ -57,6 +58,7 @@ func steps_2d() -> Array:
 		out.append(_ask.bind(f))
 	for shape in PLAIN:
 		out.append(_swatch.bind(null, shape))
+	out.append(_swatch.bind(null, "line soft", true))
 	for blend in [CanvasItemMaterial.BLEND_MODE_ADD, CanvasItemMaterial.BLEND_MODE_MUL]:
 		var m := CanvasItemMaterial.new()
 		m.blend_mode = blend
@@ -65,7 +67,10 @@ func steps_2d() -> Array:
 	for f in files():
 		var sh := load(f) as Shader
 		if sh != null and sh.get_mode() == Shader.MODE_CANVAS_ITEM:
-			out.append(_shader_2d.bind(sh, f.get_file().get_basename()))
+			var id: String = f.get_file().get_basename()
+			out.append(_shader_2d.bind(sh, id))
+			if id in IN_GROUP:
+				out.append(_shader_2d.bind(sh, id, true))
 	return out
 
 
@@ -90,6 +95,7 @@ func steps_3d(run) -> Array:
 				on.append(run.raw_ghosts.get(kind) if i == part[2] else run.ghost_mats.get(kind))
 			_pair(out, seen, part[0], on, null)
 			_pair(out, seen, part[0], [], run._light_chunk_mat())
+	_pair(out, seen, run.brim_frieze.broken.mesh, [], run.brim_frieze.broken.material_override)
 	for f in files():
 		var sh := load(f) as Shader
 		if sh != null and sh.get_mode() == Shader.MODE_SPATIAL:
@@ -123,14 +129,14 @@ func _ask(path: String) -> void:
 const PLAIN := ["rect", "slab", "polygon", "polygon colours", "polygon texture", "polygon both", "line", "line soft", "sparks", "spark"]
 
 
-func _shader_2d(sh: Shader, id: String) -> void:
+func _shader_2d(sh: Shader, id: String, grouped: bool = false) -> void:
 	var m := ShaderMaterial.new()
 	m.shader = sh
 	for shape in SHAPES.get(id, ["rect"]):
-		_swatch(m, shape)
+		_swatch(m, shape, grouped)
 
 
-func _swatch(m: Material, shape: String) -> void:
+func _swatch(m: Material, shape: String, grouped: bool = false) -> void:
 	if _corner == null:
 		return
 	while _corner.get_child_count() > 6:      # already drawn; some of them copy the screen, so they do not pile up
@@ -141,7 +147,12 @@ func _swatch(m: Material, shape: String) -> void:
 	c.material = m
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.draw.connect(_draw_shape.bind(c, shape))
-	_corner.add_child(c)
+	if grouped:
+		var g := CanvasGroup.new()
+		_corner.add_child(g)
+		g.add_child(c)
+	else:
+		_corner.add_child(c)
 
 
 ## The ways the game paints in 2D; the engine keeps one pipeline for each.

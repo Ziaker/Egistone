@@ -236,15 +236,28 @@ func _fit_sheet() -> void:
 	mid.size_2d_override = Vector2i(state.vis)
 	(sheet.mesh as QuadMesh).size = state.vis / game.PX * far
 	sheet.position = Vector3(3.0, game.EYE_Y + (middle - game.EYE_Y) * far, SHEET_Z)
+	(sheet.material_override as ShaderMaterial).set_shader_parameter("behind", lerpf(0.66, 0.30, state.night))
 
 
 func _process(dt: float) -> void:
 	_read()
-	front_layer.offset = Vector2(-(game.cam.position.x - 3.0), game.cam.position.y - game.EYE_Y) * game.PX
+	_follow()
 	front_layer.visible = game.hud.visible
 	_tick(0.0 if game.paused or game.choosing_upgrade else dt, state)
 	if mid != null:
 		_fit_sheet()
+
+
+## The front layer stands on the pillars: it swings, comes closer and rolls with the camera of the run.
+func _follow() -> void:
+	var cam: Camera3D = game.cam
+	var near: float = cam.size * game.CAM_D * game.PX / (cam.near * state.vis.x)
+	var centre := state.vis * 0.5
+	var eye := Vector2(centre.x, game.BOARD_POS.y + game.layout_y - game.EYE_Y * game.PX)      # the axis of the camera on the screen
+	var swing: Vector2 = Vector2(-(cam.position.x - 3.0), cam.position.y - game.EYE_Y) * game.PX
+	front_layer.rotation = cam.rotation.z
+	front_layer.scale = Vector2.ONE / near
+	front_layer.offset = centre + (eye - centre) / near + (swing - eye).rotated(cam.rotation.z) / near
 
 
 func _read() -> void:
@@ -357,7 +370,7 @@ func _tick(dt: float, s: State) -> void:
 	for i in edges.size():
 		var col := 0 if i % 2 == 0 else 5
 		if i < 2 or i in [4, 5]:
-			edges[i].size.y = b - (BrimFrieze.TALL if i < 2 else 54.0)      # the frieze of the brim stays in sight
+			edges[i].size.y = b - (BrimFrieze.TALL * (1.0 - game.brim_frieze.broken.gone[i]) if i < 2 else 54.0)      # the frieze of the brim stays in sight until it falls
 		else:
 			var free: float = maxf(0.0, s.tops[col] - b + 3.0)
 			edges[i].position.y = b + (0.0 if i < 4 else free)
@@ -379,7 +392,7 @@ func _tick(dt: float, s: State) -> void:
 	var px := 0.0 if right else 620.0
 	if c > b + 90.0 and not landed:
 		landed = true
-		if not calm:
+		if not calm and s.ambient:
 			sand.puff(34, Rect2(px + 10.0, c - 40.0, 90.0, 44.0), Vector2(0, -60), Vector2(130, 90), 0.8, 3.4, SAND)
 	elif c < b:
 		landed = false
@@ -458,7 +471,8 @@ func _neck(dt: float, s, step: int, calm: bool) -> void:
 		wait -= dt
 		if wait <= 0.0:
 			strike = 1.0
-			sand.puff(12, Rect2(628.0 if right else 20.0, hy.x - 10.0, 72.0, 30.0), Vector2(0, 30), Vector2(60, 40), 0.8, 3.0, SAND)
+			if s.ambient:
+				sand.puff(12, Rect2(628.0 if right else 20.0, hy.x - 10.0, 72.0, 30.0), Vector2(0, 30), Vector2(60, 40), 0.8, 3.0, SAND)
 			wait = rng.randf_range(1.0, 1.9)
 	strike = maxf(0.0, strike - dt / 0.62)
 	var q := 1.0 - strike
@@ -499,7 +513,7 @@ func _neck(dt: float, s, step: int, calm: bool) -> void:
 		n.swell = 0.0
 		n.lay(pts)
 	shades.neck.position = Vector2(10, 14)
-	# the tongue: two quick flicks, at irregular times
+	# the tongue: one quick flick, at irregular times
 	if not calm:
 		lick_wait -= dt
 		if lick_wait <= 0.0 and lick < 0.0:

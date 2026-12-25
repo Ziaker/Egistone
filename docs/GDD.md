@@ -148,7 +148,8 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
   is "Skip", which appears once the loading waits.
 - **Nothing may stutter in play:** the first loading of a session prepares, under the picture, every shader a run can draw
   (`scripts/transitions/warmup.gd`). A new effect in `scripts/fx` or `assets/shaders/fx` is picked up by itself; a shader anywhere else, or
-  one drawn on a new kind of mesh, has to be added there.
+  one drawn on a new kind of mesh or inside a `CanvasGroup` (`IN_GROUP`), has to be added there. `Performance.PIPELINE_COMPILATIONS_CANVAS` must not
+  grow after the loading.
 - Full decisions: [decisions.md](decisions.md) §23.
 
 ## 4. Core loop
@@ -183,15 +184,21 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
   stop-time clock only starts counting once the match's clears/falls settle, so the full stop is actually available
   (walking mummies march on the settled board during it).
 - **Danger and top out:** the stack is in danger while any of the top 3 rows is occupied (the serpent of
-  the tall-tower warning, heartbeat, tension music). If the stack reaches the top and stays blocked for the 2.0 s grace period, the run is lost. That time is never shown.
+  the tall-tower warning, heartbeat, tension music). If the stack reaches the top and stays blocked for the 2.0 s grace period, the run is lost. No number shows that time: the
+  frieze of the brim breaks while it runs (below).
   The `Shen Ring` relic (rare, at most 3 copies) adds 1 s per copy: 3, 4, 5 s. `scripts/fx/tower_alarm.gd` measures how high the tower stands
   (rows 3, 2 and 1) for the tall-tower warning: **Apep** comes down (`scripts/fx/apep_alarm.gd`), two loops behind the tower at the third row, a
-  coil and the head on the pillars at the second, the jaws at the brim. It replaced the red vignette, glow and shake, and never covers a stone
+  coil and the head on the pillars at the second, the jaws at the brim. It replaced the red vignette, glow and shake, and never covers a stone.
+  While she is out, the god's portrait in the HUD rests on its danger face; a short reaction (spell, advantage, victory) shows and the danger face returns
   ([decisions.md §37](decisions.md), [recipe](receitas-visuais/apep.md)).
-  The right pillar (swipe up) raises the stack one row manually (+1 point) when the top row is free; Linen
+  The right pillar (swipe up) raises the stack one row manually (+1 point) when the top row is free, and stops where the first stone meets the brim; Linen
   Bindings locks the rise at the top without topping out while active.
 - **Mark of the top:** a painted khekher frieze (`scripts/fx/brim_frieze.gd`) hangs from wall to wall for the whole run. Its lower edge is the limit: the
-  upper edge of the first row. It stays behind the stones, never moves, and the dark of Apep stops above it ([decisions.md §47](decisions.md)).
+  upper edge of the first row. It stays behind the stones, still until one touches it, and the dark of Apep stops above it ([decisions.md §47](decisions.md)).
+  **It breaks with the reflex time** (`scripts/fx/brim_break.gd`): the pieces fall from above the stone that touched, away towards the walls, so what is left of the
+  bar is the time left, also with the 3, 4 or 5 s of the `Shen Ring`. Saving the tower puts the pieces back ([decisions.md §49](decisions.md)).
+  **The hit itself** shakes the screen, throws the frieze up, squashes the stone, scatters plaster and vibrates the phone; with reduced motion nothing shakes. Its own
+  sound waits for the creator's pick ([decisions.md §50](decisions.md)).
 - **Revive:** after losing, a rewarded ad (simulated) offers one continue per run: clears the top 4 rows,
   freezes the rise for 3 s and resumes. The Heavy Heart relic does the same once per run for free.
 
@@ -734,7 +741,9 @@ the same delivery (rule at the top).
 6. **Sky cycle** above phase 8 (§8.1).
 7. **Daily event** (§8.2): how it looks (`docs/art-previews/evento-diario-2026-12-23/index.html`), and whether this stays: the relic cards come from the
    collection of each player and the Feira do Nilo spends the shop coins they saved, so a player with more of both has an advantage on the same day.
-8. **Top of the tower** (§4.1): the id, name, text and icon of the `Shen Ring`.
+8. **Top of the tower** (§4.1): the id, name, text and icon of the `Shen Ring`. Two choices about Apep: the
+   Sequence's xN is cut by the frieze and by her when the tower is tall, and an achievement plate is carved over her head or coil
+   (`docs/art-previews/aviso-apep-2026-12-24/index.html`).
 9. **Pause** (§3): the two screens in the game, with Powers and Settings, which the prototypes did not have
    (`docs/art-previews/pausa-2026-12-24/index.html`).
 

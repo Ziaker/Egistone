@@ -1,7 +1,7 @@
 extends MeshInstance3D
 ## The painted frieze that always shows where the top of the tower is. Its lower edge is the limit: the upper edge of the first row, where a stone
-## stops the climb and the reflex time starts to run. It hangs behind the stones and in front of the map, reaches both walls and never moves.
-## Painted by tools/art/brim_frieze.py.
+## stops the climb and the reflex time starts to run. It hangs behind the stones and in front of the map, reaches both walls and stays still until
+## a stone touches it; then it breaks (brim_break.gd). Painted by tools/art/brim_frieze.py.
 
 const TALL := 38.0                             # pixels it takes above the brim; the dark of the serpent leaves them free (apep_alarm.gd)
 const Z := -0.12
@@ -10,6 +10,13 @@ const INK := Color("2a1512")
 # the cut of the bar, from the limit up: how far it stands out, and the height. The band is in relief, the bundles are painted on the wall
 const PROFILE: Array[Vector2] = [Vector2(-0.05, 0.0), Vector2(0.15, 0.0), Vector2(0.17, 0.012), Vector2(0.17, 0.028), Vector2(0.15, 0.038), Vector2(0.11, 0.044),
 	Vector2(0.11, 0.134), Vector2(0.14, 0.140), Vector2(0.14, 0.152), Vector2(0.05, 0.158), Vector2(0.05, 0.452), Vector2(0.09, 0.458), Vector2(0.09, 0.476), Vector2(-0.05, 0.480)]
+
+var broken: MeshInstance3D                     # its pieces, while the reflex time runs
+var bump := 0.0:                               # how far a hit has thrown it up, in cells
+	set(v):
+		bump = v
+		position.y = _rest + v
+var _rest := 0.0
 
 
 func setup(game) -> void:
@@ -42,3 +49,7 @@ func setup(game) -> void:
 	var k: float = (game.CAM_D + game.Z_MAP - Z) / game.CAM_D      # it stands farther than the stones: the same place and size on the screen
 	scale = Vector3(k, k, k)
 	position = Vector3(3.0 - 3.0 * k, game.EYE_Y * (1.0 - k), Z)
+	_rest = position.y
+	broken = load("res://scripts/fx/brim_break.gd").new()
+	add_child(broken)
+	broken.setup(game)
