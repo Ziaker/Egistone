@@ -197,8 +197,8 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
   upper edge of the first row. It stays behind the stones, still until one touches it, and the dark of Apep stops above it ([decisions.md §47](decisions.md)).
   **It breaks with the reflex time** (`scripts/fx/brim_break.gd`): the pieces fall from above the stone that touched, away towards the walls, so what is left of the
   bar is the time left, also with the 3, 4 or 5 s of the `Shen Ring`. Saving the tower puts the pieces back ([decisions.md §49](decisions.md)).
-  **The hit itself** shakes the screen, throws the frieze up, squashes the stone, scatters plaster and vibrates the phone; with reduced motion nothing shakes. Its own
-  sound waits for the creator's pick ([decisions.md §50](decisions.md)).
+  **The hit itself** shakes the screen, throws the frieze up, squashes the stone, scatters plaster and vibrates the phone; with reduced motion nothing shakes. A struck
+  slab that goes on ringing is its sound, `brim_hit.wav` ([decisions.md §50](decisions.md)).
 - **Revive:** after losing, a rewarded ad (simulated) offers one continue per run: clears the top 4 rows,
   freezes the rise for 3 s and resumes. The Heavy Heart relic does the same once per run for free.
 

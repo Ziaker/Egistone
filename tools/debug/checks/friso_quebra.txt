@@ -61,13 +61,14 @@ wait 3
 expect board.top_wrap
 expect game.brim_frieze.broken.fallen() == 0
 expect not game.brim_frieze.broken.visible
-# 8. A batida: a tela treme, o friso salta e a pedra amassa, uma vez por batida; e no "menos movimento" nada treme.
+# 8. A batida: a tela treme, o friso salta, a pedra amassa e o som toca, uma vez por batida; e no "menos movimento" nada treme.
 run ra 5; waves off; stops off
 board 0...../1...../234501/450123/012345/234501/450123/012345/234501/450123/012345/234501
 rise on
 until board.grace > 0.0 3
 wait 0.03
 expect game.trauma > 0.6
+expect game.sfx_last.has("brim_hit")
 expect game.brim_frieze.broken.jolt < 0.2
 expect abs(game.brim_frieze.bump) > 0.0
 wait 0.8
@@ -79,5 +80,6 @@ rise on
 until board.grace > 0.0 3
 wait 0.05
 expect game.trauma == 0.0
+expect game.sfx_last.has("brim_hit")
 expect game.brim_frieze.bump == 0.0
 set opt.reduce_motion off

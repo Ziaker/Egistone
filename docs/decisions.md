@@ -1349,12 +1349,13 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **No jogo:** `scripts/fx/brim_break.gd`. Os pedaços caem um por vez, do mais perto da pedra que encostou ao mais longe, no ritmo do tempo de reflexo (2 s, ou 3, 4 e
   5 s com o Anel Shen), sempre atrás das pedras. Se a torre é salva, voltam para o lugar. Teste: cena `friso_quebra` de `tools/debug/checks/`.
 
-## 50. Batida no topo da torre (criador, 2026-12-24)
+## 50. Batida no topo da torre (aprovada pelo criador, 2026-12-24)
 
 - **Pedido:** "faz ter um feedback quando o bloco colide no topo, um shaking e até um som caracteristico".
-- **No jogo, aguardando o julgamento do criador:** no instante da batida a tela treme, o friso salta, a pedra amassa, lascas de reboco voam para os lados e o celular
+- **No jogo:** no instante da batida a tela treme, o friso salta, a pedra amassa, lascas de reboco voam para os lados e o celular
   vibra. Com "menos movimento" nada treme. Código: `_hit` em `scripts/fx/brim_break.gd`.
 - **Subida manual:** agora para no instante em que a primeira pedra encosta no topo. Antes a pedra atravessava o limite e voltava, e o tempo de reflexo só começava cerca
   de 0,1 s depois do toque; os 2 s continuam os mesmos. Código: `_update_push` em `scripts/board.gd`; teste: `tests/test_top_out_grace.gd`.
-- **Som, aguardando a escolha** (página `docs/art-previews/batida-topo-2026-12-24/index.html`, gerador `tools/audio/brim_hit_sfx.py`): A "Lintel", pedra contra pedra; B "Laje
-  que Ressoa", pedra que fica soando; C "Tambor da Serpente", tambor e chiado de areia. Até lá a batida não tem som próprio no jogo.
+- **Som, entre A "Lintel", B "Laje que Ressoa" e C "Tambor da Serpente":** o criador escolheu "opção B": a pedra bate e fica soando, com duas notas próximas. No jogo:
+  `assets/audio/duat/brim_hit.wav`, no volume "Impacto" das opções de som. Página `docs/art-previews/batida-topo-2026-12-24/index.html`, gerador
+  `tools/audio/brim_hit_sfx.py`.
