@@ -655,7 +655,7 @@ Everything is scaled by the Settings (screen shake, flash mode, reduce motion).
   `scripts/modes/shop_visit.gd`, effects of the cards on the run in `scripts/modes/shop_effects.gd`.
 - **Achievements:** **936 implemented** (888 until Horus came with his 48; creator, 2026-12-23), 744 of them within reach today: the 192 of
   the four gods not playable yet stay out of the list. Data-driven families × tiers with gold rewards
-  (10 + 5·tier), filters (All / Unlocked / Locked / per god / per mode), progress bar, announced in play on the right pillar, each pillar in its own way (`scripts/ui/wall_carving.gd`)
+  (10 + 5·tier), filters (All / Unlocked / Locked / per god / per mode), progress bar, announced in play on the right pillar, each pillar in its own way (`scripts/ui/wall_carving.gd`); while Apep is on the screen the plate waits, and it leaves faster when she comes back
   (max 2 on screen) and gold ribbons in the results panel. Families: best score per mode × god (12 tiers),
   total score (24), chain per god (8), combo per god (6), tiles cleared per symbol (12), Journey stars per
   region (6), Journey stages (33), stones cracked (16), relics distinct (10) / picked (16), phases reached
@@ -751,8 +751,7 @@ the same delivery (rule at the top).
 6. **Sky cycle** above phase 8 (§8.1).
 7. **Daily event** (§8.2): how it looks (`docs/art-previews/evento-diario-2026-12-23/index.html`), and whether this stays: the relic cards come from the
    collection of each player and the Feira do Nilo spends the shop coins they saved, so a player with more of both has an advantage on the same day.
-8. **Top of the tower** (§4.1): the id, name, text and icon of the `Shen Ring`. A choice about Apep: an
-   achievement plate is carved over her head or coil. The new places of the xN and of the boss's timer were not yet seen moving in the game
+8. **Top of the tower** (§4.1): the id, name, text and icon of the `Shen Ring`. The new places of the xN and of the boss's timer were not yet seen moving in the game
    (`docs/art-previews/aviso-apep-2026-12-24/index.html`).
 9. **Pause** (§3): the two screens in the game, with Powers and Settings, which the prototypes did not have
    (`docs/art-previews/pausa-2026-12-24/index.html`).

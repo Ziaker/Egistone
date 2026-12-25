@@ -11,11 +11,14 @@ extends Control
 ##   anubis  blue fire climbs the obsidian tablet and leaves the name burning in it
 ##   ra      a red sun rises behind the pale stone and the name is inlaid where its light has passed
 ## A new style in game_3d.PILLAR_STYLES needs an entry in LOOKS (place, shader, timing, dust); test_wall_carving.gd checks it.
+## Apep needs the pillar while the tower is tall (creator, 2026-12-25): the plate waits until she has gone, and leaves faster when she
+## comes back.
 ## Every shader answers the same clock: carve (appears), gold (lights up), heal (leaves), glint.
 
 const SS := 3.0               # supersampling of the engraving mask
 const HELD := 2.5             # s fully readable
 const HELD_BUSY := 1.5        # with others waiting
+const HURRY := 0.25           # s: how fast it leaves when Apep comes back
 const METER_TOP := 420.0      # the raise arrow starts here
 ## rect: the plate on the 720 x 1280 HUD; inner: where the symbol and the words go in it; in / lit / out: seconds
 const LOOKS := {
@@ -67,7 +70,9 @@ var _mat: ShaderMaterial
 var _grains: Array = []       # {p, v, life, t, r, c, g}
 var _rng := RandomNumberGenerator.new()
 var _t := 0.0
-var _run := 0                 # raised by clear(): a carving still in progress stops there
+var _run := 0                 # raised by clear() and _hurry(): a carving still in progress stops there
+var _live: Array = []         # the tweens of the plate on the pillar
+var _hurried := false         # it is already leaving for Apep
 
 
 func setup(p_game) -> void:
@@ -115,11 +120,40 @@ func _drop_plate() -> void:
 		_mask.queue_free()
 	plate = null
 	_mask = null
+	_live.clear()
+	_hurried = false
 
 
-## Starts the next one, but not under the ribbon or the poster that comes with it: it waits in the queue until they leave.
+## Apep is on the screen: coming down, there, or still leaving.
+func _apep() -> bool:
+	return game.tower_alarm.step() > 0 or (game.apep_alarm != null and game.apep_alarm.out > 0.0)
+
+
+## She is back: whatever the plate was doing stops, and it leaves in its own way, only faster.
+func _hurry() -> void:
+	_hurried = true
+	_run += 1
+	var run := _run
+	for tw in _live:
+		if tw.is_valid():
+			tw.kill()
+	var spot: Dictionary = look_of(look)
+	plate.position = spot.rect.position
+	if Settings.reduce_motion():
+		_tw().tween_property(_mat, "shader_parameter/show", 0.0, HURRY)
+		await _wait(HURRY)
+	else:
+		_tw().tween_property(_mat, "shader_parameter/heal", 1.0, HURRY)
+		await _over(HURRY, run, _fly_out.bind(spot))
+	if run != _run:
+		return
+	_drop_plate()
+	_start()
+
+
+## Starts the next one, but not under the ribbon or the poster that comes with it, nor over Apep: it waits in the queue until they leave.
 func _start() -> void:
-	if plate == null and not queue.is_empty() and not (game.phase_held() or game.banner_left > 0.0 or game._in_choice()):
+	if plate == null and not queue.is_empty() and not (game.phase_held() or game.banner_left > 0.0 or game._in_choice() or _apep()):
 		_next()
 
 
@@ -144,7 +178,9 @@ func _next() -> void:
 
 
 func _tw() -> Tween:
-	return plate.create_tween().set_ignore_time_scale(true)
+	var tw := plate.create_tween().set_ignore_time_scale(true)
+	_live.append(tw)
+	return tw
 
 
 func _wait(s: float) -> void:
@@ -437,6 +473,8 @@ func _process(dt: float) -> void:
 		_put("t", _t)
 		if look in game.HUD_PILLARS:
 			_put("dusk", smoothstep(0.15, 1.0, game.hour))
+		if not _hurried and _apep():
+			_hurry()
 	else:
 		_start()
 	if _grains.is_empty():

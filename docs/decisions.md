@@ -1201,8 +1201,9 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   - "bobagem só commita": sem vídeo antes. Código: `scripts/ui/seq_reflection.gd` e `TIMER_AT` em `scripts/boss_fight.gd`. Entrou sem vídeo; os
     testes `test_sequence` e `test_boss_fight` cobrem os dois lugares e passaram.
 - **Defeito à parte, não corrigido:** nos mapas construídos em 3D a construção cobre o xN mesmo com a torre baixa.
-- **Pendente com o criador** (mesma página, nada implementado): uma conquista que sai com a torre alta é talhada no pilar por cima da cabeça ou da volta do
-  corpo.
+- **Placa de conquista com Apep (criador, 2026-12-25):** "placa espera até apep ir embora e vai embora mais rápido quando ele volta". Enquanto Apep está na tela
+  (da 3ª fileira até ela sumir por completo) a placa fica na fila; se ela volta com uma placa no pilar, a placa sai em 0,25 s (`HURRY`, valor do agente; o normal é
+  0,7 a 0,9 s). Código: `scripts/ui/wall_carving.gd`. Teste: `test_wall_carving`. Montagem das opções: `img/placa_opcoes_montagem.jpg` da mesma página.
 - **Aviso, as três opções apresentadas:** cada uma sai de uma obra real, em domínio público, e cresce a cada fileira
   (3ª, 2ª, topo). Página: `docs/art-previews/pilha-alta-3-opcoes-2026-12-24/index.html`.
   1. **Apep:** a serpente que empurra as pedras (GDD §1) desce do escuro do alto, em laços atrás da torre; depois a cabeça num pilar; no topo,

@@ -122,6 +122,70 @@ func _run() -> void:
 	check(wc.plate != null and wc.queue.is_empty(), "with the pillar in sight it is carved")
 	game._clear_ach_toasts()
 
+	# Apep on the tower: the plate waits, and leaves fast when she comes back
+	game.tower_alarm.target = 1.0
+	game._on_achievement(ach.defs[0])
+	_pass(3.0)
+	check(wc.plate == null and wc.queue.size() == 1, "with Apep on the tower the carving waits")
+	game.tower_alarm.target = 0.0
+	game.apep_alarm.out = 1.0
+	_pass(0.5)
+	check(wc.plate == null and wc.queue.size() == 1, "and waits while she is still leaving")
+	game.apep_alarm.out = 0.0
+	_pass(0.1)
+	check(wc.plate != null and wc.queue.is_empty(), "with Apep gone the waiting plate is carved")
+
+	for st in game.PILLAR_STYLES:
+		settings.values["pillar_style"] = st
+		game.tower_alarm.target = 0.0
+		wc.clear()
+		wc.announce(ach.defs[0])
+		wc.announce(ach.defs[1])
+		_pass(2.0)
+		game.tower_alarm.target = 0.65
+		var spot: Dictionary = Carving.look_of(st)
+		var out: float = float(spot.out)
+		var sec: float = _until(func() -> bool: return wc.plate == null)
+		check(sec <= float(Carving.HURRY) + 0.1 and sec < out, "'%s': Apep sends the plate away in %.2f s, under its own %.2f" % [st, sec, out])
+		_pass(2.0)
+		check(wc.plate == null and wc.queue.size() == 1, "'%s': the next one waits while she stays" % st)
+		game.tower_alarm.target = 0.0
+		_pass(0.1)
+		check(wc.plate != null and wc._hurried == false, "'%s': the waiting one is carved once she is gone" % st)
+
+	wc.clear()
+	wc.announce(ach.defs[0])
+	_pass(0.2)
+	game.tower_alarm.target = 0.4
+	var early: float = _until(func() -> bool: return wc.plate == null)
+	check(early <= float(Carving.HURRY) + 0.1, "Apep coming back mid-carving clears it in %.2f s" % early)
+
+	settings.values["reduce_motion"] = "on"
+	game.tower_alarm.target = 0.0
+	wc.clear()
+	wc.announce(ach.defs[0])
+	_pass(2.0)
+	game.tower_alarm.target = 0.65
+	var calm: float = _until(func() -> bool: return wc.plate == null)
+	check(calm <= float(Carving.HURRY) + 0.1, "reduced motion leaves for Apep just as fast (%.2f s)" % calm)
+	settings.values["reduce_motion"] = "off"
+
+	game.tower_alarm.target = 0.0
+	wc.clear()
+	wc.announce(ach.defs[0])
+	_pass(2.0)
+	game.tower_alarm.target = 1.0
+	_pass(0.1)
+	wc.clear()
+	check(wc.plate == null, "clearing while the plate hurries takes it down")
+	_pass(1.0)
+	check(wc.plate == null and wc.queue.is_empty(), "and nothing comes back after the clear")
+
+	game.tower_alarm.target = 0.0
+	game.apep_alarm.out = 0.0
+	wc.clear()
+	settings.values["pillar_style"] = "rock"
+
 	# each pillar keeps its seconds on a slow phone too: a wait may end one frame late, the dust must not add to it
 	for st in game.PILLAR_STYLES:
 		settings.values["pillar_style"] = st
