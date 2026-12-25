@@ -7,6 +7,7 @@ uniform float frac = 1.0;    // time left
 uniform float vis = 0.0;     // 0: no sequence
 uniform float pop = 0.0;     // 1 right after a match
 uniform float t = 0.0;
+uniform float spent_light = 0.30;   // how much of the word is still seen where its light has gone
 
 float waves(vec2 p) {        // about -1..1
 	return 0.36 * sin(p.x + 1.7 * sin(p.y * 0.61)) + 0.30 * sin(p.y * 1.31 + 1.9 * sin(p.x * 0.73 + 1.3))
@@ -42,7 +43,7 @@ void fragment() {
 	vec3 deep = vec3(0.10, 0.06, 0.19);
 	float shade = max(dark * 0.80, a * 0.88);
 	float light = a * lit * (1.0 - 0.75 * gap);
-	float spent = a * (1.0 - lit) * (1.0 - gap) * 0.30;
+	float spent = a * (1.0 - lit) * (1.0 - gap) * spent_light;
 	vec3 col = mix(deep, gold, light);
 	col = mix(col, vec3(0.62, 0.60, 0.74), spent);
 	COLOR = vec4(col, max(shade, light) * vis);

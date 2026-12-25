@@ -1193,11 +1193,16 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   fileira, 2ª fileira, topo), o rosto de repouso do deus no HUD é o de perigo. As reações curtas (magia, vantagem, vitória) aparecem pelo tempo
   delas e o perigo volta. Torre salva ou topo preso pelas faixas de Anúbis: rosto normal. Contra um chefe, ele mostra vantagem ao mesmo tempo, pela regra
   que já existia. Código: `scripts/game_3d.gd`, logo depois de `tower_alarm.update`. Cena: `retrato_perigo`.
-- **Pendente com o criador** (mesma página, nada implementado):
-  1. O número da Sequência (xN) sobe para trás do friso (§47) e de Apep: cortado na 2ª fileira, some no topo. A: o número na frente dos dois. B: a partir
-     da 2ª fileira, ao lado do retrato do deus. Protótipo: `prototypes/xn-topo`.
-     Defeito à parte, visto no templo: nos mapas construídos em 3D a construção cobre o número mesmo com a torre baixa.
-  2. Uma conquista que sai com a torre alta é talhada no pilar por cima da cabeça ou da volta do corpo.
+- **Número da Sequência (xN) com a torre alta (criador, 2026-12-25):** ele subia para trás do friso (§47) e de Apep: cortado na 2ª fileira, sumia no topo.
+  "opção B aprovada mas como vai ficar contra boss fights?": a partir da 2ª fileira ele vai para o lado do retrato do deus, na frente do friso e de Apep.
+  - **Contra um chefe:** "deixar na esquerda faz mais sentido": à esquerda do retrato do jogador. 18% menor é proposta do agente, mostrada na montagem: no tamanho normal encosta no ouro e
+    cobre a ponta do friso.
+  - **Relógio da maldição do chefe:** "opção 2": no canto de cima do retrato dele. Antes ficava no canto de baixo.
+  - "bobagem só commita": sem vídeo antes. Código: `scripts/ui/seq_reflection.gd` e `TIMER_AT` em `scripts/boss_fight.gd`. Entrou sem abrir o jogo; os
+    testes `test_sequence` e `test_boss_fight` ainda precisam rodar.
+- **Defeito à parte, não corrigido:** nos mapas construídos em 3D a construção cobre o xN mesmo com a torre baixa.
+- **Pendente com o criador** (mesma página, nada implementado): uma conquista que sai com a torre alta é talhada no pilar por cima da cabeça ou da volta do
+  corpo.
 - **Aviso, as três opções apresentadas:** cada uma sai de uma obra real, em domínio público, e cresce a cada fileira
   (3ª, 2ª, topo). Página: `docs/art-previews/pilha-alta-3-opcoes-2026-12-24/index.html`.
   1. **Apep:** a serpente que empurra as pedras (GDD §1) desce do escuro do alto, em laços atrás da torre; depois a cabeça num pilar; no topo,

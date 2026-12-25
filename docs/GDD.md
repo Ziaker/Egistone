@@ -168,6 +168,8 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
 - **Chain vs combo:** a **chain** is a cascade (x2, x3, …) caused by falling blocks; a **combo** is clearing
   4 or more blocks in one match.
 - **Sequence:** a match made by the player's own swap opens a **2.0 s window** (the xN written in light on the river, behind the stones: the light goes back to the far bank with the time left, `scripts/ui/seq_reflection.gd`; it stops while a spell is being aimed).
+  With a stone in the two top rows the xN leaves the river and goes, small, beside the god's portrait, in front of the frieze and of Apep; in a boss fight
+  it goes to the left of the player's portrait, 18 % smaller (creator, 2026-12-25).
   The next match in the window — a swap's or a natural one from falling blocks — doubles the points (×2, ×4, ×8, …)
   and resets the window. A swap without a match, or the window running out, ends the sequence. Spell/power clears
   never advance the sequence and never take its multiplier. `Clepsydra` adds +1 s per copy (hard cap 5.0 s);
@@ -593,7 +595,8 @@ centres at x 258 and 428, y 174, on the 720-wide layout. They react to the fight
 | The boss casts a curse | — | **magic, for 1.5 s** |
 | The score reaches **90 %** of the points of the fight | — | **danger, and it starts to shake** |
 
-**Timer of the next curse (creator, 2026-12-22):** a stamp on the boss's outer side counts the seconds, 8 to 1, inside a
+**Timer of the next curse (creator, 2026-12-22):** a stamp on the top outer corner of the boss's portrait
+(creator, 2026-12-25; it was at the bottom one) counts the seconds, 8 to 1, inside a
 ring that empties clockwise with them. In the last 3 s the digits turn gold and the stamp beats once per second.
 When the boss casts, the ring winds up and the count starts over. It never tells which curse comes. Approved by the creator (2026-12-22).
 
@@ -741,8 +744,8 @@ the same delivery (rule at the top).
 6. **Sky cycle** above phase 8 (§8.1).
 7. **Daily event** (§8.2): how it looks (`docs/art-previews/evento-diario-2026-12-23/index.html`), and whether this stays: the relic cards come from the
    collection of each player and the Feira do Nilo spends the shop coins they saved, so a player with more of both has an advantage on the same day.
-8. **Top of the tower** (§4.1): the id, name, text and icon of the `Shen Ring`. Two choices about Apep: the
-   Sequence's xN is cut by the frieze and by her when the tower is tall, and an achievement plate is carved over her head or coil
+8. **Top of the tower** (§4.1): the id, name, text and icon of the `Shen Ring`. A choice about Apep: an
+   achievement plate is carved over her head or coil. The new places of the xN and of the boss's timer were not yet seen moving in the game
    (`docs/art-previews/aviso-apep-2026-12-24/index.html`).
 9. **Pause** (§3): the two screens in the game, with Powers and Settings, which the prototypes did not have
    (`docs/art-previews/pausa-2026-12-24/index.html`).

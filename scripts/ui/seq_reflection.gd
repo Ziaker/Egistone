@@ -1,6 +1,8 @@
 extends ColorRect
 ## The sequence on the screen (creator, 2026-12-22: "Reflexo"): xN written in light on the river, behind the stones. The light
 ## goes back to the far bank with the time left, and a match brings it back. Reads game.seq_level and game._seq_fraction().
+## With a stone in the two top rows there is no river left to write on: xN goes, small, beside the portrait of the god, in front of the
+## frieze and of Apep. In a boss fight that place is the boss's, so it goes to the player's own side (creator, 2026-12-25).
 
 const SHADER := preload("res://scripts/fx/seq_reflection.gdshader")
 const AREA := Vector2(480, 300)
@@ -8,6 +10,12 @@ const REST_Y := 374.0       # under the banners of the game
 const REFILL := 0.24        # s: a match brings the light back
 const FADE_IN := 0.12
 const FADE_OUT := 0.45
+const BESIDE := Vector2(536.0, -96.0)      # middle of the word beside the portrait: across the screen, and from the brim down
+const BESIDE_SCALE := 0.38
+const FIGHT := Vector2(86.0, -56.0)        # the same against a boss: under the gold, left of the player's portrait
+const FIGHT_SCALE := 0.31
+const SPENT := 0.30                        # how much of the word is still seen where its light has gone
+const SPENT_BESIDE := 0.95                 # the dark of the top would swallow it
 
 var game
 var frac := 0.0             # what is drawn
@@ -17,6 +25,8 @@ var level := 0              # last level drawn (kept while it fades out)
 var t := 0.0
 var page: SubViewport
 var word: Label
+var beside := false         # it left the river
+var river: Node             # its place in the tree, behind the stones
 
 
 func setup(g) -> void:
@@ -38,6 +48,7 @@ func setup(g) -> void:
 	m.set_shader_parameter("word", page.get_texture())
 	m.set_shader_parameter("size", AREA)
 	material = m
+	river = get_parent()
 
 
 ## The clock of this node is real time: it also fades out over a pause, a slow motion or the results.
@@ -54,6 +65,8 @@ func _process(delta: float) -> void:
 		level = game.seq_level
 		pop = 0.0 if calm else 1.0
 		_write("×%d" % Data.seq_mult(level))
+	if on:
+		_move(game.board.row_occupied(0) or game.board.row_occupied(1))
 	if vis <= 0.0:
 		_place(1.0)
 	frac = minf(real, frac + delta / REFILL) if real > frac else real
@@ -84,9 +97,30 @@ func _write(txt: String) -> void:
 	page.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
+## Off the river, into the HUD (over its cards and the linen, under the aims, the notices and the panels), or back. It glides there
+## (_place). The HUD is moved down by its offset and the river is not: the word stays where it was on the screen.
+func _move(off: bool) -> void:
+	if off == beside:
+		return
+	beside = off
+	reparent(game.hud if off else river, false)
+	if off:
+		game.hud.move_child(self, game.aim_overlay.get_index())
+	position.y += -game.hud.offset.y if off else game.hud.offset.y
+	page.render_target_update_mode = SubViewport.UPDATE_ONCE
+	material.set_shader_parameter("spent_light", SPENT_BESIDE if off else SPENT)
+
+
 ## A high pile pushes the word up and makes it smaller, so it is never behind the stones. A stone that is still falling (or
 ## dropping in from the sky) is not the pile yet.
 func _place(k: float) -> void:
+	if beside:
+		var fight: bool = game.boss != null
+		var at: Vector2 = (FIGHT if fight else BESIDE) + Vector2(0.0, game.BOARD_POS.y)
+		var small := FIGHT_SCALE if fight else BESIDE_SCALE
+		scale = scale.lerp(Vector2(small, small), k)
+		position = position.lerp(at - AREA * 0.5 * small, k)
+		return
 	var top := 2000.0
 	for row in game.board.grid:
 		for b in row:
