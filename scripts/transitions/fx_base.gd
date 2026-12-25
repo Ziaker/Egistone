@@ -9,6 +9,7 @@ var out_len := 0.8       # the new panel is whole after this
 var short_lag := 0.25    # panel to panel with nothing to wait for: `to` starts this long after `ti`
 var long_trip := false
 var night := false       # Anubis: moonlight instead of sun
+var own := {}            # inks of the god that are not of the shaders: words, words_page, lobes (inks.gd)
 var area := Vector2(720, 1280)
 var touch := Vector2(360, 850)
 var mats: Array = []
@@ -32,14 +33,18 @@ func setup(p_area: Vector2, a: Texture2D, p_touch: Vector2, is_long: bool, inks:
 	long_trip = is_long
 	size = area
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	night = inks.has("ink_1")
+	for k in inks:
+		if inks[k] is Array:
+			own[k] = inks[k]
+	night = inks.has("ink_1") and own.is_empty()
 	_build()
 	put("size", area)
 	put("origin", touch)
 	put("tex_a", a)
 	put("tex_b", a)
 	for k in inks:
-		put(k, inks[k])
+		if not own.has(k):
+			put(k, inks[k])
 	pose(0.0, -1000.0, 0.0)
 
 
@@ -97,6 +102,8 @@ func _room(_cut: bool) -> Vector2:
 
 ## Kicker, title, body, credits.
 func _word_inks() -> Array:
+	if own.has("words"):
+		return own.words
 	if night:
 		return [Color("a9c4ff"), Color("efe7f4"), Color("efe7f4"), Color("b3a8d8")]
 	return [Color("f5bf64"), Color("fff0ca"), Color("fff0ca"), Color("d9b98c")]

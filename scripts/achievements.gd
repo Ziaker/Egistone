@@ -1,6 +1,6 @@
 extends Node
 ## The 936 achievements of the 1.0 release (creator's target: 888, then 936 with Horus, 2026-12-23; 400 of them came on
-## 2026-12-22 with the daily event, the bosses, the shop, the new blocks and the cosmetics). 192 belong to the four gods that
+## 2026-12-22 with the daily event, the bosses, the shop, the new blocks and the cosmetics). 144 belong to the three gods that
 ## cannot be played yet.
 ## Generated from families × tiers (docs/settings-and-app-basics.md §5). Each one reads a lifetime stat from Save.stats
 ## (or a value computed from the profile, see value()); unlocking credits gold at once and emits `unlocked`.
@@ -43,7 +43,7 @@ const JOURNEY_STAGES := 9
 ## Tiers follow how fast each counter grows in a run of about 12 minutes that reaches phase 8: some 50 sand blocks, 18 red
 ## mummies, 12 radiant stones, 10 coins, 6 rocks, 5 seals, 4 inks, 3 metals, 200 matches, 6 casts of each spell. The first
 ## tier comes within the first sessions and the last one after months.
-const PLAYED_GODS := ["ra", "anubis"]        # gods that can be played, and fought, at 1.0
+const PLAYED_GODS := ["ra", "anubis"]        # the list the 936 were counted with
 const BLOCKS_OFTEN := [10, 40, 100, 200, 350, 550, 800, 1200, 1800, 2600]
 const BLOCKS_RARE := [5, 12, 28, 55, 95, 150, 230, 340, 500, 750]
 ## Kinds of block -> [stat, tiers]. The rocks count the ones broken by hand (the scales cracked open have their own family).

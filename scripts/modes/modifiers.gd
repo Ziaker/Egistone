@@ -280,10 +280,11 @@ func on_cast() -> void:
 		casts += 1
 
 
-## No spell being aimed, flying or choosing its block.
+## No spell being aimed, flying, choosing its block, or still at work on the board (Set's drumming, the rhythm mini-game).
 func _hands_free() -> bool:
 	var s = game.spells
-	return s.aiming_spell == "" and s.ankh_phase == "" and s._paid.is_empty()
+	return s.aiming_spell == "" and s.ankh_phase == "" and s._paid.is_empty() \
+		and not s.is_drumming_active() and game.rhythm_game == null
 
 
 func _answer_casts(delta: float) -> void:
@@ -417,7 +418,7 @@ func _change(p: Vector2i, b: Dictionary, to: String, sym: int) -> void:
 # Spells of every god (3)
 # =====================================================================================================
 
-## Four spells of the eight, never two that charge with the same symbol. One that stays keeps its slot; each slot keeps its
+## Four spells of the twelve, never two that charge with the same symbol. One that stays keeps its slot; each slot keeps its
 ## charge and level.
 func _draw_spells(show := false) -> void:
 	drawn_phase = game.phase
@@ -467,6 +468,8 @@ func _seat_spells(next: Array, flipped := false) -> void:
 		return
 	game.spells.set_order(next)
 	game._spell_audio_watch(true)   # the new cards take the charge over in silence
+	if next.any(func(id): return id in Data.SET_SPELL_ORDER) and game.set_fx == null:
+		game._build_set_fx()        # debug `mods 3` in a run whose kit is not built yet
 
 
 # =====================================================================================================

@@ -1031,8 +1031,10 @@ func _test_endless() -> void:
 	for g in J.CURSES:
 		var god := String(g)
 		var pool: Array = BF.rivals(god)
-		pools_ok = pools_ok and not (god in pool) and pool.size() == J.CURSES.size() - 1 and pool.all(func(r): return J.CURSES.has(String(r)))
-	check(pools_ok, "endless: rivals are the gods with curses, never the player's own")
+		var want: int = BF.LIVE_BOSSES.filter(func(r): return String(r) != god).size()
+		pools_ok = pools_ok and not (god in pool) and pool.size() == want and pool.all(func(r): return BF.LIVE_BOSSES.has(String(r)))
+		pools_ok = pools_ok and not ("horus" in pool)
+	check(pools_ok, "endless: rivals are the live bosses with curses, never the player's own, and Horus stays out")
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 11
 	var draw_ok := true

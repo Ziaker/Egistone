@@ -77,7 +77,11 @@ func setup(p_game, p_shop) -> void:
 func _emblem(i: int, m: ShaderMaterial) -> void:
 	var sid: String = game.spells.spell_for_symbol(i)
 	for pn in MAPS:
-		m.set_shader_parameter(pn, load(EMBLEM_MAPS % [sid, pn.trim_suffix("_tex")]) if sid != "" else game.mats[game.NAMES[i]].get_shader_parameter(pn))
+		var path := EMBLEM_MAPS % [sid, pn.trim_suffix("_tex")]
+		if sid != "" and ResourceLoader.exists(path):
+			m.set_shader_parameter(pn, load(path))
+		else:
+			m.set_shader_parameter(pn, game.mats[game.NAMES[i]].get_shader_parameter(pn))
 
 
 ## The spells of the run changed (daily modifier 3, or a resumed run that had it): so do the emblems.

@@ -61,7 +61,7 @@ static func boss_met(god: String) -> bool:
 
 
 static func god_met(god: String) -> bool:
-	return (god in Data.ACTIVE_GOD_IDS and Save.is_god_unlocked(god)) or boss_met(god)
+	return (god in Data.STORY_GOD_IDS and Save.is_god_unlocked(god)) or boss_met(god)
 
 
 ## Picked once in a run, or won at the Altar (which tells what it does).
@@ -113,7 +113,7 @@ static func entries(group: String) -> Array:
 			for g in Data.GOD_IDS:
 				out.append(_god(g))
 		"spells":
-			for g in Data.ACTIVE_GOD_IDS:
+			for g in Data.STORY_GOD_IDS:
 				for sid in Data.spell_order(g):
 					out.append(_spell(g, sid))
 		"relics":
@@ -161,7 +161,7 @@ static func _lore(key: String) -> String:
 static func _god(g: String) -> Dictionary:
 	var what := _tr("CODEX_HINT_GOD_SOON")
 	var hint := what
-	if g in Data.ACTIVE_GOD_IDS:
+	if g in Data.STORY_GOD_IDS:
 		what = _tr("CODEX_GOD_WHAT") % ", ".join(Data.spell_order(g).map(func(s): return Data.spell_name(s)))
 		hint = _tr("GODS_LOCKED") % [Data.god_name("ra"), int(Data.GOD_UNLOCK.get(g, 0))]
 	return _entry("gods", g, Data.god_name(g), Data.god_title(g), what, _lore("god_" + g), god_met(g), hint, {"kind": "god", "id": g})
@@ -230,7 +230,7 @@ static func block_phase(id: String) -> int:
 
 static func _charge_text(sym: int) -> String:
 	var out := []
-	for g in Data.ACTIVE_GOD_IDS:
+	for g in Data.STORY_GOD_IDS:
 		var own := ""
 		for sid in Data.spell_order(g):
 			if int(Data.spell_def(sid).symbol) == sym:

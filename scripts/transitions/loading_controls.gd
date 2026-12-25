@@ -38,7 +38,7 @@ func setup(tr_id: String, p_area: Vector2, god := "ra", calm := false) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_calm = calm
 	_kind = 4 if calm else maxi(KINDS.find(tr_id), 0)
-	_build_band(god == "anubis")
+	_build_band(god)
 	var y := p_area.y - BTN_UP
 
 	_btn_inf = _make_ink_btn(Vector2(MARGIN, y), BTN)
@@ -63,7 +63,8 @@ func setup(tr_id: String, p_area: Vector2, god := "ra", calm := false) -> void:
 	refresh(false, false, 0.0)
 
 
-func _build_band(night: bool) -> void:
+func _build_band(god: String) -> void:
+	var night := god == "anubis"
 	var warm := _kind in [0, 2]      # drawn on light paper: their dark ink is plum; the others are already dark
 	var ground := (Color("190f2e") if warm else Color("0b0e24")) if night else (Color("402433") if warm else Color("0e1c28"))
 	ink = Color("efe7f4") if night else Color("fff0ca")
@@ -71,13 +72,22 @@ func _build_band(night: bool) -> void:
 	accent = Color("ff5a33") if warm else mark
 	var day_trim := [Color("e8a35c"), Color("c39a52"), Color("ff3a12"), Color("f2b84b"), Color("fff0ca")]
 	var night_trim := [Color("a898d8"), Color("a79dbb"), Color("4f8dff"), Color("c9b8ee"), Color("efe7f4")]
+	var trim: Color = (night_trim if night else day_trim)[_kind]
+	var lit := Color("4f8dff") if night else Color("ff3a12")
+	if god == "horus":      # the same colours as his drawing (inks.gd)
+		ground = Color("411e38") if warm else Color("3f1d44")
+		ink = Color("feead0")
+		mark = Color("fda842")
+		accent = Color("fe684c") if warm else mark
+		trim = [Color("f0ad88"), Color("e6ac71"), Color("fe684c"), Color("fda842"), Color("feead0")][_kind]
+		lit = Color("f74b2b")
 	_band_mat = ShaderMaterial.new()
 	_band_mat.shader = load("res://scripts/transitions/loading_band.gdshader")
 	_band_mat.set_shader_parameter("kind", _kind)
 	_band_mat.set_shader_parameter("area", Vector2(size.x, BAND_H))
 	_band_mat.set_shader_parameter("ink", ground)
-	_band_mat.set_shader_parameter("trim", (night_trim if night else day_trim)[_kind])
-	_band_mat.set_shader_parameter("lit", Color("4f8dff") if night else Color("ff3a12"))
+	_band_mat.set_shader_parameter("trim", trim)
+	_band_mat.set_shader_parameter("lit", lit)
 	var band := ColorRect.new()
 	band.material = _band_mat
 	band.mouse_filter = Control.MOUSE_FILTER_IGNORE

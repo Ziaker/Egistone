@@ -18,6 +18,16 @@ options chosen by the creator, tile-effect rule, shader filter, particles, HUD f
 the block's colour, own wave, tests, in-game video + review page opened in Browser). Every new block must ship with
 its **icon** and its **announcement** in the block's colour.
 
+# Character deliveries
+
+Before creating, approving, or delivering any new or playable character (god), read and follow the checklist in
+`docs/GDD.md §6.3`. Every character must ship with: **title screen art** (`bg_title_<god>`, `Nilo.TITLE_BG`, alive
+animation, ambience, ribbons), **4 loading palettes** (`inks.gd`), **own screen/UI colours** (HUD B, poster ribbon,
+pause Gravura/Tinta), full figure and `head_`/`night/` cutouts, HUD B main portrait + 5 reactions, 4 Spell Vessel
+stones, own 3D pillar (no 3D busts), 4 spells + 4 curses (DeepSeek Flash) with combat VFX and card emblems, **theme
+music**, **boss fight music theme**, **spell/curse SFX** (plus title ambience), **4× sequence voice**
+(`SoundMix.CHARACTER_VOICES`), tests via `dbg.py`, creator approval, and updated GDD + `decisions.md`.
+
 # TRABALHO NÃO VISUAL É DO DEEPSEEK FLASH (obrigação do criador, 2026-12-23)
 
 - Todo trabalho **não visual** (regras, lógica, salvamento, números, simulações, testes, auditoria, correção de bugs) é feito

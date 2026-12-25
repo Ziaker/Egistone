@@ -80,9 +80,9 @@ func _ready() -> void:
 	_apply(false)
 
 
-## Every playable god may enter; one still locked cannot.
+## Only the two gods of the gate may enter; one still locked cannot.
 func can_enter(g: String) -> bool:
-	return g in Data.ACTIVE_GOD_IDS and Save.is_god_unlocked(g)
+	return g in GODS and g in Data.ACTIVE_GOD_IDS and Save.is_god_unlocked(g)
 
 
 func choose(g: String) -> void:

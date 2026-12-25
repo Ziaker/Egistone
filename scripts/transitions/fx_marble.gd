@@ -28,6 +28,8 @@ func _room(cut: bool) -> Vector2:
 
 
 func _word_inks() -> Array:
+	if own.has("words_page"):
+		return own.words_page
 	if night:
 		return [Color("4a2a9a"), Color("190f2e"), Color("190f2e"), Color("4b3c78")]
 	return [Color("a3301a"), Color("402433"), Color("402433"), Color("6d4438")]

@@ -137,6 +137,16 @@ func _test_unseen_rule() -> void:
 	check(not Entries.block_met("gold"), "unseen gold block starts hidden")
 	check(not Entries.boss_met("anubis"), "unseen anubis boss starts hidden")
 	check(not Entries.god_met("anubis"), "locked anubis starts hidden")
+	var set_page: Dictionary = Entries.entries("gods").filter(func(e): return e.id == "set")[0]
+	check(String(set_page.what) == String(Entries._tr("CODEX_HINT_GOD_SOON")) and String(set_page.hint) == String(set_page.what) and not bool(set_page.met),
+		"Set is playable now, but the Codex still says he has not arrived")
+	var data = root.get_node("Data")
+	var codex_spells: Array = Entries.entries("spells").map(func(e): return e.id)
+	var story_spells := []
+	for g in data.STORY_GOD_IDS:
+		story_spells.append_array(data.spell_order(g))
+	check(codex_spells == story_spells and codex_spells.size() == 8 and not codex_spells.any(func(id): return id in data.SET_SPELL_ORDER),
+		"the Codex lists the 8 spells of Ra and Anubis only")
 	Entries.note_block({"t": 0, "sp": "gold"})
 	check(save.stat("block_seen_gold") == 1 and Entries.block_met("gold"), "note_block unlocks gold block in Codex")
 	Entries.note_boss("anubis")

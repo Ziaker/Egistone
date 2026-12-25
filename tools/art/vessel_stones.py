@@ -6,6 +6,11 @@ cards (game_3d._hudb_glyph), so a small cartouche on the rim carries the symbol.
   drumming     his own mallet (full_set.webp: round head tied at the neck, thick stick) on a small drum with the zigzag of his
   drum_block   the War Barrel the block turns into (tools/art/drum_block_blender.py; Met 24.2.15): lipped skin, zigzag, staves
   rhythm       two joined notes whose heads are blocks: the blocks tapped in time
+Horus's are of the same kind:
+  pull_strings two blocks hung from a crossbar by strings that cross: they change places
+  free_strings a block with an arrow to each of the four sides
+  set_puppet   the head of his puppet of Set (portrait_horus.png), on its strings
+  taut_string  two blocks tied by one string drawn tight through both
   python tools/art/vessel_stones.py [spell ...]   -> assets/art/stones/vessel_<spell>_{albedo,normal,fx}.png (none = all of them)
 """
 import sys
@@ -18,7 +23,8 @@ D = "assets/art/stones/"
 N = 512
 SPELLS = {"line_cut": "scarab", "sun_beam": "sun", "divine_light": "pyramid", "light_burst": "eye",
           "mummy_path": "scarab", "linen_wrap": "lotus", "ankh_return": "ankh", "duat_flames": "eye",
-          "copy_beat": "pyramid", "drumming": "lotus", "drum_block": "scarab", "rhythm": "eye"}   # the order feeds the noise: add at the end
+          "copy_beat": "pyramid", "drumming": "lotus", "drum_block": "scarab", "rhythm": "eye",
+          "pull_strings": "ankh", "free_strings": "pyramid", "set_puppet": "sun", "taut_string": "eye"}   # the order feeds the noise: add at the end
 SS = 4
 
 
@@ -81,6 +87,40 @@ def notes_glyph():
     return out + [("fill", [(xs[0] - 1.55, 7.6), (xs[1] + 1.55, 3.6), (xs[1] + 1.55, 11.0), (xs[0] - 1.55, 15.0)], 0)]
 
 
+# Horus's emblems, in the same solid figures as Set's.
+def swap_glyph():
+    """Two blocks hung from a crossbar by strings that cross: each one is pulled to the place of the other."""
+    return [("line", [(6, 6), (34, 6)], 4.6), ("fill", ring(20, 6, 4.0, 4.0), 0), ("line", [(9, 8), (30, 24)], 2.5), ("cut", [(17, 19), (24, 11)], 5.6),
+        ("line", [(31, 8), (10, 24)], 2.5), tile(9.5, 29.0, 14.0, -0.12), tile(30.5, 29.0, 14.0, 0.12)]
+
+
+def free_glyph():
+    """A block loose on its strings, with an arrow to each side it may go."""
+    out = [tile(20, 20, 13.0)]
+    for x, y in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        at = lambda a, b: (20 + x * a - y * b, 20 + y * a + x * b)
+        out += [("line", [at(9.0, 0), at(14.5, 0)], 2.8), ("fill", [at(12.6, -5.0), at(20.0, 0), at(12.6, 5.0)], 0)]
+    return out
+
+
+def puppet_glyph():
+    """Head of the puppet of Set (portrait_horus.png): two tall square ears that open like a V, a snout bent down to a point, a slanted eye,
+    and the strings it hangs from."""
+    head = qc((7.0, 31), (9.0, 19.0), (18, 18.5)) + qc((18, 18.5), (28, 19.0), (39.0, 30.0)) + qc((39.0, 30.0), (30, 30.6), (22.0, 32.6)) \
+        + [(20.0, 39.0), (12.5, 39.0), (12.0, 33.0)]
+    return [("fill", head, 0), ("fill", [(10.4, 23), (3.0, 6.0), (10.6, 3.4), (15.4, 20)], 0), ("fill", [(16.6, 20), (15.8, 2.6), (23.8, 2.6), (22.2, 21)], 0),
+        ("cut", [(13.2, 3.0), (15.9, 17.6)], 2.0), ("cut", [(18.4, 24.2), (23.6, 26.2)], 2.3),
+        ("line", [(6.6, 6.0), (6.6, -3.0)], 1.8), ("line", [(19.8, 4.0), (19.8, -3.0)], 1.8), ("line", [(34.0, 26.0), (34.0, -3.0)], 1.8), ("line", [(3.4, -3.0), (37.2, -3.0)], 3.6)]
+
+
+def taut_glyph():
+    """Two blocks tied by one string drawn tight: it goes in by a groove, right through both, and ends in a knot on the far side of each."""
+    a, b = np.array([8.5, 26.0]), np.array([31.5, 14.0])
+    d = (b - a) / np.hypot(*(b - a))
+    far = [tuple(a - d * 13.2), tuple(b + d * 13.2)]
+    return [tile(*a, 15.0), tile(*b, 15.0), ("cut", far, 4.8), ("line", far, 2.4), ("fill", ring(*far[0], 2.9, 2.9), 0), ("fill", ring(*far[1], 2.9, 2.9), 0)]
+
+
 GLYPHS = {
     "mummy_path": [ring(20, 12, 7, 7, np.pi, 2 * np.pi) + ring(20, 28, 7, 7, 0, np.pi) + [(13, 12)],
                    [(13, 18.5), (27, 15.5)], [(13, 25), (27, 22)], [(13, 31), (27, 28)], [(16.4, 11.6), (18.6, 11.6)], [(21.6, 11.6), (23.8, 11.6)]],
@@ -89,14 +129,17 @@ GLYPHS = {
     "duat_flames": [[(20, 7), (20, 34)], [(11, 35), (29, 35)], [(5, 15), (35, 15)], [(8, 15), (8, 22)], [(32, 15), (32, 22)],
                     qc((2, 22), (8, 30), (14, 22)), [(2, 22), (14, 22)], qc((26, 22), (32, 30), (38, 22)), [(26, 22), (38, 22)]],
     "copy_beat": copy_glyph(), "drumming": mallet_glyph(), "drum_block": barrel_glyph(), "rhythm": notes_glyph(),
+    "pull_strings": swap_glyph(), "free_strings": free_glyph(), "set_puppet": puppet_glyph(), "taut_string": taut_glyph(),
 }
 SIZE = {"mummy_path": 1.04, "linen_wrap": 1.34, "ankh_return": 1.12, "duat_flames": 1.16,   # emblem, in seal radii
-        "copy_beat": 0.92, "drumming": 1.14, "drum_block": 1.08, "rhythm": 1.00}
-RISE = {"ankh_return": 0.0, "copy_beat": 0.19, "drumming": 0.19, "drum_block": 0.17, "rhythm": 0.17}   # how far above the middle (0.20)
+        "copy_beat": 0.92, "drumming": 1.14, "drum_block": 1.08, "rhythm": 1.00,
+        "pull_strings": 1.02, "free_strings": 1.10, "set_puppet": 1.02, "taut_string": 1.24}
+RISE = {"ankh_return": 0.0, "copy_beat": 0.19, "drumming": 0.19, "drum_block": 0.17, "rhythm": 0.17,
+        "pull_strings": 0.19, "free_strings": 0.19, "set_puppet": 0.15, "taut_string": 0.19}   # how far above the middle (0.20)
 # How much of the spell's warmth burns inside the carving (red channel, 1 = all). A dark blue figure on a light field turns the grey of the
 # field under it, so it keeps a trace of it, and the carving is bare clay paint, with no glaze to shine (green channel). The pyramid of divine_light and the rings of linen_wrap have the same trouble and were left as they are.
-HEAT = {"copy_beat": 0.08, "drumming": 0.08}
-EDGE = {"copy_beat": (0.33, 0.13, 0.08)}      # border of the cartouche: the fired clay of the others is lost on the yellow of the pyramid
+HEAT = {"copy_beat": 0.08, "drumming": 0.08, "free_strings": 0.08}
+EDGE = {"copy_beat": (0.33, 0.13, 0.08), "free_strings": (0.33, 0.13, 0.08)}      # border of the cartouche: the fired clay of the others is lost on the yellow of the pyramid
 
 
 def stroke_mask(gl, cx, cy, size, w):

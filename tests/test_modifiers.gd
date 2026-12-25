@@ -294,7 +294,7 @@ func _test_spells() -> void:
 	var seen := {}
 	var clean := true
 	var turns := 0
-	for p in range(2, 14):
+	for p in range(2, 62):
 		var ids: Array = g.spells.order.duplicate()
 		for i in 4:
 			g.spells.spells[ids[i]].charge = 10.0 * (i + 1)
@@ -311,8 +311,8 @@ func _test_spells() -> void:
 		clean = clean and syms.size() == 4 and g.spells.spells.size() == 4
 		turns += 1 if g.spells.order != ids else 0
 	check(clean, "3: each slot keeps its charge and level, and no two spells charge with the same symbol")
-	check(seen.size() == 8, "3: the spells of Ra and Anubis all come (%d of 8)" % seen.size())
-	check(turns == 12, "3: every phase brings other spells (%d of 12)" % turns)
+	check(seen.size() == 12, "3: the spells of Ra, Anubis and Set all come (%d of 12)" % seen.size())
+	check(turns == 60, "3: every phase brings other spells (%d of 60)" % turns)
 	var drawn := []
 	for k in 2:
 		var h = _game([3], 99, "", "anubis")
@@ -330,6 +330,23 @@ func _test_spells() -> void:
 			check(back.order == h.spells.order and back.spells.keys() == h.spells.spells.keys(), "3: a resumed run has the spells it was closed with")
 		h.free()
 	check(drawn[0] == drawn[1], "3: the same event draws the same spells")
+	var s = _game([3], 99, "", "ra")
+	s.modifiers._seat_spells(["copy_beat", "drumming", "drum_block", "rhythm"])
+	check(s.set_fx != null and s.set_sounds != null, "3: a run of Ra with modifier 3 has the effects and sounds of Set ready when his spells are seated")
+	var h = _game([], 99, "", "ra")
+	h.staged = true
+	h._breath_us = 0
+	h._build_set_fx()
+	h._build_set_fx()
+	for i in 200:
+		if h.set_fx != null:
+			break
+		await process_frame
+	await process_frame
+	var kits: Array = h.world.get_children().filter(func(n): return n.get_script() != null and String(n.get_script().resource_path) == "res://scripts/fx/set_fx.gd")
+	check(h.set_fx != null and kits.size() == 1, "3: building the effects of Set twice leaves one kit (%d)" % kits.size())
+	h.free()
+	s.free()
 	g.phase = 20
 	g.spells.spells[g.spells.order[0]].charge = 100.0
 	g._begin_spell_aim(g.spells.order[0])

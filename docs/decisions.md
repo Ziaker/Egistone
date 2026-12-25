@@ -887,7 +887,8 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   - **Set:** pele `#f1946b`, calção `#6f6795`, faixa `#6fa698`, zigue-zague do tambor `#d35b3b`, cinto `#c8795a`, couro do tambor `#fadab0`, baqueta `#fde3be`, lateral do tambor `#723d33`, sandália `#845551`, ponta da orelha `#593d37`.
   - **Ísis:** disco solar `#f35330`, faixa `#ed7459`, túnica `#84728c`, manto `#fdecd6`, asa `#fae9d3`, chifres `#ffd392`, bracelete `#fad8a2`, pele `#ac5c37`, cabelo `#775557`.
   - **Sobek:** capa `#956a64`, escamas `#8b8880`, focinho `#86877e`, barriga `#c6b593`, túnica `#cabf9f`, barra da túnica `#b9925c`, broche `#c4a66f`, faixa da cabeça `#bf886d`, jarro `#b78b69`, listra do jarro `#9caa95`, sapato `#8e7460`. **Filtro verde baixo por cima (criador, 2026-12-23):** "não mude todas pra verde só adicione um filtro baixo verde encima"; depois "Verde mais forte" (era 18%); são 35% de `#6c9379`, o verde do fundo do retrato em `head_sobek.webp`, que também entra na paleta. Força aprovada pelo criador em 2026-12-23: "Fica com 35%".
-  - **Em aberto (perguntar):** qual cor vai para céu, areia, traço e astro de cada loading. Ainda não está em `scripts/transitions/inks.gd`.
+  - **Hórus (2026-12-25, já em `scripts/transitions/inks.gd`, aguardando julgamento visual):** cores medidas em `assets/ui/hud_b/portrait_horus.png` (fundo coral `#fe684c`, coroa vermelho `#f74b2b` / sombra `#a22a1d` / creme interno `#fee8cc` / bola `#feead0`, pena marfim `#fee7c9` / sombra `#f0ad88`, bico `#855464`, marca do olho `#3c2725`, manto luz `#744482` / médio `#4a274f` / sombra `#411e38` / mais escuro `#482549`, debrum dourado `#fda842`, boneco vermelho `#f95630` / orelha `#f5502c` / madeira `#fd9b41`, garra `#6a404b`) e `assets/ui/nilo/full_horus.webp` (forro `#eb5d43` / escuro `#c84b38`, manto `#5c3763` / escuro `#3f1d44`, estrela `#feeaca`, barra `#fde9c8`, borla `#fcc26e`, pernas `#ffce81`, banquinho `#d58758`, cruzeta `#e6ac71`, boneco vermelho `#e86348`). Aplicada nos 4 loadings (`desert`, `marble`, `suns`, `grains`), com contraste mínimo calculado de 4,96. Capturas em `docs/art-previews/horus-basico-2026-12-25/`.
+  - **Em aberto (perguntar):** qual cor vai para céu, areia, traço e astro de cada loading de Set, Ísis e Sobek (ainda não estão em `scripts/transitions/inks.gd`).
 - **Passagem própria de cada loading (criador, 2026-12-23):** "eu acho que cada um podia ter uma transição diferente baseado no tipo e nas cores". Cada um dos quatro loadings passa para o tabuleiro no seu tipo de traço e nas cores do personagem, em vez das mesmas dunas em todos. **Substitui**, na saída do loading, a regra acima de que o "Vento do Nilo" varre a espera: ele não aparece mais ali.
   - **Travessia (1,4 s):** a areia engole o texto e o tabuleiro é desenterrado das dunas riscadas. **Pente de tinta (1,4 s):** o tabuleiro sai penteado das tintas. **Mil sóis (0,85 s):** o sol vira uma janela para o tabuleiro e cresce até sair da tela. **Canto da areia (1,05 s):** os grãos voam e assentam no tabuleiro. São as saídas dos protótipos já existentes, com os mesmos tempos. **Movimento reduzido:** fade.
   - **Código:** `scripts/transitions/transition_host.gd` (`_step_wake`, `_step_panel`). **Teste:** `tests/test_loading_exit.gd`.
@@ -1099,16 +1100,18 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Códice (criador):** "Trono do egito mas seth? não é set?". Texto: "Filho de Ísis e Osíris, disputou com Set o trono do Egito e venceu."
 - **Cor de assinatura (criador):** "uma cor não presente ainda em maior abundancia, que encaixe com o personagem". Entrou o marfim das
   penas, `#fce4c6`, lido em `horus-hud-vantagem.png`: nenhum outro deus usa marfim como cor de assinatura.
-- **Arte:** só recortada e reduzida (`tools/art/horus_assets.py`): figura, retrato e as cinco reações do HUD (vantagem, perigo, vitória,
-  derrota, magia). As reações estão prontas em `assets/ui/hud_b/reactions/`, sem uso até ele ter partida.
-- **Ícone principal, mudança pendente (criador, 2026-12-23):** "esta arte é a que deve ser usada como seu icone principal não a da art
-  commpleta do personagem". É a arte `horus-hud-vantagem.png` (dedo no bico, com o boneco). **Só trocar quando o criador entregar a versão
-  corrigida.** Aí ela substitui o retrato tirado da folha do corpo inteiro em `head_horus.webp` e `portrait_horus.png`
-  (`tools/art/horus_assets.py`). Correções pedidas: `docs/art-previews/horus-correcoes-2026-12-23/index.html`.
+- **Arte:** figura, retrato e as cinco reações do HUD (vantagem, perigo, vitória, derrota, magia), com versões corrigidas de
+  `docs/art-previews/horus-correcoes-2026-12-23/corrigidas/` (backups em `antes/`) instaladas em `assets/ui/` e recortes RGBA limpos nos
+  6 retratos de `assets/ui/hud_b/`. As reações estão em `assets/ui/hud_b/reactions/`, sem uso até ele ter partida.
+- **Retrato / ícone principal (criador, 2026-12-23; reafirmado em 2026-12-24):** usar o `horus_vantagem` antigo (`vantagem-v6.png`, dedo no
+  bico com o boneco de Set) como retrato base em `assets/ui/hud_b/portrait_horus.png` e `assets/ui/nilo/head_horus.webp`. **Não** usar o
+  retrato separado da arte (`retrato.jpg` / recorte do corpo inteiro): o criador rejeitou esse uso ("eu já tinha definido que o vantagem
+  antigo é o portrait base, pq você ainda tá insistindo no portrait da arte? eu já falei que NÃO quero ele"). **Já aplicado** e reimportado
+  no Godot (`IMPORT EXIT=0`). **Remover este registro após a implementação do personagem Hórus ser finalizada.**
 - **Reação de vantagem (criador, 2026-12-23):** "vou fazer outra então". A arte do dedo no bico fica só como ícone principal; a de vantagem
-  será uma nova, feita pelo criador.
+  será uma nova, feita pelo criador. Enquanto a nova arte não entra, `assets/ui/hud_b/reactions/horus_vantagem.png` segue com `vantagem-v6.png`.
 - **Tela Deuses:** o espaço entre os retratos caiu de 12 para 7 px, para os seis caberem inteiros.
-- **Em aberto (perguntar):** magias, música, voz e paleta de loading de Hórus; trocar "Seth" por "Set" nos outros textos em português.
+- **Em aberto (perguntar):** música, voz, efeitos visuais das magias/maldições, desbloqueio e a nova arte de vantagem (as 4 magias e 4 maldições foram aprovadas em 2026-12-25, §51); trocar "Seth" por "Set" nos outros textos em português.
 
 ## 32. Conquistas em cores e modo noite (criador, 2026-12-23)
 
@@ -1386,3 +1389,79 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Som, entre A "Lintel", B "Laje que Ressoa" e C "Tambor da Serpente":** o criador escolheu "opção B": a pedra bate e fica soando, com duas notas próximas. No jogo:
   `assets/audio/duat/brim_hit.wav`, no volume "Impacto" das opções de som. Página `docs/art-previews/batida-topo-2026-12-24/index.html`, gerador
   `tools/audio/brim_hit_sfx.py`.
+
+## 51. Hórus, o Marionetista: 4 magias, 4 maldições e base do personagem (criador, 2026-12-25)
+
+- **Aprovação:** "aprovo as 4, de resto você decide" (magias), "aprovo tudo" (maldições), execução sequencial e base visual (cores dos loadings, modo noite do retrato novo, cores de UI/pausa/cartazes e figuras do Vaso Mágico). **Efeitos visuais das magias e maldições em combate ficam para outra hora.**
+- **Símbolos:** 1 Ankh (`pull_strings`), 2 Pirâmide (`free_strings`), 3 Sol (`set_puppet`), 4 Olho (`taut_string`). Escaravelho e Lótus carregam todas (universais).
+- **4 magias aprovadas:**
+  1. `pull_strings` (**Puxar os Fios** / *Pull the Strings*, Ankh, tocar 2 blocos): Nv.1 = 1 troca à distância entre quaisquer 2 blocos não-negativos; Nv.2 = 2 trocas, inclui blocos negativos; Nv.3 = 3 trocas (inclui negativos) e o primeiro match fechado com bloco puxado dá +50% pontos.
+  2. `free_strings` (**Fios Livres** / *Free Strings*, Pirâmide, desenhar cruzeta `+` em 2 traços): Nv.1 = 5 s liberando movimento vertical (`allow_vertical_swap`), sem recarregar enquanto ativo; Nv.2 = 7 s e +25% pontos em combinações; Nv.3 = 10 s, +25% pontos e movimento diagonal (`allow_diagonal_swap`).
+  3. `set_puppet` (**Boneco de Set** / *Set Puppet*, Sol, desenhar contorno do boneco em 2 traços): Nv.1 = 1 bloco aleatório vira bloco-boneco (mantém símbolo) com 3 imitações (cada match feito em outro lugar faz o boneco quebrar 1 vizinho ortogonal, priorizando negativos); Nv.2 = 2 bonecos, 4 imitações; Nv.3 = 2 bonecos, 5 imitações, e combinar o próprio boneco quebra os 4 vizinhos ortogonais + 150 pontos extras.
+  4. `taut_string` (**Fio Esticado** / *Taut String*, Olho, tocar 2 blocos não-negativos): Nv.1 = 1 fio ligando 2 blocos; combinar qualquer ponta estala o fio e limpa todos os blocos na linha entre eles (inclui negativos/racha pedras, conta como corrente); Nv.2 = 2 fios; Nv.3 = 2 fios e estalar um dispara o outro em cascata.
+- **4 maldições de boss aprovadas** (`Journey.CURSES["horus"] = ["cross_bar", "string_yank", "set_doll", "snare_string"]`, mas Hórus fica fora do sorteio aleatório de boss no Infinito até receber seus efeitos visuais):
+  1. `cross_bar` (**Na Mesma Cruzeta**): amarra 2 blocos distantes por 5 s; mover um move o outro junto na mesma direção; combinar qualquer um corta o fio.
+  2. `string_yank` (**Puxão de Fios**): suspende 2 pares de blocos por 2 s; se não combinar nenhum bloco do par antes dos 2 s, troca o par à distância quebrando jogadas prontas (sem fechar match).
+  3. `set_doll` (**Boneco de Set**): desce preso por 3 fios sobre 1 bloco; a cada 3 s embaralha os símbolos dos 4 vizinhos ortogonais (sem fechar match); 3 toques cortam os 3 fios (1 por toque) ou 1 combinação adjacente derruba na hora.
+  4. `snare_string` (**Fio da Armadilha**): estica 1 fio entre 2 pontas atravessando 2–3 blocos por 4 s; se acabar o tempo os blocos no caminho viram pedra (`scale`); combinar uma ponta antes dos 4 s corta o fio, salva os blocos e dá +200 pontos.
+- **Disponibilidade atual:** segue fora de `Data.ACTIVE_GOD_IDS` (em breve na tela Deuses) e fora de `LIVE_BOSSES` (sorteio do Infinito) até os efeitos visuais, música, voz e desbloqueio ficarem prontos; testável via debug (`--god=horus` / `--boss=horus`).
+- **Entrega base (2026-12-25, sem commit/push e sem vídeo):**
+  - **Núcleo não visual (DeepSeek Flash):** `scripts/data.gd`, `scripts/spells/spell_controller.gd`, `scripts/board.gd`, `scripts/journey.gd`, `scripts/boss_fight.gd`, `scripts/game_3d.gd`, `scripts/run_state.gd`, `scripts/ui/archive.gd`, `scripts/ui/boss_defeat.gd`, `scripts/ui/pause_pages.gd`, `scripts/fx/shop_blocks.gd`, `locale/strings.csv`, `tools/debug/kit.gd`. Testes: `test_horus_spells` (79 ok), `test_horus_curses` (62 ok), `test_boss_fight` (182 ok), `test_boss_random` (14 ok), `test_meta` (52 ok) — 0 falhas.
+  - **Identidade visual básica (Claude Bws team — Opus 5.6 High Ultracode):** paleta dos 4 loadings (`scripts/transitions/{inks,fx_base,fx_desert,fx_marble,fx_grains,loading_controls}.gd`; hexes em §23), `HUDB_GODS` / `PORTRAIT_REACTIONS` em `scripts/game_3d.gd`, `RIBBON` em `scripts/ui/poster.gd`, `scripts/ui/pause_base.gd`, `scripts/ui/pause_ink.gd`, modo noite regerado (`assets/ui/nilo/night/{full,head}_horus.webp` via `tools/art/night_assets.py`), halos/sombras atualizados de `portrait_horus`, `horus_vantagem` e `horus_vitoria`, e as 4 pedras do Vaso Mágico (`tools/art/vessel_stones.py` → `assets/art/stones/vessel_{pull_strings,free_strings,set_puppet,taut_string}_{albedo,normal,fx}.png`). Testes: `transitions_spec` (41 ok), `night_mode` (100 ok), `meta` (52 ok), `metal_block` (116 ok), `portrait_emotions` (227 ok), `loading_foot` (159 ok), 5 testes de pausa (192, 120, 8, 6, 4 ok) — 0 falhas.
+  - **Capturas (só imagens PNG):** `docs/art-previews/horus-basico-2026-12-25/` (aguardam julgamento visual do criador).
+  - **Ainda pendente para Hórus:** efeitos visuais de magias e maldições, arte/animação/ambiente da tela de título (`nilo.gd`, `title_alive.gd`, `title_ambience.gd`, `title_ribbons.gd`), tema musical (`menu.gd`), voz (`sound_mix.gd`), sons das magias/maldições, emblemas próprios nas cartas (`free_strings`, `set_puppet`, `taut_string`), nova arte de reação `horus_vantagem`, pilar próprio (`GOD_PILLARS`), fiapos claros em `horus_vitoria` e desbloqueio.
+
+## 52. Ícone de loja (criador, 2026-12-25)
+
+- **Escolhido pelo criador:** Rá fazendo joinha (o "meh, tá ok"), de chapéu de palha, com o sol vermelho atrás.
+- **Prova que existe:** folha de teste de máscara do criador, `egistone-icones-mascara-real.zip` (2026-12-21, baixada do muse.ai, fora do repositório), com 300 px por ícone e os cantos já cortados.
+- **Falta:** o arquivo original quadrado, sem corte (o Google Play pede 512×512). Só depois dele entram o ícone em `project.godot` e no pacote Android.
+
+## 53. Sobek: kit do criador, 4 magias e 4 maldições (criador, 2026-12-25)
+
+- **Ordem (criador):** "todos os personagens precisam estar finalizados antes de fazer o rework da campanha".
+- **Ísis:** as oito propostas do agente foram reprovadas: "desaprovo todos da isis, eu estou com uma ideia em mente". Esperar a ideia do criador, sem propor de novo.
+- **Estado do Sobek:** regras decididas, **nada no código ainda**.
+- **Símbolos (criador: "Ok"):** 1 Lótus, 2 Ankh, 3 Escaravelho, 4 Sol. Pirâmide e Olho carregam todas.
+- **Nomes (criador: "Ok"):** os em português. Os em inglês são tradução do agente.
+- **4 magias (texto do criador e respostas dele):**
+  1. `high_tide` (**Maré Alta** / *High Tide*, Lótus): "desenhe 2 ondas - uma maré invade o tabuleiro, levando com sigo nas ultimas 2/3/4 fileiras todos blocos negativos, recebendo 100/200/300 pontos por cada."
+     São as fileiras **de baixo**, escolha feita depois do aviso de que os negativos caem em cima das colunas. O desenho são dois traços ondulados, um embaixo do outro.
+  2. `hungry_wave` (**Onda Faminta** / *Hungry Wave*, Ankh): "surge uma onda abaixo de uma lacuna escolhida, tocar na onda faz com que ela devore o bloco mais fundo, derrubando a fileira. O jogador pode fazer isso 2/3/4 vezes durante um intervalo de 10 segundos."
+     "Lacuna" é **coluna**; todas as mordidas são **na coluna escolhida**.
+  3. `scaly_block` (**Bloco Escamoso** / *Scaly Block*, Escaravelho): "desenhe um crocodilo simples - Transforma um bloco em um bloco escamoso vivo (universal especial), fazer um match com ele faz com que ele se mova dirigindo até outro bloco do mesmo tipo que fez match com ele, destruindo todos blocos no processo, recebendo 100/250/350 pontos por cada bloco destruído. Quando o jogador faz um match com este bloco, o tempo para até ele encontrar o bloco equivalente, o jogador ainda pode mover blocos."
+     Depois do desenho, **o jogador toca no bloco**. O alvo é o igual mais próximo, e o crocodilo come ele também. O alvo pode fugir, **sem limite**: "se o alvo for destruído antes dele chegar, ele imediatamente procura outro continuando suas destruições".
+  4. `open_jaws` (**Boca Aberta** / *Open Jaws*, Sol): "uma boca aberta de crocodilo surge no topo do tabuleiro, devorando todos blocos que subirem até o limite durante 7/11/15 segundos, blocos negativos devorados assim dão 100/200/300 pontos extras."
+     O desenho é um **V deitado**, como boca aberta.
+- **4 maldições (texto do criador e respostas dele):**
+  1. `tide_trade` (**Troca da Maré** / *Tide Trade*): "uma maré surge lançando 2 blocos negativos aleatórios ao topo do tabuleiro, levando consigo 2 blocos aleatórios, priorizando blocos de mesma cor juntos (isso significa que leva 2 blocos juntos, 2 blocos cujo um terceiro daria um match)".
+     Os negativos saem de pedra, múmia vermelha, areia, selo e metal.
+  2. `riptide` (**Correnteza** / *Riptide*): "uma maré passa em uma fileira embaralhando todos blocos (esta magia tem mais chances de ocorrer comparada com as outras)".
+     Sai **o dobro das outras**: 4 em cada 10, sem repetir em seguida (§21). Embaralhar **pode** fechar combinação, por sorte.
+  3. `ambush` (**Tocaia** / *Ambush*): "um crocodilo surge em um dos lados dos pilares buscando um bloco especial. após 2 segundos marcando os blocos especiais, ele pula e devora eles".
+     Devora todos os marcados, inclusive moeda, ouro e os criados pelas magias do jogador, como tambor e múmia.
+  4. `underwater` (**Debaixo d'Água** / *Underwater*): "uma maré surge nas ultimas 3 fileiras durante 8 segundos, trocas demoram 1 segundo extra para serem realizadas ( a animação demora) embaixo da água."
+     São as 3 fileiras de baixo.
+- **Já existe no código e serve aqui:** tempo parado com o jogador livre é o da pedra do eclipse (`Board.time_stop`); a duração da troca é de cada bloco (`sw_dur`).
+- **Em aberto (perguntar):** Maré Alta sem nenhum negativo nas fileiras dela; se um negativo pode virar Bloco Escamoso; quanto tempo há para tocar no bloco depois do desenho; visual do Bloco Escamoso
+  (o camaleão já tem pele de escamas) e dos efeitos; sons e voz; cores dos loadings (§23); as cinco reações do HUD, que não existem; desbloqueio.
+
+## 54. Checklist de personagem novo, tela de título obrigatória e ícones de Hórus aprovados (criador, 2026-12-25)
+
+- **Tela de título obrigatória por personagem (criador):** "set ainda não tem a arte de tela de título, você não me mencionou isso e precisa urgentemente ter escrito no gdd que todo personagem novo tem que ter a arte de tela de título".
+  Todo personagem novo/jogável exige arte de tela de título própria (`bg_title_<deus>`, `Nilo.TITLE_BG`, `title_alive.gd`, `title_ambience.gd`, `title_ribbons.gd`). Hoje apenas **Rá** e **Anúbis** têm; **Set**, **Hórus**, **Sobek** e **Ísis** ainda não têm.
+- **Checklist completa de personagem novo (criador):** "crie uma checklist para futuros personagens também, que contenha tudo que é específico para personagens, loadings de cores diferentes, telas de cores diferentes, a arte de título, os icones, a musica tema, o tema de boss fight, os sons das magias, o som da sequencia 4x e etc".
+  Checklist consolidada em `docs/GDD.md §6.3` e referenciada em `AGENTS.md` (`# Character deliveries`).
+- **Ícones padronizados de Hórus aprovados (criador: "aprovo alias"):** retrato principal `portrait_horus.png` (`368×454`, quadrado `298 px`, `sq_y=122..411`, zoom interno `1.15×`), `head_horus.webp` e `night/head_horus.webp` (`340×442`, quadrado `301 px`, zoom `1.15×`), as 5 reações (`368×490`, base `y=441..445`, zoom `1.07–1.15×`) e os 18 halos (`_halo_0..2`) com margens positivas. Provas e comparações em `docs/art-previews/horus-icones-padronizados-2026-12-25/`.
+- **Corpo inteiro de Hórus (`full_horus`, criador: "aprovo"):** Opção 1 harmonizada ("O Mestre de Cerimônias", `opcao-1-harmonizada.jpg`, `sat_med=0.364`, nanquim sépia quente `G−B=+7`) aprovada e instalada em produção em `assets/ui/nilo/full_horus.webp` (`700×1068` RGB, figura em `y=12..1045`, margem inferior `22 px`) e `assets/ui/nilo/night/full_horus.webp` (`700×1068` RGBA, recorte sem tocar em `head_horus`/`night/head_horus`). Backups em `docs/art-previews/horus-corpo-novo-2026-12-25/antes/`. Verificado via `dbg.py import` (0 erros), `test_night_mode` (100 ok, 0 falhas) e capturas reais dia/noite em `docs/art-previews/horus-corpo-novo-2026-12-25/deuses-{dia,noite}-novo.png` (0 falhas, 0 problemas).
+
+## 55. Set liberado para jogar (criador, 2026-12-25)
+
+- **Pedido:** "pq o set tá bloqueado? eu quero testar ele" e depois "Libera o Set": aberto na tela de Deuses desde o começo, até a Jornada existir.
+- **Evento Diário:** "Sim, entra no sorteio". Nos sábados de boss ele não sai, porque ainda não tem rival na Jornada.
+- **Modificador 3 (magias de todos os deuses):** "Sim, inclui o Set": o sorteio passa de 8 para 12 magias, para qualquer deus da partida.
+- **Códice sem mudança** (§44): a página de Set segue dizendo "Ainda não chegou a esta história.", e as magias listadas são as de Rá e Anúbis.
+- **Conquistas:** continuam 936; as 48 de Set, que já existiam, passam a aparecer (792 ao alcance).
+- **Exceção à lista do GDD §6.3:** ele foi liberado antes de ter arte de título, cores próprias nos loadings e na pausa, pilar e tema de luta. Até lá o título
+  mostra a pintura de Rá. A lista segue valendo para dar o personagem por completo.
+- **Lição:** jogador novo que escolhe Set faz a primeira lição com Rá e depois joga com Set (não há lição nem texto dele).

@@ -1,5 +1,7 @@
 # Audio credits
 
+Creator, 2026-12-25: the real recordings listed here (falcon, wolf, laugh, title ambience) stay in the game, with their credits.
+
 ## Ra — "Ancestral Falcon" signature vocalization
 - File: `assets/audio/gods/ra/Ra-Ancestral-Falcon.wav` (0.65 s), chosen by the creator and used unmodified.
 - Combines a deep ancestral resonance with the call of a peregrine falcon.
@@ -32,7 +34,10 @@
   `assets/audio/themes/theme_set.mp3` (1:20, 115 BPM), copied byte-identical from the
   creator's pack `egistone-themes-selecao-volume-igualado.zip` (MP3 192 kbps, stereo, 48 kHz, instrumental, no
   vocals; loudness-matched across the five pack tracks at about -11.3 to -11.7 LUFS; not cut, normalized or
-  reprocessed). The pack lists no external artist or license.
+  reprocessed). The pack lists no external artist or license:
+  the creator generated the tracks with AI (creator, 2026-12-25). Tool: Muse, by Meta (creator; the pack was downloaded from muse.ai).
+  Terms read on 2026-12-25 (https://muse.ai/terms, https://www.facebook.com/legal/br-ai-terms): no rule against commercial use, no difference between free and paid
+  plans, and no statement of who owns the output or that it is free of third-party rights.
 - Playback (creator's answers 2026-12-20): plays while the god is highlighted on the Gods screen, on the existing
   Music bus (Settings > Music volume applies; no separate channel in Advanced sound options), pitch 1.0, own gain
   0 dB. Switching the highlighted god crossfades in 0.4 s. Each theme plays once (`loop = false`) and stays silent

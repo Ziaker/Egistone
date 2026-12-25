@@ -348,13 +348,13 @@ func c_stage(a: Array) -> String:
 
 func c_boss(a: Array) -> String:
 	var who: String = a[0] if not a.is_empty() else "ra"
-	if who == "set":
+	if who in ["set", "horus"]:
 		normal()
 		Save.clear_all_runs()
 		Save.tutorial_done = true
-		main.start_game(a[1] if a.size() > 1 else "set")
+		main.start_game(a[1] if a.size() > 1 else who)
 		await _entered()
-		game._start_boss("set", 0, 3000)
+		game._start_boss(who, 0, 3000)
 		await frames(2)
 		return ""
 	return await c_stage([("%s_trial" % who)])
@@ -657,6 +657,18 @@ func c_cast(a: Array) -> String:
 					if g.copy_beat_pick.size() < g.spells.copy_beat_target_count() and g.board.can_copy_beat_target(Vector2i(c, r)):
 						g.copy_beat_pick.append(g.board.grid[r][c])
 			g._cast_copy_beat()
+		"pull_strings":
+			for r in range(Board.ROWS - 1, -1, -1):
+				for c in Board.COLS:
+					if g.pull_strings_pick.size() < g.spells.pull_strings_target_count() and g.board.can_pull_strings_target(Vector2i(c, r), g.spells.pull_strings_allow_negative()):
+						g.pull_strings_pick.append(g.board.grid[r][c])
+			g._cast_pull_strings()
+		"taut_string":
+			for r in range(Board.ROWS - 1, -1, -1):
+				for c in Board.COLS:
+					if g.taut_string_pick.size() < g.spells.taut_string_count() * 2 and g.board.can_taut_string_target(Vector2i(c, r)):
+						g.taut_string_pick.append(g.board.grid[r][c])
+			g._cast_taut_string()
 		_:
 			g.aim_strokes = g.spells.stencil_segments(sid).map(func(s): return [mid + s[0], mid + s[1]])
 			g._cast_drawing_spell(sid)

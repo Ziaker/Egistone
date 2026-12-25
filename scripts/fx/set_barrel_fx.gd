@@ -102,7 +102,7 @@ func make_all(boss: bool) -> void:
 
 ## Each mesh with what it wears, for the warm-up of the loading.
 func pairs() -> Array:
-	var boss: bool = game.god_id != "set"
+	var boss: bool = not game.plays_set()
 	var out := [[_whole, _mat("sun", boss, false)], [_torn, _mat("sun", boss, true)]]
 	for key in game.meshes:
 		if game.mats.has(key) and _cracked_mat(key) != null:

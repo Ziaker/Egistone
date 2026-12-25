@@ -73,9 +73,14 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
 - **Tiles are living objects:** every effect is a transformation of the tile itself, never an overlay drawn on
   top ([tile-effects-rule.md](tile-effects-rule.md)).
 - **Nilo UI kit (2026-12-18):** the menus use paper, painted full-figure god art (`assets/ui/nilo/full_*.webp`,
-  `head_*.webp` for Ra, Anubis, Set, Isis, Sobek), a single accent per screen, Cormorant Garamond (titles),
+  `head_*.webp` for Ra, Anubis, Set, Isis, Sobek, Horus), a single accent per screen, Cormorant Garamond (titles),
   Barlow Condensed (numbers/labels) and Lato (body). Screens: title, gods, journey, achievements, altar,
   settings, advanced sound, credits, quit confirmation.
+- **Title screen art per character — MANDATORY (creator, 2026-12-25):** every new or playable god must ship with
+  its own title screen painting (`bg_title_<god>` registered in `Nilo.TITLE_BG`), alive animation layers
+  (`scripts/ui/title_alive.gd`), ambience audio (`scripts/ui/title_ambience.gd`), and ribbon layout/choreography
+  (`scripts/ui/title_ribbons.gd`). Only **Ra** (`bg_title.webp`) and **Anubis** (`bg_title_anubis.jpg`) have one
+  today; **Set**, **Horus**, **Sobek**, and **Isis** still lack theirs. Full per-character checklist: §6.3.
 - **HUD B (Nilo) in the run:** painted top cards (god portrait + phase bar, score, gold/coins, pause), the four
   spell cards on the left pillar (symbol, charge, level, seal overlay when sealed), the raise pillar on the
   right, callouts, threat announcement cards, banner, toasts and results panels.
@@ -130,15 +135,16 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
 
 - **Rule:** every character has their own loading palette and colours. A new playable god ships with one.
 - **Today** (`scripts/transitions/inks.gd`): Ra = sun palette (the default of the shaders); Anubis = night and moonlight
-  (blues, lilacs, purples), with extra colours of its own in Travessia and Canto da areia. A god without a palette falls back to Ra's.
-- **Set, Isis and Sobek (creator, 2026-12-23: only colours read from their art).** Each value is the median of a small patch of
-  that part in `assets/ui/nilo/full_<god>.webp`. Not in `inks.gd` yet; which colour goes to sky, sand, line or star is the creator's call.
+  (blues, lilacs, purples), with extra colours of its own in Travessia and Canto da areia; Horus = sampled from `portrait_horus.png` and
+  `full_horus.webp` (all 4 loadings, 2026-12-25, awaiting the creator's visual judgment). A god without a palette falls back to Ra's.
+- **Sampled palettes (read from each god's art; Set, Isis and Sobek are not in `inks.gd` yet — which colour goes to sky, sand, line or star is the creator's call; Horus is in `inks.gd`):**
 
   | God | Colours in the art |
   |---|---|
   | **Set** | skin `#f1946b`, shorts `#6f6795`, sash `#6fa698`, drum zigzag `#d35b3b`, belt `#c8795a`, drum skin `#fadab0`, mallet `#fde3be`, drum side `#723d33`, sandal `#845551`, ear tip `#593d37` |
   | **Isis** | sun disc `#f35330`, sash `#ed7459`, tunic `#84728c`, robe `#fdecd6`, wing `#fae9d3`, horns `#ffd392`, bracelet `#fad8a2`, skin `#ac5c37`, hair `#775557` |
   | **Sobek** | cloak `#956a64`, scales `#8b8880`, snout `#86877e`, belly `#c6b593`, robe `#cabf9f`, robe hem `#b9925c`, brooch `#c4a66f`, headband `#bf886d`, jug `#b78b69`, jug band `#9caa95`, shoe `#8e7460` (creator, 2026-12-23, strength approved: a green filter over all of them, 35 % of `#6c9379`, the green behind him in `head_sobek.webp`, which is itself in the palette) |
+  | **Horus** *(in `inks.gd`, 2026-12-25)* | portrait backdrop `#fe684c`, crown `#f74b2b` / `#a22a1d` / `#fee8cc` / `#feead0`, ivory feather `#fee7c9` / `#f0ad88`, beak `#855464`, eye mark `#3c2725`, cloak `#744482` / `#5c3763` / `#4a274f` / `#482549` / `#411e38` / `#3f1d44`, gold trim `#fda842`, lining `#eb5d43` / `#c84b38`, star `#feeaca`, hem `#fde9c8`, tassel `#fcc26e`, legs `#ffce81`, stool `#d58758`, crossbar `#e6ac71`, puppet `#f95630` / `#f5502c` / `#e86348` / `#fd9b41`, claw `#6a404b` |
 
 - **Way into the board** (`scripts/transitions/transition_host.gd`, approved by the creator 2026-12-23): each loading builds the board out
   of its own drawing and colours. Travessia digs it out of the hatched dunes, Pente de tinta combs it out of the inks, Mil sóis opens the
@@ -295,9 +301,11 @@ curves live in `scripts/data.gd` (`*_wave_active`, `*_interval_for_phase`, `*_co
 
 ### 6.1 Playable gods
 
-Only **Ra** and **Anubis** are playable today (`Data.ACTIVE_GOD_IDS`). Ra starts unlocked; Anubis unlocks by
-reaching **phase 3** in Endless or by clearing the previous region's Trial in the Journey. Ra is the fallback
-for any unknown god id.
+**Ra**, **Anubis** and **Set** are playable today (`Data.ACTIVE_GOD_IDS`). Ra starts unlocked; Anubis unlocks by
+reaching **phase 3** in Endless or by clearing the previous region's Trial in the Journey; **Set is free from the start**
+(creator, 2026-12-25: "Libera o Set") until the Journey frees him. Ra is the fallback for any unknown god id.
+`Data.STORY_GOD_IDS` (Ra, Anubis) are the gods the Journey already tells: the Codex follows that list. Set does not enter the
+Belly of Apep, and a new player who picks him has the first lesson with Ra.
 
 **Spell system (shared by Ra and Anubis):**
 
@@ -344,13 +352,13 @@ the spell emblems and the cast gesture):**
 | 3 | **Ankh of Return** (`ankh_return`) | Ankh | Draw an ankh: within 3 s pick one of the last 3 destroyed blocks, then tap a board block to replace it with it. | Last 5 destroyed blocks. | Last 5 destroyed blocks, special blocks included. |
 | 4 | **Duat Flames** (`duat_flames`) | Eye | Draw a scale: dark flames burn 1 bottom block; matching a burned block detonates every block of its symbol on the board. | 2 burned blocks. | 3 burned blocks. |
 
-### 6.2 Gods in the gallery (not playable yet)
+### 6.2 The other gods with art
 
-The gods with art are **Ra, Isis, Anubis, Set, Sobek and Horus** (`Data.GOD_IDS`). Isis, Set, Sobek and Horus appear
-in the Gods screen as upcoming ("Coming in a future update"). Set's kit is whole in the code and waits only for his unlock; the other
-three have no playable kit yet. **Thoth, Sekhmet and Bastet were removed from the game** (2D purge, 2026-12-20).
+The gods with art are **Ra, Isis, Anubis, Set, Sobek and Horus** (`Data.GOD_IDS`). Isis, Sobek and Horus appear
+in the Gods screen as upcoming ("Coming in a future update"). Set is playable since 2026-12-25, with parts of §6.3 still missing (§13); the rules of
+Horus are in the code; Sobek has his kit decided, with nothing in the code yet; Isis has no kit (the creator has an idea of their own, 2026-12-25). **Thoth, Sekhmet and Bastet were removed from the game** (2D purge, 2026-12-20).
 
-**Set, the drummer (creator, 2026-12-24) — in the game since 2026-12-25 as a boss of Endless (§8.4), not playable yet.** Same charge, levels and
+**Set, the drummer (creator, 2026-12-24) — in the game since 2026-12-25, playable (§6.1) and as a boss of Endless (§8.4).** Same charge, levels and
 upgrade rules as the other gods (§6.1). Rules in `scripts/spells/spell_controller.gd`, `scripts/board.gd` and `scripts/modes/rhythm_game.gd`, looks in
 `scripts/fx/set_fx.gd` and its parts, sounds in `scripts/fx/set_sounds.gd` (§11).
 
@@ -362,11 +370,52 @@ upgrade rules as the other gods (§6.1). Rules in `scripts/spells/spell_controll
 | 4 | **Rhythm** | Eye | The board stops and 3 blocks light up, each to be tapped at the right time. A block hit in time turns musical: the match it is in scores 20 % more. A miss loses only that block. Look (approved 2026-12-24, "Salto"): the block jumps, the right time is its landing, and a musical block becomes a tambourine. | 4 blocks, 35 %. | 5 blocks, 50 %. |
 
 The names are working names. **Unlock:** in the Journey (creator), not by a phase of Endless; how and where is decided later.
+**Still missing for Set (checked against code, 2026-12-25):** **title screen art** (`bg_title_set`, `Nilo.TITLE_BG`, `title_alive.gd`, `title_ambience.gd`, `title_ribbons.gd`), **4 loading palettes** in `scripts/transitions/inks.gd`, **own pause colours** (`pause_base.gd` `own` and `pause_ink.gd`; poster ribbon and `HUDB_GODS["set"]` already exist), **boss fight music theme** (currently only `music_calm`/`music_tension` exist), **own 3D pillar** (`GOD_PILLARS`), and Journey unlock. (His theme music `theme_set.mp3`, voice `Set-Hehe.wav`, 29 spell/curse SFX WAVs and 4 Spell Vessel stones are already in the game.)
 
-**Horus, The Puppeteer (creator, 2026-12-23):** a falcon in a tall crown and a starred cloak, working a red puppet with strings.
-Full figure, portrait and the five HUD reactions come from the creator's art (`tools/art/horus_assets.py`); the reactions wait for
-his kit. **Pending change (creator, 2026-12-23):** his main icon will be the `horus-hud-vantagem` art, not the portrait from the full-figure
-sheet; it is swapped once the creator delivers the corrected version. Interface colour: the ivory of his feathers, `#fce4c6`. Spells, theme music and loading palette are not defined yet.
+**Horus, The Puppeteer (creator, 2026-12-23; spells & curses approved & base built 2026-12-25 — no combat VFX yet):** a falcon in a tall crown and a starred cloak, working a red puppet with strings.
+Full figure (`assets/ui/nilo/full_horus.webp` + `night/full_horus.webp`: approved harmonized "O Mestre de Cerimônias", 2026-12-25, `decisions.md` §54), standardized zoomed icons (`portrait_horus.png`, `head_horus.webp`, `night/head_horus.webp`, 5 reactions and 18 halos — approved 2026-12-25), HUD/Pause/Poster colours, 4 loading palettes (`inks.gd`) and 4 Spell Vessel stones (`tools/art/vessel_stones.py`) are in the game (stills in `docs/art-previews/horus-basico-2026-12-25/` and `docs/art-previews/horus-corpo-novo-2026-12-25/`). **Main icon (creator, 2026-12-23; reaffirmed 2026-12-24):** `portrait_horus.png` and `head_horus.webp` use the `horus_vantagem`
+art (`vantagem-v6.png`, finger on beak with the Set puppet), not the separate portrait art/full-figure crop (explicitly rejected by the
+creator; remove this note in `decisions.md` §31 once Horus's character implementation is finalized). `reactions/horus_vantagem.png` still
+holds `vantagem-v6.png` until the creator provides the new advantage reaction art. Interface colour: the ivory of his feathers, `#fce4c6`.
+Same charge, levels and upgrade rules as the other gods (§6.1); Scarab and Lotus are universal. Combat VFX, title screen art, theme music, voice, spell/curse SFX, own pillar and unlock remain pending.
+
+| # | Spell | Symbol | Lv.1 | Lv.2 | Lv.3 |
+|---|---|---|---|---|---|
+| 1 | **Pull the Strings** (`pull_strings`) | Ankh | Tap 2 non-negative blocks: swap them from anywhere on the board (1 swap). | 2 swaps; can also pull negative blocks. | 3 swaps (including negatives); the first match closed with a pulled block scores +50 %. |
+| 2 | **Free Strings** (`free_strings`) | Pyramid | Draw a cross (`+`, 2 strokes): for 5 s vertical swaps are enabled (`allow_vertical_swap`). Does not recharge while active. | 7 s; matches score +25 % while active. | 10 s; +25 % score and diagonal swaps (`allow_diagonal_swap`). |
+| 3 | **Set Puppet** (`set_puppet`) | Sun | Draw the puppet outline (2 strokes): 1 random plain resting block becomes a puppet block (keeps symbol) with 3 mimics. Every match elsewhere makes it break 1 orthogonal neighbour (prioritizing negatives). | 2 puppet blocks, 4 mimics. | 2 puppet blocks, 5 mimics; matching the puppet block itself breaks its 4 orthogonal neighbours and gives +150 extra points. |
+| 4 | **Taut String** (`taut_string`) | Eye | Tap 2 distinct non-negative blocks to tie 1 string. Matching either end snaps the string and clears every block along the line between them (including negatives / cracking stones), counting as a chain. | 2 strings. | 2 strings; snapping one cascades and snaps the other. |
+
+**Sobek, the Lord of the Nile (the creator's own kit, 2026-12-25) — decided, nothing in the code yet.** Same charge, levels and upgrade rules as the other gods (§6.1);
+Pyramid and Eye are universal. The creator's words, the answers and what is still open: `decisions.md` §53.
+
+| # | Spell | Symbol | Lv.1 | Lv.2 | Lv.3 |
+|---|---|---|---|---|---|
+| 1 | **High Tide** (`high_tide`) | Lotus | Draw 2 waves (two wavy strokes, one under the other): a tide floods the bottom 2 rows and carries away every negative block in them, 100 points each. | Bottom 3 rows, 200 points each. | Bottom 4 rows, 300 points each. |
+| 2 | **Hungry Wave** (`hungry_wave`) | Ankh | Tap a column: a wave rises under it for 10 s. Each tap on the wave eats the deepest block of that column, and the column drops. 2 bites. | 3 bites. | 4 bites. |
+| 3 | **Scaly Block** (`scaly_block`) | Scarab | Draw a simple crocodile, then tap a block: it becomes a living scaly block, universal. Matched, it runs to the nearest block of the symbol it matched with and destroys everything on its way, that block included, 100 points each. Time stops while it runs and the player can still move blocks, its prey too. If the prey is gone before it arrives, it goes after another at once; the run has no limit. | 250 points each. | 350 points each. |
+| 4 | **Open Jaws** (`open_jaws`) | Sun | Draw a V lying on its side: a crocodile's mouth opens at the top of the board for 7 s and devours every block that rises to the limit; a negative one gives 100 extra points. | 11 s, 200 extra points. | 15 s, 300 extra points. |
+
+### 6.3 New character delivery checklist (creator, 2026-12-25)
+
+Mandatory checklist for every new or playable god before calling the character complete or adding them to `Data.ACTIVE_GOD_IDS` / `BossFight.LIVE_BOSSES`. Every visual/audio item follows `AGENTS.md` (ask every ambiguity; creator approves visuals and audio).
+
+- [ ] **Data & texts:** `Data.GOD_IDS`, `accent`, `locale/strings.csv` (EN + pt_BR, UTF-8 without broken accents), 48 character achievements (`achievements.gd`), Codex entry, and unlock rule/text.
+- [ ] **Full-figure & head art:** `assets/ui/nilo/full_<god>.webp` + `night/full_<god>.webp` (warm sepia ink + dusty watercolor matching `full_{ra,anubis,set,sobek,isis}.webp`), and `head_<god>.webp` + `night/head_<god>.webp` (`340×442`, aligned with the other gods).
+- [ ] **HUD B portrait & 5 reactions:** `assets/ui/hud_b/portrait_<god>.png` (`368×454`, square `~298 px`, `sq_y` ending near `y≈411` above the frieze) + 5 reactions (`vantagem`, `perigo`, `vitoria`, `derrota`, `magia` at `368×490`, square `~300–308 px`, base `y≈445`), each with clean shadow + 3 boil halos (`_halo_0..2`, strictly positive margins).
+- [ ] **Title screen art — MANDATORY:** own painting `bg_title_<god>` registered in `Nilo.TITLE_BG` (`scripts/ui/nilo.gd`), alive motion layers (`scripts/ui/title_alive.gd`), ambience SFX (`scripts/ui/title_ambience.gd`), and ribbon choreography (`scripts/ui/title_ribbons.gd`).
+- [ ] **Spell Vessel stones:** 4 fired-clay seals in `tools/art/vessel_stones.py` (**append at the end** of `SPELLS` so noise does not shift older stones) → `assets/art/stones/vessel_<spell>_{albedo,normal,fx}.png`.
+- [ ] **3D pillar:** own pair in `assets/art/pillars/<god>.glb` + textures + `scripts/fx/pillar_<god>.gdshader` + `GOD_PILLARS` in `game_3d.gd` (**no 3D character busts** at the pillar start — representative object only; verify with `dbg.py pillars`).
+- [ ] **4 loading palettes:** entries in `scripts/transitions/inks.gd` sampled from the character's approved paintings for Desert, Marble, Suns, and Grains (text contrast ≥ 4.5).
+- [ ] **Screen / UI colours:** own entries in `HUDB_GODS` (`game_3d.gd`), `PORTRAIT_REACTIONS` (`game_3d.gd`), `RIBBON` (`scripts/ui/poster.gd`), `accent()` `own` (`scripts/ui/pause_base.gd`), and marbled ink colours (`scripts/ui/pause_ink.gd`).
+- [ ] **4 spells & 4 curses (DeepSeek Flash):** rules, drawing stencils, save/load, Journey curses (`journey.gd`), Boss Fight (`boss_fight.gd`), `spell_controller.gd`, `board.gd`, `run_state.gd`, and `tools/debug/kit.gd` hooks.
+- [ ] **Combat VFX & card emblems:** own spell/curse VFX shaders/scripts, HUD card glyphs, boss warning/attack visuals, and `warmup.gd` entries (following `tile-effects-rule.md`).
+- [ ] **Character theme music:** `assets/audio/themes/theme_<god>.mp3` registered in `menu.gd` `THEMES`.
+- [ ] **Boss fight music theme:** own music theme played when fighting this god as a boss in Endless (§8.4).
+- [ ] **4× sequence voice:** own WAV(s) registered in `SoundMix.CHARACTER_VOICES` (`scripts/sound_mix.gd`, auto-exposes `voice_<id>` slider in Settings).
+- [ ] **Spell/curse SFX & title ambience:** own WAVs registered in `SoundMix.GROUPS` (`scripts/sound_mix.gd`) + title ambience OGGs (`assets/audio/title/`).
+- [ ] **Verification & tests:** targeted headless suites via `python tools/debug/dbg.py test ...` (spells, curses, boss fight, `meta`, `night_mode`, `portrait_emotions`, `transitions_spec`, pause tests) + `dbg.py import` with 0 errors + real in-game captures via `dbg.py` (one Godot at a time).
+- [ ] **Creator approval & docs:** creator approves visuals & audio; update `docs/GDD.md` (§3, §6, §8.4, §11, §13) and `docs/decisions.md` in the same delivery.
 
 ## 7. Relics
 
@@ -482,7 +531,7 @@ One event per day, played with **puzzle modifiers**: rules that change how the b
 |---|---|
 | 1 | Once every 10 seconds, a random block becomes metal. |
 | 2 | After every match, all blocks change type (except special, interaction and negative blocks) when the timer of consecutive combos ends (the sequence window, §4.1). |
-| 3 | The player's spells are drawn from the spells of every character at the start of each phase. |
+| 3 | The player's spells are drawn from the spells of every playable character (Ra, Anubis and Set: 12) at the start of each phase. |
 | 4 | Casting a spell turns 5 blocks into other random blocks (any kind). |
 | 5 | Once every 20 seconds, a whole row becomes metal. |
 | 6 | Matches have a 30 % chance to raise the stack. |
@@ -588,6 +637,24 @@ mallet leave with him; what a block gained or lost stays on it. Everything of hi
 | 3 | A drum mallet strikes the bottom block of a column and that column alone rises twice. It always goes for the lowest column, at random when several are equally low. |
 | 4 | 3 blocks light up in an order. Tapped in the same order, they give 200 extra points in a match; in the wrong order they are weakened: 15 % fewer points. The player has 6 s; when they end with no wrong tap, the blocks go back to normal. |
 
+**Curses of Horus (creator, 2026-12-25; rules implemented, no combat VFX yet — kept out of the random Endless boss pool via `BossFight.LIVE_BOSSES` until his combat VFX are built):** `cross_bar`, `string_yank`, `set_doll` and `snare_string` (`decisions.md` §51).
+
+| # | Curse |
+|---|---|
+| 1 | **Crossbar:** ties 2 distant blocks for 5 s; moving one moves the other along the same direction. Matching either cuts the string. |
+| 2 | **String Yank:** suspends 2 pairs of non-negative blocks for 2 s; if neither block in a pair is matched before time runs out, swaps the pair remotely without closing a match. |
+| 3 | **Set Doll:** descends hung by 3 strings on 1 non-negative block (blocking drag). Every 3 s it shuffles the symbols of its 4 orthogonal plain neighbours without closing a match. 3 taps cut the strings (1 per tap), or an orthogonal match drops it at once. |
+| 4 | **Snare String:** stretches 1 string between 2 aligned non-negative ends spanning 2–3 plain blocks for 4 s. If time expires, the blocks in between turn into stones (`scale`). Matching either end before 4 s cuts the string, saves the blocks and awards +200 points. |
+
+**Curses of Sobek (the creator's own kit, 2026-12-25; decided, nothing in the code yet):** `tide_trade`, `riptide`, `ambush` and `underwater` (`decisions.md` §53).
+
+| # | Curse |
+|---|---|
+| 1 | **Tide Trade:** a tide throws 2 random negative blocks (stone, red mummy, sand, seal or metal) to the top of the board and takes 2 random blocks away, preferring 2 equal blocks together that a third would match. |
+| 2 | **Riptide:** a tide runs through a row and shuffles all its blocks; by luck that can close a match. It comes twice as often as each of the others (4 curses in 10), and like any curse never twice in a row. |
+| 3 | **Ambush:** a crocodile appears at one of the pillars and marks the special blocks (§4.2; coins, gold and those made by the player's spells included). 2 s later it jumps and devours all of them. |
+| 4 | **Underwater:** water covers the bottom 3 rows for 8 s; under it, a swap takes 1 s more. |
+
 **Icons (HUD).** The two portraits face each other, player against boss, **lower than in a normal run and far from each
 other, but no wider than the space between the score and goal cards, so that no icon covers them** (creator, 2026-12-22):
 centres at x 258 and 428, y 174, on the 720-wide layout. They react to the fight:
@@ -653,8 +720,8 @@ Everything is scaled by the Settings (screen shake, flash mode, reduce motion).
   Radiant Heart, Echo of Isis, Blacksmith's Blow, Spell Level. Prices in shop coins (70–160; Spell Level 115 per
   level); reroll costs 40, and one draw per visit is free for a rewarded ad. Screen in `scripts/ui/shop_ui.gd` + `shop_feira_fx.gd`, visit in
   `scripts/modes/shop_visit.gd`, effects of the cards on the run in `scripts/modes/shop_effects.gd`.
-- **Achievements:** **936 implemented** (888 until Horus came with his 48; creator, 2026-12-23), 744 of them within reach today: the 192 of
-  the four gods not playable yet stay out of the list. Data-driven families × tiers with gold rewards
+- **Achievements:** **936 implemented** (888 until Horus came with his 48; creator, 2026-12-23), 792 of them within reach today: the 144 of
+  the three gods not playable yet stay out of the list. Data-driven families × tiers with gold rewards
   (10 + 5·tier), filters (All / Unlocked / Locked / per god / per mode), progress bar, announced in play on the right pillar, each pillar in its own way (`scripts/ui/wall_carving.gd`); while Apep is on the screen the plate waits, and it leaves faster when she comes back
   (max 2 on screen) and gold ribbons in the results panel. Families: best score per mode × god (12 tiers),
   total score (24), chain per god (8), combo per god (6), tiles cleared per symbol (12), Journey stars per
@@ -736,13 +803,12 @@ the same delivery (rule at the top).
 
 **Not built**
 
-1. **Set's unlock in the Journey** (§6.2): the campaign is not defined yet (creator, 2026-12-25: "ignore por ora"). Until then his spells are in the code, he
-   fights only as a boss, and his Codex page keeps saying that he has not arrived in the story yet.
-2. **Gods:** Isis, Sobek and Horus have art and appear in the gallery, but have no spells, theme music or voice and cannot be played. Their
-   achievements, and Set's, stay out of the list (192 in all) until each of them can be played.
+1. **Set** (§3, §6.2, §6.3): **missing title screen art** (`bg_title_set`, `Nilo.TITLE_BG`, `title_alive.gd`, `title_ambience.gd`, `title_ribbons.gd`), **4 loading palettes** (`inks.gd`), **own pause colours** (`pause_base.gd`/`pause_ink.gd`), **boss fight music theme**, **own 3D pillar** (`GOD_PILLARS`), and his **Journey unlock** (campaign not defined yet; creator, 2026-12-25: "ignore por ora"). He was made playable before these by the creator's order (2026-12-25, `decisions.md` §55): the title shows Ra's painting and the loadings Ra's colours. His spells, curses, combat VFX, 29 SFX WAVs, `theme_set.mp3`, voice `Set-Hehe.wav`, poster ribbon and `HUDB_GODS["set"]` are already in the game. Every character is finished before the campaign is reworked (creator, 2026-12-25).
+2. **Gods:** Isis and Sobek have art and appear in the gallery, but have no spells in the code, **title screen art**, theme music, boss fight music theme, spell/curse SFX, own pillar or voice and cannot be played. Sobek's kit is decided (§6.2, §8.4); Isis's waits for the creator's idea. Horus has his 4 spells, 4 curses, loading palettes, UI/pause/poster colours, night cutouts, approved standardized icons and 4 Spell Vessel stones implemented (2026-12-25, §3, §6.2, §8.4), without **title screen art**, combat VFX, theme music, boss fight music theme, voice, spell/curse SFX, own pillar or unlock yet; he stays out of `ACTIVE_GOD_IDS` and the random Endless boss pool (`LIVE_BOSSES`) until then. The 192 achievements of the four non-playable gods stay out of the list until each can be played.
 3. **Loading palettes:** Set, Isis and Sobek have their colours read from the art (§3), but which one goes to sky, sand, line or star is the
-   creator's call. Horus has no palette defined.
-4. **Horus's main icon:** the swap waits for the creator's corrected art (§6.2).
+   creator's call (mandatory per §6.3). Horus's palette is in `scripts/transitions/inks.gd` (item 10 below).
+   Ra and Anubis also still need **boss fight music themes** per §6.3 if not yet delivered.
+4. **Horus's advantage reaction art:** main icon swap is done (`vantagem-v6.png`); `reactions/horus_vantagem.png` still duplicates it until the creator supplies a new advantage reaction art (§6.2).
 5. **For the mobile export (§14):** real ad SDK (ads are simulated), consent and age gate, daily reminder and cloud save. "Keep other apps' music" and
    "Daily run reminder" are switches in Settings with no effect yet; the store, contact, privacy and terms links are example addresses.
 
@@ -755,6 +821,8 @@ the same delivery (rule at the top).
    (`docs/art-previews/aviso-apep-2026-12-24/index.html`).
 9. **Pause** (§3): the two screens in the game, with Powers and Settings, which the prototypes did not have
    (`docs/art-previews/pausa-2026-12-24/index.html`).
+10. **Horus basic identity** (§3, §6.2): the 4 loading screens, HUD B, Gravura/Tinta pause, night-mode Gods portrait and 4 Spell Vessel stones
+    (`docs/art-previews/horus-basico-2026-12-25/`).
 
 ## 14. Out of scope for this version
 

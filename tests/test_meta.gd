@@ -124,7 +124,7 @@ func test_achievements(ach, loc, data) -> void:
 		away += int(idle)
 		if idle == (d in shown):
 			wrong.append(d.id)
-	check(wrong.is_empty() and away == 192, "only what a playable god can earn is listed: %d of %d %s" % [shown.size(), ach.defs.size(), wrong.slice(0, 5)])
+	check(wrong.is_empty() and away == 144, "only what a playable god can earn is listed: %d of %d %s" % [shown.size(), ach.defs.size(), wrong.slice(0, 5)])
 	check(shown.filter(func(d): return d.family == "ascension").size() == 12, "the 12 of Ascension stay listed")
 	var isis: Dictionary = ach.defs.filter(func(d): return d.god == "isis")[0]
 	save.stats[isis.stat] = int(isis.target)
@@ -171,8 +171,8 @@ func test_locale(loc) -> void:
 	# data-driven keys (gods, relics, symbols)
 	var data = root.get_node("Data")
 	var data_keys := []
-	check(data.GOD_IDS == ["ra", "isis", "anubis", "set", "sobek", "horus"] and data.ACTIVE_GOD_IDS == ["ra", "anubis"],
-		"six gods have art; Ra and Anubis are the playable ones")
+	check(data.GOD_IDS == ["ra", "isis", "anubis", "set", "sobek", "horus"] and data.ACTIVE_GOD_IDS == ["ra", "anubis", "set"] and data.STORY_GOD_IDS == ["ra", "anubis"],
+		"six gods have art; Ra, Anubis and Set are the playable ones and the story still tells Ra and Anubis")
 	for g in data.GOD_IDS:
 		data_keys.append("GOD_%s_NAME" % g.to_upper())
 		data_keys.append("GOD_%s_TITLE" % g.to_upper())

@@ -123,6 +123,9 @@ func needs_lesson() -> bool:
 
 ## `after` starts what follows the lesson. `replay`: opened from Settings, skipping it goes back to the menu.
 func start_lesson(god_id: String, after: Callable, replay: bool = false) -> void:
+	# A god with no lesson of his own is taught with Ra's; `after` keeps the chosen god.
+	if not LessonScript.SPELLS.has(god_id):
+		god_id = "ra"
 	var g := GameScript.new(god_id)
 	g.tutorial = LessonScript.new()
 	g.tutorial.replay = replay

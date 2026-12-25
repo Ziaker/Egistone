@@ -1,4 +1,4 @@
-﻿keys,en,pt_BR
+keys,en,pt_BR
 SYMBOL_SUN,Sun of Ra,Sol de Rá
 SYMBOL_PYRAMID,Pyramid,Pirâmide
 SYMBOL_SCARAB,Scarab,Escaravelho
@@ -1069,3 +1069,29 @@ MISSION_SYM_LOTUS,Lotus,Lótus
 MISSION_COINS_ONE,Break a coin block,Quebre 1 bloco de moeda
 MISSION_PERFECT_ONE,Draw a perfect stroke,Acerte 1 desenho perfeito
 MISSION_RELICS_ONE,Pick a relic,Escolha 1 relíquia
+SPELL_PULL_STRINGS_NAME,Pull the Strings,Puxar os Fios
+SPELL_FREE_STRINGS_NAME,Free Strings,Fios Livres
+SPELL_SET_PUPPET_NAME,Set Puppet,Boneco de Set
+SPELL_TAUT_STRING_NAME,Taut String,Fio Esticado
+SPELL_HOW_pull_strings,Tap 2 blocks: they trade places from anywhere on the board. Lv.2 allows negative blocks and a second swap; Lv.3 adds a third swap and the first match with a pulled block scores +50%.,Toque em 2 blocos: eles trocam de lugar de qualquer ponto do tabuleiro. Nv.2 permite blocos negativos e uma segunda troca; Nv.3 adiciona uma terceira troca e o primeiro match com bloco puxado pontua +50%.
+SPELL_HOW_free_strings,Draw a cross (+): for 5 s you can swap blocks vertically. It only recharges after it ends. Lv.2 lasts 7 s and matches score +25%; Lv.3 lasts 10 s and also allows diagonal swaps.,Desenhe uma cruzeta (+): por 5 s você pode trocar blocos na vertical. Só recarrega depois que acaba. Nv.2 dura 7 s e os matches pontuam +25%; Nv.3 dura 10 s e também libera trocas diagonais.
+SPELL_HOW_set_puppet,Draw the puppet outline: 1 plain resting block becomes a puppet with 3 mimics. Each match elsewhere breaks 1 orthogonal neighbour of it (negatives first). Lv.2: 2 puppets and 4 mimics; Lv.3: 2 puppets 5 mimics and matching a puppet breaks its 4 neighbours for +150 points.,Desenhe o contorno do boneco: 1 bloco simples parado vira um boneco com 3 imitações. Cada match em outro lugar quebra 1 vizinho ortogonal dele (negativos primeiro). Nv.2: 2 bonecos e 4 imitações; Nv.3: 2 bonecos 5 imitações e combinar o boneco quebra os 4 vizinhos por +150 pontos.
+SPELL_HOW_taut_string,Tap 2 distinct non-negative blocks to tie a string. Matching either end snaps it and clears every block along the line between them (negatives included and stones cracked) counting as a chain. Lv.2: 2 strings; Lv.3: snapping one snaps the other too.,Toque em 2 blocos não negativos distintos para amarrar um fio. Combinar qualquer ponta estala o fio e limpa todos os blocos na linha entre eles (incluindo negativos e rachando pedras) contando como corrente. Nv.2: 2 fios; Nv.3: estalar um estala o outro também.
+SPELL_NEXT_pull_strings_2,Lv.2: 2 swaps; negatives allowed.,Nv.2: 2 trocas; negativos permitidos.
+SPELL_NEXT_pull_strings_3,Lv.3: 3 swaps; the first pulled match scores +50%.,Nv.3: 3 trocas; o primeiro match puxado pontua +50%.
+SPELL_NEXT_free_strings_2,Lv.2: 7 seconds and +25% score.,Nv.2: 7 segundos e +25% pontos.
+SPELL_NEXT_free_strings_3,Lv.3: 10 seconds; diagonal swaps.,Nv.3: 10 segundos; trocas diagonais.
+SPELL_NEXT_set_puppet_2,Lv.2: 2 puppets and 4 mimics.,Nv.2: 2 bonecos e 4 imitações.
+SPELL_NEXT_set_puppet_3,Lv.3: 5 mimics; matching a puppet breaks its 4 neighbours (+150).,Nv.3: 5 imitações; combinar o boneco quebra os 4 vizinhos (+150).
+SPELL_NEXT_taut_string_2,Lv.2: 2 strings.,Nv.2: 2 fios.
+SPELL_NEXT_taut_string_3,Lv.3: snapping one snaps the other.,Nv.3: estalar um estala o outro.
+SPELL_HOW_RULES_HORUS,"Each spell charges when you match its symbol (shown on the left): ankh, pyramid, sun and eye. Scarab and lotus charge all spells a little. When a spell is full, tap it: time slows for %d seconds to draw its glyph or pick its targets. If the time runs out without a drawing or a target, it keeps its charge but rests for %d seconds. A bad drawing still casts the spell, but costs 250 points. Every %s points you pick one spell to raise a level.","Cada magia carrega quando você combina o símbolo dela (mostrado à esquerda): ankh, pirâmide, sol e olho. Escaravelho e lótus carregam um pouco todas as magias. Quando a magia estiver cheia, toque nela: o tempo desacelera por %d segundos para desenhar o glifo ou escolher os alvos. Se o tempo acabar sem desenho nem alvo, ela mantém a carga, mas descansa por %d segundos. Um desenho mal feito ainda solta a magia, mas custa 250 pontos. A cada %s pontos você escolhe uma magia para subir de nível."
+CODEX_CURSE_CROSS_BAR,ties 2 distant blocks for 5 s: moving one moves the other; matching either cuts the string,amarra 2 blocos distantes por 5 s: mover um move o outro; combinar qualquer um corta o fio
+CODEX_CURSE_STRING_YANK,lifts 2 pairs of blocks for 2 s: an unmatched pair swaps on its own without closing a match,suspende 2 pares de blocos por 2 s: um par sem match troca sozinho sem fechar combinação
+CODEX_CURSE_SET_DOLL,hangs a doll on a block: 3 taps or an adjacent match drops it; every 3 s its neighbours change symbols,pendura um boneco num bloco: 3 toques ou um match adjacente o derruba; a cada 3 s os vizinhos trocam de símbolo
+CODEX_CURSE_SNARE_STRING,stretches a string between 2 ends for 4 s: the blocks between turn to stone unless an end is matched,estica um fio entre 2 pontas por 4 s: os blocos do caminho viram pedra se uma ponta não for combinada
+CODEX_LORE_BOSS_HORUS,"Horus lost an eye in his fight with Set; Thoth restored it, and the healed eye became the wadjet.",Hórus perdeu um olho na luta contra Set; Thoth o restaurou e o olho curado virou o udjat.
+BANNER_CURSE_CROSS_BAR,CROSSBAR!,CRUZETA!
+BANNER_CURSE_STRING_YANK,STRING YANK!,PUXÃO DE FIOS!
+BANNER_CURSE_SET_DOLL,SET DOLL!,BONECO DE SET!
+BANNER_CURSE_SNARE_STRING,SNARE STRING!,FIO DA ARMADILHA!

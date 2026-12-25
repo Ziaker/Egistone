@@ -23,7 +23,9 @@ func symbol_name(t: int) -> String:
 ## Texts: GOD_<ID>_NAME/_TITLE.
 const GOD_IDS := ["ra", "isis", "anubis", "set", "sobek", "horus"]
 ## Currently playable gods in the 3D mode.
-const ACTIVE_GOD_IDS := ["ra", "anubis"]
+const ACTIVE_GOD_IDS := ["ra", "anubis", "set"]
+## Gods the Journey already tells; the Codex follows this one until Set's campaign exists.
+const STORY_GOD_IDS := ["ra", "anubis"]
 const SPELL_SLOWMO_TIME := 4.0
 const SPELL_FAIL_COOLDOWN := 10.0
 const SPELL_UPGRADE_SCORE_STEP := 5000   # creator, 2026-12-12: 15,000 took far too long
@@ -150,6 +152,17 @@ const SET_SPELLS := [
 		"bonus": [0.20, 0.35, 0.50],
 	},
 ]
+const HORUS_SPELL_ORDER := ["pull_strings", "free_strings", "set_puppet", "taut_string"]
+const HORUS_SPELLS := [
+	{"id": "pull_strings", "symbol": 3, "name_key": "SPELL_PULL_STRINGS_NAME", "universal": false, "max_level": 3,
+		"swaps": [1, 2, 3], "targets": [1, 2, 3], "negatives": [false, true, true], "bonus": [0.0, 0.0, 0.5]},
+	{"id": "free_strings", "symbol": 1, "name_key": "SPELL_FREE_STRINGS_NAME", "universal": false, "max_level": 3,
+		"duration": [5.0, 7.0, 10.0], "bonus": [0.0, 0.25, 0.25], "diagonal": [false, false, true]},
+	{"id": "set_puppet", "symbol": 0, "name_key": "SPELL_SET_PUPPET_NAME", "universal": false, "max_level": 3,
+		"puppets": [1, 2, 2], "targets": [1, 2, 2], "mimics": [3, 4, 5], "bonus": [0, 0, 150], "neighbour_break": [false, false, true]},
+	{"id": "taut_string", "symbol": 4, "name_key": "SPELL_TAUT_STRING_NAME", "universal": false, "max_level": 3,
+		"strings": [1, 2, 2], "targets": [1, 2, 2], "cascade": [false, false, true]},
+]
 var GODS := [
 	{"id": "ra", "accent": Color("e07a2f"), "region": "ra"},
 	{"id": "isis", "accent": Color("3f9a6e"), "region": "isis"},
@@ -160,7 +173,8 @@ var GODS := [
 ]
 
 ## Phase (Endless) the player must have reached once to unlock each god, until the Journey frees them.
-const GOD_UNLOCK := {"ra": 0, "isis": 2, "anubis": 3, "set": 7}
+## Set is free from the start until the Journey frees him.
+const GOD_UNLOCK := {"ra": 0, "isis": 2, "anubis": 3, "set": 0}
 
 
 func god(id: String) -> Dictionary:
@@ -559,12 +573,16 @@ func chameleon_wave_active(phase: int, _time: float) -> bool:
 static func spell_list(god_id: String) -> Array:
 	if god_id == "set":
 		return SET_SPELLS
+	if god_id == "horus":
+		return HORUS_SPELLS
 	return ANUBIS_SPELLS if god_id == "anubis" else RA_SPELLS
 
 
 static func spell_order(god_id: String) -> Array:
 	if god_id == "set":
 		return SET_SPELL_ORDER
+	if god_id == "horus":
+		return HORUS_SPELL_ORDER
 	return ANUBIS_SPELL_ORDER if god_id == "anubis" else ["line_cut", "sun_beam", "divine_light", "light_burst"]
 
 
@@ -576,6 +594,9 @@ func spell_def(id: String) -> Dictionary:
 		if sp.id == id:
 			return sp
 	for sp in SET_SPELLS:
+		if sp.id == id:
+			return sp
+	for sp in HORUS_SPELLS:
 		if sp.id == id:
 			return sp
 	return {}

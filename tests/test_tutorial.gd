@@ -89,6 +89,7 @@ func _run() -> void:
 		_test_every_swap(god)
 	_test_sequence_waits()
 	_test_profile_untouched_by_play()
+	await _test_set_opens_ra_lesson()
 	for i in 5:                        # what the freed games left for the next frame
 		await process_frame
 	print("RESULT: %d ok, %d failures" % [passes, fails])
@@ -384,4 +385,22 @@ func _test_profile_untouched_by_play() -> void:
 	save.stats["runs"] = 2
 	check(not m.needs_lesson(), "a player of the Journey is not a new player")
 	save.stats = {}
+	m.free()
+
+
+## Set has no lesson of his own: the first Play opens Ra's lesson, and the run that follows is his.
+func _test_set_opens_ra_lesson() -> void:
+	var save = root.get_node("Save")
+	_reset_save()
+	save.selected_god = "set"
+	var m = load("res://scripts/main.gd").new()
+	root.add_child(m)
+	await process_frame
+	m.start_game("set")
+	var lesson = m.current
+	check(lesson != null and lesson.god_id == "ra" and lesson.tutorial != null, "Set's first Play opens Ra's lesson")
+	lesson.tutorial._skip()
+	var run = m.current
+	check(run != null and run != lesson and run.god_id == "set" and run.tutorial == null, "what follows the lesson is a run with Set")
+	await process_frame
 	m.free()

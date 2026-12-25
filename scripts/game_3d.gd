@@ -10,6 +10,8 @@ signal back_to_menu
 signal play_again(god_id: String, is_daily: bool)
 signal open_event                 # the results of an event that has closed: show the new one
 signal play_stage(stage_id: String, god_id: String)
+signal set_fx_ready
+signal set_kit_ready
 
 const StoneBoard = preload("res://scripts/stone_board.gd")
 const SpellCtrl = preload("res://scripts/spells/spell_controller.gd")
@@ -321,6 +323,8 @@ var chameleon_fx: ChameleonFx
 var set_sounds = null             # the sounds of Set (scripts/fx/set_sounds.gd), built with set_fx
 var set_fx = null                 # effects of Set (scripts/fx/set_fx.gd): in a run with him, and from the first fight against him on
 var set_kit = null                # [set_fx, set_sounds] made ready while the run loads; they sleep until he comes
+var _set_kit_busy := false
+var _set_fx_busy := false
 var coin_card: Control
 var coin_lbl: Label
 var coin_pop := 0.0
@@ -534,7 +538,7 @@ var ankh_dim_amt := 0.0
 
 
 func _init(p_god_id: String = "ra", is_daily: bool = false, resume: Dictionary = {}, stage_id: String = "") -> void:
-	god_id = p_god_id if p_god_id in ["ra", "anubis", "set"] else "ra"
+	god_id = p_god_id if p_god_id in ["ra", "anubis", "set", "horus"] else "ra"
 	daily = is_daily
 	pending_run = resume
 	stage = Journey.stage(stage_id) if stage_id != "" else {}
@@ -587,6 +591,19 @@ func _breathe() -> void:
 		_breath_us = Time.get_ticks_usec()
 
 
+## True when the player may cast the spells of Set in this run: with him, or when modifier 3 draws among all the gods.
+func plays_set() -> bool:
+	if god_id == "set":
+		return true
+	if event_mods.any(func(id): return int(id) == 3):
+		return true
+	if pending_run.has("event_mods"):
+		var saved = pending_run.get("event_mods", [])
+		if saved is Array and saved.any(func(id): return int(id) == 3):
+			return true
+	return 3 in Modifiers.from_args()
+
+
 ## The files of the run, read by the loader threads: a slow disk must not stop the picture. What is missing here is read when it is needed.
 func _fetch() -> void:
 	if not staged or DisplayServer.get_name() == "headless":      # without a screen the engine hands out broken meshes to loader threads
@@ -605,10 +622,10 @@ func _fetch() -> void:
 	for n in _hudb_names():
 		files.append("res://assets/ui/hud_b/%s.png" % n)
 	files.append_array(PORTRAIT_REACTIONS.get(god_id, {}).values())
-	if god_id == "set" or _may_fight("set"):
+	if plays_set() or _may_fight("set"):
 		for d in ["res://assets/audio/set/", "res://assets/art/set_fx/"]:
 			for f in ResourceLoader.list_directory(d):
-				if not f.ends_with("/") and (god_id == "set" or not f in ["cuts.glb", "hoop.glb"]):
+				if not f.ends_with("/") and (plays_set() or not f in ["cuts.glb", "hoop.glb"]):
 					files.append(d + f)
 	var kept: Array = []
 	var asked: Array = files.filter(func(p: String) -> bool:
@@ -1369,7 +1386,7 @@ func _build_world() -> void:
 	chameleon_fx = ChameleonFx.new()
 	world.add_child(chameleon_fx)
 	chameleon_fx.setup(self)
-	if god_id == "set":
+	if plays_set():
 		await _breathe()
 		await _build_set_fx()
 	elif _may_fight("set"):
@@ -1387,6 +1404,12 @@ func _may_fight(id: String) -> bool:
 ## The effects and the sounds of Set, asleep. They take most of a second to read and make: that is spent under the picture of the loading,
 ## and his entrance in the middle of a run stops nothing.
 func _make_set_kit() -> void:
+	if set_kit != null:
+		return
+	if _set_kit_busy:
+		await set_kit_ready
+		return
+	_set_kit_busy = true
 	var fx = load("res://scripts/fx/set_fx.gd").new()
 	fx.process_mode = Node.PROCESS_MODE_DISABLED
 	world.add_child(fx)
@@ -1397,16 +1420,29 @@ func _make_set_kit() -> void:
 	add_child(snd)
 	snd.setup(self, fx)
 	set_kit = [fx, snd]
+	_set_kit_busy = false
+	set_kit_ready.emit()
 
 
-## His spells in a run with him, his curses in a fight against him.
+## His spells in a run that casts them, his curses in a fight against him.
 func _build_set_fx() -> void:
+	if set_fx != null:
+		return
+	if _set_fx_busy:
+		await set_fx_ready
+		return
+	_set_fx_busy = true
 	if set_kit == null:
 		await _make_set_kit()      # no wait at all once the run is on
-	set_fx = set_kit[0]
+	var fx = set_kit[0]
+	if plays_set() and not fx.cuts_ready:
+		await fx.ready_for_play()  # a kit made for the boss only: his own spells need the pieces
+	set_fx = fx
 	set_sounds = set_kit[1]
 	for n in set_kit:
 		n.process_mode = Node.PROCESS_MODE_INHERIT
+	_set_fx_busy = false
+	set_fx_ready.emit()
 
 
 func _build_well() -> void:
@@ -3892,7 +3928,7 @@ func _on_cleared(count: int, chain_level: int, from_power: bool, center: Vector2
 	elif spells.divine_light_left > 0.0:
 		pts *= 2.0 if spells.is_divine_gilded() else 1.5
 	if not from_power:
-		pts *= spells.drumming_mult() * board.last_match_music_mult
+		pts *= spells.drumming_mult() * spells.free_strings_mult() * board.last_match_music_mult
 	if seq_mult > 1:
 		pts *= float(seq_mult)
 	if not from_power:
@@ -4404,6 +4440,8 @@ func _begin_spell_aim(spell_id: String) -> void:
 	_draw_cast_t = -1.0
 	mummy_pick.clear()
 	copy_beat_pick.clear()
+	pull_strings_pick.clear()
+	taut_string_pick.clear()
 	_mummy_step_i = 0
 	sun_beam_col = 2
 	sun_dragging = false
@@ -4425,6 +4463,8 @@ func _begin_spell_aim(spell_id: String) -> void:
 		_sfx("anubis_duat_aim", 1.0, -4.0)
 	elif spell_id in ["copy_beat", "drumming", "drum_block"]:
 		pass   # Set stays silent: the artist adds his sounds
+	elif spell_id in ["pull_strings", "free_strings", "set_puppet", "taut_string"]:
+		pass   # Horus stays silent: his sounds come later
 	else:
 		_sfx("cutin", 1.15, -4.0)
 
@@ -4440,6 +4480,8 @@ func _end_aim_ui() -> void:
 	_draw_cast_t = -1.0
 	mummy_pick.clear()
 	copy_beat_pick.clear()
+	pull_strings_pick.clear()
+	taut_string_pick.clear()
 	sun_dragging = false
 	if spell_fx != null:
 		spell_fx.sun_aim_hide()
@@ -4520,6 +4562,24 @@ func _on_aim_input(ev: InputEvent) -> void:
 					copy_beat_pick.append(blk)
 					if copy_beat_pick.size() >= spells.copy_beat_target_count():
 						_cast_copy_beat()
+	elif sid == "pull_strings":
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed:
+			var pcell: Vector2i = board.pos_to_cell((ev.position as Vector2) - BOARD_POS)
+			if board.can_pull_strings_target(pcell, spells.pull_strings_allow_negative()):
+				var pblk = board.grid[pcell.y][pcell.x] if pcell.x >= 0 and pcell.y >= 0 and pcell.x < Board.COLS and pcell.y < Board.ROWS else null
+				if pblk != null and not pull_strings_pick.any(func(b): return is_same(b, pblk)):
+					pull_strings_pick.append(pblk)
+					if pull_strings_pick.size() >= spells.pull_strings_target_count():
+						_cast_pull_strings()
+	elif sid == "taut_string":
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed:
+			var tcell: Vector2i = board.pos_to_cell((ev.position as Vector2) - BOARD_POS)
+			if board.can_taut_string_target(tcell):
+				var tblk = board.grid[tcell.y][tcell.x] if tcell.x >= 0 and tcell.y >= 0 and tcell.x < Board.COLS and tcell.y < Board.ROWS else null
+				if tblk != null and not taut_string_pick.any(func(b): return is_same(b, tblk)):
+					taut_string_pick.append(tblk)
+					if taut_string_pick.size() >= spells.taut_string_count() * 2:
+						_cast_taut_string()
 	elif sid == "mummy_path":
 		# Anubis spell 1: tap blocks to mark them (1 / 2 / 3 by level); the Nth tap casts. No drawing glyph.
 		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed:
@@ -4676,6 +4736,11 @@ func _cast_drawing_spell(sid: String) -> void:
 		board.drumming_active = true
 	elif sid == "drum_block":
 		spells.cast_drum_block(board)
+	elif sid == "free_strings":
+		spells.cast_free_strings(board)
+		_sync_swap_flags()
+	elif sid == "set_puppet":
+		spells.cast_set_puppet(board)
 	_end_aim_ui()
 	_portrait_trigger_emotion("spell", 1.5)
 	if sid == "ankh_return":
@@ -4787,6 +4852,8 @@ func _fire_sun_beam(col: int) -> void:
 ## Set spell state (creator, 2026-12-24): picked blocks of copy_beat and the running rhythm mini-game.
 const RhythmGameScript = preload("res://scripts/modes/rhythm_game.gd")
 var copy_beat_pick: Array = []
+var pull_strings_pick: Array = []
+var taut_string_pick: Array = []
 var rhythm_game = null
 var rhythm_hits := 0
 var rhythm_last_hits := 0
@@ -4841,6 +4908,47 @@ func _cast_copy_beat() -> void:
 	if not bool(res.get("ok", false)):
 		return
 	_spell_was_cast()
+
+
+## Horus spell 1 (Puxar os Fios): the picked pairs trade places from anywhere on the board.
+func _cast_pull_strings() -> void:
+	var cells := []
+	for b in pull_strings_pick:
+		var c: Vector2i = board.set_block_cell(b)
+		if c.x >= 0:
+			cells.append(c)
+	var res: Dictionary = spells.cast_pull_strings(board, cells)
+	_end_aim_ui()
+	if not bool(res.get("ok", false)):
+		return
+	_spell_was_cast()
+	_portrait_trigger_emotion("spell", 1.5)
+
+
+## Horus spell 4 (Fio Esticado): ties strings between the picked pairs of blocks.
+func _cast_taut_string() -> void:
+	var cells := []
+	for b in taut_string_pick:
+		var c: Vector2i = board.set_block_cell(b)
+		if c.x >= 0:
+			cells.append(c)
+	var res: Dictionary = spells.cast_taut_string(board, cells)
+	_end_aim_ui()
+	if not bool(res.get("ok", false)):
+		return
+	_spell_was_cast()
+	_portrait_trigger_emotion("spell", 1.5)
+
+
+## Vertical/diagonal swaps come from Horus's Free Strings or the daily modifiers; keeps both.
+func _sync_swap_flags() -> void:
+	if board == null or spells == null:
+		return
+	var free: bool = spells.is_free_strings_active()
+	var mod_v: bool = modifiers != null and modifiers.has(11)
+	var mod_d: bool = modifiers != null and modifiers.has(10)
+	board.allow_vertical_swap = free or mod_v
+	board.allow_diagonal_swap = (free and spells.free_strings_diagonal()) or mod_d
 
 
 ## Set spell 4 (rhythm): the board stops completely while the mini-game lasts. The artist gets the
@@ -7575,6 +7683,7 @@ const HUDB_GODS := {
 	"ra": {"acc": Color("dd6a3c"), "bg": Color("6ea9ad")},
 	"anubis": {"acc": Color("a96154"), "bg": Color("8a4d65")},
 	"set": {"acc": Color("e0855c"), "bg": Color("5bb5b0")},
+	"horus": {"acc": Color("744482"), "bg": Color("fe684c")},      # his cloak and the ground of his portrait
 }
 const PORTRAIT_REACTIONS := {
 	"ra": {
@@ -7597,6 +7706,13 @@ const PORTRAIT_REACTIONS := {
 		"victory": "res://assets/ui/hud_b/reactions/set_vitoria.png",
 		"defeat": "res://assets/ui/hud_b/reactions/set_derrota.png",
 		"spell": "res://assets/ui/hud_b/reactions/set_magia.png",
+	},
+	"horus": {
+		"danger": "res://assets/ui/hud_b/reactions/horus_perigo.png",
+		"advantage": "res://assets/ui/hud_b/reactions/horus_vantagem.png",
+		"victory": "res://assets/ui/hud_b/reactions/horus_vitoria.png",
+		"defeat": "res://assets/ui/hud_b/reactions/horus_derrota.png",
+		"spell": "res://assets/ui/hud_b/reactions/horus_magia.png",
 	},
 }
 var hudb_score: Control
@@ -8594,7 +8710,7 @@ func _draw_glyph_strokes(ci: Control, c: Vector2, g: Dictionary, size: float, co
 
 ## Anubis spells: the card / info emblem is the spell's own glyph (mummy, 3 loops, ankh, scales); Ra stays on
 ## its charge-symbol glyphs.
-const SPELL_GLYPH_IDS := {"mummy_path": 11, "linen_wrap": 13, "ankh_return": 14, "duat_flames": 15}
+const SPELL_GLYPH_IDS := {"mummy_path": 11, "linen_wrap": 13, "ankh_return": 14, "duat_flames": 15, "pull_strings": 14}
 
 
 func _draw_spell_emblem(ci: Control, c: Vector2, sid: String, size: float, col: Color, boil: int) -> void:
@@ -8655,7 +8771,7 @@ func _draw_spell_card(ci: Control, i: int) -> void:
 	ci.draw_texture_rect(_hudb("card_halo_%d_%d" % [i, boil]), dst, false, halo_col)
 	if cd <= 0.0:
 		var gcol: Color = Color("fbe9d2") if (ready or charge > 0.0) else Color("fbe9d2", 0.85)
-		if _is_anubis_spell(sid):
+		if _is_anubis_spell(sid) or sid in ["pull_strings", "free_strings", "set_puppet", "taut_string"]:
 			_draw_spell_emblem(ci, c, sid, 58.0 * sc, gcol, boil)
 		else:
 			_draw_hudb_glyph(ci, c, sym, 56.0 * sc, gcol, boil)
@@ -8999,6 +9115,20 @@ func _draw_aim_overlay(ci: Control) -> void:
 			var py := BOARD_POS.y - 18.0
 			ci.draw_circle(Vector2(px, py), 8.0,
 				Color(1.0, 0.86, 0.5) if i < copy_beat_pick.size() else Color(0.25, 0.16, 0.12, 0.85))
+	elif sid == "pull_strings" or sid == "taut_string":
+		var picks: Array = pull_strings_pick if sid == "pull_strings" else taut_string_pick
+		for b in picks:
+			var p: Vector2i = board.set_block_cell(b)
+			if p.x < 0:
+				continue
+			var rc := Rect2(BOARD_POS + Vector2(float(p.x) * Board.CELL, float(p.y) * Board.CELL), Vector2(Board.CELL, Board.CELL))
+			ci.draw_rect(rc.grow(-2.0), Color(1.0, 0.84, 0.45, 0.30))
+			ci.draw_rect(rc.grow(-2.0), Color(1.0, 0.9, 0.62, 0.95), false, 5.0)
+		if sid == "taut_string" and picks.size() % 2 == 1:
+			var c0: Vector2i = board.set_block_cell(picks.back())
+			if c0.x >= 0:
+				ci.draw_arc(BOARD_POS + Vector2(float(c0.x) * Board.CELL, float(c0.y) * Board.CELL) + Vector2(Board.CELL, Board.CELL) * 0.5,
+					25.0 + 3.0 * sin(time * 6.0), 0.0, TAU, 24, Color(1.0, 0.9, 0.62, 0.85), 3.0, true)
 	elif sid == "mummy_path":
 		# Anubis spell 1: picked blocks get a gold ring; the pips above the board show how many are still missing
 		var need := spells.mummy_target_count()
@@ -9634,6 +9764,7 @@ func _process(delta: float) -> void:
 			_on_ankh_expired()
 		board.top_wrap = spells.is_wrap_active()
 		board.drumming_active = spells.is_drumming_active()
+		_sync_swap_flags()
 		if spells.divine_light_left > 0.0:
 			matchable_refresh_t -= delta
 			if matchable_refresh_t <= 0.0:
@@ -10076,6 +10207,7 @@ func demo_reset(seed_value := 7, height := 8) -> void:
 	chameleon_next_count = Data.CHAMELEON_FIRST_COUNT
 	chameleon_fx.clear()
 	spells.reset()
+	_sync_swap_flags()
 	_spell_audio_watch(true)
 	_linen_was_active = false
 	_linen_prev_secs = 0

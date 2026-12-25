@@ -21,6 +21,7 @@ const STAR_AIR := 8.0                      # more of it, on days that have room
 const COL_X := 40.0
 const BLIND := 0.4                        # s the buttons take no tap: they are still falling into place
 const COL_W := 318.0
+const TITLE_W := 250.0             # the title of the god breaks before the figure: the drummer stands wide at that height
 const COL_W_BOSS := 286.0                 # the portrait of the boss is wider than the figures
 ## The figure melts into the page at its foot, instead of being cut by the cards. White is the paper: it multiplies.
 const FIGURE_SHADER := """shader_type canvas_item;
@@ -266,7 +267,7 @@ func _boss(h: float) -> void:
 	StoneUi.drop(box, 0.05)
 
 
-## Lines beside the picture: [text, px, font, colour, gap above].
+## Lines beside the picture: [text, px, font, colour, gap above, own width].
 func _column() -> Array:
 	var fight := String(ev.boss) != ""
 	var id := int(ev.id)
@@ -276,7 +277,7 @@ func _column() -> Array:
 		out.append([tr("EVENT_BOSS_POINTS") % StoneUi.group(int(ev.points)), 27, "body", Nilo.BROWN, 0.0])
 		out.append([tr("EVENT_BOSS_AS") % Data.god_name(String(ev.god)), 23, "body", Color(Nilo.BROWN, 0.85), 6.0])
 	else:
-		out.append([Data.god_title(String(ev.god)), 25, "body", Color(Nilo.BROWN, 0.85), 0.0])
+		out.append([Data.god_title(String(ev.god)), 25, "body", Color(Nilo.BROWN, 0.85), 0.0, TITLE_W])
 	out.append([tr("EVENT_CLOSES") % DailyEvent.closes_in(ev), 27, "num", Nilo.PETROL, 20.0])
 	var best := DailyBook.best(id)
 	var secs := DailyBook.best_time(id)
@@ -292,8 +293,12 @@ func _col_w() -> float:
 	return COL_W if String(ev.boss) == "" else COL_W_BOSS
 
 
+func _line_w(l: Array) -> float:
+	return float(l[5]) if l.size() > 5 else _col_w()
+
+
 func _line_h(l: Array) -> float:
-	return Kit.text_h(l[0], l[1], l[2], _col_w()) if l[2] == "body" else Ui.font(l[2]).get_height(Ui.fs(l[1])) * (0.86 if l[2] == "head" else 1.0)
+	return Kit.text_h(l[0], l[1], l[2], _line_w(l)) if l[2] == "body" else Ui.font(l[2]).get_height(Ui.fs(l[1])) * (0.86 if l[2] == "head" else 1.0)
 
 
 func _column_h(lines: Array) -> float:
@@ -309,7 +314,9 @@ func _draw_column(lines: Array, hero: float) -> void:
 		var l: Array = lines[i]
 		y += float(l[4])
 		var h := _line_h(l)
-		var lab := Kit.label(page, l[0], l[1], l[2], l[3], Rect2(COL_X, y, _col_w(), h), HORIZONTAL_ALIGNMENT_LEFT, l[2] == "body")
+		var lab := Kit.label(page, l[0], l[1], l[2], l[3], Rect2(COL_X, y, _line_w(l), h), HORIZONTAL_ALIGNMENT_LEFT, l[2] == "body")
+		if l.size() > 5:
+			lab.name = "GodTitle"
 		if l[3] == Nilo.PETROL:
 			closes_lbl = lab
 			var ln := ColorRect.new()

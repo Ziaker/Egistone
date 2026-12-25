@@ -1,6 +1,6 @@
 extends "res://scripts/fx/vfx_kit.gd"
 ## Effects of Set, the drummer (docs/art-previews/magias-set-2026-12-24): what the spells share. Only a run with Set, or a fight against
-## him, builds this. set_barrel_fx.gd is the drum block: spell 3 and the first curse of the boss; set_curses_fx.gd has his other three curses.
+## him (or any run with modifier 3, which draws his spells), builds this. set_barrel_fx.gd is the drum block: spell 3 and the first curse of the boss; set_curses_fx.gd has his other three curses.
 ## The three parts listen to the rules and never change them: set_copy_fx.gd (the beat that copies), set_drum_fx.gd (matches while
 ## the drumming lasts), set_rhythm_fx.gd (the blocks to tap in time and the musical blocks).
 ## The creator chose look A of the copy and of the rhythm and the five drum breaks shuffled (2026-12-24). The other looks are still here, switched off:
@@ -51,6 +51,7 @@ var clock := 1.0                        # 0 while an eclipse of the shop holds t
 var _over := false                      # he fell, or the stack did
 var beat_t := 0.0                       # clock of the beat, in beats
 var _cuts := {}                         # "gore_sun" -> [{mesh, at, raw}]
+var cuts_ready := false                 # the pieces of cuts.glb and the hoop were read (only a run that casts his spells reads them)
 var _dyed := {}
 var _acts: Array = []                   # moving pieces {n, t, dur, fn, pool}
 var _pool: Array = []
@@ -89,18 +90,25 @@ func setup(p_game) -> void:
 	_ripple_quad = QuadMesh.new()
 	_ripple_quad.size = Vector2(7.0, 7.0)
 	await game._breathe()
-	if game.god_id == "set":                      # only his own spells cut a block open
+	if game.plays_set():                          # only a run that casts his spells cuts a block open
 		await _read_cuts()
 	copy.setup()
 	await game._breathe()
 	barrel.ready_up()
 	await game._breathe()
-	await barrel.make_all(game.god_id != "set")
+	await barrel.make_all(not game.plays_set())
 	curses.ready_up()
 	for a in Cli.user_args():
 		for what in ["copy", "rhythm", "drum"]:
 			if a.begins_with("--set-%s=" % what):
 				set_look(what, a.get_slice("=", 1))
+
+
+## The pieces only a run that casts his spells reads: a kit made for the boss can take them when modifier 3 draws his spells.
+func ready_for_play() -> void:
+	if cuts_ready:
+		return
+	await _read_cuts()
 
 
 func _read_cuts() -> void:
@@ -126,6 +134,7 @@ func _read_cuts() -> void:
 			_cuts.erase(key)
 	_hoop_mesh = mesh_of("res://assets/art/set_fx/hoop.glb")
 	drum.setup()
+	cuts_ready = true
 	await game._breathe()
 
 
@@ -134,7 +143,7 @@ func pairs() -> Array:
 	var out: Array = barrel.pairs()
 	out.append([game.meshes["sun"], curses._skin("sun", 0, 0)])
 	out.append([copy._mallet_mesh, copy._mallet_mat])
-	if game.god_id == "set":
+	if game.plays_set() and cuts_ready:
 		out.append([_hoop_mesh, _hoop_mat])
 		out.append([game.meshes["sun"], _skin_mat("sun", "sun", 0, 0, 0.0)])
 		var bent := _skin_mat("sun", "sun", 4, 0, 0.0)

@@ -43,7 +43,7 @@ func play(p_game, p_boss: String, p_tex: Dictionary, p_from_boss: Vector2) -> vo
 	boss_id = p_boss
 	boss_tex = p_tex
 	for e in ["spell", "victory"]:
-		player_tex[e] = load(String(game.PORTRAIT_REACTIONS[game.god_id][e]))
+		player_tex[e] = load(String((game.PORTRAIT_REACTIONS.get(game.god_id, {}) as Dictionary).get(e, game.PORTRAIT_REACTIONS["ra"][e])))
 	from_boss = p_from_boss
 	from_player = game.hudb_portrait.get_global_transform_with_canvas() * Vector2(76, 98)
 	vis = game.get_viewport().get_visible_rect().size
@@ -118,7 +118,7 @@ func _process(delta: float) -> void:
 # =====================================================================================================
 
 func _accent() -> Color:
-	return game.HUDB_GODS[game.god_id].acc
+	return (game.HUDB_GODS.get(game.god_id, game.HUDB_GODS.ra) as Dictionary).acc
 
 
 ## Light runs into the player's hands while it draws back.
@@ -275,7 +275,7 @@ func _draw() -> void:
 	_band(lerpf(-840.0, -60.0, inn) - 10.0, lerpf(-430.0, seam, inn), half_h + 9.0, Color(game.HUDB_CREAM, a))
 	_band(lerpf(1150.0, seam, inn), lerpf(1560.0, 790.0, inn), half_h + 9.0, Color(game.HUDB_CREAM, a))
 	_band(lerpf(-840.0, -60.0, inn), lerpf(-430.0, seam - 5.0, inn), half_h, Color(_accent().darkened(0.12), a))
-	_band(lerpf(1150.0, seam + 5.0, inn), lerpf(1560.0, 790.0, inn), half_h, Color(game.HUDB_GODS[boss_id].bg.darkened(0.25), a))
+	_band(lerpf(1150.0, seam + 5.0, inn), lerpf(1560.0, 790.0, inn), half_h, Color((game.HUDB_GODS.get(boss_id, game.HUDB_GODS.ra) as Dictionary).bg.darkened(0.25), a))
 	_speed_lines(a, after)
 	if not hit:
 		var w0 := lerpf(SMALL_W, BIG_W, clampf(t / T_IN, 0.0, 1.0))

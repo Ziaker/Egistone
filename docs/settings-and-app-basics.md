@@ -90,8 +90,8 @@
 
 ## 5. Achievements — 936 implemented (creator, 2026-12-23)
 
-> **2026-12-23:** the total is **936**: the 888 plus the 48 of Horus (12 + 12 score, 8 chain, 6 combo, 10 phases). 744 can be earned
-> today; 192 wait for the four gods not playable yet. The count by family is pinned in `tests/test_achievements_888.gd`; the table
+> **2026-12-23:** the total is **936**: the 888 plus the 48 of Horus (12 + 12 score, 8 chain, 6 combo, 10 phases). 792 can be earned
+> today (Set became playable on 2026-12-25); 144 wait for the three gods not playable yet. The count by family is pinned in `tests/test_achievements_888.gd`; the table
 > below is the older list of 488.
 
 - Data-driven generator (`scripts/achievements.gd`) builds the list from families × tiers; **count is pinned

@@ -16,7 +16,7 @@ const PAPER_COL := Color("f4dcc0")
 const SEPIA := Color("3a1c18")
 const CREAM := Color("fbe9d2")
 const GOLD := Color("ffd27a")
-const RIBBON := {"ra": Color("b8331f"), "anubis": Color("6d3350"), "set": Color("a8431f")}
+const RIBBON := {"ra": Color("b8331f"), "anubis": Color("6d3350"), "set": Color("a8431f"), "horus": Color("5c3763")}
 const SPARKS := [Color("ffd36b"), Color("fff0b8"), Color("e8892a")]
 
 var game

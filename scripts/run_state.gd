@@ -2,10 +2,10 @@ extends RefCounted
 ## Serializes/restores a 3D run for Resume: every block field of the board grid, board/relic RNG
 ## states, score, phase, spells, relics and the run counters. Static helpers only.
 
-const INT_BLOCK := ["t", "s", "seed", "hits", "walk", "wrap_to", "sand_moves", "drum", "drum_lv", "weak", "war_drum", "order_lit", "order_bonus"]
-const FLOAT_BLOCK := ["timer", "sx", "sx0", "fy", "fall", "sy", "sy0", "pop", "fx_t", "fx_total", "crack_t", "mummy_t", "walk_t", "wrap_t", "scorch", "bound", "morph", "music", "war_drum_t", "signal_t"]
+const INT_BLOCK := ["t", "s", "seed", "hits", "walk", "wrap_to", "sand_moves", "drum", "drum_lv", "weak", "war_drum", "order_lit", "order_bonus", "puppet", "puppet_lv", "mimics", "doll", "doll_taps", "cross_bar", "yank", "snare"]
+const FLOAT_BLOCK := ["timer", "sx", "sx0", "fy", "fall", "sy", "sy0", "pop", "fx_t", "fx_total", "crack_t", "mummy_t", "walk_t", "wrap_t", "scorch", "bound", "morph", "music", "war_drum_t", "signal_t", "doll_t"]
 const STR_BLOCK := ["sp", "mode", "mummy_cause"]
-const BOOL_BLOCK := ["chain", "throw_armed", "burn", "metal_spent", "fire", "lit", "sky"]
+const BOOL_BLOCK := ["chain", "throw_armed", "burn", "metal_spent", "fire", "lit", "sky", "pulled"]
 const COUNTER_I := ["chain_peak", "max_combo", "chains_made", "scales_run", "free_retries", "chain_gold", "tile_gold", "relic_offers_pending", "run_coins",
 	"stage_symbols", "sand_next_count", "seal_next_count", "metal_next_count", "chameleon_next_count", "boss_beaten"]
 const COUNTER_F := ["seq_timer", "run_time", "time", "hour", "apep_timer", "apep_interval", "mummy_timer",
@@ -90,6 +90,7 @@ static func serialize(game) -> Dictionary:
 		ct[k] = game.board.get(k)
 	for k in BOARD_SET:
 		ct[k] = game.board.get(k)
+	var hs: Dictionary = game.board.horus_save_state()
 	return {
 		"version": 1, "stage": "" if game.daily else String(game.stage.get("id", "")), "saved_at": Time.get_unix_time_from_system(),
 		"god": game.god_id, "board_seed": game.board_seed, "daily": game.daily,
@@ -98,6 +99,13 @@ static func serialize(game) -> Dictionary:
 		"set_signal_cur": _cell_arr(game.board.set_block_cell(game.board.signal_block) if game.board.signal_block != null else game.board.signal_cur),
 		"set_signal_queue": game.board.signal_queue.map(func(b) -> Array: return _cell_arr(game.board.set_block_cell(b))),
 		"set_order_cells": game.board.order_blocks.map(func(b) -> Array: return _cell_arr(game.board.set_block_cell(b))),
+		"horus": hs,
+		"horus_cross_bar": hs.cross_cells, "horus_cross_a": (hs.cross_cells[0] if hs.cross_cells.size() >= 2 else [-1, -1]), "horus_cross_b": (hs.cross_cells[1] if hs.cross_cells.size() >= 2 else [-1, -1]), "horus_cross_t": hs.cross_t,
+		"horus_yank_pairs": hs.yank_pairs, "horus_yank_t": hs.yank_t,
+		"horus_doll_cell": hs.doll_cell, "horus_doll_t": hs.doll_t,
+		"horus_doll_strings": hs.doll_strings, "horus_doll_taps": hs.doll_taps,
+		"horus_snare_ends": hs.snare_ends, "horus_snare_mid": hs.snare_mid, "horus_snare_t": hs.snare_t,
+		"horus_taut_pairs": hs.taut_pairs, "horus_pull_bonus_pending": hs.pull_bonus_pending,
 		"event": game.event_run.to_dict() if game.event_run != null else {},
 		"score": game.score, "phase": game.phase, "relics": game.relics.duplicate(), "upgrade_owed": game.upgrade_owed.duplicate(),
 		"spells": game.spells.to_dict(), "grid": grid,
@@ -181,6 +189,8 @@ static func restore(game, d: Dictionary) -> void:
 			game.board.destroyed_history.pop_front()
 	game.board.top_wrap = game.spells.is_wrap_active()
 	game.board.drumming_active = game.spells.is_drumming_active()
+	if game.has_method("_sync_swap_flags"):
+		game._sync_swap_flags()
 	# a run closed in the middle comes back without the rhythm mini-game (hits are in the blocks); the entrance and the
 	# 3-2-1 start the board when they end
 	if game.get("rhythm_game") != null:
@@ -235,6 +245,21 @@ static func restore(game, d: Dictionary) -> void:
 		game.board.reacquire_set_blocks()
 		game.board.last_match_weak_share = 0.0
 		game.board.last_match_order_points = 0
+		var hs = d.get("horus", {})
+		if not (hs is Dictionary) or (hs as Dictionary).is_empty():
+			var flat := {}
+			for hk in ["horus_cross_bar", "horus_cross_t", "horus_yank_pairs", "horus_yank_t", "horus_doll_cell",
+					"horus_doll_t", "horus_doll_strings", "horus_doll_taps", "horus_snare_ends", "horus_snare_mid",
+					"horus_snare_t", "horus_taut_pairs", "horus_pull_bonus_pending"]:
+				if d.has(hk):
+					flat[hk.trim_prefix("horus_")] = d[hk]
+			if not flat.has("cross_cells") and d.has("horus_cross_a") and d.has("horus_cross_b"):
+				flat["cross_cells"] = [d.get("horus_cross_a"), d.get("horus_cross_b")]
+			hs = flat
+		game.board.horus_restore_state(hs if hs is Dictionary else {})
+		game.board.last_match_puppet_points = 0
+		game.board.last_match_snare_points = 0
+		game.board.last_match_pull_mult = 1.0
 	if not d.has("boss"):
 		# a save from before the "boss" key: an Endless boss phase still to be beaten resumes the god's Journey rival
 		if game.stage.is_empty() and not game.daily and Journey.boss_trials \

@@ -3,7 +3,7 @@
      the paper; on a night ground they need their outline. The paint is not changed. RUN AGAIN WHEN THE ART OF A GOD CHANGES.
   2. assets/ui/stone_nilo/slab_{coral,plum,indigo,night_*}.png: ribbons of the kit in colours sampled from the paintings.
   3. assets/ui/stone_nilo/tag_*.png: the torn coloured end of a locked achievement.
-Run: python tools/art/night_assets.py [gods|slabs]"""
+Run: python tools/art/night_assets.py [gods [NAME ...] | slabs]      `gods horus` redoes only his two files"""
 import glob
 import os
 import sys
@@ -24,25 +24,44 @@ RIBBONS = {
     "night_blue": ("#2b4a60", {}),
     "night_brown": ("#4c3431", {}),
 }
+# Horus's paint is sharper than the others': small holes between the crown and its curl and under the stools, and a thin ink edge that breaks
+# into dashes when it is cut hard. His head is the portrait of the HUD, which already has its outline: (file, head px -> portrait px).
+SMALL_HOLES = {"full_horus": 5}
+SOFT_EDGE = ["full_horus"]
+HAS_OUTLINE = {"head_horus": ("hud_b/portrait_horus.png", (1.08236, 0, 0, 0, 1.08070, 5.956))}
 TAGS = ["gold", "coral", "carnelian", "plum", "indigo", "lapis"]      # noon to night: DAY in scripts/ui/ach_rows.gd
 
 
-def gods():
+def gods(only=()):
     out_dir = os.path.join(UI, "night")
     os.makedirs(out_dir, exist_ok=True)
     for p in sorted(glob.glob(os.path.join(UI, "full_*.webp")) + glob.glob(os.path.join(UI, "head_*.webp"))):
+        if only and os.path.basename(p).split("_")[1][:-5] not in only:
+            continue
+        name = os.path.basename(p)[:-5]
+        if name in HAS_OUTLINE:
+            own, to = HAS_OUTLINE[name]
+            im = Image.open(os.path.join(os.path.dirname(UI), own)).convert("RGBa").transform(Image.open(p).size, Image.AFFINE, to, Image.BICUBIC).convert("RGBA")
+            im.save(os.path.join(out_dir, name + ".webp"), quality=92, alpha_quality=100, method=6)
+            print(name, "from", own)
+            continue
         src = Image.open(p).convert("RGBA")
         a = np.asarray(Image.alpha_composite(Image.new("RGBA", src.size, "white"), src).convert("RGB"), np.float32)
         low = a.min(axis=2)
         lab, n = nd.label(low >= 240)      # painted whites are cream: their blue stays under 230
         size = np.bincount(lab.ravel(), minlength=n + 1)
         edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]])))
-        keep = np.array([i != 0 and (i in edge or size[i] > 30) for i in range(n + 1)])      # and the holes between an arm and a staff
+        keep = np.array([i != 0 and (i in edge or size[i] > SMALL_HOLES.get(name, 30)) for i in range(n + 1)])      # and the holes between an arm and a staff
         ground = keep[lab]
         ground = nd.binary_dilation(ground, mask=low >= 190, iterations=9) | ground      # the pale rim the brush left around the ink
         near = nd.binary_dilation(ground, iterations=3)
         alpha = np.ones(low.shape, np.float32)
         alpha[near] = np.clip((255.0 - low[near]) / 110.0, 0, 1)      # the soft edge of the ink over white
+        if name in SOFT_EDGE:
+            white = keep[lab]
+            paint = (a[..., 1] - a[..., 2] > 18) & (low >= 185) & ~nd.binary_dilation(white)      # ivory right behind the ink stays whole
+            alpha[paint] = 1
+            ground = white
         alpha[ground] = 0
         if os.path.basename(p).startswith("head_"):      # crumbs of the next portrait of the sheet
             bits, m = nd.label(alpha > 0.05)
@@ -91,6 +110,6 @@ def slabs():
 if __name__ == "__main__":
     what = sys.argv[1:] or ["gods", "slabs"]
     if "gods" in what:
-        gods()
+        gods([w for w in what if w not in ("gods", "slabs")])
     if "slabs" in what:
         slabs()

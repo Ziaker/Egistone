@@ -16,6 +16,8 @@ const LAST_STAND := 0.9          # share of the points from which the boss is in
 const SCARE_SEQUENCE := 4        # "more than 3" consecutive matches put the boss in danger
 const SCARE_TIME := 2.0          # s, the same as the player's advantage icon
 const ENDLESS_EVERY := 10        # a boss on phases 10, 20, 30...
+## Gods that may enter the random Endless draw; Horus waits there until his combat VFX are built.
+const LIVE_BOSSES := ["anubis", "ra", "set"]
 const SCORCH_COUNT := 2
 const BLUE_COUNT := 2
 const BLUE := Color("2f66e0")
@@ -81,7 +83,7 @@ static func can_fight(god: String) -> bool:
 ## outside the Journey (e.g. "set": Ra and Anubis); the Journey's fixed rivals stay in Journey.BOSSES.
 static func rivals(god: String) -> Array:
 	var out := []
-	for id in Journey.CURSES:
+	for id in LIVE_BOSSES:
 		if id != god and can_fight(id):
 			out.append(id)
 	return out
@@ -188,6 +190,8 @@ func _castable(curse: String) -> bool:
 		return ra.can_cast(curse)
 	if id == "set":
 		return game.board.can_cast_set(curse)
+	if id == "horus":
+		return game.board.can_cast_horus(curse)
 	return true
 
 
@@ -200,7 +204,8 @@ func cast(curse: String) -> void:
 	_veil = 1.0
 	_timer_pop = 1.0
 	_call_out()
-	game._sfx("divine_light" if ra != null else ("anubis_linen_cast" if curse == "bind" else "anubis_duat_cast"), 1.0, -3.0)
+	if id != "horus":
+		game._sfx("divine_light" if ra != null else ("anubis_linen_cast" if curse == "bind" else "anubis_duat_cast"), 1.0, -3.0)
 	game._shake(0.14)
 	Settings.haptic(18, 0.35)
 
@@ -222,6 +227,10 @@ func _release() -> void:
 	if id == "set":
 		game._shake(0.12)
 		_release_set()
+		return
+	if id == "horus":
+		game._shake(0.12)
+		_release_horus()
 		return
 	var b = game.board
 	var from: Vector3 = game._coin_fx_world(_portrait_px() + Vector2(0, 24))
@@ -378,6 +387,20 @@ func _release_set() -> void:
 			b.cast_order()
 
 
+## Curses of Horus leave his hands straight into the board (scripts/board.gd); his look comes later.
+func _release_horus() -> void:
+	var b = game.board
+	match casting:
+		"cross_bar":
+			b.cast_cross_bar()
+		"string_yank":
+			b.cast_string_yank()
+		"set_doll":
+			b.cast_set_doll()
+		"snare_string":
+			b.cast_snare_string()
+
+
 ## Every score of the player flies to the boss's portrait and knocks it back, harder with more points.
 func on_player_hit(pts: int, at: Vector2) -> void:
 	if defeated or enter_t < ENTER:
@@ -433,9 +456,16 @@ func clear_curses() -> void:
 				b.war_drum_t = 0.0
 				b.signal_t = 0.0
 				b.order_lit = 0
+				b.cross_bar = 0
+				b.yank = 0
+				b.snare = 0
+				b.doll = 0
+				b.doll_t = 0.0
+				b.doll_taps = 0
 	for k in game.RunState.BOARD_RA:
 		game.board.set(k, game.RunState.BOARD_RA[k])
 	game.board.clear_set_state()
+	game.board.clear_horus_curses()
 
 
 ## Endless: the run goes on without the boss.
@@ -672,7 +702,7 @@ func _draw_timer(ci: Control) -> void:
 	if urgent:
 		ci.draw_texture_rect(game._hudb("stamp_paper"), Rect2(-34, -34, 68, 68).grow(21.0), false,
 			Color(1.0, 0.8, 0.32, 0.55 + 0.45 * sin(t * 10.0)))
-	game._hudb_paper(ci, "stamp", Rect2(-34, -34, 68, 68), (game.HUDB_GODS[id].bg as Color).darkened(0.42), false, true)
+	game._hudb_paper(ci, "stamp", Rect2(-34, -34, 68, 68), (game.HUDB_GODS.get(id, game.HUDB_GODS.ra).bg as Color).darkened(0.42), false, true)
 	var ink: Color = Color("ffd678") if urgent else game.HUDB_CREAM
 	# it empties clockwise, up to 12 o'clock at zero; after a cast it winds up again before it goes on emptying
 	var frac := lerpf(left / CURSE_EVERY, 0.0, _timer_pop)

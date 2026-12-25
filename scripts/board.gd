@@ -100,6 +100,22 @@ signal set_mallet_ended(col: int)
 signal set_order_started(cells: Array)
 signal set_order_lit(cell: Vector2i, order: int)
 signal set_order_done(ok: bool, cells: Array, reason: String)
+signal puppet_broken(cell: Vector2i, broken: Array)
+signal puppet_matched(cell: Vector2i)
+signal string_snapped(ends: Array, cells: Array)
+signal horus_crossbar_started(cells: Array)
+signal horus_crossbar_moved(cell: Vector2i, partner_from: Vector2i, partner_to: Vector2i)
+signal horus_crossbar_cut(cells: Array, reason: String)
+signal horus_string_yank_started(pairs: Array)
+signal horus_string_yank_safe(cells: Array)
+signal horus_string_yank_swapped(pair: Array)
+signal horus_set_doll_started(cell: Vector2i, strings: int)
+signal horus_set_doll_tapped(cell: Vector2i, strings: int)
+signal horus_set_doll_shuffled(cells: Array)
+signal horus_set_doll_dropped(cell: Vector2i, reason: String)
+signal horus_snare_started(ends: Array, cells: Array)
+signal horus_snare_snapped(ends: Array)
+signal horus_snare_turned(cells: Array)
 
 
 const COLS := 6
@@ -169,6 +185,19 @@ const ORDER_COUNT := 3
 const ORDER_BONUS := 200         # extra points of an order_bonus block cleared in a match
 const MALLET_LIFTS := 2          # rises of the mallet's column
 const MALLET_STEP := 0.5         # s between them
+const CROSS_BAR_TIME := 5.0
+const CROSS_TIME := CROSS_BAR_TIME
+const STRING_YANK_TIME := 2.0
+const YANK_TIME := STRING_YANK_TIME
+const SET_DOLL_TIME := 3.0
+const DOLL_TIME := SET_DOLL_TIME
+const SET_DOLL_STRINGS := 3
+const SNARE_STRING_TIME := 4.0
+const SNARE_TIME := SNARE_STRING_TIME
+const SNARE_BONUS := 200
+const PUPPET_BONUS := 150
+const PULL_BONUS := 0.5
+const YANK_PAIRS := 2
 const MUMMY_DIRS := [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]
 ## Anubis spell 1 (walking mummies). A chosen block is bandaged for WRAP_TIME (1.5 s) before becoming a mummy;
 ## after that the mummies only walk while the rise is stopped by the player's match (rise_pause > 0), marching
@@ -308,6 +337,45 @@ var order_lit_n := 0
 var order_taps := 0
 var last_match_weak_share := 0.0 # share of the last match's points taken by `weak`
 var last_match_order_points := 0 # points added to the last match by `order_bonus`
+var last_match_puppet_points := 0
+var last_match_snare_points := 0
+var last_match_pull_mult := 1.0
+var pull_bonus_pending := false
+var cross_a = null
+var cross_b = null
+var cross_t := 0.0
+var yank_pairs: Array = []
+var yank_t := 0.0
+var doll_block = null
+var doll_cell := Vector2i(-1, -1)
+var doll_strings := 0
+var doll_t := 0.0
+var doll_taps := 0
+var snare_a = null
+var snare_b = null
+var snare_mid: Array = []
+var snare_t := 0.0
+var taut_strings: Array = []
+var cross_bar_a:
+	get:
+		return cross_a
+	set(v):
+		cross_a = v
+var cross_bar_b:
+	get:
+		return cross_b
+	set(v):
+		cross_b = v
+var cross_bar_t:
+	get:
+		return cross_t
+	set(v):
+		cross_t = v
+var string_yank_t:
+	get:
+		return yank_t
+	set(v):
+		yank_t = v
 
 
 
@@ -329,6 +397,9 @@ var _clear_causes := {}          # cell -> clear reason for sand blocks on remov
 func _empty_grid() -> void:
 	_clear_causes.clear()
 	clear_set_state()
+	clear_horus_state()
+	allow_vertical_swap = false
+	allow_diagonal_swap = false
 	ink_clock = 0.0
 	_ink_charged = false
 	_ink_pending.clear()
@@ -350,7 +421,9 @@ func new_block(t: int, seed_value: int = -1) -> Dictionary:
 		"walk": 0, "walk_t": 0.0, "burn": false, "wrap_to": 0, "wrap_t": 0.0, "sw_dur": SWAP_TIME,
 		"sand_moves": 0, "morph": 0.0, "metal_spent": false, "scorch": 0.0, "bound": 0.0, "fire": false, "lit": false,
 		"drum": 0, "drum_lv": 0, "sky": false, "music": 0.0,
-		"weak": 0, "war_drum": 0, "war_drum_t": 0.0, "signal_t": 0.0, "order_lit": 0, "order_bonus": 0}
+		"weak": 0, "war_drum": 0, "war_drum_t": 0.0, "signal_t": 0.0, "order_lit": 0, "order_bonus": 0,
+		"puppet": 0, "puppet_lv": 0, "mimics": 0, "pulled": false, "doll": 0, "doll_taps": 0, "doll_t": 0.0,
+		"cross_bar": 0, "yank": 0, "snare": 0}
 
 
 ## Starting stack with uneven heights, no ready-made matches and at least one possible move.
@@ -1042,6 +1115,9 @@ func _start_matches(extra_mark: Dictionary = {}) -> void:
 	last_duat_blast = false
 	last_match_weak_share = 0.0
 	last_match_order_points = 0
+	last_match_puppet_points = 0
+	last_match_snare_points = 0
+	last_match_pull_mult = 1.0
 	var mark := find_matches()
 	for p in extra_mark:
 		mark[p] = true
@@ -1061,6 +1137,7 @@ func _start_matches(extra_mark: Dictionary = {}) -> void:
 				var db = grid[dr][dc]
 				if db != null and db.s == S.IDLE and db.fy >= 0.0 and String(db.sp) == "" and burn_types.has(int(db.t)):
 					mark[Vector2i(dc, dr)] = true
+	var horus_after := _horus_on_match(mark)
 	var is_chain := false
 	var in_move_cols := false
 	for p in mark:
@@ -1161,6 +1238,7 @@ func _start_matches(extra_mark: Dictionary = {}) -> void:
 			shop_matched.emit(p, String(grid[p.y][p.x].sp), int(grid[p.y][p.x].t))
 	if doomed:
 		doom_triggered.emit(n - staying.size(), center)
+	_horus_after_match(horus_after)
 	if not tally.diag_bursts.is_empty():
 		last_bursts = tally.bursts
 		destroy_cells(tally.diag_bursts, "light_burst", false)
@@ -1625,13 +1703,14 @@ func _player_swap(p: Vector2i, q: Vector2i) -> bool:
 		b.sx = b.sx0
 		b.sy0 = CELL * dy
 		b.sy = b.sy0
+	_cross_bar_follow_swap(p, q, a, b)
 	return true
 
 
 func _swappable(b) -> bool:
 	if b != null and bool(b.get("sky", false)) and float(b.fy) <= -CELL:
 		return false
-	if b != null and (b.sp == "scale" or b.sp == "mummy" or float(b.bound) > 0.0):
+	if b != null and (b.sp == "scale" or b.sp == "mummy" or float(b.bound) > 0.0 or _is_doll_block(b)):
 		return false
 	return b == null or b.s == S.IDLE or b.s == S.SWAP
 
@@ -1866,6 +1945,9 @@ func destroy_cells(cells: Array, arg2 = false, arg3 = "") -> int:
 		last_match_music_mult = 1.0
 		last_match_weak_share = 0.0
 		last_match_order_points = 0
+		last_match_puppet_points = 0
+		last_match_snare_points = 0
+		last_match_pull_mult = 1.0
 		blocks_cleared.emit(valid.size(), 1, not is_true_match, center, sym)
 		cells_destroyed.emit(valid.size(), tally.symbol_counts, tally.radiant_counts, source_spell, is_true_match, center)
 	if not tally.diag_bursts.is_empty():
@@ -2165,6 +2247,7 @@ func _update_curses(delta: float) -> void:
 				doom_dropped.emit(made)
 	_update_ra(delta)
 	_update_set(delta)
+	_update_horus(delta)
 
 
 # ---------------- Curses of Ra (2026-12-22) ----------------
@@ -2766,10 +2849,12 @@ func _update_set(delta: float) -> void:
 					set_mallet_ended.emit(mc)
 
 
-## Points of a match after the Set curses: each weak unit takes 15 % of that cell's share of the points (never below 0);
-## each order_bonus block adds 200.
+## Points of a match after curses and Horus's spells: weak takes 15 % of a cell's share, order_bonus adds 200,
+## a puppet match adds 150, a snapped snare adds 200 and Horus's first pulled match multiplies by x1.5.
 func apply_match_bonuses(pts: float) -> float:
-	return pts * (1.0 - last_match_weak_share) + float(last_match_order_points)
+	var out := pts * (1.0 - last_match_weak_share) + float(last_match_order_points) \
+		+ float(last_match_puppet_points) + float(last_match_snare_points)
+	return out * last_match_pull_mult
 
 
 func clear_set_state() -> void:
@@ -4135,6 +4220,1174 @@ func column_height(c: int) -> int:
 	return 0 if t < 0 else ROWS - t
 
 
+# =====================================================================================================
+# Horus spells and curses (creator, 2026-12-25)
+# =====================================================================================================
+
+var _cross_follow_busy := false
+
+
+func _horus_cell(v) -> Vector2i:
+	if v is Vector2i:
+		return v
+	if v is Array and v.size() >= 2 and (v[0] is int or v[0] is float) and (v[1] is int or v[1] is float):
+		return Vector2i(int(v[0]), int(v[1]))
+	return Vector2i(-1, -1)
+
+
+func _is_cell_value(v) -> bool:
+	return v is Vector2i or (v is Array and v.size() >= 2 and (v[0] is int or v[0] is float) and (v[1] is int or v[1] is float))
+
+
+func _horus_pairs(v: Array) -> Array:
+	var out := []
+	if v.is_empty():
+		return out
+	if v.size() == 2 and _is_cell_value(v[0]) and _is_cell_value(v[1]):
+		return [[_horus_cell(v[0]), _horus_cell(v[1])]]
+	var nested := true
+	for e in v:
+		if not (e is Array and e.size() == 2 and _is_cell_value(e[0]) and _is_cell_value(e[1])):
+			nested = false
+			break
+	if nested:
+		for e in v:
+			out.append([_horus_cell(e[0]), _horus_cell(e[1])])
+		return out
+	var flat := []
+	for e in v:
+		if _is_cell_value(e):
+			flat.append(_horus_cell(e))
+	for i in range(0, flat.size() - 1, 2):
+		out.append([flat[i], flat[i + 1]])
+	return out
+
+
+func _horus_plain(b) -> bool:
+	if b == null or b.s != S.IDLE or b.fy < 0.0:
+		return false
+	return String(b.sp) == "" and int(b.get("walk", 0)) == 0 and int(b.get("wrap_to", 0)) == 0 \
+		and not bool(b.get("burn", false)) and not bool(b.get("lit", false)) \
+		and float(b.get("morph", 0.0)) <= 0.0 and float(b.get("scorch", 0.0)) <= 0.0 and float(b.get("bound", 0.0)) <= 0.0 \
+		and int(b.get("drum", 0)) == 0 and int(b.get("puppet", 0)) == 0 and float(b.get("music", 0.0)) <= 0.0 \
+		and int(b.get("war_drum", 0)) <= 0 and float(b.get("signal_t", 0.0)) <= 0.0 and int(b.get("order_lit", 0)) <= 0 \
+		and int(b.get("cross_bar", 0)) == 0 and int(b.get("yank", 0)) == 0 and int(b.get("snare", 0)) == 0 and int(b.get("doll", 0)) == 0
+
+
+func can_horus_nonneg_target(cell: Vector2i) -> bool:
+	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS:
+		return false
+	var b = grid[cell.y][cell.x]
+	if b == null or b.s != S.IDLE or float(b.fy) < 0.0 or _arriving(cell.y, cell.x):
+		return false
+	return not _is_negative_block(b)
+
+
+func can_taut_string_target(cell: Vector2i) -> bool:
+	return can_horus_nonneg_target(cell)
+
+
+func can_pull_strings_target(cell: Vector2i, allow_negative := false) -> bool:
+	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS:
+		return false
+	var b = grid[cell.y][cell.x]
+	if b == null or b.s != S.IDLE or float(b.fy) < 0.0 or _arriving(cell.y, cell.x):
+		return false
+	return allow_negative or not _is_negative_block(b)
+
+
+func _horus_nonneg_cells() -> Array:
+	var out := []
+	for r in ROWS:
+		for c in COLS:
+			if can_horus_nonneg_target(Vector2i(c, r)):
+				out.append(Vector2i(c, r))
+	return out
+
+
+func _horus_plain_cells() -> Array:
+	var out := []
+	for r in ROWS:
+		for c in COLS:
+			if not _arriving(r, c) and _horus_plain(grid[r][c]):
+				out.append(Vector2i(c, r))
+	return out
+
+
+func _shuffle_cells(pool: Array, dice: RandomNumberGenerator) -> void:
+	for i in range(pool.size() - 1, 0, -1):
+		var j := dice.randi_range(0, i)
+		var tmp = pool[i]
+		pool[i] = pool[j]
+		pool[j] = tmp
+
+
+func _set_block_field(b, field: String, value) -> void:
+	if b != null and b is Dictionary and b.has(field):
+		b[field] = value
+
+
+func _is_cross_bar_block(b) -> bool:
+	return b != null and (is_same(b, cross_a) or is_same(b, cross_b))
+
+
+func _cross_bar_active() -> bool:
+	return cross_a != null and cross_b != null and cross_t > 0.0
+
+
+func cross_bar_count() -> int:
+	return 1 if _cross_bar_active() else 0
+
+
+func cross_bar_cells() -> Array:
+	if cross_a == null or cross_b == null:
+		return []
+	return [set_block_cell(cross_a), set_block_cell(cross_b)]
+
+
+func cross_bar_blocks() -> Array:
+	return [cross_a, cross_b]
+
+
+func _pick_cross_bar_pair() -> Array:
+	var pool := _horus_plain_cells()
+	if pool.size() < 2:
+		return []
+	_shuffle_cells(pool, rng)
+	for i in pool.size():
+		for j in range(i + 1, pool.size()):
+			var d: Vector2i = (pool[j] as Vector2i) - (pool[i] as Vector2i)
+			if maxi(absi(d.x), absi(d.y)) >= 2:
+				return [pool[i], pool[j]]
+	return [pool[0], pool[1]]
+
+
+func _end_cross_bar(reason: String) -> void:
+	var cells := cross_bar_cells()
+	_set_block_field(cross_a, "cross_bar", 0)
+	_set_block_field(cross_b, "cross_bar", 0)
+	cross_a = null
+	cross_b = null
+	cross_t = 0.0
+	horus_crossbar_cut.emit(cells, reason)
+
+
+## Horus curse 1 (Na Mesma Cruzeta): ties 2 distant plain blocks for 5 s.
+func cast_cross_bar() -> bool:
+	if cross_a != null or cross_t > 0.0:
+		return false
+	var pair := _pick_cross_bar_pair()
+	if pair.size() < 2:
+		return false
+	cross_a = grid[pair[0].y][pair[0].x]
+	cross_b = grid[pair[1].y][pair[1].x]
+	cross_t = CROSS_BAR_TIME
+	_set_block_field(cross_a, "cross_bar", 1)
+	_set_block_field(cross_b, "cross_bar", 1)
+	horus_crossbar_started.emit([pair[0], pair[1]])
+	return true
+
+
+func _update_cross_bar(delta: float) -> void:
+	if cross_a == null and cross_b == null:
+		return
+	var ca := set_block_cell(cross_a)
+	var cb := set_block_cell(cross_b)
+	if ca.x < 0 or cb.x < 0 or cross_a.s == S.CLEAR or cross_b.s == S.CLEAR:
+		_end_cross_bar("gone")
+		return
+	cross_t = maxf(0.0, cross_t - delta)
+	if cross_t <= 0.0:
+		_end_cross_bar("timeout")
+
+
+func _cross_bar_follow_swap(p: Vector2i, q: Vector2i, a, b) -> void:
+	if _cross_follow_busy or not _cross_bar_active():
+		return
+	var a_pair: bool = is_same(a, cross_a) or is_same(a, cross_b)
+	var b_pair: bool = is_same(b, cross_a) or is_same(b, cross_b)
+	if a_pair and b_pair:
+		return   # the two ends traded places with each other: the string goes with them
+	if a_pair:
+		_cross_bar_move_partner(a, q - p, q)
+	elif b_pair:
+		_cross_bar_move_partner(b, p - q, p)
+
+
+func _cross_bar_move_partner(moved, delta: Vector2i, moved_to: Vector2i) -> void:
+	if delta == Vector2i.ZERO:
+		return
+	var partner = cross_b if is_same(moved, cross_a) else cross_a
+	if partner == null:
+		return
+	var from_cell := set_block_cell(partner)
+	if from_cell.x < 0:
+		return
+	var to_cell := from_cell + delta
+	if to_cell.x < 0 or to_cell.x >= COLS or to_cell.y < 0 or to_cell.y >= ROWS or to_cell == moved_to:
+		return
+	var tb = grid[to_cell.y][to_cell.x]
+	if not _swappable(partner) or not _swappable(tb):
+		return
+	if not bool(_plan_player_swap(from_cell, to_cell).get("ok", false)):
+		return
+	_cross_follow_busy = true
+	var ok := _player_swap(from_cell, to_cell)
+	_cross_follow_busy = false
+	if not ok:
+		return
+	_wear_sand(partner, to_cell)
+	_wear_sand(tb, from_cell)
+	horus_crossbar_moved.emit(moved_to, from_cell, to_cell)
+
+
+func _string_yank_active() -> bool:
+	return not yank_pairs.is_empty() and yank_t > 0.0
+
+
+func string_yank_count() -> int:
+	return yank_pairs.size() if _string_yank_active() else 0
+
+
+func _yank_cells_pair(pair: Array) -> Array:
+	return [set_block_cell(pair[0]), set_block_cell(pair[1])]
+
+
+func _yank_pair_alive(pair: Array) -> bool:
+	var ca: Vector2i = set_block_cell(pair[0])
+	var cb: Vector2i = set_block_cell(pair[1])
+	return ca.x >= 0 and cb.x >= 0 and pair[0].s != S.CLEAR and pair[1].s != S.CLEAR
+
+
+func _end_yank_pair(pair: Array) -> void:
+	_set_block_field(pair[0], "yank", 0)
+	_set_block_field(pair[1], "yank", 0)
+	yank_pairs.erase(pair)
+
+
+func cast_string_yank() -> bool:
+	if not yank_pairs.is_empty() or yank_t > 0.0:
+		return false
+	var pool := _horus_nonneg_cells()
+	if pool.size() < YANK_PAIRS * 2:
+		return false
+	_shuffle_cells(pool, rng)
+	var blocks := []
+	for i in YANK_PAIRS * 2:
+		var p: Vector2i = pool[i]
+		blocks.append(grid[p.y][p.x])
+	var layouts := [[[0, 1], [2, 3]], [[0, 2], [1, 3]], [[0, 3], [1, 2]]]
+	var chosen: Array = layouts[0]
+	for layout in layouts:
+		var safe := true
+		for one in layout:
+			var c0 := set_block_cell(blocks[one[0]])
+			var c1 := set_block_cell(blocks[one[1]])
+			if c0.x < 0 or c1.x < 0 or _swap_would_match(c0, c1):
+				safe = false
+				break
+		if safe:
+			chosen = layout
+			break
+	yank_pairs = []
+	var cells := []
+	for one in chosen:
+		var pair := [blocks[one[0]], blocks[one[1]]]
+		yank_pairs.append(pair)
+		_set_block_field(pair[0], "yank", 1)
+		_set_block_field(pair[1], "yank", 1)
+		cells.append(_yank_cells_pair(pair))
+	yank_t = YANK_TIME
+	horus_string_yank_started.emit(cells)
+	return true
+
+
+func _update_string_yank(delta: float) -> void:
+	if yank_pairs.is_empty():
+		yank_t = 0.0
+		return
+	for pair in yank_pairs.duplicate():
+		if not _yank_pair_alive(pair):
+			var cells := _yank_cells_pair(pair)
+			_end_yank_pair(pair)
+			horus_string_yank_safe.emit(cells)
+	if yank_pairs.is_empty():
+		yank_t = 0.0
+		return
+	yank_t = maxf(0.0, yank_t - delta)
+	if yank_t > 0.0:
+		return
+	for pair in yank_pairs.duplicate():
+		if _yank_pair_alive(pair):
+			var c0: Vector2i = set_block_cell(pair[0])
+			var c1: Vector2i = set_block_cell(pair[1])
+			_swap_blocks_animated(c0, c1)
+			horus_string_yank_swapped.emit([c0, c1])
+		_end_yank_pair(pair)
+	yank_t = 0.0
+
+
+func _is_doll_block(b) -> bool:
+	return b != null and is_same(b, doll_block)
+
+
+func _horus_tappable(b) -> bool:
+	return _is_doll_block(b) and doll_strings > 0
+
+
+func _set_doll_active() -> bool:
+	return doll_block != null and doll_strings > 0
+
+
+func set_doll_count() -> int:
+	return 1 if _set_doll_active() else 0
+
+
+func doll_strings_left() -> int:
+	return doll_strings if _set_doll_active() else 0
+
+
+func _drop_set_doll(reason: String) -> void:
+	var cell := set_block_cell(doll_block)
+	if cell.x < 0:
+		cell = doll_cell
+	_set_block_field(doll_block, "doll", 0)
+	_set_block_field(doll_block, "doll_t", 0.0)
+	_set_block_field(doll_block, "doll_taps", 0)
+	doll_block = null
+	doll_cell = Vector2i(-1, -1)
+	doll_strings = 0
+	doll_t = 0.0
+	doll_taps = 0
+	if reason != "":
+		horus_set_doll_dropped.emit(cell, reason)
+
+
+## Horus curse 3 (Boneco de Set): descends hung by 3 strings on 1 non-negative block.
+func cast_set_doll() -> bool:
+	if doll_block != null or doll_strings > 0:
+		return false
+	var pool := _horus_nonneg_cells()
+	if pool.is_empty():
+		return false
+	_shuffle_cells(pool, rng)
+	var p: Vector2i = pool[0]
+	var b = grid[p.y][p.x]
+	doll_block = b
+	doll_cell = p
+	doll_strings = SET_DOLL_STRINGS
+	doll_t = SET_DOLL_TIME
+	doll_taps = 0
+	_set_block_field(b, "doll", doll_strings)
+	_set_block_field(b, "doll_t", doll_t)
+	_set_block_field(b, "doll_taps", 0)
+	b.pop = POP_TIME
+	horus_set_doll_started.emit(p, doll_strings)
+	return true
+
+
+func tap_set_doll(cell: Vector2i) -> bool:
+	if not _set_doll_active():
+		return false
+	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS:
+		return false
+	if not is_same(grid[cell.y][cell.x], doll_block):
+		return false
+	doll_strings -= 1
+	doll_taps += 1
+	_set_block_field(doll_block, "doll", doll_strings)
+	_set_block_field(doll_block, "doll_taps", doll_taps)
+	if doll_block != null:
+		doll_block.pop = POP_TIME * 0.7
+	horus_set_doll_tapped.emit(cell, doll_strings)
+	if doll_strings <= 0:
+		_drop_set_doll("taps")
+	return true
+
+
+func _doll_try_order(blocks: Array, order: Array) -> bool:
+	for i in blocks.size():
+		blocks[i].t = int(order[i])
+	return find_matches().is_empty() and not _wildcard_ready()
+
+
+func _shuffle_doll_neighbours(cell: Vector2i) -> Array:
+	var cells := []
+	var blocks := []
+	var vals := []
+	for d in MUMMY_DIRS:
+		var q: Vector2i = cell + d
+		if q.x < 0 or q.x >= COLS or q.y < 0 or q.y >= ROWS:
+			continue
+		var b = grid[q.y][q.x]
+		if _horus_plain(b):
+			cells.append(q)
+			blocks.append(b)
+			vals.append(int(b.t))
+	if blocks.size() < 1:
+		return []
+	var orig := vals.duplicate()
+	var all_same: bool = vals.all(func(v): return int(v) == int(vals[0]))
+	var chosen := []
+	for attempt in 24:
+		var order := orig.duplicate()
+		_shuffle_cells(order, rng)
+		if not all_same and order == orig and attempt < 20:
+			continue
+		if _doll_try_order(blocks, order):
+			chosen = order
+			break
+	if chosen.is_empty() and not all_same:
+		for i in blocks.size():
+			for j in range(i + 1, blocks.size()):
+				if int(orig[i]) == int(orig[j]):
+					continue
+				var order2 := orig.duplicate()
+				order2[i] = orig[j]
+				order2[j] = orig[i]
+				if _doll_try_order(blocks, order2):
+					chosen = order2
+					break
+			if not chosen.is_empty():
+				break
+	if chosen.is_empty():
+		for i in blocks.size():
+			blocks[i].t = int(orig[i])
+		return []
+	for i in blocks.size():
+		blocks[i].t = int(chosen[i])
+		if int(chosen[i]) != int(orig[i]):
+			blocks[i].pop = POP_TIME
+	horus_set_doll_shuffled.emit(cells)
+	return cells
+
+
+func _update_set_doll(delta: float) -> void:
+	if doll_block == null:
+		doll_t = 0.0
+		return
+	var cell := set_block_cell(doll_block)
+	if cell.x < 0 or doll_block.s == S.CLEAR:
+		_drop_set_doll("gone")
+		return
+	doll_cell = cell
+	if doll_block.s != S.IDLE or doll_block.fy < 0.0:
+		return
+	doll_t = maxf(0.0, doll_t - delta)
+	_set_block_field(doll_block, "doll_t", doll_t)
+	if doll_t > 0.0:
+		return
+	_shuffle_doll_neighbours(cell)
+	doll_t = SET_DOLL_TIME
+	_set_block_field(doll_block, "doll_t", doll_t)
+
+
+func _snare_active() -> bool:
+	return snare_a != null and snare_b != null and snare_t > 0.0
+
+
+func snare_string_count() -> int:
+	return 1 if _snare_active() else 0
+
+
+func snare_ends() -> Array:
+	if snare_a == null or snare_b == null:
+		return []
+	return [set_block_cell(snare_a), set_block_cell(snare_b)]
+
+
+func _snare_mid_cells() -> Array:
+	var out := []
+	for b in snare_mid:
+		var c := set_block_cell(b)
+		if c.x >= 0:
+			out.append(c)
+	return out
+
+
+func _clear_snare_state() -> void:
+	_set_block_field(snare_a, "snare", 0)
+	_set_block_field(snare_b, "snare", 0)
+	for b in snare_mid:
+		_set_block_field(b, "snare", 0)
+	snare_a = null
+	snare_b = null
+	snare_mid = []
+	snare_t = 0.0
+
+
+func _find_snare_candidates() -> Array:
+	var dirs := [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, -1)]
+	var out := []
+	for r in ROWS:
+		for c in COLS:
+			var a := Vector2i(c, r)
+			if not can_horus_nonneg_target(a):
+				continue
+			for dir in dirs:
+				for gap in [2, 3]:
+					var bcell: Vector2i = a + dir * (gap + 1)
+					if bcell.x < 0 or bcell.x >= COLS or bcell.y < 0 or bcell.y >= ROWS or not can_horus_nonneg_target(bcell):
+						continue
+					var mid := []
+					var ok := true
+					for k in range(1, gap + 1):
+						var q: Vector2i = a + dir * k
+						if not _horus_plain(grid[q.y][q.x]):
+							ok = false
+							break
+						mid.append(q)
+					if ok:
+						out.append({"a": a, "b": bcell, "mid": mid})
+	return out
+
+
+func snare_mid_cells() -> Array:
+	return _snare_mid_cells()
+
+
+func cast_snare_string() -> bool:
+	if _snare_active():
+		return false
+	var cands := _find_snare_candidates()
+	if cands.is_empty():
+		return false
+	var pick: Dictionary = cands[rng.randi_range(0, cands.size() - 1)]
+	var a_cell: Vector2i = pick.a
+	var b_cell: Vector2i = pick.b
+	snare_a = grid[a_cell.y][a_cell.x]
+	snare_b = grid[b_cell.y][b_cell.x]
+	snare_mid = []
+	for p in pick.mid:
+		snare_mid.append(grid[p.y][p.x])
+	snare_t = SNARE_STRING_TIME
+	_set_block_field(snare_a, "snare", 1)
+	_set_block_field(snare_b, "snare", 1)
+	for p in pick.mid:
+		_set_block_field(grid[p.y][p.x], "snare", 2)
+	horus_snare_started.emit([a_cell, b_cell], pick.mid.duplicate())
+	return true
+
+
+func _update_snare_string(delta: float) -> void:
+	if snare_a == null and snare_b == null:
+		snare_t = 0.0
+		return
+	var ca := set_block_cell(snare_a)
+	var cb := set_block_cell(snare_b)
+	if ca.x < 0 or cb.x < 0 or snare_a.s == S.CLEAR or snare_b.s == S.CLEAR:
+		_clear_snare_state()
+		return
+	snare_t = maxf(0.0, snare_t - delta)
+	if snare_t > 0.0:
+		return
+	var turned := []
+	for b in snare_mid:
+		if b == null:
+			continue
+		var c := set_block_cell(b)
+		if c.x < 0 or b.s != S.IDLE:
+			continue
+		b.sp = "scale"
+		b.hits = 0
+		b.pop = POP_TIME
+		turned.append(c)
+	horus_snare_turned.emit(turned)
+	_clear_snare_state()
+
+
+func _taut_line_cells(a: Vector2i, b: Vector2i) -> Array:
+	var out := []
+	if a.x < 0 or b.x < 0:
+		return out
+	var dx := absi(b.x - a.x)
+	var dy := absi(b.y - a.y)
+	var sx := 1 if a.x < b.x else -1
+	var sy := 1 if a.y < b.y else -1
+	var err := dx - dy
+	var x := a.x
+	var y := a.y
+	var guard := 0
+	while guard < ROWS * COLS:
+		guard += 1
+		out.append(Vector2i(x, y))
+		if x == b.x and y == b.y:
+			break
+		var e2 := 2 * err
+		if e2 > -dy:
+			err -= dy
+			x += sx
+		if e2 < dx:
+			err += dx
+			y += sy
+	return out
+
+
+func _clear_pulled_flags() -> void:
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null:
+				b.pulled = false
+
+
+func _puppet_break_target(cell: Vector2i, mark: Dictionary, taken: Dictionary) -> Vector2i:
+	var neg := []
+	var any := []
+	for d in MUMMY_DIRS:
+		var q: Vector2i = cell + d
+		if q.x < 0 or q.x >= COLS or q.y < 0 or q.y >= ROWS or mark.has(q) or taken.has(q):
+			continue
+		var nb = grid[q.y][q.x]
+		if nb == null or nb.s != S.IDLE or nb.fy < 0.0:
+			continue
+		if _is_negative_block(nb):
+			neg.append(q)
+		else:
+			any.append(q)
+	if not neg.is_empty():
+		return neg[0]
+	if not any.is_empty():
+		return any[0]
+	return Vector2i(-1, -1)
+
+
+func _horus_on_match(mark: Dictionary) -> Dictionary:
+	var out := {"puppet_breaks": [], "snap_lines": []}
+	if cross_a != null or cross_b != null:
+		var ca := set_block_cell(cross_a)
+		var cb := set_block_cell(cross_b)
+		if ca.x < 0 or cb.x < 0 or cross_a.s == S.CLEAR or cross_b.s == S.CLEAR:
+			_end_cross_bar("gone")
+		elif mark.has(ca) or mark.has(cb):
+			_end_cross_bar("match")
+	for pair in yank_pairs.duplicate():
+		var ya := set_block_cell(pair[0])
+		var yb := set_block_cell(pair[1])
+		if ya.x < 0 or yb.x < 0 or pair[0].s == S.CLEAR or pair[1].s == S.CLEAR or mark.has(ya) or mark.has(yb):
+			_end_yank_pair(pair)
+			horus_string_yank_safe.emit([ya, yb])
+	if yank_pairs.is_empty():
+		yank_t = 0.0
+	if doll_block != null:
+		var dc := set_block_cell(doll_block)
+		var hit: bool = dc.x < 0 or doll_block.s == S.CLEAR or mark.has(dc)
+		if not hit:
+			for d in MUMMY_DIRS:
+				if mark.has(dc + d):
+					hit = true
+					break
+		if hit:
+			_drop_set_doll("match" if doll_block.s == S.CLEAR or mark.has(dc) else "gone")
+	if snare_a != null or snare_b != null:
+		var sa := set_block_cell(snare_a)
+		var sb := set_block_cell(snare_b)
+		if sa.x < 0 or sb.x < 0 or snare_a.s == S.CLEAR or snare_b.s == S.CLEAR:
+			_clear_snare_state()
+		elif mark.has(sa) or mark.has(sb):
+			last_match_snare_points += SNARE_BONUS
+			_clear_snare_state()
+			horus_snare_snapped.emit([sa, sb])
+	if pull_bonus_pending:
+		var found := false
+		for p in mark:
+			var mb = grid[p.y][p.x]
+			if mb != null and bool(mb.get("pulled", false)):
+				found = true
+				break
+		if found:
+			last_match_pull_mult = 1.0 + PULL_BONUS
+			pull_bonus_pending = false
+			_clear_pulled_flags()
+	_horus_match_puppets(mark, out)
+	_horus_match_strings(mark, out)
+	return out
+
+
+func _horus_match_puppets(mark: Dictionary, out: Dictionary) -> void:
+	var breaks: Array = out.puppet_breaks
+	var taken := {}
+	for p in mark:
+		var mb = grid[p.y][p.x]
+		if mb == null or int(mb.get("puppet", 0)) <= 0:
+			continue
+		puppet_matched.emit(p)
+		if int(mb.get("puppet_lv", 0)) >= 3:
+			last_match_puppet_points += PUPPET_BONUS
+			for d in MUMMY_DIRS:
+				var q: Vector2i = p + d
+				if q.x < 0 or q.x >= COLS or q.y < 0 or q.y >= ROWS or mark.has(q) or taken.has(q):
+					continue
+				var nb = grid[q.y][q.x]
+				if nb != null and nb.s == S.IDLE and nb.fy >= 0.0:
+					taken[q] = true
+					breaks.append(q)
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			var p2 := Vector2i(c, r)
+			if b == null or int(b.get("puppet", 0)) <= 0 or mark.has(p2):
+				continue
+			if int(b.get("mimics", 0)) <= 0:
+				continue
+			var target := _puppet_break_target(p2, mark, taken)
+			if target.x < 0:
+				continue
+			b.mimics = int(b.mimics) - 1
+			taken[target] = true
+			breaks.append(target)
+			puppet_broken.emit(p2, [target])
+
+
+func _horus_match_strings(mark: Dictionary, out: Dictionary) -> void:
+	if taut_strings.is_empty():
+		return
+	var snapped := []
+	for s in taut_strings.duplicate():
+		var ca := set_block_cell(s.a)
+		var cb := set_block_cell(s.b)
+		if ca.x < 0 or cb.x < 0 or s.a.s == S.CLEAR or s.b.s == S.CLEAR:
+			taut_strings.erase(s)
+			continue
+		if mark.has(ca) or mark.has(cb):
+			snapped.append(s)
+	if snapped.is_empty():
+		return
+	var cascade := false
+	for s in taut_strings:
+		if int(s.get("lvl", 1)) >= 3:
+			cascade = true
+			break
+	if cascade:
+		for s in taut_strings:
+			if not snapped.has(s):
+				snapped.append(s)
+	var lines: Array = out.snap_lines
+	for s in snapped:
+		var ca := set_block_cell(s.a)
+		var cb := set_block_cell(s.b)
+		var line := _taut_line_cells(ca, cb) if ca.x >= 0 and cb.x >= 0 else []
+		lines.append(line)
+		taut_strings.erase(s)
+		string_snapped.emit([ca, cb], line)
+
+
+func _horus_after_match(info: Dictionary) -> void:
+	var saved := {
+		"weak": last_match_weak_share, "order": last_match_order_points, "puppet": last_match_puppet_points,
+		"snare": last_match_snare_points, "pull": last_match_pull_mult, "music": last_match_music_mult,
+		"from_move": last_clear_from_move, "duat": last_duat_blast,
+	}
+	var lines: Array = info.get("snap_lines", [])
+	if not lines.is_empty():
+		_clear_snap_lines(lines)
+	var breaks: Array = info.get("puppet_breaks", [])
+	if not breaks.is_empty():
+		destroy_cells(breaks, "set_puppet", false)
+	last_match_weak_share = saved.weak
+	last_match_order_points = saved.order
+	last_match_puppet_points = saved.puppet
+	last_match_snare_points = saved.snare
+	last_match_pull_mult = saved.pull
+	last_match_music_mult = saved.music
+	last_clear_from_move = saved.from_move
+	last_duat_blast = saved.duat
+
+
+func _clear_snap_lines(lines: Array) -> void:
+	var valid := []
+	var seen := {}
+	var cracked := 0
+	for line in lines:
+		for p in line:
+			if seen.has(p):
+				continue
+			var q: Vector2i = p
+			if q.x < 0 or q.x >= COLS or q.y < 0 or q.y >= ROWS:
+				continue
+			seen[q] = true
+			var b = grid[q.y][q.x]
+			if b == null or b.s == S.CLEAR or b.s != S.IDLE:
+				continue
+			if b.sp == "scale":
+				cracked += _crack(b)
+				continue
+			valid.append(q)
+	if cracked > 0:
+		scales_cracked.emit(cracked, chain)
+	if valid.is_empty():
+		return
+	chain += 1
+	var lvl := chain
+	var tally := _tally_clear(valid)
+	var sym := -1
+	for p in valid:
+		var vb = grid[p.y][p.x]
+		if vb != null and vb.sp != "mummy" and vb.sp != "seal" and vb.sp != "ink":
+			sym = int(vb.t)
+			break
+	if sym < 0:
+		sym = int(grid[valid[0].y][valid[0].x].t)
+	var center := _mark_clear(valid, sym, valid.size(), "match")
+	for p in valid:
+		var vb = grid[p.y][p.x]
+		if vb != null and vb.sp == "mummy":
+			vb.mummy_cause = "power"
+	var mummies := _adjacent_mummies(valid)
+	if not mummies.is_empty():
+		_mark_mummy_clear(mummies, "match")
+	blocks_cleared.emit(valid.size(), lvl, false, center, sym)
+	cells_destroyed.emit(valid.size(), tally.symbol_counts, tally.radiant_counts, "taut_string", true, center)
+	if not tally.diag_bursts.is_empty():
+		last_bursts = tally.bursts
+		destroy_cells(tally.diag_bursts, "light_burst", false)
+
+
+func _update_horus(delta: float) -> void:
+	_update_cross_bar(delta)
+	_update_string_yank(delta)
+	_update_set_doll(delta)
+	_update_snare_string(delta)
+	for s in taut_strings.duplicate():
+		var ca := set_block_cell(s.a)
+		var cb := set_block_cell(s.b)
+		if ca.x < 0 or cb.x < 0 or s.a.s == S.CLEAR or s.b.s == S.CLEAR:
+			taut_strings.erase(s)
+	if pull_bonus_pending:
+		var any := false
+		for r in ROWS:
+			for c in COLS:
+				var b = grid[r][c]
+				if b != null and bool(b.get("pulled", false)):
+					any = true
+					break
+			if any:
+				break
+		if not any:
+			pull_bonus_pending = false
+
+
+func can_cast_horus(curse: String) -> bool:
+	if not running or over:
+		return false
+	match curse:
+		"cross_bar":
+			return cross_a == null and cross_b == null and _horus_plain_cells().size() >= 2
+		"string_yank":
+			return yank_pairs.is_empty() and _horus_nonneg_cells().size() >= YANK_PAIRS * 2
+		"set_doll":
+			return doll_block == null and doll_strings <= 0 and _horus_nonneg_cells().size() >= 1
+		"snare_string":
+			return snare_a == null and snare_b == null and not _find_snare_candidates().is_empty()
+	return true
+
+
+func _puppet_candidate(b) -> bool:
+	return _horus_plain(b)
+
+
+func mark_puppet_blocks(count: int, mimics: int = 3, lvl: int = 1) -> Array:
+	var pool := _horus_plain_cells()
+	_shuffle_cells(pool, rng)
+	var out := []
+	for i in mini(count, pool.size()):
+		var p: Vector2i = pool[i]
+		var b = grid[p.y][p.x]
+		b.puppet = 1
+		b.puppet_lv = clampi(lvl, 1, 3)
+		b.mimics = maxi(0, mimics)
+		b.pop = POP_TIME
+		out.append(p)
+	return out
+
+
+func puppet_count() -> int:
+	var n := 0
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null and int(b.get("puppet", 0)) > 0:
+				n += 1
+	return n
+
+
+func puppet_mimics_total() -> int:
+	var n := 0
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null and int(b.get("puppet", 0)) > 0:
+				n += int(b.get("mimics", 0))
+	return n
+
+
+func taut_string_count() -> int:
+	return taut_strings.size()
+
+
+func taut_string_cells() -> Array:
+	var out := []
+	for s in taut_strings:
+		out.append([set_block_cell(s.a), set_block_cell(s.b)])
+	return out
+
+
+## Horus spell 4: ties strings between pairs of distinct non-negative resting blocks.
+func tie_taut_strings(pairs: Array, lvl: int = 1) -> Dictionary:
+	var limit := 1 if lvl <= 1 else 2
+	var made := []
+	var seen := {}
+	for pair in _horus_pairs(pairs):
+		if made.size() >= limit:
+			break
+		var a: Vector2i = pair[0]
+		var b: Vector2i = pair[1]
+		if a == b or not can_taut_string_target(a) or not can_taut_string_target(b):
+			continue
+		var key := [mini(a.x * 100 + a.y, b.x * 100 + b.y), maxi(a.x * 100 + a.y, b.x * 100 + b.y)]
+		if seen.has(key):
+			continue
+		seen[key] = true
+		var ba = grid[a.y][a.x]
+		var bb = grid[b.y][b.x]
+		taut_strings.append({"a": ba, "b": bb, "lvl": clampi(lvl, 1, 3)})
+		made.append([a, b])
+	return {"strings": made}
+
+
+## Horus spell 1: one remote swap between two resting blocks (negative ones only from Lv.2).
+func pull_swap(a: Vector2i, b: Vector2i, lvl: int = 1) -> bool:
+	if a == b or not can_pull_strings_target(a, lvl >= 2) or not can_pull_strings_target(b, lvl >= 2):
+		return false
+	var ba = grid[a.y][a.x]
+	var bb = grid[b.y][b.x]
+	if not _player_swap(a, b):
+		return false
+	_wear_sand(ba, b)
+	_wear_sand(bb, a)
+	_note_player_move([a.x, b.x])
+	if lvl >= 3:
+		ba.pulled = true
+		bb.pulled = true
+		pull_bonus_pending = true
+	return true
+
+
+func pull_strings(pairs: Array, lvl: int = 1) -> Dictionary:
+	var applied := []
+	for pair in _horus_pairs(pairs):
+		var a: Vector2i = pair[0]
+		var b: Vector2i = pair[1]
+		if pull_swap(a, b, lvl):
+			applied.append([a, b])
+	if lvl >= 3 and not applied.is_empty():
+		pull_bonus_pending = true
+	return {"swapped": applied}
+
+
+func pull_bonus_mult() -> float:
+	return last_match_pull_mult
+
+
+func _reset_horus_refs() -> void:
+	cross_a = null
+	cross_b = null
+	cross_t = 0.0
+	yank_pairs = []
+	yank_t = 0.0
+	doll_block = null
+	doll_cell = Vector2i(-1, -1)
+	doll_strings = 0
+	doll_t = 0.0
+	doll_taps = 0
+	snare_a = null
+	snare_b = null
+	snare_mid = []
+	snare_t = 0.0
+	taut_strings = []
+	pull_bonus_pending = false
+	last_match_puppet_points = 0
+	last_match_snare_points = 0
+	last_match_pull_mult = 1.0
+	_cross_follow_busy = false
+
+
+func _clear_horus_block_fields(include_spells: bool) -> void:
+	if grid.size() < ROWS:
+		return
+	for r in ROWS:
+		for c in COLS:
+			if grid[r].size() < COLS:
+				continue
+			var b = grid[r][c]
+			if b == null or b is not Dictionary:
+				continue
+			b["cross_bar"] = 0
+			b["yank"] = 0
+			b["snare"] = 0
+			b["doll"] = 0
+			b["doll_taps"] = 0
+			b["doll_t"] = 0.0
+			if include_spells:
+				b["puppet"] = 0
+				b["puppet_lv"] = 0
+				b["mimics"] = 0
+				b["pulled"] = false
+
+
+func clear_horus_state() -> void:
+	_reset_horus_refs()
+	_clear_horus_block_fields(true)
+	allow_vertical_swap = false
+	allow_diagonal_swap = false
+
+
+func clear_horus_curses() -> void:
+	cross_a = null
+	cross_b = null
+	cross_t = 0.0
+	yank_pairs = []
+	yank_t = 0.0
+	doll_block = null
+	doll_cell = Vector2i(-1, -1)
+	doll_strings = 0
+	doll_t = 0.0
+	doll_taps = 0
+	snare_a = null
+	snare_b = null
+	snare_mid = []
+	snare_t = 0.0
+	_cross_follow_busy = false
+	_clear_horus_block_fields(false)
+
+
+func _pair_of_cells(v) -> Array:
+	if v is Array and v.size() >= 2:
+		return [_horus_cell(v[0]), _horus_cell(v[1])]
+	return []
+
+
+func _block_at_cell(c: Vector2i):
+	if c.x < 0 or c.x >= COLS or c.y < 0 or c.y >= ROWS:
+		return null
+	return grid[c.y][c.x]
+
+
+func _cell_arr(c: Vector2i) -> Array:
+	return [c.x, c.y]
+
+
+func horus_save_state() -> Dictionary:
+	var cross_cells := []
+	if cross_a != null or cross_b != null:
+		cross_cells = [_cell_arr(set_block_cell(cross_a)), _cell_arr(set_block_cell(cross_b))]
+	var yank_cells := []
+	for pair in yank_pairs:
+		if pair.size() >= 2:
+			yank_cells.append([_cell_arr(set_block_cell(pair[0])), _cell_arr(set_block_cell(pair[1]))])
+	var doll_arr := _cell_arr(set_block_cell(doll_block) if doll_block != null else doll_cell)
+	var snare_ends_arr := []
+	if snare_a != null or snare_b != null:
+		snare_ends_arr = [_cell_arr(set_block_cell(snare_a)), _cell_arr(set_block_cell(snare_b))]
+	var snare_mid_arr := []
+	for b in snare_mid:
+		snare_mid_arr.append(_cell_arr(set_block_cell(b)))
+	var taut_arr := []
+	for s in taut_strings:
+		taut_arr.append([_cell_arr(set_block_cell(s.a)), _cell_arr(set_block_cell(s.b)), int(s.get("lvl", 1))])
+	return {
+		"cross_cells": cross_cells, "cross_t": cross_t,
+		"yank_pairs": yank_cells, "yank_t": yank_t,
+		"doll_cell": doll_arr, "doll_t": doll_t, "doll_strings": doll_strings, "doll_taps": doll_taps,
+		"snare_ends": snare_ends_arr, "snare_mid": snare_mid_arr, "snare_t": snare_t,
+		"taut_pairs": taut_arr, "pull_bonus_pending": pull_bonus_pending,
+	}
+
+
+func horus_restore_state(d: Dictionary) -> void:
+	_reset_horus_refs()
+	if d.is_empty():
+		return
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b != null and b is Dictionary:
+				b["cross_bar"] = 0
+				b["yank"] = 0
+				b["snare"] = 0
+				b["doll"] = 0
+				b["doll_taps"] = 0
+				b["doll_t"] = 0.0
+	cross_t = float(d.get("cross_t", d.get("horus_cross_t", 0.0)))
+	yank_t = float(d.get("yank_t", d.get("horus_yank_t", 0.0)))
+	doll_t = float(d.get("doll_t", d.get("horus_doll_t", 0.0)))
+	doll_strings = int(d.get("doll_strings", d.get("horus_doll_strings", 0)))
+	doll_taps = int(d.get("doll_taps", d.get("horus_doll_taps", 0)))
+	snare_t = float(d.get("snare_t", d.get("horus_snare_t", 0.0)))
+	pull_bonus_pending = bool(d.get("pull_bonus_pending", d.get("horus_pull_bonus_pending", false)))
+	var cc = d.get("cross_cells", d.get("horus_cross_bar", d.get("horus_cross_cells", d.get("cross_bar", []))))
+	if cc is Array and cc.size() >= 2:
+		var ba = _block_at_cell(_horus_cell(cc[0]))
+		var bb = _block_at_cell(_horus_cell(cc[1]))
+		if ba != null and bb != null:
+			cross_a = ba
+			cross_b = bb
+			_set_block_field(cross_a, "cross_bar", 1)
+			_set_block_field(cross_b, "cross_bar", 1)
+	var yp = d.get("yank_pairs", d.get("horus_yank_pairs", d.get("string_yank", [])))
+	if yp is Array:
+		for entry in yp:
+			var pair := _pair_of_cells(entry)
+			if pair.size() < 2:
+				continue
+			var ba2 = _block_at_cell(pair[0])
+			var bb2 = _block_at_cell(pair[1])
+			if ba2 != null and bb2 != null:
+				yank_pairs.append([ba2, bb2])
+				_set_block_field(ba2, "yank", 1)
+				_set_block_field(bb2, "yank", 1)
+	var dc = d.get("doll_cell", d.get("horus_doll_cell", d.get("set_doll", d.get("horus_set_doll", [-1, -1]))))
+	var dcell := _horus_cell(dc)
+	var dblk = _block_at_cell(dcell)
+	if dblk != null and dcell.x >= 0:
+		doll_block = dblk
+		doll_cell = dcell
+		_set_block_field(dblk, "doll", doll_strings)
+		_set_block_field(dblk, "doll_t", doll_t)
+		_set_block_field(dblk, "doll_taps", doll_taps)
+	_horus_restore_snare_taut(d)
+
+
+func _horus_restore_snare_taut(d: Dictionary) -> void:
+	var se = d.get("snare_ends", d.get("horus_snare_ends", []))
+	if se is Array and se.size() >= 2:
+		var sa = _block_at_cell(_horus_cell(se[0]))
+		var sb = _block_at_cell(_horus_cell(se[1]))
+		if sa != null and sb != null:
+			snare_a = sa
+			snare_b = sb
+			_set_block_field(sa, "snare", 1)
+			_set_block_field(sb, "snare", 1)
+			snare_mid = []
+			var sm = d.get("snare_mid", d.get("horus_snare_mid", []))
+			if sm is Array:
+				for mc in sm:
+					var mb = _block_at_cell(_horus_cell(mc))
+					if mb != null:
+						snare_mid.append(mb)
+						_set_block_field(mb, "snare", 2)
+	var tp = d.get("taut_pairs", d.get("horus_taut_pairs", []))
+	if tp is Array:
+		for entry in tp:
+			if not (entry is Array) or entry.size() < 2:
+				continue
+			var ta = _block_at_cell(_horus_cell(entry[0]))
+			var tb = _block_at_cell(_horus_cell(entry[1]))
+			if ta != null and tb != null:
+				var lvl := int(entry[2]) if entry.size() >= 3 else 1
+				taut_strings.append({"a": ta, "b": tb, "lvl": lvl})
+
+
 # ---------------- Input (dragging) ----------------
 
 func cell_center(p: Vector2i) -> Vector2:
@@ -4210,7 +5463,7 @@ func press(pos: Vector2) -> void:
 	# Negative seal block: swappable like a normal block (never matches), but a press without dragging counts as a tap.
 	# The chameleon works the same way: dragging moves it, a tap spends it. A whole drum is tapped the same way.
 	_seal_tap_cell = Vector2i(-1, -1)
-	if b.sp == "seal" or b.sp == "chameleon" or int(b.get("drum", 0)) == 1 or _set_tappable(b):
+	if b.sp == "seal" or b.sp == "chameleon" or int(b.get("drum", 0)) == 1 or _set_tappable(b) or _horus_tappable(b):
 		_seal_tap_cell = cell
 		_seal_tap_pos = pos
 		_seal_tap_moved = false
@@ -4238,6 +5491,8 @@ func release() -> void:
 			tap_set_signal(_seal_tap_cell)
 		elif tapped != null and order_stage == 2 and _order_index_of(tapped) >= 0:
 			tap_set_order(tapped)
+		elif tapped != null and _is_doll_block(tapped):
+			tap_set_doll(_seal_tap_cell)
 		elif not tap_seal(_seal_tap_cell):
 			tap_chameleon(_seal_tap_cell)
 	_seal_tap_cell = Vector2i(-1, -1)

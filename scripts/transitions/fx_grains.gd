@@ -79,8 +79,9 @@ func _pose(ti: float, to: float, load_k: float) -> void:
 	put("wave_b", b[1])
 	put("turn_b", b[2])
 	put("morph", m)
-	var la: Array = NIGHT_LOBES[i % 6] if night else [a[3], a[4]]
-	var lb: Array = NIGHT_LOBES[(i + 1) % 6] if night else [b[3], b[4]]
+	var lobes: Array = own.get("lobes", NIGHT_LOBES if night else [])
+	var la: Array = [a[3], a[4]] if lobes.is_empty() else lobes[i % 6]
+	var lb: Array = [b[3], b[4]] if lobes.is_empty() else lobes[(i + 1) % 6]
 	put("lobe_dot", (la[0] as Color).lerp(lb[0], m))
 	put("lobe_line", (la[1] as Color).lerp(lb[1], m))
 	put("load_k", load_k)

@@ -14,6 +14,7 @@ const DataScript = preload("res://scripts/data.gd")
 const SPELL_ORDER := ["line_cut", "sun_beam", "divine_light", "light_burst"]   # Ra (kept as the default order)
 const ANUBIS_SPELL_ORDER := ["mummy_path", "linen_wrap", "ankh_return", "duat_flames"]
 const SET_SPELL_ORDER := ["copy_beat", "drumming", "drum_block", "rhythm"]
+const HORUS_SPELL_ORDER := ["pull_strings", "free_strings", "set_puppet", "taut_string"]
 const ANKH_CHOOSE_TIME := 3.0
 const BASE_CHARGE_PER_BLOCK := 10.0
 const UNIVERSAL_SHARE := 0.4
@@ -65,6 +66,10 @@ var wrap_total := 0.0
 # ---- Set spell state (2026-12-24) ----
 var drum_left := 0.0          # drumming: seconds the score/drum-stop effect lasts; no recharge while > 0
 var drum_total := 0.0
+# ---- Horus spell state (2026-12-25) ----
+var free_left := 0.0          # free_strings: seconds of vertical (and Lv.3 diagonal) swaps; no recharge while > 0
+var free_total := 0.0
+var free_level := 1
 var ankh_phase := ""          # "" | "choose" (3s pick of a destroyed block) | "place" (click a board block)
 var ankh_choose_left := 0.0
 var ankh_choices: Array = []  # [{t, sp}] oldest -> newest among the offered destroyed blocks
@@ -72,7 +77,7 @@ var ankh_pick := -1
 
 
 func _init(p_god_id: String = "ra") -> void:
-	god_id = p_god_id if p_god_id in ["ra", "anubis", "set"] else "ra"
+	god_id = p_god_id if p_god_id in ["ra", "anubis", "set", "horus"] else "ra"
 	defs = DataScript.spell_list(god_id)
 	order = DataScript.spell_order(god_id)
 	reset()
@@ -86,6 +91,9 @@ static func _spell_def(id: String) -> Dictionary:
 		if sp.id == id:
 			return sp
 	for sp in DataScript.SET_SPELLS:
+		if sp.id == id:
+			return sp
+	for sp in DataScript.HORUS_SPELLS:
 		if sp.id == id:
 			return sp
 	return {}
@@ -150,6 +158,17 @@ static func stencil_segments(spell_id: String) -> Array:
 		segs.append_array([[Vector2(-13, -18), Vector2(-13, 118)], [Vector2(-13, 118), Vector2(13, 118)],
 			[Vector2(13, 118), Vector2(13, -18)], [Vector2(13, -18), Vector2(-13, -18)]])
 		return segs
+	if spell_id == "free_strings":
+		return [[Vector2(0, -104), Vector2(0, 104)], [Vector2(-104, 0), Vector2(104, 0)]]
+	if spell_id == "set_puppet":
+		var head := _ellipse_segments(Vector2(0, -72), 32, 32, 18)
+		head.append_array([[Vector2(-36, -32), Vector2(-42, 38)], [Vector2(-42, 38), Vector2(42, 38)],
+			[Vector2(42, 38), Vector2(36, -32)], [Vector2(36, -32), Vector2(-36, -32)]])
+		var limbs := [[Vector2(-78, -8), Vector2(-38, -8)], [Vector2(38, -8), Vector2(78, -8)],
+			[Vector2(-18, 38), Vector2(-28, 112)], [Vector2(18, 38), Vector2(28, 112)],
+			[Vector2(-78, -8), Vector2(-86, -56)], [Vector2(78, -8), Vector2(86, -56)],
+			[Vector2(-86, -56), Vector2(86, -56)]]
+		return head + limbs
 	if spell_id == "drum_block":
 		# Set drum_block: 3 circles side by side
 		var segs2 := []
@@ -162,7 +181,7 @@ static func stencil_segments(spell_id: String) -> Array:
 ## How many strokes the drawing takes: the triangle is one continuous outline, the X is two diagonals.
 ## Anubis: infinity = 1 continuous stroke, compact ankh = 2 (stem+loop, crossbar), angular scales = 2 (post, beam+pans).
 static func stencil_strokes(spell_id: String) -> int:
-	if spell_id == "light_burst" or spell_id == "ankh_return" or spell_id == "duat_flames" or spell_id == "drumming":
+	if spell_id == "light_burst" or spell_id == "ankh_return" or spell_id == "duat_flames" or spell_id == "drumming" or spell_id == "free_strings" or spell_id == "set_puppet":
 		return 2
 	if spell_id == "drum_block":
 		return 3
@@ -267,6 +286,9 @@ func reset() -> void:
 	wrap_total = 0.0
 	drum_left = 0.0
 	drum_total = 0.0
+	free_left = 0.0
+	free_total = 0.0
+	free_level = 1
 	ankh_phase = ""
 	ankh_choose_left = 0.0
 	ankh_choices = []
@@ -357,6 +379,8 @@ func add_charge_from_clear(symbol_counts: Dictionary, radiant_counts: Dictionary
 				continue   # the bandage spell only recharges after its effect ends (creator, 2026-12-19)
 			if sid == "drumming" and drum_left > 0.0:
 				continue   # Set's drumming spell only recharges after its effect ends
+			if sid == "free_strings" and free_left > 0.0:
+				continue   # Horus's free strings only recharges after its effect ends
 			var st: Dictionary = spells[sid]
 			var before := float(st.charge)
 			st.charge = minf(100.0, before + raw_amount)
@@ -389,6 +413,8 @@ func tick(real_delta: float, game_delta: float) -> String:
 		wrap_left = maxf(0.0, wrap_left - game_delta)
 	if drum_left > 0.0:
 		drum_left = maxf(0.0, drum_left - game_delta)
+	if free_left > 0.0:
+		free_left = maxf(0.0, free_left - game_delta)
 	if ankh_phase == "choose":
 		ankh_choose_left = maxf(0.0, ankh_choose_left - real_delta)
 		if ankh_choose_left <= 0.0:
@@ -706,6 +732,198 @@ func cast_rhythm(board) -> Dictionary:
 	return {"ok": true, "marks": int(def.targets[lvl - 1]), "bonus": float(def.bonus[lvl - 1]), "level": lvl}
 
 
+# =====================================================================================================
+# Horus spells (creator, 2026-12-25)
+# =====================================================================================================
+
+static func _is_cell_value(v) -> bool:
+	if v is Vector2i:
+		return true
+	return v is Array and v.size() >= 2 and (v[0] is int or v[0] is float) and (v[1] is int or v[1] is float)
+
+
+static func _cell_value(v) -> Vector2i:
+	if v is Vector2i:
+		return v
+	if v is Array and v.size() >= 2:
+		return Vector2i(int(v[0]), int(v[1]))
+	return Vector2i(-1, -1)
+
+
+## Reads the cells of Horus's pair spells: [a, b], [[a, b], [c, d]] or a flat list [a, b, c, d].
+static func cell_pairs(cells: Array) -> Array:
+	var out := []
+	if cells.is_empty():
+		return out
+	if cells.size() == 2 and _is_cell_value(cells[0]) and _is_cell_value(cells[1]):
+		return [[_cell_value(cells[0]), _cell_value(cells[1])]]
+	if cells.all(func(v): return v is Array and v.size() == 2 and _is_cell_value(v[0]) and _is_cell_value(v[1])):
+		for v in cells:
+			out.append([_cell_value(v[0]), _cell_value(v[1])])
+		return out
+	var flat := []
+	for v in cells:
+		if _is_cell_value(v):
+			flat.append(_cell_value(v))
+	for i in range(0, flat.size() - 1, 2):
+		out.append([flat[i], flat[i + 1]])
+	return out
+
+
+## Horus spell 1: 1 / 2 / 3 remote swaps per cast (2 / 4 / 6 blocks picked).
+func pull_strings_swap_count() -> int:
+	var def: Dictionary = _spell_def("pull_strings")
+	return int(def.swaps[clampi(get_level("pull_strings"), 1, int(def.max_level)) - 1])
+
+
+func pull_strings_count() -> int:
+	return pull_strings_swap_count()
+
+
+func pull_strings_swaps() -> int:
+	return pull_strings_swap_count()
+
+
+func pull_strings_pick_count() -> int:
+	return pull_strings_swap_count() * 2
+
+
+func pull_strings_target_count() -> int:
+	return pull_strings_swap_count() * 2
+
+
+func pull_strings_allow_negative() -> bool:
+	var def: Dictionary = _spell_def("pull_strings")
+	return bool(def.negatives[clampi(get_level("pull_strings"), 1, int(def.max_level)) - 1])
+
+
+func pull_strings_bonus() -> float:
+	var def: Dictionary = _spell_def("pull_strings")
+	return float(def.bonus[clampi(get_level("pull_strings"), 1, int(def.max_level)) - 1])
+
+
+## Horus spell 1 (Puxar os Fios): swaps chosen pairs of blocks from anywhere on the board.
+func cast_pull_strings(board, cells: Array) -> Dictionary:
+	var def: Dictionary = _spell_def("pull_strings")
+	var lvl := clampi(get_level("pull_strings"), 1, int(def.max_level))
+	var limit := int(def.swaps[lvl - 1])
+	var allow_neg := bool(def.negatives[lvl - 1])
+	var pairs := []
+	for pair in cell_pairs(cells):
+		if pairs.size() >= limit:
+			break
+		var a: Vector2i = pair[0]
+		var b: Vector2i = pair[1]
+		if a == b:
+			continue
+		if board.can_pull_strings_target(a, allow_neg) and board.can_pull_strings_target(b, allow_neg):
+			pairs.append([a, b])
+	if pairs.is_empty():
+		var failed: String = fail_aim()
+		return {"ok": false, "failed": failed}
+	_pay("pull_strings")
+	var res: Dictionary = board.pull_strings(pairs, lvl)
+	return {"ok": true, "pairs": pairs, "swapped": res.get("swapped", []), "bonus": float(def.bonus[lvl - 1]), "level": lvl}
+
+
+## Horus spell 2 (Fios Livres): vertical swaps for 5 / 7 / 10 s; Lv.2+ scores +25 %, Lv.3 adds diagonal swaps.
+func free_strings_duration() -> float:
+	var def: Dictionary = _spell_def("free_strings")
+	return float(def.duration[clampi(get_level("free_strings"), 1, int(def.max_level)) - 1])
+
+
+func free_strings_bonus() -> float:
+	var def: Dictionary = _spell_def("free_strings")
+	return float(def.bonus[clampi(get_level("free_strings"), 1, int(def.max_level)) - 1])
+
+
+func free_strings_diagonal() -> bool:
+	var def: Dictionary = _spell_def("free_strings")
+	return bool(def.diagonal[clampi(get_level("free_strings"), 1, int(def.max_level)) - 1])
+
+
+func cast_free_strings(board) -> Dictionary:
+	var def: Dictionary = _spell_def("free_strings")
+	var lvl := clampi(get_level("free_strings"), 1, int(def.max_level))
+	_consume("free_strings")
+	free_level = lvl
+	free_total = float(def.duration[lvl - 1])
+	free_left = free_total
+	if board != null:
+		board.allow_vertical_swap = true
+		board.allow_diagonal_swap = bool(def.diagonal[lvl - 1])
+	return {"ok": true, "duration": free_left, "level": lvl, "diagonal": bool(def.diagonal[lvl - 1])}
+
+
+func is_free_strings_active() -> bool:
+	return free_left > 0.0
+
+
+func free_strings_mult() -> float:
+	if free_left <= 0.0:
+		return 1.0
+	var def: Dictionary = _spell_def("free_strings")
+	var lvl := clampi(maxi(free_level, get_level("free_strings")), 1, int(def.max_level))
+	return 1.0 + float(def.bonus[lvl - 1])
+
+
+## Horus spell 3 (Boneco de Set): 1 / 2 / 2 plain resting blocks become puppet blocks with 3 / 4 / 5 mimics.
+func set_puppet_count() -> int:
+	var def: Dictionary = _spell_def("set_puppet")
+	return int(def.puppets[clampi(get_level("set_puppet"), 1, int(def.max_level)) - 1])
+
+
+func set_puppet_mimics() -> int:
+	var def: Dictionary = _spell_def("set_puppet")
+	return int(def.mimics[clampi(get_level("set_puppet"), 1, int(def.max_level)) - 1])
+
+
+func set_puppet_bonus() -> int:
+	var def: Dictionary = _spell_def("set_puppet")
+	return int(def.bonus[clampi(get_level("set_puppet"), 1, int(def.max_level)) - 1])
+
+
+func cast_set_puppet(board) -> Dictionary:
+	var def: Dictionary = _spell_def("set_puppet")
+	var lvl := clampi(get_level("set_puppet"), 1, int(def.max_level))
+	_consume("set_puppet")
+	var puppets: Array = board.mark_puppet_blocks(int(def.puppets[lvl - 1]), int(def.mimics[lvl - 1]), lvl)
+	return {"ok": true, "puppets": puppets, "mimics": int(def.mimics[lvl - 1]), "bonus": int(def.bonus[lvl - 1]), "level": lvl}
+
+
+## Horus spell 4 (Fio Esticado): ties 1 / 2 / 2 strings between pairs of non-negative blocks.
+func taut_string_count() -> int:
+	var def: Dictionary = _spell_def("taut_string")
+	return int(def.strings[clampi(get_level("taut_string"), 1, int(def.max_level)) - 1])
+
+
+func taut_string_cascade() -> bool:
+	var def: Dictionary = _spell_def("taut_string")
+	return bool(def.cascade[clampi(get_level("taut_string"), 1, int(def.max_level)) - 1])
+
+
+func cast_taut_string(board, cells: Array) -> Dictionary:
+	var def: Dictionary = _spell_def("taut_string")
+	var lvl := clampi(get_level("taut_string"), 1, int(def.max_level))
+	var limit := int(def.strings[lvl - 1])
+	var pairs := []
+	for pair in cell_pairs(cells):
+		if pairs.size() >= limit:
+			break
+		var a: Vector2i = pair[0]
+		var b: Vector2i = pair[1]
+		if a == b:
+			continue
+		if board.can_taut_string_target(a) and board.can_taut_string_target(b):
+			pairs.append([a, b])
+	if pairs.is_empty():
+		var failed: String = fail_aim()
+		return {"ok": false, "failed": failed}
+	_pay("taut_string")
+	var res: Dictionary = board.tie_taut_strings(pairs, lvl)
+	return {"ok": true, "pairs": pairs, "strings": res.get("strings", []), "level": lvl, "cascade": bool(def.cascade[lvl - 1])}
+
+
 func check_upgrade_milestone(score: int) -> Array:
 	if score < next_upgrade_score:
 		return []
@@ -735,6 +953,9 @@ func to_dict() -> Dictionary:
 		"wrap_total": wrap_total,
 		"drum_left": drum_left,
 		"drum_total": drum_total,
+		"free_left": free_left,
+		"free_total": free_total,
+		"free_level": free_level,
 	}
 
 
@@ -760,6 +981,9 @@ func from_dict(d: Dictionary) -> void:
 	wrap_total = maxf(wrap_left, float(d.get("wrap_total", wrap_left)))
 	drum_left = maxf(0.0, float(d.get("drum_left", 0.0)))
 	drum_total = maxf(drum_left, float(d.get("drum_total", drum_left)))
+	free_left = maxf(0.0, float(d.get("free_left", 0.0)))
+	free_total = maxf(free_left, float(d.get("free_total", free_left)))
+	free_level = clampi(int(d.get("free_level", 1)), 1, int(_spell_def("free_strings").max_level))
 	# the ankh selection is a transient gesture, never restored mid-flight
 	ankh_phase = ""
 	ankh_choices = []

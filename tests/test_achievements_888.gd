@@ -70,7 +70,7 @@ func _test_table() -> void:
 			wrong.append("%s %d" % [f, by.get(f, 0)])
 	check(wrong.is_empty() and by.size() == TABLE.size(), "every family has the count of the table %s" % str(wrong))
 	check(ach.defs.size() == 936 and ach.TOTAL == 936, "936 in all (%d)" % ach.defs.size())
-	check(idle == 192 and ach.available_defs().size() == 744, "192 wait for the gods nobody can play yet")
+	check(idle == 144 and ach.available_defs().size() == 792, "144 wait for the three gods nobody can play yet")
 	var ids := {}
 	var names := {}
 	var twice := []
@@ -96,9 +96,9 @@ func _test_table() -> void:
 		if int(d.reward) != 10 + 5 * int(d.tier) or int(d.tier) < 1 or int(d.tier) > 24:
 			bad.append(d.id)
 	check(bad.is_empty(), "targets climb and rewards are 10 + 5 x tier %s" % str(bad.slice(0, 5)))
-	check(ach.PLAYED_GODS == data.ACTIVE_GOD_IDS, "the new families follow the playable gods")
+	check(ach.PLAYED_GODS == data.STORY_GOD_IDS, "the new families follow the gods the story tells (the list the 936 were counted with)")
 	var spells := []
-	for g in data.ACTIVE_GOD_IDS:
+	for g in data.STORY_GOD_IDS:
 		spells.append_array(data.spell_order(g))
 	check(ach.SPELLS == spells and ach.SYNERGY_IDS == data.SYNERGIES.map(func(s): return s.id) and ach.CURSES == data.CURSED_RELICS.map(func(r): return r.id),
 		"spells, synergies and cursed relics are the ones of the game")
@@ -123,7 +123,7 @@ func _test_each_family() -> void:
 		ach.check()
 		if not ach.is_unlocked(d.id):
 			stuck.append(d.id)
-	check(stuck.is_empty(), "each of the 744 opens when its stat gets there %s" % str(stuck.slice(0, 5)))
+	check(stuck.is_empty(), "each of the 792 opens when its stat gets there %s" % str(stuck.slice(0, 5)))
 	check(early.is_empty(), "and not one step before %s" % str(early.slice(0, 5)))
 	_blank()
 
