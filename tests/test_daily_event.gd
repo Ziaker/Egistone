@@ -385,20 +385,22 @@ func _run_stars() -> void:
 	g.phase_hold = 0.0
 	g.relic_offers_pending = 0
 	# the pause names the rules of the day
-	g.paused = true
-	var layer: Control = g._build_pause()
-	var texts := layer.find_children("*", "Label", true, false).map(func(l): return l.text)
-	check(ev.mods.all(func(m): return texts.has(g.tr("MOD_%d_NAME" % m)) and texts.has(g.tr("MOD_%d_DESC" % m))), "the pause lists the modifiers")
-	var again := layer.find_children("*", "Button", true, false).filter(func(b): return b.text == g.tr("EVENT_PAUSE_RESTART") % 2)
-	check(again.size() == 1 and not again[0].disabled, "Restart says how many attempts are left")
+	g._toggle_pause()
+	var layer: Control = g.pause_layer
+	layer.finish()
+	var said := " ".join(layer.lines.filter(func(l): return String(l.key).begins_with("rule")).map(func(l): return l.text))
+	check(ev.mods.all(func(m): return said.contains(g.tr("MOD_%d_NAME" % m)) and said.contains(g.tr("MOD_%d_DESC" % m))), "the pause lists the modifiers")
+	var again: Button = layer.buttons["restart"]
+	check(again.text == g.tr("EVENT_PAUSE_RESTART") % 2 and not again.disabled, "Restart says how many attempts are left")
 	Book.spend(ev.id)
 	Book.spend(ev.id)
-	layer.free()
-	layer = g._build_pause()
-	again = layer.find_children("*", "Button", true, false).filter(func(b): return b.text == g.tr("EVENT_PAUSE_RESTART") % 0)
-	check(again.size() == 1 and again[0].disabled, "and it is off without attempts")
-	layer.free()
-	g.paused = false
+	g._toggle_pause()
+	g._toggle_pause()
+	layer = g.pause_layer
+	layer.finish()
+	again = layer.buttons["restart"]
+	check(again.text == g.tr("EVENT_PAUSE_RESTART") % 0 and again.disabled, "and it is off without attempts")
+	g._toggle_pause()
 	# the end: stars of the event, and an ad instead of a fourth run
 	g._finalize_run()
 	g.game_over = true
@@ -742,14 +744,16 @@ func _noon_edges() -> void:
 	check(out == ["event", "again"], "Try again after noon opens the new event instead of spending an attempt on it (%s)" % [out])
 	# Restart in a pause that was open at noon
 	g.skip_intro()
-	g.paused = true
-	var layer: Control = g._build_pause()
-	root.add_child(layer)
-	var b: Button = layer.find_children("*", "Button", true, false).filter(func(x): return x.text.begins_with("Recomeçar"))[0]
+	g._toggle_pause()
+	var layer: Control = g.pause_layer
+	layer.finish()
+	var b: Button = layer.buttons["restart"]
 	E.forced_now = _at(2026, 12, 23, 12, 1)
-	b.pressed.emit()
+	layer.take("restart")
+	layer.finish()
 	check(not g.finalized and b.disabled and b.text == g.tr("EVENT_PAUSE_RESTART") % 0 and out.size() == 2, "Restart after noon does not end the run")
-	layer.free()
+	check(layer.said("note") == g.tr("EVENT_LEFT_NONE"), "and the line of the attempts says none left")
+	g._toggle_pause()
 	g.finalized = true
 	g.free()
 	# the ad of the screen
@@ -974,36 +978,31 @@ func _fight_pause() -> void:
 		g.skip_intro()
 		g.event_mods = [4, 9, 12]              # the longest list
 		g.run_time = float(ev.par) - 5.0
-		var sheet: Control
 		for late in [false, true]:
 			if late:
 				g.run_time = float(ev.par) + 5.0
-			g.paused = true
-			var layer: Control = g._build_pause()
-			var ls: Array = layer.find_children("*", "Label", true, false)
-			var texts := ls.map(func(l): return l.text)
-			check(texts.has(load("res://scripts/journey.gd").goal_text(g.stage)) and E.star_texts(ev).all(func(t): return texts.has(t)), "text %d: the pause of the fight says the goal and the three stars" % size)
-			var dull := ls.filter(func(l): return String(l.name).begins_with("Star") and l.get_theme_color("font_color") == load("res://scripts/ui/stage_goal.gd").DULL).size()
+			g._toggle_pause()
+			var layer: Control = g.pause_layer
+			layer.finish()
+			check(layer.said("goal") == load("res://scripts/journey.gd").goal_text(g.stage) and E.star_texts(ev).all(func(t): return layer.info.stars.any(func(s): return s[0] == t)), "text %d: the pause of the fight says the goal and the three stars" % size)
+			var dull: int = layer.info.stars.filter(func(s): return not bool(s[1])).size()
 			check(dull == (1 if late else 0), "text %d: a star that time has taken is dull (%d)" % [size, dull])
-			check(texts.has(g.tr("EVENT_LEFT") % Book.left(ev.id)), "text %d: and how many attempts Restart can use" % size)
-			sheet = ls[0].get_parent()
-			while not (sheet.get_parent() == layer):
-				sheet = sheet.get_parent()
-			var bs: Array = layer.find_children("*", "Button", true, false)
-			var clear: bool = bs[-1].position.y + bs[-1].size.y <= 1262.0
-			for i in bs.size() - 1:
-				clear = clear and bs[i].position.y + bs[i].size.y < bs[i + 1].position.y
+			check(layer.said("note") == g.tr("EVENT_LEFT") % Book.left(ev.id), "text %d: and how many attempts Restart can use" % size)
+			var ids: Array = ["resume", "restart", "powers", "settings", "quit"]
+			var clear: bool = layer.pads[ids[-1]].end.y <= 1262.0
+			for i in ids.size() - 1:
+				clear = clear and layer.pads[ids[i]].end.y <= layer.pads[ids[i + 1]].position.y + 0.1
 			var low := 0.0
-			for l in ls:
-				low = maxf(low, sheet.position.y + l.position.y + l.size.y)
-			check(clear and low <= bs[0].position.y, "text %d: everything fits, nothing over the buttons (%d <= %d, last ends at %d)" % [size, low, bs[0].position.y, bs[-1].position.y + bs[-1].size.y])
+			for l in layer.lines:
+				if String(l.key) == "goal" or String(l.key) == "note" or String(l.key).begins_with("star") or String(l.key).begins_with("rule"):
+					low = maxf(low, l.at.y + l.font.get_descent(l.px))
+			check(clear and low <= layer.pads["resume"].position.y, "text %d: everything fits, nothing over the buttons (%.1f <= %.1f, last ends at %.1f)" % [size, low, layer.pads["resume"].position.y, layer.pads[ids[-1]].end.y])
 			E.forced_now = _at(2026, 12, 27, 12)
-			bs[1].pressed.emit()
-			texts = ls.map(func(l): return l.text)
-			check(bs[1].disabled and texts.has(g.tr("EVENT_LEFT_NONE")) and not texts.has(g.tr("EVENT_LEFT") % Book.left(ev.id)), "text %d: noon under the pause: Restart and the line under the title say the same" % size)
+			layer.take("restart")
+			layer.finish()
+			check(layer.buttons["restart"].disabled and layer.buttons["restart"].text == g.tr("EVENT_PAUSE_RESTART") % 0 and layer.said("note") == g.tr("EVENT_LEFT_NONE") and not layer.said("note") == g.tr("EVENT_LEFT") % Book.left(ev.id), "text %d: noon under the pause: Restart and the line under the title say the same" % size)
 			E.forced_now = _at(2026, 12, 26, 13)
-			layer.free()
-		g.paused = false
+			g._toggle_pause()
 		g.finalized = true
 		g.free()
 	root.get_node("Settings").values["text_size"] = 0

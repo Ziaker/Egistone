@@ -839,6 +839,7 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
     - **Moeda (criador, 2026-12-22):** o mesmo ouro que aparece nas telas e no Altar (**`Save.coins`**, giro do Altar = `40`).
     - **Preço (criador, 2026-12-22):** **todos custam 20.000** `Save.coins`.
     - **Onde comprar e trocar (criador, 2026-12-22):** no **Altar** (`scripts/menu.gd`, `_build_altar()`).
+    - **O Pente de tinta traz também a pausa de tinta (criador, 2026-12-24):** §42.
   - **Duração do loading:** **mínimo de 8 segundos** (pode passar de 8 s se a compilação de shaders ainda estiver rodando, para não travar nada in-game).
   - **Largada de 3 segundos (criador, 2026-12-22):** acontece **só ao iniciar a partida** (depois do loading), com contagem visual **`3 · 2 · 1`** na tela e um **som característico**, para a partida não começar de imediato sem o jogador perceber.
   - **Onde vale o loading de 8 s, as curiosidades e a pré-compilação silenciosa (criador, 2026-12-22 — corrigido):**
@@ -1235,20 +1236,34 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Preparação:** `bash tools/cloud/setup.sh` põe o Godot e importa o projeto; as ferramentas de `tools/debug/` também funcionam em Linux
   (`docs/debug-tools.md`).
 
-## 42. Tela de pausa: cinco opções para escolher (criador, 2026-12-24)
+## 42. Tela de pausa: Gravura, e Tinta com o Pente de tinta (criador, 2026-12-24)
 
 - **Pedido:** "agora eu quero que você trabalhe com um overhaul visual da tela de pause do jogo, tem opções bem diferentes e animadas."
-- **Estado:** cinco protótipos filmados dentro da partida. Nada entrou no jogo. **Falta o criador escolher.**
-- **Opções:** 1 **Gravura** (o jogo vira prancha da *Description de l'Égypte*), 2 **Cheia** (o Nilo cobre o poço e as palavras são luz na água),
-  3 **Tinta** (uma gota e um pente transformam o tabuleiro em papel marmorizado), 4 **Relógio de sol** (a sombra do pino aponta a escolha),
-  5 **Lacre** (portas de santuário, ferrolho, corda e selo de barro).
-- **Igual nas cinco:** as palavras e os botões de hoje, com objetivo, estrelas, tentativas e regras do dia. O jogo volta a andar de 0,7 a 1 s depois
-  do toque, quando a saída termina (hoje é na hora). Um toque em Continuar durante a abertura vale assim que a palavra aparece. Com menos
-  movimento, a tela só esmaece. Os sons são os de hoje.
-- **Muda conforme a opção:** hoje a folha cobre o tabuleiro. Na Cheia ele fica visível, borrado; na Gravura e no Relógio aparece o alto da pilha.
-- **Depois da escolha:** Poderes e Ajustes, que ainda abrem as telas atuais, seguem a mesma linha.
-- **Página:** `docs/art-previews/pausa-5-opcoes-2026-12-24/index.html`. **Código:** `prototypes/pausa/`; `EXPERIMENTAR.bat` abre o jogo com as cinco
-  (teclas 1 a 5, 0 para a de hoje) sem usar o save do criador. A pasta fica fora da exportação.
+- **Escolha, entre cinco protótipos filmados:** "escolho a opção de gravura, guarde as ideias da cheia para outra implementação futura sobre algo
+  futuro, eu aprovo a de tinta também específicamente para o loading visual equivalente a ela, como um extra, delete as outras".
+- **Gravura é a pausa do jogo.** O jogo parado vira uma prancha da *Description de l'Égypte*: uma máquina de riscar troca as cores por linhas, o rio
+  ondula e íbis cruzam o céu. Ao continuar, a cor volta a partir do dedo.
+- **Tinta vem com o loading Pente de tinta** (20.000 de ouro no Altar): com ele equipado, a pausa é a de tinta. Com qualquer outro loading, é a
+  Gravura. Ela não se compra nem se liga em separado.
+- **Cheia** fica guardada, sem destino ainda: ideias e código em `prototypes/cheia/` (ler o `LEIA.md`), vídeos e fotos em
+  `docs/art-previews/pausa-2026-12-24/cheia/`. **Relógio de sol** e **Lacre** foram apagados.
+- **Poderes e Ajustes** abrem dentro da mesma tela, com os textos e os ajustes de antes. Na Gravura, a imagem encolhe até virar uma faixa e os volumes
+  são réguas de côvado. Na Tinta, a gota cresce e os volumes são fios de tinta.
+- **O friso do topo da torre** (`scripts/fx/brim_frieze.gd`) entra na gravura inteiro ou fica todo fora: a moldura nunca o corta, em nenhuma altura de
+  tela.
+- **O que cada partida já dizia continua:** objetivo e estrelas, tentativas, regras do dia e Ascensão. Nos cantos da Gravura ficam os pontos e a fase
+  ("Fase III", "PL. III"); numa fase da Jornada, o canto da fase repete o cartão do objetivo.
+- **O jogo volta a andar quando a saída termina:** 0,74 s na Gravura, 0,98 s na Tinta, 0,16 s com menos movimento.
+- **Toque durante a abertura:** em Continuar, fica guardado e vale quando a palavra aparece. Nos outros botões não conta.
+- **Botão voltar do celular:** de Poderes ou Ajustes vai para as escolhas; das escolhas, volta para a partida.
+- **Sair do aplicativo no meio da volta:** a partida continua pausada.
+- **Menos movimento:** a tela só esmaece e fica parada. **Sons:** os que já existiam.
+- **Código:** `scripts/ui/pause_base.gd` (o que as duas têm em comum), `pause_plate.gd` (Gravura), `pause_ink.gd` (Tinta), `pause_pages.gd` (Poderes e
+  Ajustes) e `scripts/fx/pause_*.gdshader`. Um loading traz a sua pausa pela chave `pause` em `scripts/transitions/trans_data.gd`.
+- **Testes:** `tests/test_pause.gd`, `tests/test_pause_text.gd` e `tools/debug/checks/pausa.txt`. No console: `open pause`, `open powers`,
+  `open settings`, `equip marble`.
+- **Falta o criador ver no jogo:** as duas telas prontas, com Poderes e Ajustes, que não estavam nos protótipos.
+  **Página:** `docs/art-previews/pausa-2026-12-24/index.html`.
 
 ## 43. O GDD acompanha o jogo (criador, 2026-12-24)
 

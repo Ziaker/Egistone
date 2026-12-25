@@ -48,7 +48,8 @@ const HELP := {
 	"card": ["Tabuleiro", "TIPO [s]", "a carta de aviso da onda, faltando s segundos (padrão 9)"],
 	"waves": ["Tabuleiro", "on|off", "liga ou desliga todas as ondas"],
 	"stops": ["Partida", "on|off", "as paradas do jogo (escolha de magia, relíquia, feira); off deixa a partida seguir direto"],
-	"open": ["Telas", "TELA", "por cima da partida: upgrade relic cursed fair pause powers over offer won lost"],
+	"open": ["Telas", "TELA", "por cima da partida: upgrade relic cursed fair pause powers settings over offer won lost"],
+	"equip": ["Telas", "[ID]", "o visual da entrada e da pausa: desert grains marble suns (marble deixa a pausa de tinta)"],
 	"pick": ["Telas", "N", "pega a carta N da escolha aberta"],
 	"lang": ["Telas", "pt|en", "idioma"],
 	"text": ["Telas", "0|1|2", "tamanho do texto"],
@@ -899,6 +900,17 @@ func c_waves(a: Array) -> String:
 # Screens
 # =====================================================================================================
 
+## Puts the loading and pause look on, without writing the save.
+func c_equip(a: Array) -> String:
+	var ids: Array = load("res://scripts/transitions/trans_data.gd").ids()
+	if a.is_empty():
+		return Save.active_transition
+	if not a[0] in ids:
+		return fail("equip: " + ", ".join(ids))
+	Save.active_transition = a[0]
+	return ""
+
+
 func c_open(a: Array) -> String:
 	if not _in_run():
 		return ""
@@ -918,10 +930,16 @@ func c_open(a: Array) -> String:
 			g._open_shop()
 		"pause":
 			g._toggle_pause()
-		"powers":
+		"powers", "settings":
 			if not g.paused:
 				g._toggle_pause()
-			g._open_powers(g.pause_layer)
+			var p = g.pause_layer
+			p.finish()
+			if p.page != "" and p.page != what:
+				p.close_page()
+				p.finish()
+			p.open_page(what)
+			p.finish()
 		"over":
 			g.ad_continue_used = true
 			g.free_retries = 0
@@ -938,7 +956,7 @@ func c_open(a: Array) -> String:
 			else:
 				g._stage_lost()
 		_:
-			return fail("telas: upgrade relic cursed fair pause powers over offer won lost")
+			return fail("telas: upgrade relic cursed fair pause powers settings over offer won lost")
 	await frames(2)
 	return ""
 

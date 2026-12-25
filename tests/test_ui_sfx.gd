@@ -262,16 +262,28 @@ func _run() -> void:
 	var re := _count("resume")
 	game._toggle_pause()
 	check(game.paused and _count("pause") == pa + 1, "pause plays Pause-C")
+	game.pause_layer.finish()   # the way in is over before a page opens from it
 	var se := _count("settings")
-	game._open_quick_settings(game.pause_layer)
+	game.pause_layer.open_page("settings")
 	check(_count("settings") == se + 1, "settings from pause: one sound")
 	check(_count("resume") == re and _count("pause") == pa + 1, "submenu does not trigger pause/resume")
+	game.pause_layer.finish()
 	await _wait(1.8)   # the rows' entrance animation + scripted slider fill
 	check(_count("control") == 0, "settings initialisation and slider fill are silent")
 	var host = UiSfx._host
 	check(host.process_mode == Node.PROCESS_MODE_ALWAYS and UiSfx._players["pause"].bus == "SFX", "UI sounds run while paused, on SFX")
 	game._toggle_pause()
 	check(not game.paused and _count("resume") == re + 1, "resume plays Resume-C immediately")
+	pa = _count("pause")
+	re = _count("resume")
+	game._toggle_pause()
+	check(game.paused and _count("pause") == pa + 1, "pause again plays Pause-C")
+	var layer: Control = game.pause_layer
+	layer.finish()
+	layer.leave()
+	check(_count("resume") == re + 1, "the way out plays Resume-C at once")
+	layer.finish()
+	check(not game.paused and _count("resume") == re + 1 and game.pause_layer == null, "and the end of the way out does not play it again")
 
 	# --- 9. control rate limit ---
 	var cc := _count("control")

@@ -154,6 +154,7 @@ const RISE_SPR_P1 := 14.0        # seconds per row to rise at phase 1
 const RISE_SPR_P8 := 2.5         # seconds per row to rise at phase 8 and after
 const BANNER_READ := {"inkwave": 2.3, "mummyblue": 2.5, "chameleonwave": 2.3}   # s these stay on screen; every other ribbon: PHASE_HOLD
 const StageGoal = preload("res://scripts/ui/stage_goal.gd")
+const PauseScreen := preload("res://scripts/ui/pause_base.gd")
 const COUNT_BACK_DB := -6.0        # the bell of the 3-2-1 after a choice: its last toll is no louder than the pick of the card, so it does not startle
 const PHASE_HOLD := 1.35           # the phase banner is read whole (0.25 in, 1.0 still) before the relic choice opens
 const SHOP_EVERY := 5
@@ -751,7 +752,10 @@ func _notification(what: int) -> void:
 		if shop.visiting():
 			shop.visit_ui.request_exit()
 		elif not game_over and not _in_choice() and not probe_lock:
-			_toggle_pause()
+			if pause_layer != null:
+				pause_layer.back()
+			else:
+				_toggle_pause()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
 		_on_interrupted()
 
@@ -760,6 +764,8 @@ func _notification(what: int) -> void:
 ## pause menu; it never resumes by itself (docs/settings-and-app-basics.md §4). Probes, movies and the live mode keep going.
 func _on_interrupted() -> void:
 	_save_run()
+	if pause_layer != null:
+		pause_layer.stay()
 	if probe_lock or live_mode or paused or game_over or _in_choice() or Engine.get_write_movie_path() != "":
 		return
 	if intro_active:
@@ -8398,16 +8404,6 @@ func _draw_spell_emblem(ci: Control, c: Vector2, sid: String, size: float, col: 
 		_draw_hudb_glyph(ci, c, int(Data.spell_def(sid).symbol), size, col, boil)
 
 
-## Small vector-emblem box used by the upgrade modal and the pause "Powers" list for Anubis spells.
-func _emblem_box(sid: String, sz: float) -> Control:
-	var db := DrawBox.new(func(ci: Control) -> void:
-		_draw_spell_emblem(ci, Vector2(sz * 0.5, sz * 0.5), sid, sz * 0.82,
-			_sym_color(int(Data.spell_def(sid).symbol)).lightened(0.08), int(time / maxf(0.05, Engine.time_scale) * 8.0) % 3),
-		Vector2(sz, sz))
-	db.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return db
-
-
 ## One spell card of the left pillar, drawn by its own child DrawBox inside `left_pillar` (local centre
 ## (SPELL_X, SPELL_Y0); the child is placed at y = i * SPELL_DY so the screen position is the same as before).
 func _draw_spell_card(ci: Control, i: int) -> void:
@@ -8871,339 +8867,31 @@ func _draw_aim_seal(ci: Control, frac: float, symbol: int) -> void:
 	Ui.draw_symbol(ci, c + Vector2(0, -R - 14.0), symbol, 9.0, gold, HUD_STONE)
 
 
-## Pause in carved stone (option B, 1.6x faster at the creator's request): the title slab drops onto the page, the
-## four slab buttons follow; tapping the dark around them resumes.
-func _build_pause() -> Control:
-	var sp := StoneUi.FAST
-	var layer := Control.new()
-	layer.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var dimr := ColorRect.new()
-	dimr.color = Color(0.086, 0.059, 0.137, 0.0)   # kit .overlay #160f23b9
-	dimr.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	dimr.gui_input.connect(func(ev):
-		if ev is InputEventMouseButton and ev.pressed:
-			_toggle_pause())
-	layer.add_child(dimr)
-	var fade := dimr.create_tween()
-	fade.set_ignore_time_scale(true)
-	fade.tween_property(dimr, "color:a", 0.73, 0.35 / sp)
-	# Nilo pause (kit screen 05): one paper sheet with the player's portrait, the title and the stacked ribbons
-	var sheet := Panel.new()
-	sheet.add_theme_stylebox_override("panel", Nilo.modal_style())
-	sheet.position = Vector2(36, 120)
-	sheet.size = Vector2(648, 1000)
-	sheet.mouse_filter = Control.MOUSE_FILTER_STOP
-	sheet.draw.connect(func(): Nilo.modal_frame(sheet))
-	layer.add_child(sheet)
-	StoneUi.drop(sheet, 0.05, sp)
-	var hp := Nilo.head(god_id)
-	if hp != null:
-		var head := TextureRect.new()
-		head.texture = hp
-		head.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		head.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		head.position = Vector2(224, 36)
-		head.size = Vector2(200, 230)
-		var mul := CanvasItemMaterial.new()
-		mul.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
-		head.material = mul
-		head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		sheet.add_child(head)
-	else:
-		var por := Nilo.portrait(god_id, 180.0)
-		por.position = Vector2(234, 50)
-		sheet.add_child(por)
-	var t := StoneUi.engraved(StoneUi.sentence(tr("PAUSE_TITLE")), 64, "head")
-	t.position = Vector2(0, 268)
-	t.size = Vector2(648, 80)
-	sheet.add_child(t)
-	if goal_ui != null and event_run == null:
-		# a stage: the god steps back so the goal and the stars fit above the buttons, which stay where they are
-		var who: Control = sheet.get_child(0)
-		who.pivot_offset = Vector2(who.size.x * 0.5, 0.0)
-		who.scale = Vector2.ONE * 0.68
-		who.position.y = 30.0
-		t.position.y = 172.0
-		goal_ui.pause_lines(sheet, 246.0)
-	if ascension > 0:
-		var asc := StoneUi.engraved(_ascension_line(), 26, "body")
-		StoneUi.fit(asc, 600.0)
-		asc.position = Vector2(24, 334)
-		asc.size = Vector2(600, 38)
-		sheet.add_child(asc)
-	var items := [[tr("PAUSE_RESUME"), "lapis", func(): _toggle_pause()],
-		[tr("PAUSE_RESTART"), "sand", func():
-			Engine.time_scale = 1.0
-			if not stage.is_empty():
-				finalized = true
-				Save.stat_add("time_played", _take_time())
-				Save.clear_run(true)
-				play_stage.emit(String(stage.id), god_id)
-				return
-			_finalize_run()
-			play_again.emit(god_id, daily)],
-		[tr("PAUSE_POWERS"), "sand", func(): _open_powers(layer)],
-		[tr("PAUSE_SETTINGS"), "sand", func(): _open_quick_settings(layer)],
-		[tr("PAUSE_QUIT"), "carnelian", func():
-			# creator, 2026-12-21: quitting only suspends the run; gold, record and counts wait for its real end
-			_save_run()
-			finalized = true
-			back_to_menu.emit()]]
-	var column := Vector2(498, 124)   # first button, step
-	if event_run != null:
-		column = event_run.fit_pause(sheet, t, items)
-	for i in items.size():
-		var b := StoneUi.button(items[i][0], items[i][1], 38)
-		b.position = Vector2(66, column.x + i * column.y)
-		b.disabled = i == 1 and event_run != null and not event_run.can_restart()
-		b.size = Vector2(588, 92)
-		b.pressed.connect(items[i][2])
-		layer.add_child(b)
-		StoneUi.drop(b, 0.35 + i * 0.09, sp)
-	return layer
+## What the choices of the pause do to the run (scripts/ui/pause_base.gd). Restarting says false when the event has no attempt left: noon
+## passed with the pause open, so this run goes on but cannot start over.
+func pause_restart() -> bool:
+	if event_run != null and not event_run.can_restart():
+		return false
+	Engine.time_scale = 1.0
+	if not stage.is_empty() and event_run == null:
+		finalized = true
+		Save.stat_add("time_played", _take_time())
+		Save.clear_run(true)
+		play_stage.emit(String(stage.id), god_id)
+		return true
+	_finalize_run()
+	play_again.emit(god_id, daily or event_run != null)
+	return true
 
 
-## "Powers" from the pause (creator, 2026-12-12): how each of Ra's spells works, read from the live run (current
-## level, its symbol), plus the shared rules (charging, aiming, failing). Same stone language as the quick settings.
-func _open_powers(parent: Control) -> void:
-	var sp := StoneUi.FAST
-	var q := Control.new()
-	q.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var shade := ColorRect.new()
-	shade.color = Color(0.05, 0.03, 0.02, 0.985)
-	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	q.add_child(shade)
-	var head := StoneUi.panel("gold", Vector2(72, 60), Vector2(576, 120))
-	q.add_child(head)
-	var ht := StoneUi.engraved(StoneUi.sentence(tr("PAUSE_POWERS")), 60, "head")
-	ht.position = Vector2(0, 16)
-	ht.size = Vector2(576, 86)
-	head.add_child(ht)
-	StoneUi.drop(head, 0.1, sp)
-	var sc := ScrollContainer.new()
-	sc.position = Vector2(0, 216)
-	sc.size = Vector2(720, 930)
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	q.add_child(sc)
-	var pad := MarginContainer.new()
-	pad.add_theme_constant_override("margin_left", 44)
-	pad.add_theme_constant_override("margin_right", 44)
-	pad.add_theme_constant_override("margin_bottom", 40)
-	sc.add_child(pad)
-	var vb := VBoxContainer.new()
-	vb.custom_minimum_size.x = 632
-	vb.add_theme_constant_override("separation", 34)
-	pad.add_child(vb)
-	var glyphs := ["sun", "pyramid", "scarab", "ankh", "eye", "lotus"]
-	var i := 0
-	for sid in spells.order:
-		var def := Data.spell_def(sid)
-		var sym := clampi(int(def.symbol), 0, 5)
-		var lv := spells.get_level(sid)
-		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", StoneUi.style("sand", 22))
-		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var hb := HBoxContainer.new()
-		hb.add_theme_constant_override("separation", 20)
-		card.add_child(hb)
-		var g: Control
-		if _is_anubis_spell(sid):
-			g = _emblem_box(sid, 76.0)
-			g.custom_minimum_size = Vector2(76, 76)
-			g.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		else:
-			var gtex := TextureRect.new()
-			gtex.texture = StoneUi.tex("glyph_" + glyphs[sym])
-			gtex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			gtex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			gtex.custom_minimum_size = Vector2(76, 76)
-			gtex.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-			gtex.modulate = _sym_color(sym).darkened(0.25)
-			g = gtex
-		hb.add_child(g)
-		var col := VBoxContainer.new()
-		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.add_theme_constant_override("separation", 6)
-		hb.add_child(col)
-		var name_l := StoneUi.engraved("%s · %s" % [tr(def.name_key), tr("SPELL_LVL") % lv], 30, "head")
-		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		col.add_child(name_l)
-		var how := StoneUi.engraved(tr("SPELL_HOW_" + sid), 22, "body")
-		how.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		col.add_child(how)
-		var nxt := tr("SPELL_HOW_MAX") if lv >= int(def.max_level) else tr("SPELL_HOW_NEXT") % tr("SPELL_NEXT_%s_%d" % [sid, lv + 1])
-		var nl := StoneUi.engraved(nxt, 20, "body")
-		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		nl.add_theme_color_override("font_color", Color("6b2a10"))
-		col.add_child(nl)
-		vb.add_child(card)
-		StoneUi.slide(card, 0.25 + i * 0.07, sp, -720.0 if i % 2 == 0 else 720.0)
-		i += 1
-	var rules := PanelContainer.new()
-	rules.add_theme_stylebox_override("panel", StoneUi.style("lapis", 22))
-	rules.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var rules_key: String = "SPELL_HOW_RULES_ANUBIS" if god_id == "anubis" else "SPELL_HOW_RULES"
-	if modifiers != null and 3 in event_mods:
-		rules_key = "SPELL_HOW_RULES_MIX" if stage.is_empty() else "SPELL_HOW_RULES_MIX_BOSS"   # a fight has no phases
-	var rl := StoneUi.engraved(tr(rules_key) % [int(Data.SPELL_SLOWMO_TIME), int(Data.SPELL_FAIL_COOLDOWN), Achievements.group_digits(Data.SPELL_UPGRADE_SCORE_STEP)], 21, "body", true)
-	rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	rules.add_child(rl)
-	vb.add_child(rules)
-	StoneUi.slide(rules, 0.25 + i * 0.07, sp, 720.0)
-	i += 1
-	if not relics.is_empty():
-		# 15. the relics of this run (stacked as xN) and the synergies they complete
-		var seen_rel := {}
-		var rel_order := []
-		for rid in relics:
-			seen_rel[rid] = int(seen_rel.get(rid, 0)) + 1
-			if int(seen_rel[rid]) == 1:
-				rel_order.append(rid)
-		var active_syns := []
-		for syn in Data.SYNERGIES:
-			var all := true
-			for sid2 in syn.ids:
-				if not (sid2 in relics):
-					all = false
-			if all:
-				active_syns.append(Data.synergy_name(syn.id))
-		if not active_syns.is_empty():
-			var scard := PanelContainer.new()
-			scard.add_theme_stylebox_override("panel", StoneUi.style("emerald", 18))
-			scard.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			var sl := StoneUi.engraved(tr("HUD_SYNERGY") + "  " + ", ".join(active_syns), 24, "head", true)
-			sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			scard.add_child(sl)
-			vb.add_child(scard)
-			StoneUi.slide(scard, 0.25 + i * 0.05, sp, -720.0)
-			i += 1
-		var rcard := PanelContainer.new()
-		rcard.add_theme_stylebox_override("panel", StoneUi.style("sand", 20))
-		rcard.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var rvb := VBoxContainer.new()
-		rvb.add_theme_constant_override("separation", 12)
-		rcard.add_child(rvb)
-		var rhead := StoneUi.engraved("%s (%d)" % [tr("MENU_ALTAR"), relics.size()], 26, "head")
-		rhead.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		rvb.add_child(rhead)
-		for rid in rel_order:
-			var rhb := HBoxContainer.new()
-			rhb.add_theme_constant_override("separation", 14)
-			var rid_local := String(rid)
-			var icon := DrawBox.new(func(ci: Control):
-				ci.draw_circle(Vector2(28, 28), 24.0, Color(0.14, 0.07, 0.03, 0.85))
-				Art.draw_relic_icon(ci, Vector2(28, 28), 15.0, rid_local), Vector2(56, 56))
-			icon.custom_minimum_size = Vector2(56, 56)
-			rhb.add_child(icon)
-			var tbox := VBoxContainer.new()
-			tbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			var qty := int(seen_rel[rid])
-			var rtitle := Data.relic_name(rid_local) + (("  x%d" % qty) if qty > 1 else "")
-			var rl1 := StoneUi.engraved(rtitle, 22, "head")
-			rl1.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			var rl2 := StoneUi.engraved(Data.relic_desc(rid_local), 18, "body")
-			rl2.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			rl2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			tbox.add_child(rl1)
-			tbox.add_child(rl2)
-			rhb.add_child(tbox)
-			rvb.add_child(rhb)
-		vb.add_child(rcard)
-		StoneUi.slide(rcard, 0.25 + i * 0.05, sp, 720.0)
-	var back := StoneUi.button(tr("SET_BACK_TO_PAUSE"), "lapis", 32)
-	back.position = Vector2(192, 1170)
-	back.size = Vector2(336, 84)
-	back.pressed.connect(func(): q.queue_free())
-	q.add_child(back)
-	StoneUi.drop(back, 0.6, sp)
-	parent.add_child(q)
+## Quitting only suspends the run (creator, 2026-12-21): gold, record and counts wait for its real end.
+func pause_quit() -> void:
+	_save_run()
+	finalized = true
+	back_to_menu.emit()
 
 
-## Quick settings from the pause (stone rows sliding in, 1.6x faster). The full list stays in the main menu.
-func _open_quick_settings(parent: Control) -> void:
-	var sp := StoneUi.FAST
-	UiSfx.play("settings")   # once for the whole panel, not per row
-	var q := Control.new()
-	q.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	q.theme = StoneUi.theme()
-	var shade := ColorRect.new()
-	shade.color = Color(0.05, 0.03, 0.02, 0.985)
-	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	q.add_child(shade)
-	var head := StoneUi.panel("sand", Vector2(72, 80), Vector2(576, 130))
-	q.add_child(head)
-	var ht := StoneUi.engraved(StoneUi.sentence(tr("MENU_SETTINGS")), 60, "head")
-	ht.position = Vector2(0, 22)
-	ht.size = Vector2(576, 86)
-	head.add_child(ht)
-	StoneUi.drop(head, 0.1, sp)
-	StoneUi.sheen(head, 0.9 / sp)
-	var rows := [["SET_VOLUME_MASTER", "volume_master", []], ["SET_VOLUME_MUSIC", "volume_music", []], ["SET_VOLUME_SFX", "volume_sfx", []],
-		["SET_SHAKE", "shake", []],
-		["SET_FLASH_MODE", "flash_mode", [["normal", "SET_FLASH_NORMAL"], ["reduced", "SET_FLASH_REDUCED"], ["off", "SET_FLASH_OFF"]]],
-		["SET_HAPTICS", "haptics", [[true, "SET_ON"], [false, "SET_OFF"]]],
-		["SET_GFX_QUALITY", "gfx_quality", [["low", "SET_GFX_LOW"], ["medium", "SET_GFX_MEDIUM"], ["high", "SET_GFX_HIGH"]]]]
-	for i in rows.size():
-		var r: Array = rows[i]
-		var row := StoneUi.panel("sand", Vector2(48, 262 + i * 128), Vector2(624, 100))
-		row.mouse_filter = Control.MOUSE_FILTER_PASS
-		q.add_child(row)
-		var lab := StoneUi.engraved(tr(r[0]), 28, "head")
-		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		lab.position = Vector2(28, 0)
-		lab.size = Vector2(300, 100)
-		row.add_child(lab)
-		if (r[2] as Array).is_empty():
-			var s := HSlider.new()
-			s.min_value = 0.0
-			s.max_value = 1.0
-			s.step = 0.05
-			s.position = Vector2(320, 30)
-			s.size = Vector2(276, 40)
-			s.value = 0.0
-			row.add_child(s)
-			var target := float(Settings.get_value(r[1]))
-			var tw := s.create_tween()
-			tw.set_ignore_time_scale(true)
-			tw.tween_interval((0.8 + i * 0.08) / sp)
-			tw.tween_method(func(v): s.set_value_no_signal(float(v)), 0.0, target, 0.8 / sp).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-			# connected before the entrance animation: a drag kills the silent scripted fill
-			s.value_changed.connect(func(v):
-				if tw.is_valid() and tw.is_running():
-					tw.kill()
-				UiSfx.control()
-				Settings.set_value(r[1], v))
-		else:
-			var choices: Array = r[2]
-			var b := StoneUi.button("", "lapis", 24)
-			b.position = Vector2(372, 16)
-			b.size = Vector2(228, 68)
-			var cur := func() -> int:
-				for k in choices.size():
-					if str(choices[k][0]) == str(Settings.get_value(r[1])):
-						return k
-				return 0
-			b.text = tr(choices[cur.call()][1])
-			b.pressed.connect(func():
-				UiSfx.control()
-				var k: int = (cur.call() + 1) % choices.size()
-				Settings.set_value(r[1], choices[k][0])
-				b.text = tr(choices[k][1]))
-			row.add_child(b)
-		StoneUi.slide(row, 0.3 + i * 0.07, sp, -720.0 if i % 2 == 0 else 720.0)
-	var back := StoneUi.button(tr("SET_BACK_TO_PAUSE"), "lapis", 32)
-	back.position = Vector2(192, 1170)
-	back.size = Vector2(336, 84)
-	back.pressed.connect(func(): q.queue_free())
-	q.add_child(back)
-	StoneUi.drop(back, 0.9, sp)
-	parent.add_child(q)
-
-
+## At once, both ways. What the player touches goes through the screen of the pause, which calls this when its way back ends.
 func _toggle_pause() -> void:
 	if intro_active:
 		return   # an option intro owns the input until it ends (tap skips it; it never pauses the game)
@@ -9221,32 +8909,17 @@ func _toggle_pause() -> void:
 		UiSfx.stroke_stop(true)
 		UiSfx.play("pause")
 		_save_run()
-		pause_layer = _build_pause()
-		hud.add_child(pause_layer)
+		pause_layer = PauseScreen.open(self)
 	else:
-		UiSfx.play("resume")   # only here: pause submenus never pass through _toggle_pause
+		if pause_layer == null or not pause_layer.leaving:
+			UiSfx.play("resume")   # the way back has already said it
 		_resume_aim()
 		if spells.aiming_spell == "sun_beam":
 			spell_fx.sun_charge_resume()
 		if pause_layer != null:
-			# the board answers at once; the pause slab sinks out and its veil fades (no hard cut), ignoring taps
 			var closing := pause_layer
 			pause_layer = null
-			closing.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			for ch in closing.find_children("*", "Control", true, false):
-				(ch as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
-			var tw := closing.create_tween().set_ignore_time_scale(true)
-			tw.set_parallel(true)
-			if Settings.reduce_motion():
-				tw.tween_property(closing, "modulate:a", 0.0, 0.12)
-			else:
-				closing.pivot_offset = Vector2(360, 640)
-				tw.tween_property(closing, "modulate:a", 0.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-				tw.tween_property(closing, "position:y", closing.position.y + 72.0, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-				tw.tween_property(closing, "scale", Vector2(0.95, 0.95), 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-			tw.chain().tween_callback(func():
-				if is_instance_valid(closing):
-					closing.queue_free())
+			closing.vanish()
 
 
 ## 14. Achievements unlocked during the run: recorded for the results ribbons; while playing, the name is carved into the
@@ -11496,23 +11169,21 @@ func probe_scenario(name: String, probe) -> void:
 			await _real_wait(1.0)
 			_toggle_pause()
 			await _real_wait(1.0)
-			_open_powers(pause_layer)
+			pause_layer.open_page("powers")
 			await _real_wait(2.0)
 		"review_pause":
-			# stone pause, then its quick settings, then back and resume (recordings ignore the real mouse)
+			# the pause, then its settings, then back and resume (recordings ignore the real mouse)
 			get_viewport().gui_disable_input = true
 			demo_reset(11, 7)
 			await _real_wait(1.0)
 			_toggle_pause()
 			await _real_wait(2.4)
-			_open_quick_settings(pause_layer)
+			pause_layer.open_page("settings")
 			await _real_wait(3.0)
-			for c in pause_layer.get_children():
-				if c is Control and c.theme != null:
-					c.queue_free()
-			await _real_wait(0.8)
-			_toggle_pause()
-			await _real_wait(0.8)
+			pause_layer.close_page()
+			await _real_wait(1.2)
+			pause_layer.leave()
+			await _real_wait(1.4)
 			get_viewport().gui_disable_input = false
 		"review_upgrade":
 			get_viewport().gui_disable_input = true
@@ -11579,14 +11250,12 @@ func probe_scenario(name: String, probe) -> void:
 			_toggle_pause()
 			await _real_wait(2.4)
 			await probe._shot("t05_pause")
-			_open_quick_settings(pause_layer)
+			pause_layer.open_page("settings")
 			await _real_wait(3.0)
 			await probe._shot("t06_quick_settings")
-			for c in pause_layer.get_children():
-				if c is Control and c.theme != null:
-					c.queue_free()
-			await _real_wait(0.8)
-			_open_powers(pause_layer)
+			pause_layer.close_page()
+			await _real_wait(1.2)
+			pause_layer.open_page("powers")
 			await _real_wait(2.0)
 			await probe._shot("t07_powers")
 			_toggle_pause()

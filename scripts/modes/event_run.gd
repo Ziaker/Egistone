@@ -265,63 +265,10 @@ func _again() -> void:
 
 # ---------------- pause ----------------
 
-## The pause sheet of the event: the portrait steps aside and the rules of the day are written under the title. Changes the
-## Restart item (it costs an attempt) and returns where the buttons start and their step.
-func fit_pause(sheet: Control, title: Label, items: Array) -> Vector2:
-	const HEAD := 190.0
-	const GOAL_H := 134.0                  # the goal and the stars of a stage (stage_goal.gd)
-	const TALLEST := 1232.0
-	var step := 106.0
-	var head: Control = sheet.get_child(0)
-	var col := Rect2(118, 0, 500, 0)
-	var rows := []
-	var total := 0.0
-	for m in game.event_mods:
-		var nh := Kit.text_h(Kit.mod_name(m), 27, "head", col.size.x)
-		var dh := Kit.text_h(Kit.mod_desc(m, String(event.boss) != ""), 20, "body", col.size.x)
-		rows.append([m, nh, dh, maxf(74.0, nh + dh + 12.0)])
-		total += float(rows[-1][3])
-	var goal := GOAL_H if String(event.boss) != "" and game.goal_ui != null else 0.0
-	var h := HEAD + goal + total + 24.0 + step * 4 + 92.0 + 40.0
-	if h > TALLEST:                        # extra large text: the buttons come closer
-		step -= (h - TALLEST) / 4.0
-		h = TALLEST
-	sheet.size.y = h
-	sheet.position.y = maxf(24.0, 632.0 - h * 0.5)
-	head.scale = Vector2.ONE * 0.66
-	head.position = Vector2(44, 30)
-	title.position = Vector2(186, 46)
-	title.size = Vector2(420, 90)
-	StoneUi.fit(title, 420)
-	var n := _attempts()                   # what the number of Restart counts
-	var left := Kit.label(sheet, tr("EVENT_LEFT_NONE") if n <= 0 else (tr("EVENT_LEFT_ONE") if n == 1 else tr("EVENT_LEFT") % n), 24, "num", Nilo.RULE,
-		Rect2(186, 133, 420, 36), HORIZONTAL_ALIGNMENT_CENTER)
-	if goal > 0.0:
-		game.goal_ui.pause_lines(sheet, HEAD - 6.0)
-	var y := HEAD + goal
-	for r in rows:
-		Kit.stamp(sheet, Rect2(38, y + 4, 62, 62), r[0], -3.0 if int(r[0]) % 2 == 0 else 2.5)
-		Kit.label(sheet, Kit.mod_name(r[0]), 27, "head", Nilo.BROWN, Rect2(118, y, 500, r[1]))
-		Kit.label(sheet, Kit.mod_desc(r[0], String(event.boss) != ""), 20, "body", Color(Nilo.BROWN, 0.88), Rect2(118, y + r[1] - 2.0, 500, r[2]), HORIZONTAL_ALIGNMENT_LEFT, true)
-		y += float(r[3])
-	items[1][0] = tr("EVENT_PAUSE_RESTART") % _attempts()
-	items[1][2] = func() -> void:
-		if not can_restart():      # noon passed with the pause open: this run goes on, but it cannot start over
-			var off: Button = sheet.get_parent().find_children("*", "Button", true, false)[1]
-			off.text = tr("EVENT_PAUSE_RESTART") % 0
-			off.disabled = true
-			left.text = tr("EVENT_LEFT_NONE")
-			return
-		Engine.time_scale = 1.0
-		game._finalize_run()
-		game.play_again.emit(game.god_id, true)
-	return Vector2(sheet.position.y + y + 24.0, step)
-
-
 ## Attempts of this event a restart can use.
-func _attempts() -> int:
+func attempts() -> int:
 	return DailyBook.left(int(event.id)) if DailyEvent.is_open(int(event.id)) else 0
 
 
 func can_restart() -> bool:
-	return _attempts() > 0
+	return attempts() > 0

@@ -273,7 +273,7 @@ func _screens() -> void:
 	g.score = 13000
 	check(g._ascension_line() == "Fase IV · Ascensão 1", "line of the pause (%s)" % g._ascension_line())
 	g._toggle_pause()
-	check("Fase IV · Ascensão 1" in _labels(g.pause_layer), "the pause shows the level")
+	check(g.pause_layer.said("note") == "Fase IV · Ascensão 1", "the pause shows the level")
 	g._toggle_pause()
 	var t := _finish_results(g)
 	check("Ascensão 1 · Fase" in t and "IV" in t and "ASCENSÃO 2 LIBERADA!" in t, "results: the level of the run and what it opened %s" % [t])
@@ -282,7 +282,7 @@ func _screens() -> void:
 	g = _game()
 	g.phase = 4
 	g._toggle_pause()
-	check(not _labels(g.pause_layer).any(func(s): return "Ascensão" in s), "without Ascension the pause is the usual one")
+	check(g.pause_layer.said("note") == "", "without Ascension the pause is the usual one")
 	g._toggle_pause()
 	t = _finish_results(g)
 	check("Fase" in t and not t.any(func(s): return "ASCENSÃO" in s.to_upper()), "and so are the results, with nothing announced twice")

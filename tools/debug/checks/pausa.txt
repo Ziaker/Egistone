@@ -1,3 +1,38 @@
-# Pause stops the board and gives it back.
-run ra 3; open pause; expect game.paused; wait 1; back; until !game.paused 5; until board.running 8
-open powers; wait 1; back; until !game.paused 5
+# Pause stops the board and gives it back: with the back button, and with the row Continue.
+run ra 3; open pause; until game.paused 5; get game.pause_layer.finish(); wait 0.5; expect !board.running; back; until !game.paused 5; until board.running 8
+run ra 3; open pause; until game.paused 5; get game.pause_layer.finish(); wait 0.5; expect !board.running; get game.pause_layer.take("resume"); get game.pause_layer.finish(); until !game.paused 5; until board.running 8
+# Powers and Settings open inside the pause; the back button goes to the choices first, and only then to the run.
+run ra 3; open pause; until game.paused 5; get game.pause_layer.finish(); open powers; until game.pause_layer.page == "powers" 5
+expect game.paused; expect game.pause_layer.page_ui != null
+back; until !game.pause_layer.busy 5; expect game.paused; expect game.pause_layer.page == ""
+back; until !game.paused 5; until board.running 8
+run ra 3; open pause; until game.paused 5; get game.pause_layer.finish(); open settings; until game.pause_layer.page == "settings" 5
+expect game.paused; expect game.pause_layer.page_ui != null
+back; until !game.pause_layer.busy 5; expect game.paused; expect game.pause_layer.page == ""
+back; until !game.paused 5; until board.running 8
+# Settings of the pause write straight into the settings.
+run ra 3; open pause; until game.paused 5; get game.pause_layer.finish(); open settings; until game.pause_layer.page == "settings" 5
+get game.pause_layer.page_ui.find_child("volume_sfx", true, false).set_value(0.7)
+get game.pause_layer.page_ui.find_child("reduced", true, false).emit_signal("pressed")
+expect abs(float(Settings.get_value("volume_sfx")) - 0.7) < 0.01
+expect Settings.get_value("flash_mode") == "reduced"
+# Leaving the app in the middle of the way back keeps the run paused, and the back button still works.
+run ra 3; open pause; until game.paused 5; get game.pause_layer.finish(); get game.pause_layer.take("resume"); get game.notification(2017)
+wait 1.5; expect game.paused; expect game.pause_layer != null
+back; until !game.paused 5; until board.running 8
+# A press that begins before the rows answer and ends after that does nothing on Quit, and still counts on Continue.
+run ra 3; open pause; until game.paused 5; until game.pause_layer.t > 0.25 5; drag 360 1188 360 1188 1.4; wait 0.6; expect game.paused; expect game.pause_layer != null; expect !game.pause_layer.leaving; expect !game.pause_layer.busy; back; until !game.paused 5; until board.running 8
+run ra 3; open pause; until game.paused 5; until game.pause_layer.t > 0.25 5; drag 360 808 360 808 1.4; until !game.paused 5; until board.running 8
+# The same opening, page and way back with the ink pause (equip marble); then back to desert.
+run ra 3; equip marble; open pause; until game.paused 5; expect game.pause_layer.gate == 1.2; get game.pause_layer.finish()
+open powers; until game.pause_layer.page == "powers" 5; expect game.paused
+back; until !game.pause_layer.busy 5; expect game.paused; expect game.pause_layer.page == ""
+get game.pause_layer.take("resume"); get game.pause_layer.finish(); until !game.paused 5; until board.running 8
+equip desert
+# No text out of its place on the pause choices, Powers and Settings, with the largest text, on both screen sizes.
+run ra 3; text 2; screen phone; open pause; until game.paused 5; get game.pause_layer.finish(); audit
+open powers; until game.pause_layer.page == "powers" 5; audit 2
+open settings; until game.pause_layer.page == "settings" 5; audit 2
+screen tall; open powers; until game.pause_layer.page == "powers" 5; audit 2
+open settings; until game.pause_layer.page == "settings" 5; audit 2
+get game.pause_layer.close_page(); get game.pause_layer.finish(); audit 2

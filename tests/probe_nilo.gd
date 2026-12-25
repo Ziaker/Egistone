@@ -98,16 +98,21 @@ func _run() -> void:
 			await _wait(0.4)
 		"pause":
 			g._toggle_pause()
+			g.pause_layer.finish()
 			await _wait(2.0)
 		"powers":
 			g._toggle_pause()
+			g.pause_layer.finish()
 			await _wait(1.5)
-			g._open_powers(g.pause_layer)
+			g.pause_layer.open_page("powers")
+			g.pause_layer.finish()
 			await _wait(2.0)
 		"quick":
 			g._toggle_pause()
+			g.pause_layer.finish()
 			await _wait(1.5)
-			g._open_quick_settings(g.pause_layer)
+			g.pause_layer.open_page("settings")
+			g.pause_layer.finish()
 			await _wait(2.0)
 		"upgrade":
 			g._open_upgrade_modal(g.spells.eligible_upgrades())

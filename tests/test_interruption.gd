@@ -50,9 +50,11 @@ func _game(data: Dictionary = {}, stage := "", skip := true):
 func _press(g, key: String) -> bool:
 	if not g.paused:
 		g._toggle_pause()
+	g.pause_layer.finish()
 	for b in g.pause_layer.find_children("*", "Button", true, false):
 		if tr(key) in (b as Button).text:
 			b.pressed.emit()
+			g.pause_layer.finish()
 			return true
 	return false
 
@@ -129,8 +131,18 @@ func _test_focus() -> void:
 	g.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
 	await _wait(0.1)
 	check(g.paused, "coming back stays on the pause menu")
-	g._toggle_pause()
-	check(g.board.running, "the player resumes")
+	var p = g.pause_layer
+	p.finish()
+	p.take("resume")
+	await process_frame
+	await process_frame
+	g.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await _wait(1.5)
+	check(g.paused and g.pause_layer == p and not p.leaving and not p.busy and not g.board.running,
+		"leaving during the way back keeps the pause at rest")
+	p.take("resume")
+	p.finish()
+	check(not g.paused and g.pause_layer == null and g.board.running, "Continue works afterwards")
 	g.live_mode = true
 	g.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	check(not g.paused, "live mode never pauses by itself")

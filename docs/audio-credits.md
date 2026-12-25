@@ -54,8 +54,8 @@ Control-A-Repeat.wav was an audition preview and is not shipped.
 | Chain finished | ChainEnd-D | `_on_chain_finished()`: chain >= 2 (`CHAIN_END_MIN_CHAIN`), waits for Ra's falcon call |
 | Upgrade cards | Cards-A | Not played by the game since 2026-12-23: the choices have their own sounds, `assets/audio/duat/choice_*.wav`, synthesized by `tools/audio/card_choice_sfx.py` (no recording) |
 | Pause opens | Pause-C | `_toggle_pause()` (paused) |
-| Resume | Resume-C | `_toggle_pause()` (unpaused); not on pause submenus |
-| Settings opens | Settings-C | `menu._build_settings()` (not on rebuild) and `game_3d._open_quick_settings()` |
+| Resume | Resume-C | when Continue is touched (`pause_base.leave()`), or `_toggle_pause()` (unpaused) without it; not on the pages of the pause |
+| Settings opens | Settings-C | `menu._build_settings()` (not on rebuild) and `pause_base.open_page("settings")` |
 | Settings control | Control-A | slider steps, toggles, option pickers; 45 ms minimum gap, 3 voices |
 
 Tests: `tests/test_ui_sfx.gd` (headless, `-- --fresh`); recording probe: `tests/probe_ui_sfx.gd`.

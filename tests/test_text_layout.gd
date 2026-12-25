@@ -186,23 +186,24 @@ func _run_game(ctx: Dictionary) -> void:
 	await _frames(1)
 
 	game._toggle_pause()
+	game.pause_layer.finish()
 	await _frames(2)
 	await _check("game/pause", game, ctx, _settle_game_pillars.bind(game), 1.0)
-	var pb: int = game.pause_layer.get_child_count()
-	game._open_powers(game.pause_layer)
+	game.pause_layer.open_page("powers")
+	game.pause_layer.finish()
 	await _frames(2)
 	await _check("game/pause_powers", game, ctx, Callable(), 1.0)
-	_free_new_children(game.pause_layer, pb)
-	await _frames(1)
-	var qb: int = game.pause_layer.get_child_count()
-	game._open_quick_settings(game.pause_layer)
+	game.pause_layer.close_page()
+	game.pause_layer.finish()
+	game.pause_layer.open_page("settings")
+	game.pause_layer.finish()
 	await _frames(2)
 	await _check("game/pause_settings", game, ctx, Callable(), 1.0)
-	_free_new_children(game.pause_layer, qb)
-	await _frames(1)
 	var closing: Control = game.pause_layer
+	game.pause_layer.close_page()
+	game.pause_layer.finish()
 	game._toggle_pause()
-	while is_instance_valid(closing):   # the sheet sinks out before anything else opens
+	while is_instance_valid(closing):   # the pause sinks out before anything else opens
 		await process_frame
 
 	game._open_upgrade_modal(game.spells.eligible_upgrades())

@@ -111,8 +111,17 @@ func _run() -> void:
 	check(game._mat_key({"t": 1, "sp": "", "burn": false, "walk": 1}) == "mummy_walk_pyramid", "colored walking mummies use their colour material")
 	check(game._mat_key({"t": 1, "sp": "wild", "burn": false, "walk": 2}) == "mummy_walk_white", "white universal mummy material")
 	for i in 4:
-		var box: Control = game._emblem_box(game.spells.order[i], 76.0)
-		check(box != null, "emblem box for %s" % game.spells.order[i])
+		var sid: String = game.spells.order[i]
+		var drawn: Array = [false]
+		var box: Control = load("res://scripts/draw_box.gd").new(
+			func(ci: Control) -> void:
+				game._draw_spell_emblem(ci, Vector2(38, 38), sid, 62.0, Color.WHITE, 0)
+				drawn[0] = true,
+			Vector2(76, 76))
+		game.add_child(box)
+		await process_frame
+		await process_frame
+		check(drawn[0], "emblem of %s" % sid)
 		box.free()
 
 	# ---------------- Spell 1: Wandering Mummy (tap targets) ----------------

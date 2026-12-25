@@ -1,7 +1,8 @@
 extends SceneTree
-## Integration checks for the elastic band buttons on the real screens (menu title, gods, altar, settings, pause):
-## wiring of the ribbon/slab family, real clicks still firing the native actions immediately, cancellation inside a
-## ScrollContainer, disabled ribbons and the 5 pause controls (without saving anything; run with --fresh).
+## Integration checks for the elastic band buttons on the real screens (menu title, gods, altar, settings) and for the
+## pause screen of a run, whose five rows are plain transparent buttons touched on the clock: wiring of the ribbon/slab
+## family, real clicks still firing the native actions immediately, cancellation inside a ScrollContainer, disabled
+## ribbons, and the pause opens, pages, waits and leaves without saving anything (run with --fresh).
 ##   godot --headless --path . -s res://tests/test_elastic_ui.gd -- --fresh
 
 const Elastic = preload("res://scripts/ui/elastic_button.gd")
@@ -35,8 +36,8 @@ func _frames(n: int) -> void:
 		await process_frame
 
 
-## Waits on the clock of the game, the one the ribbons animate on: on a busy PC the engine gives a long frame less time than
-## the wall clock saw, and a wait in real seconds ended before the rebound did.
+## Waits on the clock of the game, the one the screens animate on: on a busy PC the engine gives a long frame less time than
+## the wall clock saw, and a wait in real seconds ended before the rebound or the way out did.
 func _wait(s: float) -> void:
 	await create_timer(s).timeout
 
@@ -297,7 +298,7 @@ func _run() -> void:
 		check(ec.state_name() == "idle" and cb.self_modulate == Color.WHITE, "settings: cancelled action slab restores (no backup triggered)")
 	menu.stack = []
 
-	# ---------------- pause panel of a real run ----------------
+	# ---------------- pause screen of a real run ----------------
 	var g = load("res://scripts/game_3d.gd").new("ra", false, {}, "")
 	root.add_child(g)
 	await _frames(3)
@@ -306,78 +307,105 @@ func _run() -> void:
 		await _frames(1)
 		guard += 1.0 / 30.0
 	check(not g.intro_active and g.board.running, "run: entrance finished and the board is live")
+	var left := []
+	g.back_to_menu.connect(func(): left.append(true))
+	var played := []
+	g.play_again.connect(func(a, b): played.append([a, b]))
 	_mouse_btn(Vector2(687, 39), true)
 	await _frames(2)
 	_mouse_btn(Vector2(687, 39), false)
 	await _frames(3)
-	check(g.paused and g.pause_layer != null, "run: tapping the HUD pause opens the pause panel")
-	await _wait(0.75)
-	var pbtns := _elastic(g.pause_layer)
-	check(pbtns.size() == 5, "pause panel: the 5 ribbons (Continuar, Recomecar, Poderes, Ajustes, Sair) are wired (%d)" % pbtns.size())
-	var by_text := {}
-	for b in pbtns:
-		by_text[(b as Button).text] = b
-	var cont: Button = by_text.get(tr("PAUSE_RESUME"))
-	var powers: Button = by_text.get(tr("PAUSE_POWERS"))
-	var settings_b: Button = by_text.get(tr("PAUSE_SETTINGS"))
-	check(cont != null and powers != null and settings_b != null, "pause panel: found Continuar / Poderes / Ajustes")
-	check(Elastic.of(cont)._light == false and Elastic.of(powers)._light == true and Elastic.of(settings_b)._light == true, "pause panel: dark ribbon = gold ink, light ribbons = teal ink")
-	# Poderes opens its sub-screen on release, immediately
-	await _click_wait(powers, 0.5, 0.09)
-	check(Elastic.of(powers).state_name() == "releasing", "pause: Poderes rebound continues after the action fires")
-	await _frames(3)
-	var backs := _elastic(g.pause_layer, "Voltar")
-	check(backs.size() == 1, "pause > Poderes: the Voltar para pausa ribbon opens at once and is wired")
-	await _wait(0.1)
-	if backs.size() == 1:
-		var back_btn: Button = backs[0]
-		await _click_wait(back_btn, 0.5, 0.08)
-		await _frames(3)
-		check(_elastic(g.pause_layer, "Voltar").is_empty(), "pause > Poderes: Voltar closes the sub-screen")
-		check(g.paused and g.pause_layer != null, "pause: back on the pause panel, still paused")
-	await _wait(0.8)
-	# Continuar resumes immediately on release
-	var cp2 := _press(cont, 0.5)
-	await _wait(0.1)
-	check(g.paused and not g.board.running and Elastic.of(cont).is_active(), "pause: holding Continuar keeps the run paused and the ribbon bent")
-	_release(cont, Vector2(cont.size.x * 0.5, cont.size.y * 0.5))
-	await _frames(3)
-	check(not g.paused and g.pause_layer == null and g.board.running, "pause: releasing Continuar resumes the run at once (no 720 ms wait)")
-	await _wait(0.85)
-	# restart the pause panel and check Recomecar / Sair cancel + rest without triggering them
+	check(g.paused and g.pause_layer != null, "run: tapping the HUD pause opens the pause screen")
+	var p = g.pause_layer
+	var rows := {"resume": "PAUSE_RESUME", "restart": "PAUSE_RESTART", "powers": "PAUSE_POWERS", "settings": "PAUSE_SETTINGS", "quit": "PAUSE_QUIT"}
+	var rows_ok: bool = p.buttons.size() == 5
+	for id in rows:
+		var b: Button = p.buttons.get(id)
+		rows_ok = rows_ok and b != null and b.visible and b.text == tr(rows[id])
+	check(rows_ok, "pause screen: the five rows are there, visible, with their texts")
+	check(_elastic(p).is_empty() and p.buttons.values().all(func(b): return not (b as Button).has_meta("elastic_button")),
+		"pause screen: none of the rows is an elastic ribbon")
+	# Sair before the rows appear is not remembered
+	var quit_btn: Button = p.buttons.quit
+	_press(quit_btn)
+	await _frames(1)
+	_release(quit_btn, quit_btn.size * 0.5)
+	await _frames(2)
+	p.finish()
+	await _wait(0.35)
+	check(g.paused and g.pause_layer == p and not g.board.running and left.is_empty(), "pause: a tap on Sair before the rows appear does nothing")
+	# Recomecar pressed and released outside does not count
+	var again: Button = p.buttons.restart
+	_press(again, 0.5)
+	await _frames(1)
+	_mouse_move(_local(again, Vector2(again.size.x * 0.5, again.size.y + 24.0)))
+	await _frames(2)
+	_release(again, Vector2(again.size.x * 0.5, again.size.y + 24.0))
+	await _frames(2)
+	await _wait(0.35)
+	check(g.paused and g.pause_layer == p and not g.board.running and played.is_empty(), "pause: Recomecar pressed and released outside does not restart the run")
+	# Poderes opens its page and Voltar closes it
+	var powers: Button = p.buttons.powers
+	_press(powers, 0.5)
+	await _frames(1)
+	_release(powers, powers.size * 0.5)
+	await _frames(2)
+	p.finish()
+	var back_btn: Button = p.buttons.get("back")
+	check(p.page == "powers" and back_btn != null and back_btn.visible and back_btn.text == tr("SET_BACK_TO_PAUSE"),
+		"pause: tapping Poderes opens its page, with Voltar on it")
+	_press(back_btn, 0.5)
+	await _frames(1)
+	_release(back_btn, back_btn.size * 0.5)
+	await _frames(2)
+	p.finish()
+	check(p.page == "" and not back_btn.visible and g.paused and g.pause_layer == p and not g.board.running,
+		"pause: Voltar closes the page, still paused")
+	# Continuar gives the run back only when the way out ends, within 1.2 s
+	var cont: Button = p.buttons.resume
+	_press(cont, 0.5)
+	await _frames(1)
+	_release(cont, cont.size * 0.5)
+	await _frames(2)
+	await _wait(0.45)
+	check(g.paused and g.pause_layer == p and p.leaving and not g.board.running, "pause: Continuar keeps the run until the way out ends")
+	await _wait(0.55)
+	check(not g.paused and g.pause_layer == null and g.board.running, "pause: Continuar gives the run back within 1.2 s")
+	# Continuar before the rows appear is remembered
 	_mouse_btn(Vector2(687, 39), true)
 	await _frames(2)
 	_mouse_btn(Vector2(687, 39), false)
-	await _wait(0.8)
-	if g.pause_layer != null:
-		var pbtns2 := _elastic(g.pause_layer)
-		var again: Button = null
-		var quit_b: Button = null
-		for b in pbtns2:
-			if tr("PAUSE_RESTART") in (b as Button).text:
-				again = b
-			if tr("PAUSE_QUIT") in (b as Button).text:
-				quit_b = b
-		check(again != null and quit_b != null, "pause panel (reopened): Recomecar and Sair are wired")
-		if again != null and quit_b != null:
-			check(Elastic.of(again)._light == true and Elastic.of(quit_b)._light == false, "pause panel: Recomecar light, Sair dark")
-			var rp := _press(again, 0.6)
-			await _wait(0.08)
-			var er = Elastic.of(again)
-			_mouse_move(_local(again, Vector2(again.size.x * 0.6, again.size.y + 24.0)))
-			await _frames(2)
-			check(er.state_name() == "cancelled", "pause: dragging out of Recomecar cancels (run not restarted)")
-			_release(again, Vector2(again.size.x * 0.6, again.size.y + 24.0))
-			await _frames(2)
-			await _wait(0.25)
-			check(er.state_name() == "idle" and g.paused and is_instance_valid(g), "pause: Recomecar cancel keeps the same run paused")
-			# Sair: real click leaves to the menu (signal back_to_menu) immediately
-			var left := []
-			g.back_to_menu.connect(func(): left.append(true))
-			await _click_wait(quit_b, 0.5, 0.08)
-			check(left.size() == 1, "pause: Sair para o menu emits back_to_menu on release at once")
-			check(Elastic.of(quit_b).state_name() == "releasing", "pause: Sair rebound still running after the action fires")
-			await _wait(0.2)
+	await _frames(2)
+	check(g.paused and g.pause_layer != null, "pause (reopened): the HUD pause opens it again")
+	var p2 = g.pause_layer
+	var early: Button = p2.buttons.resume
+	_press(early, 0.5)
+	await _frames(1)
+	_release(early, early.size * 0.5)
+	await _frames(2)
+	check(p2.t < p2.gate and not p2.leaving, "pause: the tap on Continuar came before the rows appear")
+	p2.finish()
+	await _frames(2)
+	check(p2.leaving and g.paused and g.pause_layer == p2, "pause: a tap on Continuar before the rows appear is remembered")
+	p2.finish()
+	check(not g.paused and g.pause_layer == null and g.board.running, "pause: and it gives the run back when they appear")
+	# Sair leaves to the menu once
+	_mouse_btn(Vector2(687, 39), true)
+	await _frames(2)
+	_mouse_btn(Vector2(687, 39), false)
+	await _frames(2)
+	check(g.paused and g.pause_layer != null, "pause (reopened): ready for Sair")
+	var p3 = g.pause_layer
+	p3.finish()
+	quit_btn = p3.buttons.quit
+	_press(quit_btn, 0.5)
+	await _frames(1)
+	_release(quit_btn, quit_btn.size * 0.5)
+	await _frames(2)
+	p3.finish()
+	check(left.size() == 1, "pause: Sair emits back_to_menu exactly once")
+	await _wait(0.3)
+	check(left.size() == 1, "pause: and it is not emitted again")
 	g.queue_free()
 	await _frames(3)
 	menu.queue_free()

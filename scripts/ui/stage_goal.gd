@@ -1,9 +1,8 @@
 extends Node
 ## The goal of a Journey stage, said while it is played (2026-12-22): a ribbon at the start (in the language of the banners,
-## it leaves when the board starts), the words and the stone of the goal card of HUD B, and the lines of the pause sheet.
+## it leaves when the board starts), the words and the stone of the goal card of HUD B.
 ## Created by game_3d for every stage; free runs never have one.
 
-const DrawBox := preload("res://scripts/draw_box.gd")
 const LEAD := 1.25                         # s of the entrance when the ribbon comes in: the goal card has just landed
 const READ := 1.25                         # s it always stays, even when the board starts at once
 const STONE := Rect2(-13, -9, 50, 50)      # on the goal card: a stone set on its corner, away from the numbers
@@ -11,7 +10,6 @@ const FACE := Rect2(0.012, 0.28, 0.690, 0.712)   # the front of the stone in its
 const CAP_X := 44.0                        # where the caption starts beside the stone
 const CAP_SIZE := 24
 const NUM_SIZE := 22
-const DULL := Color("9b8a84")
 
 var game
 var ribbon: Control
@@ -139,56 +137,3 @@ func draw_stone(ci: Control) -> void:
 	pts.append(pts[0])
 	ci.draw_polyline(pts, game.HUDB_SEPIA, 2.0, true)
 	ci.draw_set_transform(Vector2.ZERO)
-
-
-# ---------------- pause ----------------
-
-## The goal and what each star asks, between the title and the buttons of the pause sheet (`top`: where they start, 134 px).
-## A star that time has already taken is dull.
-func pause_lines(sheet: Control, top: float) -> void:
-	var g := StoneUi.engraved(Journey.goal_text(game.stage), 27, "body")
-	g.position = Vector2(30, top)
-	g.size = Vector2(588, 38)
-	StoneUi.fit(g, 580.0)
-	g.name = "Goal"
-	sheet.add_child(g)
-	var conds: Array = Journey.star_texts(game.stage).filter(func(c): return String(c) != "")
-	var alive := 3
-	if String(game.stage.goal.type) != "survive" and float(game.stage.get("par", 0.0)) > 0.0:
-		alive = Journey.stars_for(game.stage, game.run_time, 0)
-	var w := 196.0
-	var x0 := (648.0 - w * conds.size()) * 0.5
-	for i in conds.size():
-		var on: bool = i < alive
-		var star := DrawBox.new(_draw_star.bind(on), Vector2(48, 48))
-		star.position = Vector2(x0 + w * (i + 0.5) - 24.0, top + 39.0)
-		sheet.add_child(star)
-		var l := StoneUi.engraved(String(conds[i]), 23, "num")
-		l.name = "Star%d" % i
-		if not on:
-			l.add_theme_color_override("font_color", DULL)
-		l.position = Vector2(x0 + w * i, top + 88.0)
-		l.size = Vector2(w, 34)
-		StoneUi.fit(l, w - 12.0)
-		sheet.add_child(l)
-
-
-## A small star of the results (struck gold, the round red heart of the tomb ceilings); empty when it cannot be won any more.
-static func _draw_star(ci: Control, on: bool) -> void:
-	var c := ci.size * 0.5 + Vector2(0, 1)
-	var rim := PackedVector2Array()
-	for i in 10:
-		var a := TAU * float(i) / 10.0 - PI * 0.5
-		rim.append(c + Vector2(cos(a), sin(a)) * (21.0 if i % 2 == 0 else 11.0))
-	for i in 10:
-		var p := rim[i]
-		var q := rim[(i + 1) % 10]
-		var lit := clampf(((p + q) * 0.5 - c).normalized().dot(Vector2(-0.55, -0.835)) * 0.5 + (0.75 if i % 2 == 1 else 0.3), 0.0, 1.0)
-		var col := Color("cc7a22").lerp(Color("ffd36b"), lit) if on else Color("c3b3a4").lerp(Color("e0d3c2"), lit)
-		ci.draw_colored_polygon(PackedVector2Array([c, p, q]), col)
-	rim.append(rim[0])
-	rim.append(rim[1])
-	ci.draw_polyline(rim, Color("3a1c18") if on else DULL, 2.4, true)
-	if on:
-		ci.draw_circle(c, 5.2, Color("3a1c18"), true, -1.0, true)
-		ci.draw_circle(c, 3.8, Color("d8452a"), true, -1.0, true)

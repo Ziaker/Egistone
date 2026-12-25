@@ -149,29 +149,38 @@ func _test_game() -> void:
 	check(low >= 1600.0, "the sand goes past the bottom edge (%.0f)" % low)
 
 	g._toggle_pause()
-	await _wait(0.6)
-	check(g.pause_layer != null and is_equal_approx((g.pause_layer.get_global_transform_with_canvas() * Vector2(0, 640)).y, 800.0), "the pause sheet is centred")
+	g.pause_layer.finish()
+	check(g.pause_layer != null and is_equal_approx((g.pause_layer.get_global_transform_with_canvas() * Vector2(0, 640)).y, 800.0), "the pause screen is centred")
 	var veil: ColorRect = null
-	for ch in ([g.pause_layer] + g.pause_layer.get_children()):
-		if ch is ColorRect and veil == null:
+	for ch in g.pause_layer.get_children():
+		if ch is ColorRect:
 			veil = ch
+			break
 	if veil != null:
 		var t := veil.get_global_transform_with_canvas()
 		check((t * Vector2.ZERO).y <= 0.0 and (t * veil.size).y >= 1600.0, "its veil covers the whole screen")
 	else:
-		check(false, "the pause sheet has a veil")
+		check(false, "the pause screen has a veil")
 
-	for page in ["_open_powers", "_open_quick_settings"]:
-		g.call(page, g.pause_layer)
-		await _wait(0.3)
-		var pv: ColorRect = g.pause_layer.get_child(-1).get_child(0)
+	for page in ["powers", "settings"]:
+		g.pause_layer.open_page(page)
+		g.pause_layer.finish()
+		var pv: ColorRect = null
+		for ch in g.pause_layer.get_children():
+			if ch is ColorRect:
+				pv = ch
+				break
 		var pt := pv.get_global_transform_with_canvas()
-		check((pt * Vector2.ZERO).y <= 0.0 and (pt * pv.size).y >= 1600.0, "%s: its veil covers the whole screen too" % page)
-		g.pause_layer.get_child(-1).free()
+		check(pv == veil and (pt * Vector2.ZERO).y <= 0.0 and (pt * pv.size).y >= 1600.0, "%s: its veil covers the whole screen too" % page)
+		g.pause_layer.close_page()
+		g.pause_layer.finish()
 	check((g.ankh_dim_mat.get_shader_parameter("block_rect") as Vector4).y == 397.0 and g.ankh_dim_mat.get_shader_parameter("screen") == Vector2(720, 1600),
 		"the Ankh veil keeps its clear window on the blocks")
 
 	g._clear_ach_toasts()
+	# Let the long frame after the heavy work pass before the chisel starts.
+	for i in 3:
+		await process_frame
 	for d in root.get_node("Achievements").defs.slice(0, 2):
 		g._on_achievement(d)
 	await _wait(0.8)      # past the chisel blows, which shake the plate
@@ -185,7 +194,7 @@ func _test_game() -> void:
 	await _screen(1340, 60.0, 0.0)
 	check(g.safe_top > 50.0 and is_equal_approx(g.layout_y, g.safe_top + 60.0), "a slightly taller screen with a cutout keeps the same room (%.0f)" % g.layout_y)
 	await _screen(1280)
-	check(is_equal_approx((g.pause_layer.get_global_transform_with_canvas() * Vector2(0, 640)).y, 640.0), "an open sheet follows the new size")
+	check(is_equal_approx((g.pause_layer.get_global_transform_with_canvas() * Vector2(0, 640)).y, 640.0), "the open pause follows the new size")
 	await _screen(1600, 60.0, 40.0)
 	check(is_equal_approx(g.layout_y, 190.0) and is_equal_approx((g.pause_layer.get_global_transform_with_canvas() * Vector2(0, 640)).y, 800.0),
 		"and tall again")

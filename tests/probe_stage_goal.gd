@@ -98,6 +98,7 @@ func _stills() -> void:
 		await _wait(0.4)
 		await _shot(id + "_3_noite")
 		game._toggle_pause()
+		game.pause_layer.finish()
 		await _wait(1.6)
 		await _shot(id + "_4_pausa")
 

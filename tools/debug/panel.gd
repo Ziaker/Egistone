@@ -21,7 +21,7 @@ const TABS := {
 		["Lançar magia 1", "cast 1"], ["Magia 2", "cast 2"], ["Magia 3", "cast 3"], ["Magia 4", "cast 4"], [],
 		["Todas as relíquias", "relic all"], ["Nenhuma", "relic none"], ["Sequência ?", "seq ?"], ["Imortal", "god"], [],
 		["Manhã", "hour 0"], ["Tarde", "hour 0.4"], ["Pôr do sol", "hour 0.7"], ["Noite", "hour 1"], [],
-		["Escolha de magia", "open upgrade"], ["Relíquia", "open relic"], ["Relíquia maldita", "open cursed"], ["Feira", "open fair"], ["Pausa", "open pause"], ["Poderes", "open powers"], [],
+		["Escolha de magia", "open upgrade"], ["Relíquia", "open relic"], ["Relíquia maldita", "open cursed"], ["Feira", "open fair"], ["Pausa", "open pause"], ["Poderes", "open powers"], ["Ajustes da pausa", "open settings"], ["Pausa de tinta", "equip marble; open pause"], [],
 		["Oferta de continuar", "open offer"], ["Fim de partida", "open over"], ["Fase vencida", "open won"], ["Fase perdida", "open lost"],
 	],
 	"Tabuleiro": [

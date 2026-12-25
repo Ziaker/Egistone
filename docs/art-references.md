@@ -796,23 +796,22 @@ Creator: other options for the line, more different from each other. Each one li
 - In-game: `scripts/ui/choice_board.gd`; page `docs/art-previews/escolha-carta-2026-12-22/index.html`. The look at rest was approved by the
   creator; the motion and the sound await the creator's judgment.
 
-## 37. Pause screen: five prototypes - 2026-12-24 (`prototypes/pausa/`)
+## 37. Pause screen: Gravura and Tinta - 2026-12-24 (`scripts/ui/pause_plate.gd`, `scripts/ui/pause_ink.gd`)
 
 - **Gravura:** the plates of the *Description de l'Égypte*, whose skies were ruled by
   [Conté's engraving machine](https://lindahall.org/experience/digital-exhibitions/napoleon-and-the-scientific-expedition-to-egypt/12-conte-s-engraving-machine);
   the birds are [the ibises Savigny drew for it](https://www.lindahall.org/experience/digital-exhibitions/napoleon-and-the-scientific-expedition-to-egypt/08-savigny-and-the-sacred-ibis/).
-- **Cheia:** the fish of [the pool in Nebamun's garden](https://www.britishmuseum.org/collection/image/237577001) and the game's own Reflexo.
+- **Its volume rods:** the royal cubit, whose last fifteen fingers are cut into 2, 3, 4 ... 14 and 16 parts
+  ([Monnier, Petit and Tardy, JAEA 1, 2016](https://web.ujaen.es/investiga/egiptologia/journalarchitecture/downloads/JAEA1_Monnier_Petit_Tardy.pdf)).
 - **Tinta:** [Mathematical Marbling](https://people.csail.mit.edu/jaffer/Marbling) (IEEE CG&A 32(6), 2012). Every drop and every stroke of the comb has
   an exact inverse, so the picture of the game comes back whole.
-- **Relógio de sol:** [the sundial of the Valley of the Kings](https://phys.org/news/2013-03-world-oldest-sun-dial-dug.pdf), a limestone flake with a half
-  circle in black ink ([Archaeology](https://archaeology.org/issues/july-august-2013/artifacts/egypt-limestone-sundial-valley-kings/)).
-- **Lacre:** [the unbroken rope seal of Tutankhamun](https://kottke.org/15/03/tutankhamuns-unbroken-rope-seal),
-  [ebony bolts in silver staples](https://tutankhamun.griffith.ox.ac.uk/scientific-notes/taa-i324-first-outermost-sepulchral-shrine/taa-i3244),
-  [winged scarab pectoral](https://egypt-museum.com/winged-scarab-pectoral-of-tutankhamun/).
-- **Signs of the five actions** (Gardiner): walking legs D54, the serpent that bites its tail, sceptre S42, balance U38, house O1 with the legs.
+- **Signs of the actions** (Gardiner): walking legs D54, the serpent that bites its tail, sceptre S42, balance U38, house O1 with the legs, and for
+  Back the same legs reversed, [D55](https://codepoints.net/U+130BD).
 - **The screen is built on a picture of the stopped game:**
   [how games pause](https://kotaku.com/video-game-devs-explain-how-pausing-works-and-sometimes-it-gets-weird-2000686339).
-- Page `docs/art-previews/pausa-5-opcoes-2026-12-24/index.html`. Awaiting the creator's choice.
+- **Cheia**, kept for the future (`prototypes/cheia/`): the fish of [the pool in Nebamun's garden](https://www.britishmuseum.org/collection/image/237577001)
+  and the game's own Reflexo.
+- Chosen by the creator on 2026-12-24 among five prototypes. Page `docs/art-previews/pausa-2026-12-24/index.html`.
 
 ## 38. Tall-tower warning: three prototypes - 2026-12-24 (`prototypes/pilha-alta/`)
 

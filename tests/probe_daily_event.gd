@@ -208,6 +208,7 @@ func _film() -> void:
 	await _playing(g)
 	await _bot(g, 3.0)
 	g._toggle_pause()
+	g.pause_layer.finish()
 	await _wait(2.4)
 	g._toggle_pause()
 	await _playing(g)
@@ -228,6 +229,7 @@ func _film_start() -> void:
 	await _playing(g)
 	await _wait(1.0)
 	g._toggle_pause()
+	g.pause_layer.finish()
 	await _wait(2.4)
 
 

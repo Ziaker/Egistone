@@ -61,6 +61,8 @@ board 0 1 s2 . 3 4/1 2 0 4 3 1     a board drawn by hand (top to bottom)
 wave ink 2                         a wave now
 cast 3                             charge and cast the third spell
 trace 3 0.5 lift                   draw half of spell 3's guide and lift the finger
+open settings                      Settings inside the pause (also: pause, powers, upgrade, relic, fair, over, won, lost)
+equip marble; open pause           the pause that comes with a loading: marble has the one of ink
 until board.chain>=3 5             waits for it, at most 5 s
 expect game.score > 19000          fails the run when false
 ff 20                              20 s of the run at once

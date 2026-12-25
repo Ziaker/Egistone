@@ -140,6 +140,7 @@ func _poster_still(phase: int, open: int, level: int, shelf: bool, name: String,
 	g.chain_peak = 5
 	if pause:
 		g._toggle_pause()
+		g.pause_layer.finish()
 		await _wait(1.6)
 		await _shot(name.replace("resultado", "pausa"))
 		g._toggle_pause()
@@ -184,6 +185,7 @@ func _film() -> void:
 	var g = _game(save.ascension)
 	await _wait(5.5)
 	g._toggle_pause()
+	g.pause_layer.finish()
 	await _wait(2.4)
 	g._toggle_pause()
 	await _wait(1.0)

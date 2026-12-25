@@ -78,11 +78,11 @@
 - **Tall screens (creator, 2026-12-21):** the board sits in the middle of the extra height (option B) at the same
   block size; walls, sand and window veils reach the edges, menu lists use the full height and the run's windows
   are centred. The layout follows a change of screen size. Test: `tests/test_tall_screen.gd`.
-- **Back button (Android) / `ui_cancel`:** `NOTIFICATION_WM_GO_BACK_REQUEST` → in a run: pause menu; in a
-  sub-screen: go back one screen; on the title screen: "Quit Egistone?" confirm. Project setting
+- **Back button (Android) / `ui_cancel`:** `NOTIFICATION_WM_GO_BACK_REQUEST` → in a run: pause menu; in the pause: out of
+  Powers or Settings, then back to the run; in a sub-screen: go back one screen; on the title screen: "Quit Egistone?" confirm. Project setting
   `application/config/quit_on_go_back = false`.
 - **Interruptions:** `NOTIFICATION_APPLICATION_FOCUS_OUT` / `PAUSED` → pause the run, duck/mute audio;
-  on return the pause menu is shown (never auto-resume a run). During the entrance the pause menu opens when it
+  on return the pause menu is shown (never auto-resume a run, not even when Continue had just been touched). During the entrance the pause menu opens when it
   ends; live mode never pauses by itself; the mute on focus loss applies to phones only.
 - **Save safety:** profile, settings and runs are saved atomically (write a temp file, keep the previous one as
   `.bak`, rename); a missing or corrupted file is read back from the temp or `.bak` copy. Run state saved every 3 s

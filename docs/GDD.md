@@ -78,11 +78,16 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
   settings, advanced sound, credits, quit confirmation.
 - **HUD B (Nilo) in the run:** painted top cards (god portrait + phase bar, score, gold/coins, pause), the four
   spell cards on the left pillar (symbol, charge, level, seal overlay when sealed), the raise pillar on the
-  right, callouts, threat announcement cards, banner, toasts, pause and results panels.
+  right, callouts, threat announcement cards, banner, toasts and results panels.
   The portrait hangs 30 px lower than in the first study (creator, 2026-12-22). In a boss fight the portraits have their own place (§8.4).
 - **Board on the screen:** on 16:9 the board, the side walls, the spell cards and the banners sit 60 px lower than in the
   first study and the sand at the foot is that much shorter (creator, 2026-12-22), so the portraits never cover the first
   row. On 20:9 the board stays in the middle.
+- **Pause (creator, 2026-12-24):** the stopped game becomes the screen. **Gravura** is the pause of the game: a plate of the *Description de l'Égypte*,
+  ruled line by line, where the river waves and ibises cross the sky (`scripts/ui/pause_plate.gd`). With the loading **Pente de tinta** equipped it is
+  **Tinta**: a drop of ink and a comb turn the board into marbled paper (`scripts/ui/pause_ink.gd`). Both say the goal with its stars, the attempts and
+  the rules of the day, and open Powers and Settings inside themselves (`scripts/ui/pause_pages.gd`). The run goes on when the way back ends: 0.74 s,
+  0.98 s, or 0.16 s with reduced motion. The idea **Cheia** is kept for a future use in `prototypes/cheia/`.
 - **Foreground below the pillars (creator, 2026-12-22) — six surfaces, all in the game.**
   The first four approved [Blender prototypes](art-previews/base-pilares-3d-2026-12-22/index.html) are exported as lightweight GLBs
   (`assets/art/well/bases/{nilo,lotus,basalto,cais}.glb`) with procedural periodic 4.0 s `ShaderMaterial`s
@@ -704,8 +709,8 @@ Full specification in [settings-and-app-basics.md](settings-and-app-basics.md). 
 - **Support:** replay tutorial, rate, contact, restore purchases
   (none), credits & licenses, version.
 - **App lifecycle:** portrait lock; safe areas; on tall screens (20:9) the board sits in the middle of the extra
-  height at the same block size and the scenery reaches the edges; back button pauses a run / goes back a screen / asks "Quit
-  Egistone?"; focus loss pauses the run and autosaves; atomic saves with a previous copy kept as `.bak`
+  height at the same block size and the scenery reaches the edges; back button pauses a run (in the pause: out of a page, then back to the run) /
+  goes back a screen / asks "Quit Egistone?"; focus loss pauses the run and autosaves; atomic saves with a previous copy kept as `.bak`
   and read back when the file is missing or corrupted (`save.json`, `settings.cfg`, `run.json`, `run_stage.json`).
 
 ## 13. Pending implementation
@@ -730,6 +735,8 @@ the same delivery (rule at the top).
 7. **Daily event** (§8.2): how it looks (`docs/art-previews/evento-diario-2026-12-23/index.html`), and whether this stays: the relic cards come from the
    collection of each player and the Feira do Nilo spends the shop coins they saved, so a player with more of both has an advantage on the same day.
 8. **Top of the tower** (§4.1): the id, name, text and icon of the `Shen Ring`.
+9. **Pause** (§3): the two screens in the game, with Powers and Settings, which the prototypes did not have
+   (`docs/art-previews/pausa-2026-12-24/index.html`).
 
 ## 14. Out of scope for this version
 

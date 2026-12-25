@@ -5,6 +5,7 @@ extends RefCounted
 const BASE_ID := "desert"
 const UNLOCK_COST := 20000
 const MIN_OPEN_LOADING_S := 8.0
+const PAUSE := "res://scripts/ui/pause_plate.gd"      # the pause of the game; a loading may bring its own ("pause")
 
 const ALL := [
 	{
@@ -30,6 +31,7 @@ const ALL := [
 		"cost": UNLOCK_COST,
 		"audio": "res://assets/audio/transitions/tinta.wav",
 		"script": "res://scripts/transitions/fx_marble.gd",
+		"pause": "res://scripts/ui/pause_ink.gd",
 	},
 	{
 		"id": "suns",
@@ -49,6 +51,10 @@ static func by_id(id: String) -> Dictionary:
 		if String(t.id) == id:
 			return t
 	return ALL[0]
+
+
+static func pause_of(id: String) -> String:
+	return by_id(id).get("pause", PAUSE)
 
 
 static func ids() -> Array:

@@ -1,6 +1,6 @@
 extends SceneTree
 ## The goal of a Journey stage is said while it is played (2026-12-22): a ribbon at the start that leaves with the 3-2-1, the
-## words, the numbers and the stone of the goal card, and the goal with its stars on the pause sheet. In both languages.
+## words, the numbers and the stone of the goal card, and the goal with its stars on the pause screen. In both languages.
 ## Run: godot --headless --path . -s res://tests/test_goal_visible.gd -- --fresh
 
 const DT := 1.0 / 30.0
@@ -105,14 +105,17 @@ func _test_stage(lang: String, id: String, want: Array, size: int) -> void:
 		var left: float = g.phase_lbl.position.x + g.phase_lbl.size.x - _width(g.phase_lbl)
 		check(left > box.end.x, tag + "and never over the numbers")
 	g._toggle_pause()
-	var sheet: Control = g.pause_layer.get_child(1)
-	var goal: Label = sheet.get_node("Goal")
-	check(goal.text == J.goal_text(g.stage) and _width(goal) <= goal.size.x, tag + "the pause says the goal")
+	var p = g.pause_layer
+	check(p.said("goal") == J.goal_text(g.stage), tag + "the pause says the goal")
 	var conds: Array = J.star_texts(g.stage).filter(func(c): return c != "")
+	var keys := ["goal"]
 	for i in conds.size():
-		var l: Label = sheet.get_node("Star%d" % i)
-		check(l.text == conds[i] and _width(l) <= l.size.x, tag + "star %d: %s" % [i + 1, l.text])
-		check(120.0 + l.position.y + l.size.y <= 498.0, tag + "above the buttons")
+		check(p.said("star%d" % i) == conds[i], tag + "star %d: %s" % [i + 1, conds[i]])
+		keys.append("star%d" % i)
+	for key in keys:
+		for l in p.lines.filter(func(l): return l.key == key):
+			check(l.at.x >= 24.0 and l.at.x + l.size.x <= 696.0 and l.px >= 16 and l.at.y + l.size.y <= p.pads.resume.position.y,
+				tag + "%s fits the screen at %d px above the rows" % [l.text, l.px])
 	g.free()
 
 
@@ -158,7 +161,6 @@ func _test_late_stars() -> void:
 	g.skip_intro()
 	g.run_time = 100.0
 	g._toggle_pause()
-	var sheet: Control = g.pause_layer.get_child(1)
-	check(sheet.get_node("Star1").get_theme_color("font_color") != Goal.DULL, "1:40: two stars are still possible")
-	check(sheet.get_node("Star2").get_theme_color("font_color") == Goal.DULL, "1:40: the third is gone")
+	check(g.pause_layer.info.stars[1][1], "1:40: two stars are still possible")
+	check(not g.pause_layer.info.stars[2][1], "1:40: the third is gone")
 	g.free()

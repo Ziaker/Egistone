@@ -14,6 +14,7 @@ const NOT_IN_PLAY := ["title_", "duat_leaf", "duat_mouth", "codex_", "base_"]   
 const LOOSE := ["res://prototypes/egistone/impact.gdshader", "res://assets/shaders/ui/stone_sheen.gdshader", "res://assets/shaders/ui/elastic_button.gdshader",
 	"res://assets/shaders/ui/feira_focus.gdshader", "res://assets/shaders/ui/halftone_dissolve.gdshader"]
 const SHAPES := {      # the others are drawn on rectangles only
+	"pause_page": ["rect", "polygon", "polygon colours", "polygon both", "line", "line soft"],      # texts, signs, stars and frames of Powers and Settings
 	"stone_sheen": ["slab"], "burn_banner": ["rect", "polygon", "line soft"], "ra_falcon": ["polygon texture"],
 	"apep_body": ["polygon both"], "apep_head": ["rect", "polygon", "polygon colours", "line soft"], "blue_comet": ["sparks"], "sun_comet": ["sparks"],
 }
