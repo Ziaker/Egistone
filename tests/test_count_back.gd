@@ -109,11 +109,19 @@ func _test_two() -> void:
 	var g = _game()
 	g.score = 5000
 	g.spells.next_upgrade_score = 5000
-	g._open_relic_modal(["feather_of_maat"])
-	_take(g.relic_layer, "feather_of_maat")
-	check(g.upgrade_layer != null and not g.counting, "two choices in a row: no 3-2-1 between them")
-	_take(g.upgrade_layer, g.spells.order[0])
-	check(g.counting and g.count_layer._lbl.text == "3", "only after the last one")
+	g.relic_offers_pending = 1
+	g._try_open_choices()
+	check(g.rewards.items.size() == 2, "two rewards wait on the one screen")
+	var picks := []
+	for i in g.rewards.items.size():
+		picks.append(String(g.rewards.options(i)[0]))
+	g._open_rewards()
+	var layer = g.reward_layer
+	g.rewards.take_all(picks)
+	layer.closed.emit()
+	layer.free()
+	check(g.counting and g.count_layer._lbl.text == "3", "two choices in a row: one 3-2-1 after both")
+	check(picks[0] in g.relics and g.spells.get_level(picks[1]) == 2, "both rewards were applied")
 	g.free()
 
 
@@ -142,8 +150,13 @@ func _test_save() -> void:
 	var g = _game()
 	g.relic_offers_pending = 1
 	g._try_open_choices()
-	_take(g.relic_layer, "feather_of_maat")
-	check("feather_of_maat" in save.load_run().get("relics", []), "the relic is saved as the 3-2-1 starts")
+	var pick := String(g.rewards.options(0)[0])
+	g._open_rewards()
+	var layer = g.reward_layer
+	g.rewards.take_all([pick])
+	layer.closed.emit()
+	layer.free()
+	check(pick in save.load_run().get("relics", []), "the relic is saved as the 3-2-1 starts")
 	_tick(g, 1.0)
 	g.score = 777
 	g.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
@@ -151,7 +164,7 @@ func _test_save() -> void:
 	check(g.paused and int(d.get("score", 0)) == 777, "a call in the 3-2-1 pauses and saves")
 	g.free()
 	g = _game(d)
-	check(not g.choosing_upgrade and "feather_of_maat" in g.relics and g.relic_offers_pending == 0, "the resumed run has the relic and does not ask again")
+	check(not g.choosing_upgrade and pick in g.relics and g.relic_offers_pending == 0 and g.rewards.items.is_empty(), "the resumed run has the relic and does not ask again")
 	g.free()
 
 
@@ -176,12 +189,23 @@ func _test_fair() -> void:
 	var g = _game()
 	g.phase = 5
 	g.shop_pending = true
-	g._open_relic_modal(["feather_of_maat"])
-	_take(g.relic_layer, "feather_of_maat")
-	check(g.shop.visiting() and not g.counting, "relic, then the fair: no 3-2-1 between them")
+	g.relic_offers_pending = 1
+	g._try_open_choices()
+	var pick := String(g.rewards.options(0)[0])
+	g._open_rewards()
+	var layer = g.reward_layer
+	g.rewards.take_all([pick])
+	layer.closed.emit()
+	layer.free()
+	check(g.counting and not g.board.running and not g.shop.visiting() and g.shop_pending, "the reward closes on the 3-2-1, the fair waits")
+	_tick(g, 3.1)
+	check(not g.counting and g.board.running and not g.shop.visiting() and g.rewards.showing == "", "the run goes on; the fair still waits the gap")
+	_tick(g, 0.5)
+	check(g.rewards.showing == "fair" and not g.shop.visiting(), "the fair ribbon comes after the reward")
+	check(g.rewards.tap() and g.shop.visiting(), "the tap opens the fair")
 	g.shop.leave_visit()
 	g.shop.resume_run()
-	check(g.counting and not g.board.running, "it comes when the fair gives the board back")
+	check(g.counting and not g.board.running, "the fair gives the board back on a 3-2-1")
 	_tick(g, 3.1)
 	check(g.board.running and not g.choosing_upgrade, "and the run goes on")
 	g.free()

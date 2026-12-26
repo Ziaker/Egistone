@@ -302,19 +302,20 @@ func _test_choice() -> void:
 	var g = _game()
 	g.score = 2600
 	g._check_phase()
-	check(not g.choosing_upgrade, "the banner of the phase is read before the relic choice")
+	check(not g.choosing_upgrade, "the banner of the phase is read before the reward")
 	var n := 0
-	while not g.choosing_upgrade and n < 80:
+	while g.rewards.showing != "reward" and n < 80:
 		n += 1
 		await _wait(0.05)
-	check(g.choosing_upgrade, "a relic choice is open")
+	check(g.rewards.showing == "reward" and g.rewards.items.size() == 1 and not g.choosing_upgrade, "the reward ribbon waits for the tap")
 	g.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	var d: Dictionary = save.load_run()
-	check(int(d.get("counters", {}).get("relic_offers_pending", 0)) == 1, "the save still holds the pending choice")
+	check(int(d.get("counters", {}).get("relic_offers_pending", 0)) == 0 and d.get("rewards", {}).get("items", []).size() == 1, "the save still holds the pending reward")
 	g.free()
 	g = _game(d)
 	await _wait(0.1)
-	check(g.choosing_upgrade, "the resumed run offers the relic again")
+	check(g.rewards.showing == "reward" and g.rewards.items.size() == 1, "the resumed run offers the relic again")
+	check(g.rewards.tap() and g.reward_layer != null, "and the tap opens it")
 	g.free()
 
 

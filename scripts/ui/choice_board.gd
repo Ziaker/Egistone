@@ -17,8 +17,7 @@ signal closed(id: String)
 enum {ENTER, IDLE, LEAVE, GONE}
 
 const BACK := preload("res://scripts/fx/choice_back.gdshader")
-const MEDAL := preload("res://scripts/fx/choice_medal.gdshader")
-const RARITY_INK := {"common": Color("c79a5b"), "rare": Color("2f78b8"), "legendary": Color("e8a22c")}
+const RARITY_INK := {"common": Color("c79a5b"), "rare": Color("2f78b8"), "exotic": Color("2c9a62"), "legendary": Color("e8a22c")}
 const CURSED_INK := Color("a8281f")
 const CURSED_PAPER := Color("4a1a1c")
 const RELIC_DISC := Color("14202e")
@@ -52,9 +51,9 @@ var _ink := 0.0
 var _landed := false
 var _down := -1
 var _since := 0.0                                # s since the pick
-var _boil := 0
+
 var _halos: Array = []                           # {tr, tex: [3]}: the crayon contours of the portraits
-var _emblems: Array = []
+
 var _glint_in := 1.6
 var _glint_i := 0
 var _behind := BackBufferCopy.new()
@@ -89,7 +88,7 @@ static func relics(game, offer: Array) -> Dictionary:
 	for id: String in offer:
 		var r: Dictionary = Data.relic(id)
 		var cursed := bool(r.get("cursed", false))
-		out.append({"id": id, "name": Data.relic_name(id), "change": Data.rarity_name(r.rarity), "won": game.tr("RELIC_ACQUIRED"),
+		out.append({"id": id, "name": Data.relic_name(id), "change": game.tr("CODEX_CAT_CURSED") if cursed else Data.rarity_name(r.rarity), "won": game.tr("RELIC_ACQUIRED"),
 			"text": Data.relic_desc(id), "col": CURSED_INK if cursed else RARITY_INK.get(r.rarity, RARITY_INK.common), "cursed": cursed,
 			"icon": func(ci: Control, c: Vector2, w: float, _boil: int) -> void:
 				if Art.relic_badge(id) == null:
@@ -193,47 +192,6 @@ func _lay(card: Dictionary, box: Control, medal: Control, rect: Rect2, at: float
 		_snd(sound, pitch)
 		_scraps(Rect2(rect.position + Vector2(rect.size.x * 0.1, rect.size.y - 14.0), Vector2(rect.size.x * 0.8, 10.0)), 5, [CURSED_PAPER if card.cursed else PAPER_COL, card.col]))
 
-
-## The emblem of a card as a cut-out sticker of radius `r`: spells get their glyph in cream on their own ink, relics their icon.
-func _medal(card: Dictionary, c: Vector2, r: float, parent: Control) -> Control:
-	var full := Vector2.ONE * (r * 2.0 + 72.0)
-	var q := _quad(Rect2(c - full * 0.5, full), _mat(MEDAL, {"size": full.x, "radius": r, "col": card.col, "grain_tex": GRAIN, "hatch_tex": HATCH, "seed": _rng.randf() * 7.0}), parent)
-	var emblem := DrawBox.new(func(ci: Control) -> void: card.icon.call(ci, full * 0.5, r * (1.36 if d.kind == "spell" else 1.64), _boil), full)
-	q.add_child(emblem)
-	_emblems.append(emblem)
-	return q
-
-
-## Wrapped text inside `r`: the player's text size, shrunk until it fits.
-func _text(text: String, sz: int, font: String, col: Color, r: Rect2, parent: Control, valign := VERTICAL_ALIGNMENT_TOP, align := HORIZONTAL_ALIGNMENT_CENTER) -> void:
-	const GAP := -2
-	text = RegEx.create_from_string("(\\d) (?=s\\b)").sub(text, "$1\u00a0", true)   # "5 s" stays in one line
-	var f: Font = _serif if font == "serif" else Ui.font(font)
-	var s: int = Ui.fs(sz)
-	while s > 19 and not fits(f, text, s, r.size, GAP):
-		s -= 1
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_override("font", f)
-	l.add_theme_font_size_override("font_size", s)
-	l.add_theme_constant_override("line_spacing", GAP)
-	l.add_theme_color_override("font_color", col)
-	l.horizontal_alignment = align
-	l.vertical_alignment = valign
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.position = r.position
-	l.size = r.size
-	l.mouse_filter = MOUSE_FILTER_IGNORE
-	parent.add_child(l)
-
-
-## Whether `text` wraps inside `box` without breaking a word.
-static func fits(f: Font, text: String, s: int, box: Vector2, gap: int) -> bool:
-	for w in text.split(" "):
-		if f.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x > box.x:
-			return false
-	var h := f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, box.x, s).y
-	return h + gap * (roundf(h / f.get_height(s)) - 1.0) <= box.y
 
 
 # ---------------- at rest ----------------

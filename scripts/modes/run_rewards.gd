@@ -61,9 +61,14 @@ static func _show_offer(game) -> void:
 		"goal": game.tr("CONTINUE_WHERE") % [game._roman(game.phase), StoneUi.group(game.score)],
 		"progress": float(game.score - from) / float(maxi(1, to - from)),
 		"progress_text": game.tr("CONTINUE_NEXT") % [StoneUi.group(maxi(0, to - game.score)), game._roman(game.phase + 1)],
-		"note": game.tr("CONTINUE_NOTE") % [Board.REVIVE_ROWS, int(Board.REVIVE_STOP)]})
-	game._result_button(poster, game.tr("CONTINUE_AD"), "gold", 36, TOP_AT, func() -> void: watch(game, game._stage_continue))
-	game._result_button(poster, game.tr("CONTINUE_GIVE_UP"), "sand", 34, ALONE_AT, func() -> void: _give_up(game))
+		"note": game.tr("CONTINUE_NOTE") % [(preload("res://scripts/modes/card_effects.gd").VAULT_ROWS if (not can_continue(game)) and game.cards.can_vault() else Board.REVIVE_ROWS), int(Board.REVIVE_STOP)]})
+	var ad_button: bool = can_continue(game)
+	var vault_button: bool = game.cards.can_vault()
+	if ad_button:
+		game._result_button(poster, game.tr("CONTINUE_AD"), "gold", 36, TOP_AT, func() -> void: watch(game, game._stage_continue))
+	if vault_button:
+		game._result_button(poster, game.tr("VAULT_PAY") % preload("res://scripts/modes/card_effects.gd").VAULT_COST, "emerald", 28 if ad_button else 36, LEFT_AT if ad_button else TOP_AT, game._vault_continue)
+	game._result_button(poster, game.tr("CONTINUE_GIVE_UP"), "sand", 34, RIGHT_AT if ad_button and vault_button else ALONE_AT, func() -> void: _give_up(game))
 
 
 static func _give_up(game) -> void:

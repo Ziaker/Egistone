@@ -145,10 +145,7 @@ func _test_relics() -> void:
 		for id in ["ink_pot", "sun_lens"]:
 			check(g._relic_usable(id) == (god == "ra"), "%s offered to %s: %s" % [id, god, god == "ra"])
 		g.free()
-	var save: Node = root.get_node("Save")
-	save.unlocked = []
-	for r in root.get_node("Data").RELICS:
-		save.unlocked.append(r.id)
+
 	var a = _game("anubis")
 	var bad := 0
 	var short := 0

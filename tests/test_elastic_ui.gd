@@ -220,37 +220,21 @@ func _run() -> void:
 	menu.stack = ["altar"]
 	menu._show(menu._build_altar(), false)
 	await _frames(4)
-	var spin_list := _elastic(menu.screen, "Girar")
-	check(spin_list.size() == 1, "altar screen: Girar o altar is wired")
-	if spin_list.size() == 1:
-		var spin: Button = spin_list[0]
-		var es = Elastic.of(spin)
-		check(es._light and es._kind == "gold", "altar: gold ribbon uses the light ink palette")
-		var sp := _press(spin, 0.5)
-		await _wait(0.1)
-		check(es.is_active(), "altar: Girar o altar bends while held")
-		# drag out: cancel, so the random spin is not triggered here
-		_mouse_move(_local(spin, Vector2(spin.size.x * 0.5, spin.size.y + 30.0)))
+	var liberar := _elastic(menu.screen, "Liberar")
+	check(liberar.size() >= 3, "altar screen: at least three Liberar slabs are wired (%d elastic buttons)" % liberar.size())
+	for b in liberar:
+		var rel: Button = b
+		check(rel.disabled, "altar: %s is disabled without enough coins" % rel.text)
+	if liberar.size() > 0:
+		var rel0: Button = liberar[0]
+		var es = Elastic.of(rel0)
+		check(es.state_name() == "disabled", "altar: disabled Liberar slab reports disabled")
+		_press(rel0, 0.5)
 		await _frames(2)
-		check(es.state_name() == "cancelled", "altar: dragging out cancels the spin")
-		_release(spin, Vector2(spin.size.x * 0.5, spin.size.y + 30.0))
+		check(not es.is_active() and not es.overlay_visible(), "altar: disabled Liberar slab does not react or deform")
+		_release(rel0, Vector2(rel0.size.x * 0.5, rel0.size.y * 0.5))
 		await _frames(2)
-		await _wait(0.25)
-		check(es.state_name() == "idle" and save.coins == 500, "altar: cancelled spin changes nothing")
-	if save != null:
-		save.coins = 0
-	menu._show(menu._build_altar(), false)
-	await _frames(4)
-	spin_list = _elastic(menu.screen, "Girar")
-	if spin_list.size() == 1 and (spin_list[0] as Button).disabled:
-		var spin_d: Button = spin_list[0]
-		var esd = Elastic.of(spin_d)
-		check(esd.state_name() == "disabled", "altar: disabled spin reports disabled")
-		_press(spin_d, 0.5)
-		await _frames(2)
-		check(not esd.is_active() and not esd.overlay_visible(), "altar: disabled spin does not react or deform")
-		_release(spin_d, Vector2(spin_d.size.x * 0.5, spin_d.size.y * 0.5))
-		await _frames(2)
+		check(save.coins == 500, "altar: pressing a disabled Liberar slab does not charge")
 	if save != null:
 		save.coins = maxi(saved_coins, 500)
 

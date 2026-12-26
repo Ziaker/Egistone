@@ -60,9 +60,9 @@ func _run() -> void:
 	_test_masons_chisel()
 	_test_echo_sistrum()
 	_test_restless_sands()
-	_test_altar_and_offer()
+	_test_offer()
 	_test_djed_pillar_stacks()
-	check(root.get_node("Achievements").defs.size() == 936, "achievements are exactly 936 (creator's target for 1.0, with Horus)")
+	check(root.get_node("Achievements").defs.size() == 926, "achievements are exactly 926 (10 of the Altar left on 2026-12-26)")
 	print("RESULT: %d ok, %d failures" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -228,50 +228,38 @@ func _test_restless_sands() -> void:
 	b.free()
 
 
-func _test_altar_and_offer() -> void:
-	for id in ["still_water", "masons_chisel", "echo_sistrum"]:
-		save.unlocked = []
-		for r in data.RELICS:
-			if r.id != id:
-				save.unlocked.append(r.id)
-		save.coins = 100000
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 4242
-		var got := false
-		for i in 200:
-			save.spin_altar(rng)
-			if id in save.unlocked:
-				got = true
-				break
-		check(got, "%s unlocks at the Altar" % id)
-	save.coins = 100000
-	var rng2 := RandomNumberGenerator.new()
-	rng2.seed = 99
-	for i in 10:
-		save.spin_altar(rng2)
-	check(not ("restless_sands" in save.unlocked), "cursed Restless Sands is not unlocked at the Altar")
-	save.unlocked = ["still_water", "masons_chisel", "echo_sistrum"]
+func _test_offer() -> void:
+	# No relic is locked: the new ones can be offered from the first run.
 	game.relics = []
 	game.phase = 1
-	game.rng_relics.seed = 7
-	var offer: Array = game._roll_relic_offer()
-	check("still_water" in offer and "masons_chisel" in offer and "echo_sistrum" in offer,
-		"unlocked new relics are offered on phase change")
+	var offer: Array = []
+	var seen_new := {}
+	for i in 300:
+		offer = game._roll_relic_offer()
+		for id in ["still_water", "masons_chisel", "echo_sistrum"]:
+			if id in offer:
+				seen_new[id] = true
+		if seen_new.size() == 3:
+			break
+	check(seen_new.size() == 3, "new relics can be offered from the first run %s" % str(seen_new.keys()))
 	game.relics = ["red_crown_of_set"]
 	game.phase = 3
-	game.rng_relics.seed = 7
-	offer = game._roll_relic_offer()
-	check("restless_sands" in offer, "cursed Restless Sands is offered from phase 3")
-	# the fourth card is drawn: it was always the Red Crown until taken (2026-12-22)
+	var saw_restless := false
+	for i in 300:
+		if "restless_sands" in game._roll_relic_offer():
+			saw_restless = true
+			break
+	check(saw_restless, "cursed Restless Sands is offered from phase 3")
+	# the fourth card is drawn: any cursed relic, one per offer (2026-12-22; 5 cursed now)
 	game.relics = []
 	game._recompute_relic_mods()
 	var seen := {}
-	for i in 40:
+	for i in 300:
 		offer = game._roll_relic_offer()
 		var cursed: Array = offer.filter(func(id): return bool(data.relic(id).get("cursed", false)))
 		if cursed.size() == 1 and offer.back() == cursed[0]:
 			seen[cursed[0]] = int(seen.get(cursed[0], 0)) + 1
-	check(seen.size() == data.CURSED_RELICS.size() and seen.values().min() >= 8, "one cursed relic per offer, any of them %s" % seen)
+	check(seen.size() == data.CURSED_RELICS.size() and seen.values().min() >= 24, "one cursed relic per offer, any of them %s" % seen)
 	game.rng_relics.seed = 7
 	var first: Array = game._roll_relic_offer()
 	game.rng_relics.seed = 7

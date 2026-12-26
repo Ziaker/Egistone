@@ -64,9 +64,9 @@ static func god_met(god: String) -> bool:
 	return (god in Data.STORY_GOD_IDS and Save.is_god_unlocked(god)) or boss_met(god)
 
 
-## Picked once in a run, or won at the Altar (which tells what it does).
+## Picked once in a run (no relic is locked any more).
 static func relic_met(id: String) -> bool:
-	return _stat(["relic_seen_" + id]) or (id in Save.unlocked and not id in Data.STARTING_RELICS)
+	return _stat(["relic_seen_" + id])
 
 
 # ---------------- what the game has today ----------------
@@ -200,8 +200,7 @@ static func _relic(r: Dictionary) -> Dictionary:
 	var hint := "CODEX_HINT_RELIC"
 	if cursed:
 		hint = "CODEX_HINT_RELIC_CURSED"
-	elif not id in Save.unlocked:
-		hint = "CODEX_HINT_RELIC_ALTAR"
+
 	return _entry("relics", id, Data.relic_name(id), _tr("CODEX_CAT_CURSED") if cursed else Data.rarity_name(r.rarity),
 		Data.relic_desc(id), _lore(id), relic_met(id), _tr(hint), {"kind": "relic", "id": id})
 

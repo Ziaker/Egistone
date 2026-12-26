@@ -1,0 +1,59 @@
+# The reward ribbon and the fair ribbon: one by tap, two at once, one lost to luck, the fair taken and lost.
+run ra 4; waves off; rise off; board empty
+
+# one reward: the tap opens the single screen; the cursed card is the last column of the only row
+reward cursed 1
+until game.rewards.showing == "reward" 15
+expect game.rewards.items.size() == 1
+tapribbon
+until game.reward_layer != null and game.reward_layer.can_pick() 15
+pick 3
+until !game.choosing_upgrade 15
+expect game.relics.size() == 1 and game._is_cursed_relic(game.relics[0])
+expect game.rewards.items.is_empty()
+
+# two at once: the second restarts the clock and both rewards share one screen
+reward relic 1
+until game.rewards.showing == "reward" 15
+rewardtime 4
+expect game.rewards.left == 4.0
+reward spell 1
+expect game.rewards.items.size() == 2 and game.rewards.left == 8.0
+tapribbon
+until game.reward_layer != null and game.reward_layer.can_pick() 15
+expect game.reward_layer.rows.size() == 2
+pick 0 0
+pick 1 0
+until game.reward_layer != null and game.reward_layer.complete() 15
+confirm
+until !game.choosing_upgrade 15
+expect game.relics.size() == 2 and game.spells.get_level(game.spells.order[0]) + game.spells.get_level(game.spells.order[1]) + game.spells.get_level(game.spells.order[2]) + game.spells.get_level(game.spells.order[3]) == 5
+
+# one lost to luck: the clock at zero draws and applies one normal card
+reward relic 1
+until game.rewards.showing == "reward" 15
+expect game.rewards.items.size() == 1
+rewardtime 0
+until game.rewards.showing == "drawn" 15
+expect game.rewards.prizes.size() == 1 and game.relics.size() == 3
+expect game.rewards.items.is_empty() and game.reward_layer == null
+until game.rewards.showing == "" 15
+
+# the fair: the tap opens the visit and the back button gives the run back
+fair
+until game.rewards.showing == "fair" 15
+expect Save.shop_coins >= 500 and game.shop_pending
+tapribbon
+until shop.visiting() 15
+until shop.visit_ui.fx._started 10
+wait 0.2
+back
+until !game.choosing_upgrade 15
+expect !shop.visiting()
+
+# the fair lost: the clock at zero loses the visit without a ribbon screen
+fair
+until game.rewards.showing == "fair" 15
+rewardtime 0
+until game.rewards.showing == "" 15
+expect !game.shop_pending and !shop.visiting() and game.reward_layer == null

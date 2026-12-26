@@ -6,6 +6,7 @@ const Watch = preload("res://tools/debug/watch.gd")
 const Panel_ = preload("res://tools/debug/panel.gd")
 const RunState = preload("res://scripts/run_state.gd")
 const RunRewards = preload("res://scripts/modes/run_rewards.gd")
+const FairDraw = preload("res://scripts/modes/fair_draw.gd")
 const Modifiers = preload("res://scripts/modes/modifiers.gd")
 const DailyEvent = preload("res://scripts/modes/daily_event.gd")
 const Missions = preload("res://scripts/modes/missions.gd")
@@ -23,12 +24,14 @@ const HELP := {
 	"loading": ["Ir para", "[desert|grains|marble|suns] [s]", "a tela de carregamento, pulada aos s segundos (padrão 1.5)"],
 	"back": ["Ir para", "", "o botão voltar do Android"],
 	"intro": ["Ir para", "on|off", "mostra ou pula a entrada da partida (padrão off)"],
-	"phase": ["Partida", "N", "fase N: pontos, céu, velocidade e símbolos dela, sem abrir as paradas"],
+	"phase": ["Partida", "N", "fase N: pontos, céu, velocidade e símbolos dela, sem abrir as paradas; limpa recompensas e faixa"],
 	"near": ["Partida", "", "a 10 pontos da próxima fase, ou do objetivo da Jornada"],
 	"score": ["Partida", "N", "pontos"],
 	"charge": ["Partida", "[magia|all] [0-100]", "carga das magias (padrão: todas a 100)"],
 	"level": ["Partida", "magia|all N", "nível da magia"],
 	"relic": ["Partida", "ID ... | none | all", "põe relíquias na partida"],
+	"reward": ["Partida", "relic|spell|cursed [N]", "enfileira N recompensas de verdade na faixa (relíquia, magia ou com a maldição)"],
+	"fair": ["Partida", "", "chama a faixa da Feira do Nilo (pelo menos 500 moedas na bolsa)"],
 	"seq": ["Partida", "N", "sequência em N"],
 	"hour": ["Partida", "0-1", "hora do céu (0 manhã, 1 noite)"],
 	"coins": ["Partida", "N", "ouro do perfil"],
@@ -61,7 +64,8 @@ const HELP := {
 	"stops": ["Partida", "on|off", "as paradas do jogo (escolha de magia, relíquia, feira); off deixa a partida seguir direto"],
 	"open": ["Telas", "TELA", "por cima da partida: upgrade relic cursed fair pause powers settings over offer won lost"],
 	"equip": ["Telas", "[ID]", "o visual da entrada e da pausa: desert grains marble suns (marble deixa a pausa de tinta)"],
-	"pick": ["Telas", "N", "pega a carta N da escolha aberta"],
+	"pick": ["Telas", "N | LINHA COL", "pega a carta N da escolha aberta; nas recompensas, COL (única linha) ou LINHA COL (a maldição é a última coluna)"],
+	"confirm": ["Telas", "", "confirma a tela única das recompensas"],
 	"lang": ["Telas", "pt|en", "idioma"],
 	"text": ["Telas", "0|1|2", "tamanho do texto"],
 	"set": ["Telas", "ALVO VALOR", "muda qualquer valor: set game.score 500, set opt.reduce_motion on"],
@@ -69,11 +73,13 @@ const HELP := {
 	"audit": ["Telas", "[N]", "textos cortados, sobrepostos ou fora da tela; falha com mais de N (padrão 0)"],
 	"ui": ["Telas", "", "botões e textos na tela, com a posição"],
 	"tap": ["Telas", "x y | \"texto\"", "toca na tela ou no botão com esse texto"],
+	"tapribbon": ["Telas", "", "toca a faixa na tela (abre a tela única das recompensas ou a feira)"],
 	"drag": ["Telas", "x1 y1 x2 y2 [s]", "arrasta o dedo"],
 	"speed": ["Tempo", "X", "velocidade da partida: 0.25, 1, 4..."],
 	"freeze": ["Tempo", "[on|off]", "congela a partida"],
 	"step": ["Tempo", "[N]", "avança N quadros com a partida congelada"],
 	"ff": ["Tempo", "S", "avança S segundos da partida de uma vez"],
+	"rewardtime": ["Tempo", "S", "deixa S segundos na faixa das recompensas ou da feira"],
 	"wait": ["Tempo", "S", "espera S segundos"],
 	"until": ["Tempo", "EXPR [s]", "espera a expressão ficar verdadeira (padrão 30 s)"],
 	"seed": ["Tempo", "N", "fixa o acaso: as próximas partidas nascem iguais"],
@@ -445,6 +451,14 @@ func c_phase(a: Array) -> String:
 	g.relic_offers_pending = 0
 	g.shop_pending = false
 	g.upgrade_due = false
+	if g.rewards != null:
+		g.rewards.items.clear()
+		g.rewards.prizes.clear()
+		g.rewards.showing = ""
+		g.rewards.left = 0.0
+		g.rewards._gap = 0.0
+		if g.reward_ribbon != null:
+			g.reward_ribbon._clear()
 	g.phase_hold = 0.0
 	g.phase_banner_due = false
 	g.hour = Data.sky_hour_for_phase(n)
@@ -594,6 +608,71 @@ func c_stops(a: Array) -> String:
 	no_stops = not _on(a, no_stops)
 	if not no_stops and game != null:
 		_points(game.score)
+	return ""
+
+
+func c_reward(a: Array) -> String:
+	if not _in_run():
+		return ""
+	var kind: String = String(a[0]).to_lower() if not a.is_empty() else "relic"
+	if not (kind in ["relic", "spell", "cursed"]):
+		return fail("reward relic|spell|cursed [N]")
+	var n := maxi(1, int(a[1]) if a.size() > 1 and String(a[1]).is_valid_int() else 1)
+	var g = game
+	var made := 0
+	for i in n:
+		if kind == "spell":
+			var eligible: Array = g.spells.eligible_upgrades()
+			if eligible.is_empty():
+				continue
+			var drawn: Dictionary = FairDraw.upgrades(g.rng_relics, eligible, g.upgrade_owed)
+			g.upgrade_owed = drawn.owed
+			g.rewards.add({"kind": "spell", "n": g.spells.next_upgrade_score, "ids": drawn.picks.duplicate(), "cursed": ""})
+			made += 1
+			continue
+		var waiting: Dictionary = g._waiting_relics()
+		var offer: Array = g._roll_relic_offer()
+		var ids: Array = []
+		var cursed := ""
+		for id in offer:
+			var sid := String(id)
+			if g._is_cursed_relic(sid):
+				cursed = sid
+			else:
+				ids.append(sid)
+		if kind == "cursed" and cursed == "":
+			var pool: Array = []
+			for c in Data.CURSED_RELICS:
+				var cid := String(c.id)
+				if not (cid in g.relics) and not waiting.has(cid) and g._relic_usable(cid):
+					pool.append(cid)
+			if pool.is_empty():
+				continue
+			cursed = FairDraw.cursed(g.rng_relics, pool)
+		if ids.is_empty() and cursed == "":
+			continue
+		g.rewards.add({"kind": "relic", "n": g.phase, "ids": ids, "cursed": cursed})
+		made += 1
+	if made == 0:
+		return fail("nenhuma recompensa para enfileirar")
+	return ""
+
+
+func c_fair(_a: Array) -> String:
+	if not _in_run():
+		return ""
+	Save.shop_coins = maxi(Save.shop_coins, 500)
+	Save.stats_changed.emit()
+	game.shop_pending = true
+	return ""
+
+
+func c_rewardtime(a: Array) -> String:
+	if not _in_run():
+		return ""
+	if game.rewards == null:
+		return fail("esta partida não tem recompensas")
+	game.rewards.left = maxf(0.0, float(a[0]) if not a.is_empty() else 0.0)
 	return ""
 
 
@@ -1188,6 +1267,24 @@ func c_open(a: Array) -> String:
 func c_pick(a: Array) -> String:
 	if not _in_run():
 		return ""
+	if game.reward_layer != null:
+		var screen = game.reward_layer
+		for i in 600:
+			if not is_instance_valid(screen) or screen.can_pick():
+				break
+			await get_tree().process_frame
+		if not is_instance_valid(screen):
+			return ""
+		var row := 0
+		var col := int(a[0]) if not a.is_empty() else 0
+		if a.size() > 1:
+			row = int(a[0])
+			col = int(a[1])
+		var options: Array = game.rewards.options(row)
+		if col < 0 or col >= options.size():
+			return fail("a linha %d não tem a coluna %d" % [row, col])
+		screen.pick(row, String(options[col]))
+		return ""
 	var layer = game.upgrade_layer if game.upgrade_layer != null else game.relic_layer
 	if layer == null:
 		return fail("nenhuma escolha aberta")
@@ -1196,6 +1293,21 @@ func c_pick(a: Array) -> String:
 			break
 		await get_tree().process_frame
 	layer.choose(int(a[0]) if not a.is_empty() else 0)
+	return ""
+
+
+func c_confirm(_a: Array) -> String:
+	if not _in_run():
+		return ""
+	var screen = game.reward_layer
+	if screen == null:
+		return fail("nenhuma tela de recompensas aberta")
+	for i in 600:
+		if not is_instance_valid(screen) or screen.can_pick():
+			break
+		await get_tree().process_frame
+	if is_instance_valid(screen):
+		screen.confirm()
 	return ""
 
 
@@ -1300,6 +1412,15 @@ func c_tap(a: Array) -> String:
 		at = _centre((buttons if not buttons.is_empty() else found)[0])
 	await finger([at])
 	return "%d,%d" % [at.x, at.y]
+
+
+func c_tapribbon(_a: Array) -> String:
+	if not _in_run():
+		return ""
+	if game.rewards == null or not game.rewards.tap():
+		return fail("não há faixa na tela para tocar")
+	await frames(2)
+	return ""
 
 
 func c_drag(a: Array) -> String:
@@ -1550,7 +1671,7 @@ func c_profile(a: Array) -> String:
 			Save.best_chain = 14
 			Save.total_score = 60000000
 			Save.ascension_unlocked = Data.ASCENSION_MAX
-			Save.unlocked = Data.RELICS.map(func(r): return r.id)
+
 			Save.unlocked_filters = [Save.INK_FILTER_ID]
 			Save.unlocked_transitions = ["desert", "grains", "marble", "suns"]
 			Save.unlocked_bases = Save.BASE_IDS.duplicate()

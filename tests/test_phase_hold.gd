@@ -1,8 +1,8 @@
 extends SceneTree
-## The banner of a new phase is read whole before the choices of the phase open (2026-12-22): while it is on screen the board
-## goes on (falls, swaps) but the stack does not rise, nobody tops out and no wave drops. Pause, game over, the Ankh, an aim,
-## a resumed run, a spell upgrade at the same moment, two phases at once and the boss of phase 10. Also: a wave and an upgrade
-## wait for the ribbon already on screen.
+## The banner of a new phase is read whole before the rewards of the phase come by their ribbon (2026-12-26): while it is on
+## screen the board goes on (falls, swaps) but the stack does not rise, nobody tops out and no wave drops. Pause, game over,
+## the Ankh, an aim, a resumed run, a spell upgrade at the same moment, two phases at once and the boss of phase 10. Also:
+## the reward ribbon waits for the phase banner and the boss waits for the rewards to drain.
 ## Run: godot --headless --path . -s res://tests/test_phase_hold.gd -- --fresh
 
 const DT := 1.0 / 30.0
@@ -102,11 +102,11 @@ func _test_hold() -> void:
 	var g = _game()
 	g.score = 2600
 	g._check_phase()
-	check(g.phase == 2 and not g.choosing_upgrade, "the phase came, the choice waits")
+	check(g.phase == 2 and not g.choosing_upgrade, "the phase came, the screen waits")
 	check(_ribbons(g).size() == 1, "one ribbon on screen")
 	check(g.phase_held() and g.board.running, "the board plays under the banner")
-	var t := _tick(g, 3.0, func(): return g.choosing_upgrade)
-	check(g.choosing_upgrade, "the choice opens by itself")
+	var t := _tick(g, 3.0, func(): return g.rewards.showing == "reward")
+	check(g.rewards.showing == "reward" and not g.choosing_upgrade, "the reward ribbon comes by itself")
 	check(t >= 1.25 and t <= 1.5, "as the banner leaves (%.2f s)" % t)
 	g.free()
 
@@ -140,8 +140,8 @@ func _test_rise() -> void:
 	g.board.grace = g.board.grace_time - 0.1
 	g.score = 2600
 	g._check_phase()
-	_tick(g, 3.0, func(): return g.choosing_upgrade)
-	check(g.choosing_upgrade and not g.game_over and not g.board.over, "a full stack does not top out under the banner")
+	_tick(g, 3.0, func(): return g.rewards.showing == "reward")
+	check(g.rewards.showing == "reward" and not g.game_over and not g.board.over, "a full stack does not top out under the banner")
 	g.free()
 
 
@@ -159,6 +159,7 @@ func _test_waves() -> void:
 	g.free()
 	# two waves due together: one ribbon at a time
 	g = _game()
+	g.spells.next_upgrade_score = 1 << 30
 	g.phase = 7
 	g.score = 41000
 	g.time = 9999.0
@@ -177,8 +178,8 @@ func _test_waves() -> void:
 	check(g.phase == 8 and g.phase_banner_due and _ribbons(g).size() == n, "the phase banner waits for the ribbon of the wave")
 	_tick(g, 0.5)
 	check(g.phase_banner_due and not g.choosing_upgrade, "still being read")
-	var t := _tick(g, 4.0, func(): return g.choosing_upgrade)
-	check(t >= 0.4 + 1.25 and t <= 2.1, "then the phase banner is read whole too (%.2f s)" % t)
+	var t := _tick(g, 4.0, func(): return g.rewards.showing == "reward")
+	check(t >= 0.4 + 1.25 and t <= 2.1 and g.rewards.showing == "reward" and not g.choosing_upgrade, "then the phase banner is read whole too (%.2f s)" % t)
 	g.free()
 
 
@@ -191,11 +192,11 @@ func _test_pause() -> void:
 	check(not g.callouts.can_process(), "the ribbon stops under the pause")
 	var left: float = g.phase_hold
 	_tick(g, 3.0)
-	check(is_equal_approx(g.phase_hold, left) and not g.choosing_upgrade, "the hold stops with the pause")
+	check(is_equal_approx(g.phase_hold, left) and g.rewards.showing == "" and not g.choosing_upgrade, "the hold stops with the pause")
 	g._toggle_pause()
 	check(g.callouts.can_process(), "the ribbon goes on after it")
-	var t := _tick(g, 3.0, func(): return g.choosing_upgrade)
-	check(absf(t - left) < 0.1, "the choice opens after the time that was left (%.2f s)" % t)
+	var t := _tick(g, 3.0, func(): return g.rewards.showing == "reward")
+	check(absf(t - left) < 0.1, "the reward ribbon comes after the time that was left (%.2f s)" % t)
 	g.free()
 
 
@@ -206,10 +207,10 @@ func _test_over() -> void:
 	_tick(g, 0.2)
 	g.game_over = true
 	_tick(g, 3.0)
-	check(not g.choosing_upgrade, "no choice over a game over")
+	check(not g.choosing_upgrade and g.rewards.showing == "", "no ribbon over a game over")
 	g.game_over = false
-	_tick(g, 3.0, func(): return g.choosing_upgrade)
-	check(g.choosing_upgrade, "after a continue the choice still comes")
+	_tick(g, 3.0, func(): return g.rewards.showing == "reward")
+	check(g.rewards.showing == "reward" and not g.choosing_upgrade, "after a continue the reward ribbon still comes")
 	g.free()
 
 
@@ -221,10 +222,10 @@ func _test_ankh_and_aim() -> void:
 	g.spells.ankh_phase = "choose"
 	g.spells.ankh_choose_left = 3.0
 	_tick(g, 1.0)
-	check(not g.choosing_upgrade, "the choice never opens over the picker of the Ankh")
+	check(not g.choosing_upgrade and g.rewards.showing == "", "the reward ribbon never opens over the picker of the Ankh")
 	g.spells.ankh_phase = ""
-	_tick(g, 0.3, func(): return g.choosing_upgrade)
-	check(g.choosing_upgrade, "it opens when the Ankh closes")
+	_tick(g, 0.3, func(): return g.rewards.showing == "reward")
+	check(g.rewards.showing == "reward", "it comes when the Ankh closes")
 	g.free()
 	g = _game()
 	g.spells.spells["line_cut"].charge = 100.0
@@ -233,13 +234,13 @@ func _test_ankh_and_aim() -> void:
 	g._begin_spell_aim("line_cut")
 	check(g.spells.aiming_spell == "line_cut", "the player can aim under the banner")
 	_tick(g, 2.0)
-	check(not g.choosing_upgrade and g.spells.aiming_spell == "line_cut", "the gesture is not cut by the choice")
-	var before: float = g.board.rise_offset
+	check(not g.choosing_upgrade and g.spells.aiming_spell == "line_cut" and g.rewards.showing == "", "the gesture is not cut by the banner or the ribbon")
 	_tick(g, 1.0)
-	check(is_equal_approx(g.board.rise_offset, before), "the stack waits with it")
+	check(g.rewards.items.size() == 1 and g.rewards.showing == "" and not g.choosing_upgrade and g.reward_layer == null,
+		"the reward waits in the queue while the aim goes on")
 	g._drop_aim()
-	_tick(g, 0.3, func(): return g.choosing_upgrade)
-	check(g.choosing_upgrade, "it opens when the aim ends")
+	_tick(g, 0.3, func(): return g.rewards.showing == "reward")
+	check(g.rewards.showing == "reward", "the ribbon comes when the aim ends")
 	g.free()
 	Engine.time_scale = 1.0
 
@@ -254,8 +255,8 @@ func _test_resume() -> void:
 	var d: Dictionary = save.load_run()
 	g.free()
 	g = _game(d)
-	_tick(g, 0.3, func(): return g.choosing_upgrade)
-	check(g.phase == 2 and g.choosing_upgrade, "closed under the banner: the resumed run opens the choice")
+	_tick(g, 0.3, func(): return g.rewards.showing == "reward")
+	check(g.phase == 2 and g.rewards.showing == "reward" and g.rewards.items.size() == 1, "closed under the banner: the resumed run brings the reward ribbon")
 	g.free()
 	# only a spell upgrade was due
 	g = _game()
@@ -263,13 +264,13 @@ func _test_resume() -> void:
 	g.spells.next_upgrade_score = 1500
 	g.callout_left = 0.5
 	g._check_upgrade_milestone()
-	check(g.upgrade_due and not g.choosing_upgrade, "an upgrade earned with words on screen waits")
+	check(g.rewards.items.size() == 1 and not g.choosing_upgrade, "an upgrade earned with words on screen waits on the ribbon")
 	g._save_run()
 	d = save.load_run()
 	g.free()
 	g = _game(d)
-	_tick(g, 0.3, func(): return g.choosing_upgrade)
-	check(g.upgrade_layer != null, "and is not lost when the run is closed then")
+	_tick(g, 0.3, func(): return g.rewards.showing == "reward")
+	check(g.rewards.showing == "reward" and g.rewards.items.size() == 1 and String(g.rewards.items[0].kind) == "spell", "and is not lost when the run is closed then")
 	g.free()
 	save.clear_all_runs()
 
@@ -281,11 +282,10 @@ func _test_upgrade() -> void:
 	g._check_phase()
 	g._check_upgrade_milestone()
 	check(not g.choosing_upgrade, "phase and upgrade together: the banner first")
-	_tick(g, 3.0, func(): return g.choosing_upgrade)
-	check(g.choosing_upgrade and g.upgrade_layer == null, "then the relic")
-	_close(g)
-	g._try_open_choices()
-	check(g.choosing_upgrade and g.upgrade_layer != null, "then the upgrade")
+	var t := _tick(g, 3.0, func(): return g.rewards.showing == "reward")
+	check(t >= 1.25 and t <= 1.5, "then the reward ribbon (%.2f s)" % t)
+	check(g.rewards.items.size() == 2 and g.rewards.tap() and g.reward_layer != null, "one screen holds the relic and the upgrade")
+	check(g.reward_layer.rows.size() == 2, "two rows on the sheet")
 	g.free()
 	# an upgrade right after a wave dropped
 	g = _game()
@@ -293,9 +293,9 @@ func _test_upgrade() -> void:
 	g.score = 5200
 	g.phase = 2
 	g._check_upgrade_milestone()
-	check(not g.choosing_upgrade and g.phase_held(), "an upgrade does not cover the ribbon of a wave")
-	var t := _tick(g, 3.0, func(): return g.choosing_upgrade)
-	check(t >= 1.25 and t <= 1.5 and g.upgrade_layer != null, "it opens once it was read (%.2f s)" % t)
+	check(g.rewards.items.size() == 1 and not g.choosing_upgrade, "an upgrade over a wave ribbon waits on the queue")
+	_tick(g, DT)
+	check(g.rewards.showing == "reward" and not g.choosing_upgrade, "the reward ribbon brings it without opening a screen")
 	g.free()
 
 
@@ -321,13 +321,18 @@ func _test_boss() -> void:
 	g._check_phase()
 	_tick(g, 1.2)
 	check(g.phase == 10 and g.boss == null, "phase 10: no boss under the banner")
-	_tick(g, 1.0, func(): return g.choosing_upgrade)
-	check(g.choosing_upgrade and g.boss == null, "no boss under the relic choice")
-	_close(g)
+	_tick(g, 1.0, func(): return g.rewards.showing == "reward")
+	check(g.rewards.showing == "reward" and g.rewards.items.size() == 1 and g.boss == null, "no boss under the reward ribbon")
+	check(g.rewards.tap() and g.reward_layer != null and g.boss == null, "no boss under the reward screen")
+	var pick := String(g.rewards.options(0)[0])
+	g.rewards.take_all([pick])
+	var layer = g.reward_layer
+	layer.closed.emit()
+	layer.free()
 	g.relic_offers_pending = 0
 	g.shop_pending = false
-	_tick(g, 0.3, func(): return g.boss != null)
-	check(g.boss != null, "the boss comes after the stops")
+	_tick(g, 0.7, func(): return g.boss != null)
+	check(g.boss != null and g.phase == 10, "the boss comes after the stops")
 	g.free()
 	J.boss_trials = false
 
@@ -339,11 +344,16 @@ func _test_queue() -> void:
 	g.news_due.append("Filtro")
 	_tick(g, 1.2)
 	check(_ribbons(g).size() == 1, "news waits for the phase banner")
-	_tick(g, 1.0, func(): return g.choosing_upgrade)
-	_close(g)
-	g.relic_offers_pending = 0
-	_tick(g, 0.2)
-	check(_words(g).contains("FILTRO"), "and shows after the choice")
+	_tick(g, 1.0, func(): return g.rewards.showing == "reward")
+	check(g.rewards.showing == "reward" and not g.choosing_upgrade, "the reward ribbon comes first")
+	var pick := String(g.rewards.options(0)[0])
+	check(g.rewards.tap() and g.reward_layer != null, "the tap opens the reward screen")
+	var layer = g.reward_layer
+	g.rewards.take_all([pick])
+	layer.closed.emit()
+	layer.free()
+	_tick(g, 0.7, func(): return _words(g).contains("FILTRO"))
+	check(_words(g).contains("FILTRO"), "and shows after the reward")
 	g.free()
 
 
@@ -354,8 +364,8 @@ func _test_reduced() -> void:
 	g.score = 2600
 	g._check_phase()
 	check(is_zero_approx(_ribbons(g)[0].position.x), "reduced motion: the ribbon does not slide")
-	var t := _tick(g, 3.0, func(): return g.choosing_upgrade)
-	check(t >= 1.25 and t <= 1.5, "reduced motion: the same reading time (%.2f s)" % t)
+	var t := _tick(g, 3.0, func(): return g.rewards.showing == "reward")
+	check(t >= 1.25 and t <= 1.5 and g.rewards.showing == "reward", "reduced motion: the same reading time (%.2f s)" % t)
 	g.free()
 	st.set_value("reduce_motion", false)
 

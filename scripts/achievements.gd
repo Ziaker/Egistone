@@ -1,14 +1,14 @@
 extends Node
-## The 936 achievements of the 1.0 release (creator's target: 888, then 936 with Horus, 2026-12-23; 400 of them came on
-## 2026-12-22 with the daily event, the bosses, the shop, the new blocks and the cosmetics). 144 belong to the three gods that
-## cannot be played yet.
+## The 926 achievements of the 1.0 release (creator's target: 888, then 936 with Horus, 2026-12-23; the 10 of the Altar
+## leave on 2026-12-26; 400 of them came on 2026-12-22 with the daily event, the bosses, the shop, the new blocks and the
+## cosmetics). 144 belong to the three gods that cannot be played yet.
 ## Generated from families × tiers (docs/settings-and-app-basics.md §5). Each one reads a lifetime stat from Save.stats
 ## (or a value computed from the profile, see value()); unlocking credits gold at once and emits `unlocked`.
 ## Texts: ACH_<FAMILY>_NAME / ACH_<FAMILY>_DESC with format args; an arg starting with "@" is a translation key.
 
 signal unlocked(def: Dictionary)
 
-const TOTAL := 936
+const TOTAL := 926
 const ROMAN := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV",
 	"XV", "XVI", "XVII", "XVIII", "XIX", "XX", "XXI", "XXII", "XXIII", "XXIV", "XXV", "XXVI", "XXVII",
 	"XXVIII", "XXIX", "XXX", "XXXI", "XXXII", "XXXIII"]
@@ -32,7 +32,7 @@ const DAILY_PLAYED := [5, 12, 25, 45, 70, 100, 140, 190, 250, 330, 430, 550]
 const RUNS := [5, 12, 25, 45, 70, 100, 140, 190, 250, 320, 400, 500, 620, 760, 920, 1100, 1350, 1650, 2050, 2500]
 const GOLD := [250, 600, 1200, 2200, 3800, 6000, 9000, 13000, 18000, 25000, 34000, 46000, 62000, 82000, 108000,
 	140000, 180000, 230000, 290000, 360000]
-const ALTAR := [5, 12, 25, 45, 70, 100, 140, 190, 260, 350]
+
 const ASC_PHASES := [5, 8, 11, 14]
 const REGIONS := ["ra", "anubis", "duat"]
 ## The Duat is a single stage (3 stars at most): its star achievements are 1, 2 and 3 stars (creator, 2026-12-21).
@@ -175,8 +175,7 @@ func _build() -> void:
 		_add("runs", "runs_%d" % (i + 1), "runs", RUNS[i], i + 1, [ROMAN[i]], [RUNS[i]])
 	for i in GOLD.size():
 		_add("gold", "gold_%d" % (i + 1), "gold_total", GOLD[i], i + 1, [ROMAN[i]], [GOLD[i]])
-	for i in ALTAR.size():
-		_add("altar", "altar_%d" % (i + 1), "altar_spins", ALTAR[i], i + 1, [ROMAN[i]], [ALTAR[i]])
+
 	for a in Data.ASCENSION_MAX:
 		for i in ASC_PHASES.size():
 			_add("ascension", "ascension_%d_%d" % [a + 1, ASC_PHASES[i]], "ascension_%d_phase" % (a + 1),
@@ -417,7 +416,7 @@ func stat_prefixes() -> Array:
 	return ["score_best_endless_", "score_best_daily_", "score_total", "chain_best_", "combo_best_",
 		"cleared_", "journey_stars_", "journey_stages", "scales_cracked", "relic_seen_",
 		"relics_picked", "phase_best_", "daily_streak_best", "daily_played", "\"runs\"", "gold_total",
-		"altar_spins", "ascension_", "\"blocks_\"", "rocks_broken", "\"spell_cast_\"", "\"drawings_perfect\"", "\"seq_best\"",
+		"ascension_", "\"blocks_\"", "rocks_broken", "\"spell_cast_\"", "\"drawings_perfect\"", "\"seq_best\"",
 		"\"matches\"", "\"chain_mode_\"", "\"boss_wins_endless\"", "\"boss_wins_clean\"", "\"synergies_made\"", "\"synergy_\"",
 		"\"cursed_phase_\"", "\"phases_deep_\""]
 

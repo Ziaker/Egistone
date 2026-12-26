@@ -1,5 +1,5 @@
 extends SceneTree
-## Meta tests: achievements (exactly 936), localization, settings, save migration, Apep's scales.
+## Meta tests: achievements (exactly 926), localization, settings, save migration, Apep's scales.
 ## Run:
 ## godot --headless --path . -s res://tests/test_meta.gd -- --fresh
 
@@ -42,7 +42,7 @@ func _run() -> void:
 # ---------------- achievements ----------------
 
 func test_achievements(ach, loc, data) -> void:
-	check(ach.defs.size() == 936, "exactly 936 achievements (%d)" % ach.defs.size())
+	check(ach.defs.size() == 926, "exactly 926 achievements (%d)" % ach.defs.size())
 	var ids := {}
 	var dup := 0
 	for d in ach.defs:
@@ -234,13 +234,13 @@ func test_settings(settings, loc) -> void:
 
 func test_save(save, data, ach) -> void:
 	check(save.path == "user://test_save.json", "tests use their own save file")
-	# v1 profile with Portuguese relic ids migrates to v2
+	# v1 profile with the old relic list: the field is ignored and the rest loads
 	var v1 := {"coins": 123, "best": 900, "unlocked": ["pena_maat", "cetro_was", "coroa_dupla"], "runs": 4,
 		"total_score": 5000}
 	save.write_atomic(save.path, JSON.stringify(v1))
 	save.load_data()
-	check(save.coins == 123 and save.unlocked.has("feather_of_maat") and save.unlocked.has("was_scepter")
-		and save.unlocked.has("double_crown"), "v1 save migrates relic ids to English")
+	check(save.coins == 123 and not save.to_dict().has("unlocked"),
+		"an old relic list loads without error and is dropped")
 	check(save.stat("runs") == 4 and save.stat("score_total") == 5000, "v1 counters seed the lifetime stats")
 	check(not FileAccess.file_exists(save.path + ".tmp"), "atomic write leaves no temp file")
 	# a run record feeds the stats and the achievements (targets rebalanced: no instant first-run unlocks)
@@ -253,7 +253,7 @@ func test_save(save, data, ach) -> void:
 	for d in news:
 		ids.append(d.id)
 	check(ids.has("score_endless_anubis_3") and ids.has("phase_anubis_4"), "achievements unlock from the stats")
-	check(not ids.has("runs_1") and not ids.has("altar_1"), "a single run no longer unlocks the first runs/altar tiers")
+	check(not ids.has("runs_1") and ach.get_def("altar_1").is_empty(), "a single run no longer unlocks the first runs tier; the altar family is gone")
 	check(save.coins > gold_before, "unlocked achievements credit gold")
 	check(ach.check().is_empty(), "an achievement unlocks only once")
 	for i in 4:

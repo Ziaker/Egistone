@@ -1465,3 +1465,54 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Exceção à lista do GDD §6.3:** ele foi liberado antes de ter arte de título, cores próprias nos loadings e na pausa, pilar e tema de luta. Até lá o título
   mostra a pintura de Rá. A lista segue valendo para dar o personagem por completo.
 - **Lição:** jogador novo que escolhe Set faz a primeira lição com Rá e depois joga com Set (não há lição nem texto dele).
+
+## 60. Faixas de recompensa e tela única de escolhas (criador, 2026-12-26) — faixas e as 15 cartas no jogo; visual no jogo ainda não julgado
+
+- **Pedido:** "trabalhe em uma solução pra tela n ficar indo pra tela de escolha de cartas/loja em forma de jumpscare pro jogador, talvez surgir uma faixa animada no topo direito onde você pode clicar pra pausar o jogo e ir para a tela".
+- **Uma tela só:** "a ideia é que o jogador consiga pegar todos acumulos de recompensa em uma tela só".
+- **Faixa de recompensa:** 8 segundos; "ao terminar sem o jogador clicar nela, ela escolhe uma recompensa aleatória das 3 presentes".
+- **Faixa da Feira:** "um faixa diferente que fica por 15 segundos ao invés de 8 e não fica junto com a outra faixa".
+- **Depois:** código com o DeepSeek, visual com o agente; "criar mais cartas para selecionar, no mínimo 10, com 3 delas relacionado a ganho de ouro, não precisa serem todas de acumulos".
+- **Protótipo:** `docs/art-previews/faixa-recompensas-2026-12-26/index.html` (clicável, 2 vídeos, 6 imagens). **Aprovado pelo criador em 2026-12-26:** "faixas aprovadas".
+- **Raridade nova (criador, 2026-12-26):** "raridade Exótica (acima de rara, abaixo de lendária)".
+- **As 15 cartas novas (criador, 2026-12-26; "Vou dizer todos que quero mudanças"), no jogo desde 2026-12-26:** os valores 1/2/3 são por cópia; sem três valores, a carta não acumula.
+  1. **Balança do Mercador**, Exótica: "1/2/3 a cada fase nova, transforma um bloco aleatório seja genérico ou negativo em uma moeda. Se for um bloco sem cor, se torna uma moeda universal."
+  2. **Dízimo da Sequência**, Rara: "Sequência de 8x/6x/4x ou mais paga 15 de ouro".
+  3. **Cofre de Ptah**, Rara: "Consumível - Na próxima vez que perder uma partida, pode pagar 100 ouro para reviver, destruindo as 3 fileiras no topo."
+  4. **Estandarte de Wepwawet**, Comum: ondas negativas demoram 15/30/45% mais (proposta do agente, o criador não pediu mudança).
+  5. **Incenso Kyphi**, Exótica: "ao finalizar uma sequência de 3 ou mais adiciona mais 2/3/5 segundos extras no timer do bloco negativo mais próximo de chegar".
+  6. **Pedra Angular**, Rara: "Subir uma linha é tratado como uma sequência extra."
+  7. **Escudo de Neith**, Exótica: "Após usar uma magia, o próximo bloco negativo interagivel que tocar encima o destruirá de imediato."
+  8. **Pincel do Escriba**, Exótica: "Desenho perfeito concede 50 ouro".
+  9. **Rede de Pesca**, Exótica: "Combinar 4 ou mais transforma um bloco negativo aleatório em uma moeda".
+  10. **Máscara Mortuária**, Amaldiçoada: "Há uma chance de 20% da próxima fase ser uma boss fight, porém, derrotar um boss recompensa 150 ouro".
+  11. **Barca Noturna**, Exótica: "O primeiro match a cada fase detona todos blocos do mesmo tipo."
+  12. **Serpente Uraeus**, Amaldiçoada: magias carregam 2× mais rápido, ondas negativas 25% mais cedo (proposta do agente, o criador não pediu mudança).
+  13. **Ankh Reversa**, Amaldiçoada: "Derrotar um boss ganha um reviver gratuíto. A fila anda 15% mais rápido."
+  14. **Pirâmide da Prosperidade**, Rara: "Sequências podem chegar até 24/36/48x."
+  15. **Chapéu do Nilo**, Comum: "Conjurar uma magia inicia uma sequência de 1/2/3x".
+- **Regras fechadas (criador, 2026-12-26):**
+  - Feira: os 15 s acabam sem toque e o jogador perde a visita ("sim").
+  - Faixa de recompensa: uma recompensa nova **reinicia** os 8 s ("reinicia"; o protótipo gravado mostra sem reiniciar).
+  - "sigo suas recomendações": Dízimo (8/6/4), Incenso (3 ou mais) e Chapéu (1/2/3) contam **matches seguidos**, não o número da tela; o Dízimo paga **uma vez por Sequência**; o ouro
+    do Dízimo, do Cofre, do Pincel e da Máscara é a **moeda da Feira** (o contador abaixo dos pontos); a Pedra Angular **só aumenta uma Sequência já aberta**; a chance das
+    raridades na fase 1 passa a 45% comum, 30% rara, 15% exótica e 10% lendária.
+- **No código (2026-12-26):** regras em `scripts/modes/reward_queue.gd` (DeepSeek), faixas em `scripts/ui/reward_ribbon.gd` e tela única em `scripts/ui/reward_board.gd` (agente).
+  Escolhas do agente, sem pedido do criador: o relógio da faixa para enquanto o jogador não pode tocar nela (mira, Ankh, ritmo, pausa, 3-2-1); mais linhas do que cabem rolam com o dedo;
+  os avisos de onda descem para baixo da faixa; o chefe da fase 10 espera as faixas e a fase não passa enquanto ele não vem; os sons são os das cartas atuais.
+- **Testes (DeepSeek, 2026-12-26):** `test_reward_ribbon` 39, `test_reward_fair` 30, `test_reward_views` 69 (agente); atualizados para as faixas: `test_phase_hold` 54, `test_shop_effects` 127,
+  `test_boss_fight` 185, `test_count_back` 35, `test_interruption` 63, `test_live_autoplay` 72, `test_pack_part2` 20, `test_audit_shop1` 11. Cena `faixas` em `tools/debug/checks/`; comandos novos
+  `reward`, `fair`, `rewardtime`, `tapribbon` e `confirm`. Testes que abriam o evento diário de hoje (`test_rewards`, `test_boss_fight`, `test_shop_effects`) quebravam aos sábados, dia de chefe: agora usam data fixa.
+- **Vídeo no jogo:** ainda não gravado. O criador liberou "Só os testes" (memória, 2026-12-26).
+- **Escolhas do criador (2026-12-26, depois de ver as 15 cartas e as três cores):** Exótica **verde jade** `#2c9a62` ("A"); a chance dela **sobe 2 por fase**.
+  "nao precisa gravar nada, só coloca as coisas no jogo": esta entrega vai para o jogo sem vídeo.
+- **Nenhuma carta trancada (criador, 2026-12-26):** "como assim tem cartas trancadas? isso nem devia existir, n devia existir cartas trancadas no altar." O sorteio de 40 de ouro sai do Altar de Thoth;
+  a grade de cartas dele fica, com todas abertas ("Manter, todas abertas"); as 10 conquistas de girar o Altar saem ("Tirar as 10"). O Altar continua vendendo transições, bases e pilares.
+- **Moeda universal:** a moeda com a figura brilhando em arco-íris, o mesmo sinal que o curinga já usa no jogo (agente; não precisou de arte nova).
+- **Ícones e textos das cartas:** desenhados e escritos pelo agente; fontes em `docs/art-previews/cartas-novas-2026-12-26/`.
+- **Cartas no código (2026-12-26):** regras em `scripts/modes/card_effects.gd` e `scripts/board.gd`, ligadas em `scripts/game_3d.gd` (DeepSeek); ícones, cores, textos, tela do Altar, moeda universal,
+  ouro voando para o contador e brilhos (agente). Testes: `test_card_board`, `test_card_effects`, `test_card_revives` (DeepSeek); cena `cartas` em `tools/debug/checks/`, seis casos. As conquistas passam de 936 para 926.
+- **Leituras e escolhas do agente nas cartas, sem pedido do criador:** Chapéu do Nilo só age sem Sequência aberta; Escudo de Neith guarda uma carga só; Estandarte e Uraeus também mexem na onda que já
+  está contando; Tinta e Camaleão não são ondas negativas e ficam de fora; Barca Noturna começa a valer na fase seguinte; Máscara, Ankh Reversa e Cofre não aparecem no Evento Diário (sem chefe
+  de fase e sem continuar), e o Pincel não aparece para um deus sem desenho; o Cofre fica ao lado do anúncio, que continua disponível, e só aparece com 100 moedas ou mais; a carta amaldiçoada
+  mostra "Amaldiçoada" no lugar da raridade.

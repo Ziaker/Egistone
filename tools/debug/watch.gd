@@ -196,7 +196,7 @@ func look(delta: float) -> void:
 	var held: bool = g.shop.freezes() or g.spells.ankh_phase != "" or g.shop.visiting() or g.get("rhythm_game") != null
 	_for_long("parado", not b.running and not idle and not g.choosing_upgrade and not held and not frozen and g.boss == null, delta, 4.0, "travou",
 		"tabuleiro parado sem pausa, escolha ou fim de partida")
-	_for_long("escolha", g.choosing_upgrade and not g.counting and g.upgrade_layer == null and g.relic_layer == null and not g.shop.visiting() and not frozen, delta, 4.0,
+	_for_long("escolha", g.choosing_upgrade and not g.counting and g.upgrade_layer == null and g.relic_layer == null and g.reward_layer == null and not g.shop.visiting() and not frozen, delta, 4.0,
 		"travou", "a partida espera uma escolha que não está na tela")
 	_for_long("lento", Engine.time_scale < 0.99 and g.spells.aiming_spell == "" and not frozen, delta, 4.0, "travou", "câmera lenta sem mira aberta (%.2f)" % Engine.time_scale)
 	_for_long("over", b.over and not g.game_over and not idle and not frozen, delta, 3.0, "travou", "a pilha derrubou e a partida não acabou")

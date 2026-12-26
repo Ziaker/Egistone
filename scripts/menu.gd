@@ -66,9 +66,7 @@ var archive_tab := "achievements"   # the scribe's archive: achievements | codex
 var codex_group := "gods"
 var ach_filter := "all"
 var ach_list: VBoxContainer
-var altar_last := ""
-var altar_won_id := ""   # the relic just won at the Altar: its tablet greets the player once in the collection
-var _altar_busy := false
+
 ## Living title (scripts/ui/title_alive.gd) of the gods that have one; the others keep the still painting.
 var alive: TitleAlive
 var _title_ribbons: Array = []  # the ribbons on the title, and the footer that stays over whatever happens to them
@@ -1044,76 +1042,13 @@ func _ach_filtered() -> Array:
 # ---------------- altar ----------------
 
 func _build_altar() -> Control:
-	# The Altar in carved stone (creator, 2026-12-12: the old text list was "extremamente mal feito"): an offering
-	# slab with the odds as three coloured stones and one big gold spin slab, then the collection as a grid of relic
-	# tablets coloured by rarity (dulled with a "?" until found). Tapping a tablet shows what the relic does.
-	_altar_busy = false
+	# The Altar in carved stone (creator, 2026-12-12: the old text list was "extremamente mal feito"): every relic of the runs
+	# as a tablet coloured by rarity, all of them open ("n devia existir cartas trancadas no altar", creator, 2026-12-26), then
+	# what the gold buys. Tapping a tablet shows what the relic does.
 	var r := _root()
 	_stone_header(r, tr("MENU_ALTAR"), tr("MENU_GOLD") % Achievements.group_digits(Save.coins), "lapis")
-	var shrine := StoneUi.panel("sand", Vector2(24, 196), Vector2(672, 368))
-	r.add_child(shrine)
-	StoneUi.drop(shrine, 0.15)
-	var head := StoneUi.engraved(tr("ALTAR_ODDS"), 28, "head")
-	head.position = Vector2(0, 12)
-	head.size = Vector2(672, 48)
-	shrine.add_child(head)
-	var kinds := {"common": "sand_hot", "rare": "lapis", "legendary": "gold"}
-	var i := 0
-	for k in Data.RARITIES:
-		var t := StoneUi.panel(kinds[k], Vector2(24 + i * 212, 70), Vector2(196, 122))
-		shrine.add_child(t)
-		var lapis: bool = kinds[k] == "lapis"
-		var n := StoneUi.engraved(Data.rarity_name(k), 22, "body", lapis)
-		n.position = Vector2(0, 10)
-		n.size = Vector2(196, 38)
-		t.add_child(n)
-		var p := StoneUi.engraved("%d%%" % Data.RARITY_WEIGHTS[k], 34, "num", lapis)
-		p.position = Vector2(0, 56)
-		p.size = Vector2(196, 56)
-		t.add_child(p)
-		i += 1
-	var spin := StoneUi.button(tr("ALTAR_SPIN") % Data.ALTAR_COST, "gold", 34)
-	spin.position = Vector2(24, 212)
-	spin.size = Vector2(624, 96)
-	spin.disabled = Save.coins < Data.ALTAR_COST
-	if spin.disabled:
-		spin.modulate = Color(0.62, 0.58, 0.54)
-	spin.pressed.connect(func():
-		if _altar_busy:
-			return
-		_altar_busy = true
-		var rng := RandomNumberGenerator.new()
-		rng.randomize()
-		var res := Save.spin_altar(rng)
-		if not res.ok:
-			_altar_busy = false
-			return
-		altar_won_id = "" if res.repeat else String(res.id)
-		if res.repeat:
-			altar_last = tr("ALTAR_REPEAT") % [Data.rarity_name(res.rarity), Data.ALTAR_REFUND]
-		else:
-			altar_last = tr("ALTAR_WON") % [Data.relic_name(res.id), Data.rarity_name(res.rarity)]
-		Achievements.check()
-		Settings.haptic(30, 0.5)
-		_cut(func(): _show(_build_altar())))
-	shrine.add_child(spin)
-	var note := StoneUi.engraved(tr("ALTAR_REFUND_NOTE") % Data.ALTAR_REFUND, 20, "body")
-	note.position = Vector2(0, 318)
-	note.size = Vector2(672, 40)
-	shrine.add_child(note)
-	var y := 586.0
-	if altar_last != "":
-		var won := StoneUi.panel("carnelian", Vector2(24, y), Vector2(672, 74))
-		r.add_child(won)
-		var wl := StoneUi.engraved(altar_last, 26, "head", true)
-		wl.size = Vector2(672, 70)
-		StoneUi.fit(wl, 630)
-		won.add_child(wl)
-		StoneUi.drop(won, 0.3)
-		StoneUi.sheen(won, 0.35, 2.4)
-		altar_last = ""
-		y += 92.0
-	var coll := _ink(tr("ALTAR_COLLECTION") % [Save.unlocked.size(), Data.RELICS.size()], 34, "head")
+	var y := 196.0
+	var coll := _ink(tr("ALTAR_COLLECTION") % Data.RELICS.size(), 34, "head")
 	coll.position = Vector2(28, y)
 	coll.size = Vector2(660, 42)
 	r.add_child(coll)
@@ -1138,51 +1073,31 @@ func _build_altar() -> Control:
 	altar_vb.add_child(grid)
 	var j := 0
 	for rl in Data.RELICS:
-		var has: bool = rl.id in Save.unlocked
-		var kind: String = {"common": "sand", "rare": "lapis", "legendary": "gold"}[rl.rarity]
+		var kind: String = {"common": "sand", "rare": "lapis", "exotic": "emerald", "legendary": "gold"}[rl.rarity]
 		var tile := Button.new()
 		tile.custom_minimum_size = Vector2(208, 196)
 		for st in ["normal", "hover", "focus", "disabled"]:
 			tile.add_theme_stylebox_override(st, StoneUi.style(kind, 8))
 		tile.add_theme_stylebox_override("pressed", StoneUi.style_pressed(kind, 8))
-		if not has:
-			tile.self_modulate = Color(0.55, 0.52, 0.5)   # dull the stone only, keep its text readable
+
 		var id: String = rl.id
 		var icon := DrawBox.new(func(ci: Control):
 			ci.draw_circle(Vector2(104, 70), 50.0, Color(0.14, 0.07, 0.03, 0.85))
-			if has:
-				Art.draw_relic_icon(ci, Vector2(104, 70), 32.0, id), Vector2(208, 140))
+			Art.draw_relic_icon(ci, Vector2(104, 70), 32.0, id), Vector2(208, 140))
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tile.add_child(icon)
-		if not has:
-			var q := StoneUi.outlined("?", 56, "head", Color("ffd678"))
-			q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			q.position = Vector2(0, 30)
-			q.size = Vector2(208, 80)
-			tile.add_child(q)
-		var nm := StoneUi.engraved(Data.relic_name(id) if has else Data.rarity_name(rl.rarity), 20, "head", kind == "lapis")
+		var nm := StoneUi.engraved(Data.relic_name(id), 20, "head", kind in ["lapis", "emerald"])
 		nm.position = Vector2(6, 128)
 		nm.size = Vector2(196, 50)
 		StoneUi.fit(nm, 190)
 		tile.add_child(nm)
 		tile.pressed.connect(func():
 			Settings.haptic(10, 0.2)
-			_toast(("%s: %s" % [Data.relic_name(id), Data.relic_desc(id)]) if has else tr("ALTAR_LOCKED_TIP") % Data.rarity_name(rl.rarity)))
+			_toast("%s: %s" % [Data.relic_name(id), Data.relic_desc(id)]))
 		grid.add_child(tile)
-		var tile_delay := 0.35 + mini(j, 8) * 0.05
-		StoneUi.drop(tile, tile_delay)
-		if id == altar_won_id:
-			# the relic just won: its tablet swells once after landing (1 → 1.1 → 1)
-			StoneUi.sheen(tile, 0.45, 2.2)
-			if not Settings.reduce_motion():
-				tile.tree_entered.connect(func():
-					var wtw := tile.create_tween().set_ignore_time_scale(true)
-					wtw.tween_interval(tile_delay + 0.6)
-					wtw.tween_callback(func(): tile.offset_transform_pivot_ratio = Vector2(0.5, 0.5))
-					wtw.tween_property(tile, "offset_transform_scale", Vector2(1.1, 1.1), 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-					wtw.tween_property(tile, "offset_transform_scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT), CONNECT_ONE_SHOT)
+		StoneUi.drop(tile, 0.35 + mini(j, 8) * 0.05)
 		j += 1
-	altar_won_id = ""
+
 	# Unlockable screen transitions (docs/decisions.md §23): Travessia is base; the other 3 cost 20,000 Save.coins each.
 	var tr_head := _ink(tr("TRANS_TITLE"), 32, "head")
 	tr_head.custom_minimum_size = Vector2(660, 44)

@@ -15,6 +15,7 @@ GOD_SET_NAME,Set,Seth
 GOD_SET_TITLE,Lord of the Red Land,Senhor da Terra Vermelha
 RARITY_COMMON,Common,Comum
 RARITY_RARE,Rare,Rara
+RARITY_EXOTIC,Exotic,Exótica
 RARITY_LEGENDARY,Legendary,Lendária
 SYNERGY_RHYTHM_OF_THE_NILE,Rhythm of the Nile,Ritmo do Nilo
 SYNERGY_ROYAL_TREASURE,Royal Treasure,Tesouro Real
@@ -107,8 +108,7 @@ ACH_RUNS_NAME,Wanderer %s,Andarilho %s
 ACH_RUNS_DESC,Play %s runs.,Jogue %s partidas.
 ACH_GOLD_NAME,Gold of Nubia %s,Ouro da Núbia %s
 ACH_GOLD_DESC,Earn %s gold in total.,Ganhe %s de ouro no total.
-ACH_ALTAR_NAME,Altar of Thoth %s,Altar de Thoth %s
-ACH_ALTAR_DESC,Spin the Altar of Thoth %d times.,Gire o Altar de Thoth %d vezes.
+
 ACH_ASCENSION_NAME,Ascension %d · %s,Ascensão %d · %s
 ACH_ASCENSION_DESC,Reach phase %d at Ascension %d.,Chegue à fase %d na Ascensão %d.
 REGION_RA,the Horizon of Ra,o Horizonte de Rá
@@ -121,7 +121,7 @@ ACH_RELICS_DISTINCT_DESC_ONE,Pick a relic.,Escolha uma relíquia.
 ACH_RELICS_PICKED_DESC_ONE,Pick your first relic.,Escolha sua primeira relíquia.
 ACH_DAILY_PLAYED_DESC_ONE,Play a Daily run.,Jogue uma partida Diária.
 ACH_RUNS_DESC_ONE,Play your first run.,Jogue sua primeira partida.
-ACH_ALTAR_DESC_ONE,Spin the Altar of Thoth.,Gire o Altar de Thoth.
+
 HUD_SCORE,SCORE,PONTOS
 HUD_PHASE,PHASE %d,FASE %d
 HUD_GOAL,GOAL,META
@@ -183,10 +183,7 @@ ACH_FILTER_UNLOCKED,Unlocked,Feitas
 ACH_FILTER_LOCKED,Locked,A fazer
 ACH_FILTER_GOD,God,Deus
 ACH_MORE,Show more (%d left),Mostrar mais (faltam %d)
-ALTAR_SPIN,Spin the altar (%d gold),Girar o altar (%d de ouro)
-ALTAR_REPEAT,%s: you own them all. %d gold returned.,%s: você já tem todas. %d de ouro devolvidos.
-ALTAR_WON,New relic: %s (%s),Nova relíquia: %s (%s)
-ALTAR_COLLECTION,Collection %d / %d,Coleção %d / %d
+ALTAR_COLLECTION,Relics of the runs: %d,Relíquias das partidas: %d
 SET_AUDIO,Audio,Áudio
 SET_VOLUME_MASTER,Master volume,Volume geral
 SET_VOLUME_MUSIC,Music,Música
@@ -343,9 +340,7 @@ ACH_CAT_CHAIN,Chains,Chains
 ACH_CAT_JOURNEY,Journey,Jornada
 ACH_CAT_OTHER,Other,Outras
 ACH_REWARD,+%d gold,+%d ouro
-ALTAR_ODDS,Offering odds,Chances da oferenda
-ALTAR_REFUND_NOTE,A rarity you own in full returns %d gold.,Raridade já completa devolve %d de ouro.
-ALTAR_LOCKED_TIP,Not found yet (%s). Spin the altar to find it.,Ainda não encontrada (%s). Gire o altar para achá-la.
+
 PAUSE_POWERS,Powers,Poderes
 SPELL_HOW_line_cut,Draw a line across the stones while time slows. Every stone the line touches breaks. The line has limited ink.,Desenhe uma linha sobre as pedras enquanto o tempo desacelera. Toda pedra que a linha tocar se quebra. A tinta da linha é limitada.
 SPELL_HOW_sun_beam,"Tap a column: the sun burns it from top to bottom, breaking every stone in it.",Toque numa coluna: o sol a queima de cima a baixo e quebra todas as pedras dela.
@@ -613,7 +608,7 @@ CODEX_FROM_PHASE,from phase %d,a partir da fase %d
 CODEX_HINT_GOD_SOON,Has not arrived in this story yet.,Ainda não chegou a esta história.
 CODEX_HINT_SPELL,Learned with %s.,Vem com %s.
 CODEX_HINT_RELIC,Pick it when a new phase offers its relics.,Escolha-a quando uma fase nova oferecer relíquias.
-CODEX_HINT_RELIC_ALTAR,Still asleep in the Altar of Thoth.,Ainda dorme no Altar de Thoth.
+
 CODEX_HINT_RELIC_CURSED,"Pick the fourth card of a new phase, the one with a price.","Escolha a quarta carta de uma fase nova, a que cobra um preço."
 CODEX_HINT_BLOCK_PHASE,Falls in Endless from phase %d.,Cai no Infinito a partir da fase %d.
 CODEX_HINT_BLOCK_RISES,Rises from the sand with the stack.,Sobe da areia com a pilha.
@@ -1095,3 +1090,68 @@ BANNER_CURSE_CROSS_BAR,CROSSBAR!,CRUZETA!
 BANNER_CURSE_STRING_YANK,STRING YANK!,PUXÃO DE FIOS!
 BANNER_CURSE_SET_DOLL,SET DOLL!,BONECO DE SET!
 BANNER_CURSE_SNARE_STRING,SNARE STRING!,FIO DA ARMADILHA!
+REWARD_ONE,Reward,Recompensa
+REWARD_MANY,Rewards,Recompensas
+REWARD_TAP,Tap and choose,Toque e escolha
+REWARD_DRAWN_RELIC,Relic drawn,Relíquia sorteada
+REWARD_DRAWN_SPELL,Drawn: %s,Sorteada: %s
+REWARD_TITLE_ONE,One reward,Uma recompensa
+REWARD_TITLE_MANY,%d rewards,%d recompensas
+REWARD_ROW_RELIC,Phase %s: relic,Fase %s: relíquia
+REWARD_ROW_SPELL,%s points: spell,%s pontos: magia
+REWARD_PICK_ONE,Pick one,Escolha uma
+REWARD_PICK_EACH,Pick one of each,Escolha uma de cada
+REWARD_LEFT,%d to go,Falta %d
+REWARD_BACK,Back to the game,Voltar ao jogo
+REWARD_TAKEN,Chosen,Escolhida
+FAIR_RIBBON,Nile Fair,Feira do Nilo
+FAIR_RIBBON_SHORT,Fair,Feira
+FAIR_RIBBON_TAP,Tap and enter,Toque e entre
+RELIC_MERCHANT_SCALES_NAME,Merchant's Scales,Balança do Mercador
+RELIC_MERCHANT_SCALES_DESC,"At each new phase, 1/2/3 random blocks turn into coins.","A cada fase nova, 1/2/3 blocos aleatórios viram moeda."
+CODEX_LORE_MERCHANT_SCALES,"Egyptian merchants weighed metal against stone weights. The deben, about 91 grams, was the common measure.","Os mercadores egípcios pesavam metal com pesos de pedra. O deben, de uns 91 gramas, era a medida comum."
+RELIC_SEQUENCE_TITHE_NAME,Sequence Tithe,Dízimo da Sequência
+RELIC_SEQUENCE_TITHE_DESC,A Sequence of 8/6/4 or more pays 15 gold.,Sequência de 8/6/4 ou mais paga 15 de ouro.
+CODEX_LORE_SEQUENCE_TITHE,"Scribes measured the harvest to set the grain tax, and the height of the flood told them what to expect.","Os escribas mediam a colheita para cobrar o imposto em grãos, e a altura da cheia dizia o que esperar."
+RELIC_VAULT_OF_PTAH_NAME,Vault of Ptah,Cofre de Ptah
+RELIC_VAULT_OF_PTAH_DESC,"Single use: when you lose, pay 100 gold to revive and destroy the 3 top rows.","Uso único: ao perder, pague 100 de ouro para reviver e destruir as 3 fileiras do topo."
+CODEX_LORE_VAULT_OF_PTAH,Ptah of Memphis was the patron of craftsmen. He made the world with his heart and his tongue.,"Ptah, de Mênfis, era o patrono dos artesãos. Fez o mundo com o coração e a língua."
+RELIC_WEPWAWET_BANNER_NAME,Banner of Wepwawet,Estandarte de Wepwawet
+RELIC_WEPWAWET_BANNER_DESC,Negative waves take 15/30/45% longer.,Ondas negativas demoram 15/30/45% mais.
+CODEX_LORE_WEPWAWET_BANNER,"Wepwawet, the opener of the ways, was a jackal carried on a standard ahead of the king.","Wepwawet, o que abre os caminhos, era um chacal levado num estandarte à frente do rei."
+RELIC_KYPHI_INCENSE_NAME,Kyphi Incense,Incenso Kyphi
+RELIC_KYPHI_INCENSE_DESC,Ending a Sequence of 3 or more delays the next negative wave by 2/3/5 seconds.,Terminar uma Sequência de 3 ou mais atrasa a próxima onda negativa em 2/3/5 segundos.
+CODEX_LORE_KYPHI_INCENSE,"Kyphi mixed resins, honey, wine and raisins. Temples burned it at nightfall.","O kyphi misturava resinas, mel, vinho e passas. Os templos o queimavam ao anoitecer."
+RELIC_CORNER_STONE_NAME,Corner Stone,Pedra Angular
+RELIC_CORNER_STONE_DESC,Raising a row counts as one more step of the open Sequence.,Subir uma linha conta como mais um passo da Sequência aberta.
+CODEX_LORE_CORNER_STONE,"In the rite of stretching the cord, the king marked the corners of a new temple.","No rito de esticar a corda, o rei marcava os cantos de um templo novo."
+RELIC_SHIELD_OF_NEITH_NAME,Shield of Neith,Escudo de Neith
+RELIC_SHIELD_OF_NEITH_DESC,"After a spell, the next negative block you tap is destroyed.","Depois de uma magia, o próximo bloco negativo que você tocar é destruído."
+CODEX_LORE_SHIELD_OF_NEITH,"The sign of Neith is a shield with two crossed arrows. Her city was Sais, in the Delta.","O sinal de Neith é um escudo com duas flechas cruzadas. Sua cidade era Sais, no Delta."
+RELIC_SCRIBE_BRUSH_NAME,Scribe's Brush,Pincel do Escriba
+RELIC_SCRIBE_BRUSH_DESC,A perfect drawing gives 50 gold.,Desenho perfeito dá 50 de ouro.
+CODEX_LORE_SCRIBE_BRUSH,"Scribes wrote with a rush frayed at the tip, in black ink and in red ink.","Os escribas escreviam com um junco desfiado na ponta, em tinta preta e em tinta vermelha."
+RELIC_FISHING_NET_NAME,Fishing Net,Rede de Pesca
+RELIC_FISHING_NET_DESC,Matching 4 or more turns a negative block into a coin.,Combinar 4 ou mais transforma um bloco negativo em moeda.
+CODEX_LORE_FISHING_NET,Tomb paintings show crews hauling great nets full of Nile fish to the bank.,Pinturas de tumbas mostram grupos puxando para a margem grandes redes cheias de peixes do Nilo.
+RELIC_DEATH_MASK_NAME,Death Mask,Máscara Mortuária
+RELIC_DEATH_MASK_DESC,"Beating a boss pays 150 gold, but there is a 20% chance that the next phase is a boss phase.","Vencer um chefe paga 150 de ouro, mas há 20% de chance de a próxima fase ser de chefe."
+CODEX_LORE_DEATH_MASK,Tutankhamun's mask holds about 10 kg of gold. It lay on the face of the mummy.,A máscara de Tutancâmon tem cerca de 10 kg de ouro. Ela ficava sobre o rosto da múmia.
+RELIC_NIGHT_BARQUE_NAME,Night Barque,Barca Noturna
+RELIC_NIGHT_BARQUE_DESC,The first match of each phase detonates every block of the same type.,A primeira combinação de cada fase detona todos os blocos do mesmo tipo.
+CODEX_LORE_NIGHT_BARQUE,"By night Ra crossed the Duat in the barque Mesektet, through twelve hours of darkness.","À noite Rá atravessava o Duat na barca Mesektet, por doze horas de escuridão."
+RELIC_URAEUS_NAME,Uraeus Serpent,Serpente Uraeus
+RELIC_URAEUS_DESC,"Spells charge 2× faster, but negative waves come 25% sooner.","Magias carregam 2× mais rápido, mas as ondas negativas chegam 25% antes."
+CODEX_LORE_URAEUS,The rearing cobra on the king's brow spat fire at his enemies. She was the goddess Wadjet.,A naja erguida na testa do rei cuspia fogo nos inimigos. Era a deusa Wadjet.
+RELIC_REVERSED_ANKH_NAME,Reversed Ankh,Ankh Reversa
+RELIC_REVERSED_ANKH_DESC,"Beating a boss gives a free revive, but the stack rises 15% faster.","Vencer um chefe dá um reviver grátis, mas a pilha sobe 15% mais rápido."
+CODEX_LORE_REVERSED_ANKH,The ankh is the sign of life. On temple walls the gods hold it to the king's nose.,"O ankh é o sinal da vida. Nas paredes dos templos, os deuses o levam ao nariz do rei."
+RELIC_PROSPERITY_PYRAMID_NAME,Prosperity Pyramid,Pirâmide da Prosperidade
+RELIC_PROSPERITY_PYRAMID_DESC,Sequences can reach 24/36/48×.,Sequências podem chegar a 24/36/48×.
+CODEX_LORE_PROSPERITY_PYRAMID,"The Great Pyramid took about 2.3 million blocks and was the tallest building for more than 3,800 years.","A Grande Pirâmide levou cerca de 2,3 milhões de blocos e foi a construção mais alta por mais de 3.800 anos."
+RELIC_NILE_HAT_NAME,Nile Hat,Chapéu do Nilo
+RELIC_NILE_HAT_DESC,Casting a spell starts a Sequence of 1/2/3.,Usar uma magia começa uma Sequência de 1/2/3.
+CODEX_LORE_NILE_HAT,"Hapy, the flood of the Nile, wore a crown of papyrus and lotus.","Hapy, a cheia do Nilo, usava uma coroa de papiro e lótus."
+VAULT_PAY,Vault of Ptah · %d gold,Cofre de Ptah · %d de ouro
+VAULT_SAVED,The Vault of Ptah opened!,O Cofre de Ptah se abriu!
+REVIVE_ANKH,The Reversed Ankh saved you!,A Ankh Reversa salvou você!

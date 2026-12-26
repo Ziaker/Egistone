@@ -196,9 +196,9 @@ func god_title(id: String) -> String:
 	return s if s != k else tr("GOD_RA_TITLE")
 
 
-const RARITIES := ["common", "rare", "legendary"]
-var RARITY_COLORS := {"common": Color("c9b48a"), "rare": Color("4fa3e0"), "legendary": Color("f0b429")}
-var RARITY_WEIGHTS := {"common": 60, "rare": 30, "legendary": 10}
+const RARITIES := ["common", "rare", "exotic", "legendary"]
+var RARITY_COLORS := {"common": Color("c9b48a"), "rare": Color("4fa3e0"), "exotic": Color("2c9a62"), "legendary": Color("f0b429")}
+var RARITY_WEIGHTS := {"common": 45, "rare": 30, "exotic": 15, "legendary": 10}
 
 
 func rarity_name(r: String) -> String:
@@ -207,14 +207,16 @@ func rarity_name(r: String) -> String:
 
 ## Longest Sequence window reachable by stacking the Clepsydra relic (base 2 s + 3 copies of +1 s).
 const SEQ_WINDOW_MAX := 5.0
-## Highest multiplier of a Sequence (x2, x4, x8, x16 and it stays there): with no cap one trio is worth a whole phase after
-## ten matches in a row. The level keeps counting for the portraits and the statistics.
+## Highest multiplier of a Sequence with no Prosperity Pyramid (x2, x4, x8, x16 and it stays there): with no cap one
+## trio is worth a whole phase after ten matches in a row. The level keeps counting for the portraits and the statistics.
 const SEQ_MULT_MAX := 16
+## Sequence multiplier caps by copies of the Prosperity Pyramid relic (index = copies).
+const SEQ_CAPS := [16, 24, 36, 48]
 
 
-## Multiplier of a Sequence of `level` consecutive matches: 2^(level - 1), up to SEQ_MULT_MAX.
-func seq_mult(level: int) -> int:
-	return mini(SEQ_MULT_MAX, 1 << clampi(level - 1, 0, 29))
+## Multiplier of a Sequence of `level` consecutive matches: 2^(level - 1), up to `cap`.
+func seq_mult(level: int, cap := SEQ_MULT_MAX) -> int:
+	return mini(cap, 1 << clampi(level - 1, 0, 29))
 
 
 ## Relics. Texts: RELIC_<ID>_NAME/_DESC. `mods` are summed by game_3d.gd.
@@ -230,6 +232,8 @@ var RELICS := [
 	{"id": "lotus_cup", "rarity": "common", "stack": true, "mods": {"chain_mult": 0.15, "coin_chain": 1}},
 	{"id": "clepsydra", "rarity": "common", "stack": true, "mods": {"seq_bonus": 1.0}},
 	{"id": "still_water", "rarity": "common", "stack": true, "mods": {"stop_time": 0.25}},
+	{"id": "wepwawet_banner", "rarity": "common", "stack": true, "max_copies": 3, "mods": {"wave_late": 0.15}},
+	{"id": "nile_hat", "rarity": "common", "stack": true, "max_copies": 3, "mods": {"hat": 1}},
 	{"id": "golden_scarab", "rarity": "rare", "stack": true, "mods": {"coin_mult": 0.5}},
 	{"id": "nub_purse", "rarity": "rare", "stack": true, "mods": {"coin_rate": 1}},
 	{"id": "was_scepter", "rarity": "rare", "stack": true, "mods": {"chain_mult": 0.6}},
@@ -238,6 +242,16 @@ var RELICS := [
 	{"id": "ankh_amulet", "rarity": "rare", "stack": true, "mods": {"power_mult": 0.4}},
 	{"id": "ink_pot", "rarity": "rare", "stack": true, "mods": {"ink_bonus": 0.25}},
 	{"id": "shen_ring", "rarity": "rare", "stack": true, "max_copies": 3, "mods": {"grace_bonus": 1.0}},
+	{"id": "sequence_tithe", "rarity": "rare", "stack": true, "max_copies": 3, "mods": {"tithe": 1}},
+	{"id": "vault_of_ptah", "rarity": "rare", "stack": false, "mods": {"vault": 1}},
+	{"id": "corner_stone", "rarity": "rare", "stack": false, "mods": {"corner": 1}},
+	{"id": "prosperity_pyramid", "rarity": "rare", "stack": true, "max_copies": 3, "mods": {"seq_cap": 1}},
+	{"id": "merchant_scales", "rarity": "exotic", "stack": true, "max_copies": 3, "mods": {"scales": 1}},
+	{"id": "kyphi_incense", "rarity": "exotic", "stack": true, "max_copies": 3, "mods": {"kyphi": 1}},
+	{"id": "shield_of_neith", "rarity": "exotic", "stack": false, "mods": {"neith": 1}},
+	{"id": "scribe_brush", "rarity": "exotic", "stack": false, "mods": {"brush": 1}},
+	{"id": "fishing_net", "rarity": "exotic", "stack": false, "mods": {"net": 1}},
+	{"id": "night_barque", "rarity": "exotic", "stack": false, "mods": {"barque": 1}},
 	{"id": "sun_lens", "rarity": "legendary", "stack": false, "mods": {"sun_cols": 1}},
 	{"id": "heavy_heart", "rarity": "legendary", "stack": false, "mods": {"free_retry": 1}},
 	{"id": "double_crown", "rarity": "legendary", "stack": false, "mods": {"double_power": true}},
@@ -252,6 +266,11 @@ var CURSED_RELICS := [
 		"mods": {"score_mult": 0.6, "rise_curse": 0.3}},
 	{"id": "restless_sands", "rarity": "legendary", "stack": false, "cursed": true,
 		"mods": {"chain_bonus_mult": 2.0, "no_stop": true}},
+	{"id": "death_mask", "rarity": "legendary", "stack": false, "cursed": true, "mods": {"mask": 1}},
+	{"id": "uraeus", "rarity": "legendary", "stack": false, "cursed": true,
+		"mods": {"charge_x2": 1, "wave_early": 0.25}},
+	{"id": "reversed_ankh", "rarity": "legendary", "stack": false, "cursed": true,
+		"mods": {"boss_revive": 1, "rise_curse": 0.15}},
 ]
 
 var SYNERGIES := [
@@ -273,9 +292,7 @@ func synergy_name(id: String) -> String:
 	return tr("SYNERGY_%s" % id.to_upper())
 
 
-var STARTING_RELICS := ["feather_of_maat", "hourglass", "papyrus_sandals", "djed_pillar", "papyrus_scroll", "clepsydra"]
-const ALTAR_COST := 40
-const ALTAR_REFUND := 15
+
 const STARTING_COINS := 80
 
 ## Ascension: permanent difficulty levels unlocked by the best phase reached.
@@ -309,17 +326,6 @@ func relic(id: String) -> Dictionary:
 			return r
 	return {}
 
-
-func roll_rarity(rng: RandomNumberGenerator) -> String:
-	var total := 0
-	for k in RARITY_WEIGHTS:
-		total += RARITY_WEIGHTS[k]
-	var x := rng.randi_range(1, total)
-	for k in RARITY_WEIGHTS:
-		x -= RARITY_WEIGHTS[k]
-		if x <= 0:
-			return k
-	return "common"
 
 
 ## Phase from which Apep starts dropping scales on the stack in Endless; 3D free run: from phase 5.
@@ -674,7 +680,7 @@ func sky_hour_for_phase(phase: int) -> float:
 ## Rarity weights per phase: strong rarities gain room with depth (frozen at RARITY_FREEZE_PHASE).
 func weights_for_level(level: int) -> Dictionary:
 	var t := maxi(0, mini(level, RARITY_FREEZE_PHASE) - 1)
-	return {"common": maxi(30, 60 - 5 * t), "rare": 30 + 2 * t, "legendary": 10 + 3 * t}
+	return {"common": maxi(15, 45 - 5 * t), "rare": 30 + 2 * t, "exotic": 15 + 2 * t, "legendary": 10 + 3 * t}
 
 
 ## Picks an id from the list weighted by rarity. `weights` replaces the base weights and `copies` lowers the

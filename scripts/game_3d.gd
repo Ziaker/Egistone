@@ -37,6 +37,8 @@ const ResultsAchievementsScript = preload("res://scripts/ui/results_achievements
 const Cli = preload("res://scripts/util/cli.gd")
 const CodexData = preload("res://scripts/ui/codex_data.gd")
 const ShopEffects = preload("res://scripts/modes/shop_effects.gd")
+const CardEffects = preload("res://scripts/modes/card_effects.gd")
+const RewardQueue = preload("res://scripts/modes/reward_queue.gd")
 const RunTally = preload("res://scripts/modes/run_tally.gd")
 
 const PIECE_SHADER = preload("res://prototypes/egistone/stone_piece.gdshader")
@@ -166,6 +168,7 @@ const RISE_FLOOR := 1.3             # fastest rise: 1.3 s per row (reached at ph
 ## Coin block: about one coin every N incoming rows; each Nub Purse card moves one step (creator, 2026-12-19).
 const COIN_EVERY := [15, 12, 8, 5]
 const GOLD_PER_BLOCK := 10         # gold paid by one gold block
+const COIN_STREAKS := 12        # streaks of a sum paid by a card
 const COIN_MIN := 2                # coins paid by one coin block, random in [COIN_MIN, COIN_MAX]
 const COIN_MAX := 15       # phase where the rise reaches its fastest rate
 
@@ -301,6 +304,8 @@ var choosing_upgrade := false
 var relics: Array = []
 var relic_mods := {}
 var shop: ShopEffects = null              # the cards of the Feira do Nilo in this run (scripts/modes/shop_effects.gd)
+var cards: CardEffects = null             # the reward cards held in this run (scripts/modes/card_effects.gd)
+var rewards: RewardQueue = null           # the ribbon and accumulated rewards of this run (scripts/modes/reward_queue.gd)
 var shop_pending := false                 # the Feira do Nilo waits for its turn in the stops of a new phase (_try_open_choices)
 var phase_hold := 0.0                     # s the phase banner still has before the first stop of the phase opens
 var phase_banner_due := false             # the phase banner waits for the ribbon already on screen to be read
@@ -465,6 +470,8 @@ var callouts: Control
 var pause_layer: Control
 var upgrade_layer: ChoiceBoard           # the choice of a spell upgrade, while it is open
 var relic_layer: ChoiceBoard             # the choice of a relic, while it is open
+var reward_layer = null                  # the single screen of every reward of the run, while it is open
+var reward_ribbon = null                 # the ribbon of rewards and of the fair (scripts/ui/reward_ribbon.gd)
 var results: Control
 var pylon_glow := 0.0
 var spell_pulse := [0.0, 0.0, 0.0, 0.0]
@@ -684,8 +691,16 @@ func _build_run() -> void:
 	shop = ShopEffects.new()
 	add_child(shop)
 	shop.setup(self)
+	cards = CardEffects.new()
+	cards.setup(self)
+	rewards = RewardQueue.new()
+	rewards.setup(self)
 	await _breathe()
 	await _build_hud()
+	if tutorial == null:
+		reward_ribbon = load("res://scripts/ui/reward_ribbon.gd").new()
+		hud.add_child(reward_ribbon)
+		reward_ribbon.setup(self, rewards)
 	apep_alarm = ApepAlarm.new()
 	add_child(apep_alarm)
 	apep_alarm.setup(self)
@@ -2006,6 +2021,9 @@ func _build_board() -> void:
 	board.drums_matched.connect(_on_drums_matched)
 	board.gold_cleared.connect(_on_gold_cleared)
 	board.coins_cleared.connect(_on_coins_cleared)
+	board.coined.connect(_on_blocks_coined)
+	board.shield_used.connect(_on_shield_used)
+	board.first_burst.connect(_on_first_burst)
 	board.cells_destroyed.connect(_on_cells_destroyed)
 	board.chain_finished.connect(_on_chain_finished)
 	board.move_failed.connect(_on_move_failed)
@@ -2084,6 +2102,11 @@ func _wrap_anim_val(wprog: float) -> float:
 	return clampf(wprog, 0.0, 1.0)
 
 
+## A coin block, or the universal coin of the cards: the coin cut with the rainbow glyph of the wildcard, for it matches any colour.
+static func _is_coin(b) -> bool:
+	return b.sp == "coin" or (b.sp == "wild" and bool(b.get("coin", false)))
+
+
 func _mat_key(b) -> String:
 	if b.sp == "scale":
 		return "scale"
@@ -2102,7 +2125,9 @@ func _mat_key(b) -> String:
 		return "mummy_walk_white"
 	if wk == 1:
 		return "mummy_walk_" + NAMES[clampi(int(b.t), 0, NAMES.size() - 1)]
-	if b.sp == "coin" or b.sp in Board.SHOP_SPS:
+	if _is_coin(b):
+		return "coin_" + NAMES[clampi(int(b.t), 0, NAMES.size() - 1)]
+	if b.sp in Board.SHOP_SPS:
 		return String(b.sp) + "_" + NAMES[clampi(int(b.t), 0, NAMES.size() - 1)]
 	var base: String = NAMES[clampi(int(b.t), 0, NAMES.size() - 1)]
 	if bool(b.get("burn", false)) and String(b.sp) == "":
@@ -2585,7 +2610,7 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 		# negative metal block: a cold white glint sweeps the steel every ~3 s, staggered per piece
 		var mk := fmod(time + float(P.get("phase", 0.0)) * 0.53, 3.0) / 0.50
 		_ip(mi, "shine", mk + 0.001 if mk < 1.0 else 0.0)
-	elif b.sp != "coin":
+	elif not _is_coin(b):
 		_ip(mi, "shine", 0.0)
 	var p2: Vector2 = board.visual_pos(r, c, b) + Vector2(40, 40)
 	var pos := Vector3(p2.x / PX, -p2.y / PX, Z_PIECE)
@@ -2649,7 +2674,7 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 	elif bool(b.get("burn", false)) and randf() < delta * 3.2:   # Duat Flames: blue embers lift off the burned block
 		_spark(P.pos + Vector3(randf_range(-0.34, 0.34), randf_range(-0.34, 0.34), 0.3), Color(0.22, 0.5, 1.0),
 			Vector3(randf_range(-0.12, 0.12), randf_range(0.35, 0.85), 0.12), 0.5, 0.14)
-	elif b.sp == "coin":
+	elif _is_coin(b):
 		if b.s == Board.S.CLEAR:
 			_ip(mi, "shine", fmod(time * 2.6, 1.0) + 0.001)
 		else:
@@ -3902,7 +3927,7 @@ func _on_cleared(count: int, chain_level: int, from_power: bool, center: Vector2
 		run_tally.report_best("seq", seq_level)
 		seq_timer = _seq_window()
 		seq_pop = 1.0
-		seq_mult = Data.seq_mult(seq_level)
+		seq_mult = seq_mult_of(seq_level)
 	if seq_hit and seq_level >= 4:
 		_portrait_trigger_emotion("advantage", 2.0)
 	# The stone note and the god's voice climb the chain ladder with the sequence too: the 1st match plays note_00,
@@ -3972,6 +3997,9 @@ func _on_cleared(count: int, chain_level: int, from_power: bool, center: Vector2
 			_hitstop(0.04)
 	else:
 		_shake(0.12)
+	if seq_hit:
+		cards.on_seq_step(at)
+	cards.on_match(count, from_power, at)
 	_check_phase()
 	_check_upgrade_milestone()
 
@@ -4047,6 +4075,54 @@ func _on_coins_cleared(cells: Array) -> void:
 		_popup_text("+%d" % n, at_px + Vector2(0, -46), 40, Color("ffd24a"))
 
 
+## Coins paid by a card, from `at` (HUD pixels) to the counter: a large sum flies in COIN_STREAKS streaks at most, each landing
+## with its share.
+func _pay_gold(n: int, at := BOARD_POS + Vector2(240, 480)) -> void:
+	if n <= 0:
+		return
+	run_coins += n
+	_popup_text("+%d" % n, at + Vector2(0, -46), 52, Color("ffd24a"))
+	_sfx(_coin_sfx_name("ching"), 1.0, -2.0)
+	if coin_fx == null:
+		coin_shown += n
+		return
+	var k := mini(n, COIN_STREAKS)
+	coin_fx.reduce = Settings.reduce_motion()
+	coin_fx.payout(_coin_fx_world(at + Vector2(0.0, layout_y)), _coin_target_world, k, func(i: int) -> void:
+		coin_shown = mini(coin_shown + (n * (i + 1)) / k - (n * i) / k, run_coins)
+		coin_pop = 1.0
+		_sfx(_coin_sfx_name("clink_%d" % (i % 4)), 1.0 + 0.035 * float(mini(i, 14)), -7.0))
+
+
+## Blocks a card turned into coins: a puff of gold on each one as it swells.
+func _on_blocks_coined(cells: Array) -> void:
+	_sfx(_coin_sfx_name("clink_0"), 0.9, -4.0)
+	for cell: Vector2i in cells:
+		var p := _cell_xy(cell)
+		var at := Vector3(p.x, p.y, Z_PIECE + 0.4)
+		if coin_fx != null:
+			coin_fx.coin_twinkle(at, true)
+		for i in 4 if Settings.reduce_motion() else 12:
+			var a := TAU * i / 12.0
+			_spark(at + Vector3(cos(a), sin(a), 0.0) * 0.3, Color(1.0, 0.84, 0.42) * 1.4,
+				Vector3(cos(a) * 0.9, sin(a) * 0.9 + 0.3, 0.1), randf_range(0.35, 0.6), randf_range(0.10, 0.16))
+
+
+## The Shield of Neith took a tap: teal sparks in a ring and the name of the card over the block it broke.
+func _on_shield_used(cell: Vector2i) -> void:
+	var p := _cell_xy(cell)
+	for i in 6 if Settings.reduce_motion() else 18:
+		var a := TAU * i / 18.0
+		_spark(Vector3(p.x + cos(a) * 0.42, p.y + sin(a) * 0.42, Z_PIECE + 0.4), Color(0.36, 0.92, 0.78) * 1.4,
+			Vector3(cos(a) * 1.5, sin(a) * 1.5, 0.1), randf_range(0.35, 0.55), randf_range(0.10, 0.16))
+	_popup_text(Data.relic_name("shield_of_neith"), BOARD_POS + board.cell_center(cell) + Vector2(0, -46), 30, Color("9ff0dc"))
+
+
+## The Night Barque sails over the first match of the phase: the detonation itself is the one of the burned blocks.
+func _on_first_burst(cell: Vector2i) -> void:
+	_popup_text(Data.relic_name("night_barque"), BOARD_POS + board.cell_center(cell) + Vector2(0, -80), 30, Color("9cc4ff"))
+
+
 func _coin_target() -> Vector2:
 	if coin_card == null:
 		return Vector2(60, 140)
@@ -4098,6 +4174,8 @@ func _check_phase() -> void:
 		return
 	if boss != null:
 		return   # the boss phase ends with the defeat scene (BossFight.update)
+	if _boss_due():
+		return   # the points keep counting, but a fast player would not skip the boss of this phase
 	var next := phase
 	while score >= Data.phase_start_points(next + 1):
 		next += 1
@@ -4115,6 +4193,7 @@ func _check_phase() -> void:
 		phase_banner_due = true
 		if event_run != null:
 			event_run.on_phase()
+		cards.on_phase()
 		_save_run()
 		_phase_banner()
 		var tw := create_tween()
@@ -4131,17 +4210,12 @@ func _phase_banner() -> void:
 	_portrait_trigger_emotion("victory", 2.0)
 
 
-## True while a stop of the run is due but not open yet: its banner is being read, or an aim / the Ankh has to end first.
-## The player goes on playing, but the stack does not rise and no wave drops.
+## True while the phase banner has to be read: the stack does not rise and no wave drops. Rewards do not hold the board.
 func phase_held() -> bool:
-	return phase_hold > 0.0 or phase_banner_due or _stops_due()
+	return phase_hold > 0.0 or phase_banner_due
 
 
-func _stops_due() -> bool:
-	return relic_offers_pending > 0 or shop_pending or upgrade_due
-
-
-## Runs with the live board: the banner is read whole, then the stops open; the player's gesture is never cut by one.
+## Runs with the live board: the phase banner is read whole; the rewards of the run go to their ribbon as soon as they are earned.
 func _hold_step(real_delta: float) -> void:
 	if phase_banner_due:
 		_phase_banner()
@@ -4149,10 +4223,8 @@ func _hold_step(real_delta: float) -> void:
 		phase_hold = maxf(0.0, phase_hold - real_delta)
 	if intro_active or counting:
 		return
-	if _stops_due():
-		if phase_hold <= 0.0 and not phase_banner_due and banner_left <= 0.0 and spells.aiming_spell == "" and spells.ankh_phase == "" and shop.ink_choice.is_empty() and rhythm_game == null:
-			_try_open_choices()
-	elif not news_due.is_empty() and not phase_held() and banner_left <= 0.0:
+	_try_open_choices()
+	if not news_due.is_empty() and not rewards.busy() and not phase_held() and banner_left <= 0.0:
 		_banner(news_due.pop_front())
 	board.rise_held = phase_held()
 
@@ -4163,23 +4235,23 @@ func _wave_clock(t: float, delta: float) -> float:
 
 
 func _check_upgrade_milestone() -> void:
-	if tutorial != null:
-		return
-	if choosing_upgrade or game_over or relic_offers_pending > 0 or phase_hold > 0.0:
+	if tutorial != null or game_over or finalized:
 		return
 	if spells.ankh_phase != "":
 		if score >= spells.next_upgrade_score and not spells.eligible_upgrades().is_empty():
 			upgrade_due = true
 		return
-	var words := maxf(banner_left, callout_left)
-	if words > 0.0 and score >= spells.next_upgrade_score and not spells.eligible_upgrades().is_empty():
-		upgrade_due = true
-		phase_hold = words
-		return
-	var eligible := spells.check_upgrade_milestone(score)
-	if eligible.is_empty():
-		return
-	_open_upgrade_modal(eligible)
+	while score >= spells.next_upgrade_score:
+		var n: int = spells.next_upgrade_score
+		var eligible := spells.check_upgrade_milestone(score)
+		if spells.next_upgrade_score <= n:
+			break
+		upgrade_due = false
+		if eligible.is_empty():
+			continue
+		var drawn := FairDraw.upgrades(rng_relics, eligible, upgrade_owed)
+		upgrade_owed = drawn.owed
+		rewards.add({"kind": "spell", "n": n, "ids": drawn.picks.duplicate(), "cursed": ""})
 
 
 ## A choice of the run as a poster over the frozen board (scripts/ui/choice_board.gd). `taken` receives the id of the chosen card.
@@ -4202,15 +4274,13 @@ func _open_choice(data: Dictionary, taken: Callable) -> ChoiceBoard:
 	return layer
 
 
-## A stop of the run is over (a choice, the fair): the next one opens, or the board comes back after a 3-2-1, so that the player finds
+## A screen of the run is over (the single reward screen, the fair): the board comes back after a 3-2-1, so that the player finds
 ## their place on it again (creator, 2026-12-23). Until then the run is stopped as in the choice, but the pause and the save work.
 func _back_to_board() -> void:
 	choosing_upgrade = false
-	_try_open_choices()
-	if choosing_upgrade:
-		return
+
 	var won := not stage.is_empty() and boss == null and _goal_value() >= _goal_target()   # nothing left to play
-	if not count_back or won or game_over or _stops_due():
+	if not count_back or won or game_over:
 		_play_on()
 		return
 	choosing_upgrade = true
@@ -4246,8 +4316,15 @@ func _open_upgrade_modal(eligible: Array, title := "", sub := "") -> void:
 	upgrade_owed = drawn.owed
 	upgrade_layer = _open_choice(ChoiceBoard.spells(self, drawn.picks, title, sub), func(sid: String) -> void:
 		upgrade_layer = null
-		spells.upgrade_spell(sid)
-		spell_pulse[spells.order.find(sid)] = 1.0)
+		_take_spell(sid))
+
+
+## Applies one spell upgrade of a reward.
+func _take_spell(sid: String) -> void:
+	spells.upgrade_spell(sid)
+	var idx := spells.order.find(sid)
+	if idx >= 0:
+		spell_pulse[idx] = 1.0
 
 
 ## Shop card "Coração Radiante" (shop prototype wiring): each of up to 3 copies adds +1x to the radiant charge
@@ -4265,7 +4342,10 @@ func _recompute_relic_mods() -> void:
 	relic_mods = {"score_mult": 0.0, "combo_mult": 0.0, "chain_mult": 0.0, "power_mult": 0.0, "rise_mult": 1.0,
 		"rise_curse": 0.0, "coin_chain": 0, "coin_mult": 0.0, "double_power": false,
 		"ink_bonus": 0.0, "sun_cols": 0, "seq_bonus": 0.0, "stop_time": 0.0, "chain_bonus_mult": 1.0,
-		"no_stop": false, "rock_hits": 0, "echo_sistrum": false, "coin_rate": 0, "grace_bonus": 0.0}
+		"no_stop": false, "rock_hits": 0, "echo_sistrum": false, "coin_rate": 0, "grace_bonus": 0.0,
+		"wave_late": 0.0, "wave_early": 0.0, "hat": 0, "tithe": 0, "vault": 0, "corner": 0, "seq_cap": 0,
+		"scales": 0, "kyphi": 0, "neith": 0, "brush": 0, "net": 0, "barque": 0, "mask": 0, "boss_revive": 0,
+		"charge_x2": 0}
 	var add := func(m: Dictionary) -> void:
 		for k in m:
 			if k == "rise_mult" or k == "chain_bonus_mult":
@@ -4285,7 +4365,7 @@ func _recompute_relic_mods() -> void:
 				all = false
 		if all:
 			add.call(syn.mods)
-	spells.charge_mult = (1.0 + float(relic_mods.power_mult)) * (2.0 if relic_mods.double_power else 1.0)
+	spells.charge_mult = (1.0 + float(relic_mods.power_mult)) * (2.0 if relic_mods.double_power else 1.0) * (2.0 if int(relic_mods.get("charge_x2", 0)) > 0 else 1.0)
 	spells.ink_bonus = float(relic_mods.ink_bonus)
 	spells.beam_extra_cols = int(relic_mods.sun_cols)
 	if board != null:
@@ -4319,6 +4399,8 @@ func _relic_usable(id: String) -> bool:
 	var cap := int(Data.relic(id).get("max_copies", 0))
 	if cap > 0 and relics.count(id) >= cap:
 		return false
+	if cards != null and not cards.usable(id):
+		return false
 	# Ink Pot / Sun Lens only change Ra's spells: not offered to a god without them
 	if float(m.get("ink_bonus", 0.0)) > 0.0 and not ("line_cut" in spells.order):
 		return false
@@ -4328,7 +4410,7 @@ func _relic_usable(id: String) -> bool:
 	if m.has("coin_rate") and int(relic_mods.get("coin_rate", 0)) >= COIN_EVERY.size() - 1:
 		return false
 	# The Sequence window has a hard cap: once another copy would pass Data.SEQ_WINDOW_MAX (5 s), the relic
-	# leaves the offer pool even while it is still in Save.unlocked.
+	# leaves the offer pool.
 	var seq_bonus := float(m.get("seq_bonus", 0.0))
 	if seq_bonus > 0.0:
 		var run_bonus := 0.0
@@ -4339,13 +4421,37 @@ func _relic_usable(id: String) -> bool:
 	return true
 
 
+## Ids of the relics (and cursed ones) already waiting in a reward row.
+func _waiting_relics() -> Dictionary:
+	var out := {}
+	if rewards == null:
+		return out
+	for item in rewards.items:
+		if String(item.get("kind", "")) != "relic":
+			continue
+		for id in item.get("ids", []):
+			out[String(id)] = true
+		var c := String(item.get("cursed", ""))
+		if c != "":
+			out[c] = true
+	return out
+
+
+func _is_cursed_relic(id: String) -> bool:
+	for c in Data.CURSED_RELICS:
+		if String(c.id) == id:
+			return true
+	return false
+
+
 func _roll_relic_offer() -> Array:
+	var waiting := _waiting_relics()
 	var pool := []
-	for id in Save.unlocked:
-		var r := Data.relic(id)
+	for r in Data.RELICS:
+		var id := String(r.get("id", ""))
 		if r.is_empty() or not _relic_usable(id):
 			continue
-		if not r.stack and id in relics:
+		if not r.stack and (id in relics or waiting.has(id)):
 			continue
 		pool.append(id)
 	var weights := Data.weights_for_level(phase)
@@ -4362,29 +4468,35 @@ func _roll_relic_offer() -> Array:
 	if phase >= 3:
 		var cursed := []
 		for c in Data.CURSED_RELICS:
-			if not (c.id in relics) and _relic_usable(c.id):
+			if not (c.id in relics) and not waiting.has(c.id) and _relic_usable(c.id):
 				cursed.append(c.id)
 		if not cursed.is_empty():
 			out.append(FairDraw.cursed(rng_relics, cursed))
 	return out
 
 
-## The stops of a new phase, one at a time, once its banner was read (phase_hold): the relic, a spell upgrade milestone, the
-## Feira do Nilo (every SHOP_EVERY phases) and the boss (_update_boss waits for all of them).
+## Intake of the run's stops: turns the pending relic offers and the due spell upgrade milestones into items of the reward
+## queue. It never opens a screen; the fair and the boss wait for the queue to drain (RewardQueue.busy()).
 func _try_open_choices() -> void:
-	if choosing_upgrade or game_over or collapse or phase_hold > 0.0:
+	if choosing_upgrade or game_over or finalized or collapse:
 		return
-	upgrade_due = false
+
 	while relic_offers_pending > 0:
 		relic_offers_pending -= 1
 		var offer := _roll_relic_offer()
-		if not offer.is_empty():
-			_open_relic_modal(offer)
-			return
+		if offer.is_empty():
+			continue
+		var ids := []
+		var cursed := ""
+		for id in offer:
+			var sid := String(id)
+			if _is_cursed_relic(sid):
+				cursed = sid
+			else:
+				ids.append(sid)
+		rewards.add({"kind": "relic", "n": phase - relic_offers_pending, "ids": ids, "cursed": cursed})
 	_check_upgrade_milestone()
-	if shop_pending and not choosing_upgrade and not upgrade_due:
-		shop_pending = false
-		_open_shop()
+
 
 
 ## Opens the Feira do Nilo inside the run (GDD §8.1): scripts/modes/shop_visit.gd over the frozen board.
@@ -4396,18 +4508,42 @@ func _open_shop() -> void:
 func _open_relic_modal(offer: Array) -> void:
 	relic_layer = _open_choice(ChoiceBoard.relics(self, offer), func(id: String) -> void:
 		relic_layer = null
-		relics.append(id)
-		Save.stat_add("relics_picked")
-		run_tally.report("relics", 1)
-		Save.stat_max("relic_seen_" + id, 1)
-		var m: Dictionary = Data.relic(id).mods
-		if m.has("power_now"):
-			for sid in spells.order:
-				spells.spells[sid].charge = minf(100.0, float(spells.spells[sid].charge) + float(m.power_now))
-		if m.has("free_retry"):
-			free_retries += int(m.free_retry)
-		_recompute_relic_mods()
-		_apply_rise())
+		_take_relic(id))
+
+
+## Applies one relic of a reward.
+func _take_relic(id: String) -> void:
+	var waves_before: float = cards.wave_mult()
+	relics.append(id)
+	Save.stat_add("relics_picked")
+	run_tally.report("relics", 1)
+	Save.stat_max("relic_seen_" + id, 1)
+	var m: Dictionary = Data.relic(id).mods
+	if m.has("power_now"):
+		for sid in spells.order:
+			spells.spells[sid].charge = minf(100.0, float(spells.spells[sid].charge) + float(m.power_now))
+	if m.has("free_retry"):
+		free_retries += int(m.free_retry)
+	_recompute_relic_mods()
+	cards.rescale_waves(waves_before)
+	_apply_rise()
+
+
+## The single screen of every reward accumulated in the run (scripts/ui/reward_board.gd), over the frozen board.
+func _open_rewards() -> void:
+	if game_over or finalized or reward_layer != null:
+		return
+	choosing_upgrade = true
+	board.running = false
+	right_pillar.set_meta("y0", -1.0)
+	rp_y = -1.0
+	Engine.time_scale = 1.0
+	reward_layer = load("res://scripts/ui/reward_board.gd").new()
+	hud.add_child(reward_layer)
+	reward_layer.setup(self, rewards)
+	reward_layer.closed.connect(func() -> void:
+		reward_layer = null
+		_back_to_board())
 
 
 func _roman(n: int) -> String:
@@ -4767,6 +4903,7 @@ func _award_drawing_grade(grade: String, at: Vector2, show_callout: bool = true,
 	if grade == SpellCtrl.GRADE_PERFECT:
 		Save.stat_add("drawings_perfect")
 		run_tally.report("perfect", 1)
+		cards.on_perfect(at)
 	score += pts
 	_gain(pts)
 	_popup(pts, at)
@@ -4836,6 +4973,8 @@ func _grade_callout(grade: String, at: Vector2) -> void:
 func _spell_was_cast() -> void:
 	if modifiers != null:
 		modifiers.on_cast()
+	if cards != null:
+		cards.on_cast()
 
 
 ## Sun Beam: the FX fires from the aiming sun; the column is destroyed at its impact frame.
@@ -7163,10 +7302,15 @@ func _on_topped_out() -> void:
 		_banner(tr("REVIVE_HEART"))
 		_impact(3, 0.5)
 		return
+	if cards.take_ankh():
+		board.revive()
+		_banner(tr("REVIVE_ANKH"))
+		_impact(3, 0.5)
+		return
 	if not stage.is_empty():
 		_stage_lost()
 		return
-	if RunRewards.can_continue(self):
+	if RunRewards.can_continue(self) or cards.can_vault():
 		RunRewards.offer(self)
 		return
 	_free_run_over()
@@ -7916,6 +8060,11 @@ func _draw_hudb_portrait(ci: Control) -> void:
 	ci.draw_texture_rect(_hudb("portrait_%s_halo_%d" % [g, _hudb_boil()]), dst, false)
 
 
+func seq_mult_of(level: int) -> int:
+	var cap: int = Data.SEQ_CAPS[clampi(int(relic_mods.get("seq_cap", 0)), 0, Data.SEQ_CAPS.size() - 1)]
+	return Data.seq_mult(level, cap)
+
+
 ## Effective Sequence window: base 2 s + 1 s per Clepsydra copy, capped at Data.SEQ_WINDOW_MAX (5 s).
 func _seq_window() -> float:
 	return clampf(SEQ_WINDOW + float(relic_mods.get("seq_bonus", 0.0)), SEQ_WINDOW, Data.SEQ_WINDOW_MAX)
@@ -7946,6 +8095,8 @@ func _update_sequence(rdelta: float) -> void:
 
 
 func _end_sequence() -> void:
+	if cards != null:
+		cards.on_seq_end()
 	seq_level = 0
 	seq_timer = 0.0
 	seq_pop = 0.0
@@ -7962,7 +8113,7 @@ func _on_move_failed() -> void:
 
 func _hud_phase_value() -> String:
 	if seq_level > 0:
-		return "×%d" % Data.seq_mult(seq_level)
+		return "×%d" % seq_mult_of(seq_level)
 	if not stage.is_empty():
 		return _goal_progress_text()
 	return "%s / %s" % [StoneUi.group(score), StoneUi.group(Data.phase_start_points(phase + 1))]
@@ -8092,8 +8243,10 @@ func _threat_recoil_step(rd: float) -> void:
 		var it = active[j]
 		var w: Control = it[0]
 		var key: String = it[1]
-		var px: float = 674.0 - 66.0 * float(active.size() - 1 - j)
-		w.position = Vector2(px - 34.0, float(it[3]))
+		var under: float = reward_ribbon.drop if reward_ribbon != null else 0.0   # a ribbon is up: the cards go down below it,
+		var aside: float = 100.0 * under / reward_ribbon.DROP if under > 0.0 and wall_carving != null and wall_carving.plate != null else 0.0   # clear of the plate on the pillar
+		var px: float = 674.0 - aside - 66.0 * float(active.size() - 1 - j)
+		w.position = Vector2(px - 34.0, float(it[3]) + under)
 		w.visible = true
 		var pop: float = minf(1.0, float(_threat_pop.get(key, 1.0)) + rd * 5.0)
 		_threat_pop[key] = pop
@@ -9027,6 +9180,7 @@ func _pillar_raise() -> bool:
 	if tutorial != null:
 		tutorial.raised()
 	score += 1
+	cards.on_raise()
 	pylon_glow = 1.0
 	rp_pulse = 1.0
 	for k in 18:
@@ -9716,6 +9870,7 @@ func _process(delta: float) -> void:
 		callout_left = maxf(0.0, callout_left - real_delta)
 	if not paused and not game_over and not choosing_upgrade:
 		_hold_step(real_delta)
+		rewards.tick(real_delta)
 		# Ankh of Return: the world stays paused while the destroyed-block picker / placement is open
 		# (and while an eclipse of the shop stops time or its living ink waits for a side)
 		shop.tick(real_delta, 0.0 if rhythm_game != null else delta)
@@ -9795,7 +9950,7 @@ func _process(delta: float) -> void:
 					apep_timer = apep_interval
 					apep_next_count = clampi(1 + (int(stage.level) - Data.APEP_FIRST_LEVEL) / 2, 1, 4)
 				else:
-					apep_interval = Data.apep_interval_for_phase(phase)
+					apep_interval = cards.wave(Data.apep_interval_for_phase(phase))
 					apep_timer = apep_interval
 				if board.drop_scales(apep_next_count) > 0:
 					apep_recoil = 1.0
@@ -9810,7 +9965,7 @@ func _process(delta: float) -> void:
 		if waves_on and Data.mummy_wave_active(phase, time - stall_time) and not ankh_freeze:
 			mummy_timer = _wave_clock(mummy_timer, delta)
 			if mummy_timer <= 0.0:
-				mummy_interval = Data.mummy_interval_for_phase(phase)
+				mummy_interval = cards.wave(Data.mummy_interval_for_phase(phase))
 				mummy_timer = mummy_interval
 				var planned := mummy_next_count
 				var dropped: int = board.drop_mummies(planned)
@@ -9830,7 +9985,7 @@ func _process(delta: float) -> void:
 				sand_next_count = Data.sand_count_for_phase(phase)
 			sand_timer = _wave_clock(sand_timer, delta)
 			if sand_timer <= 0.0:
-				sand_interval = Data.sand_interval_for_phase(phase)
+				sand_interval = cards.wave(Data.sand_interval_for_phase(phase))
 				sand_timer = sand_interval
 				var planned_sand := sand_next_count
 				var dropped_sand: int = board.drop_sand(planned_sand)
@@ -9846,7 +10001,7 @@ func _process(delta: float) -> void:
 		if waves_on and Data.seal_wave_active(phase, time) and not ankh_freeze:
 			seal_timer = _wave_clock(seal_timer, delta)
 			if seal_timer <= 0.0:
-				seal_interval = Data.seal_interval_for_phase(phase)
+				seal_interval = cards.wave(Data.seal_interval_for_phase(phase))
 				seal_timer = seal_interval
 				var planned_seal := seal_next_count
 				var dropped_seal: int = board.drop_seal(planned_seal)
@@ -9884,7 +10039,7 @@ func _process(delta: float) -> void:
 			if metal_timer <= THREAT_LEAD_TIME and metal_next_count <= 0:
 				metal_next_count = Data.metal_count_for_phase(phase)
 			if metal_timer <= 0.0:
-				metal_interval = Data.metal_interval_for_phase(phase)
+				metal_interval = cards.wave(Data.metal_interval_for_phase(phase))
 				metal_timer = metal_interval
 				if board.drop_metal(metal_next_count) > 0:
 					metal_recoil = 1.0
@@ -10886,8 +11041,7 @@ func probe_scenario(name: String, probe) -> void:
 			demo_reset(11, 7)
 			await _real_wait(1.0)
 			phase = 3
-			relic_offers_pending = 1
-			_try_open_choices()
+			_open_relic_modal(_roll_relic_offer())
 			await _real_wait(2.6)
 			print("relic offer cards: ", relic_layer.cards.size())
 			relic_layer.choose(0)
@@ -11635,8 +11789,7 @@ func probe_scenario(name: String, probe) -> void:
 			demo_reset(11, 7)
 			await _real_wait(1.0)
 			phase = 3
-			relic_offers_pending = 1
-			_try_open_choices()
+			_open_relic_modal(_roll_relic_offer())
 			await _real_wait(2.6)
 			await probe._shot("t09_relic_offer")
 			relic_layer.choose(0)
@@ -12032,12 +12185,18 @@ func _start_event_boss(points: int, par: float) -> void:
 	_start_boss(other, score, points)
 
 
+## True while this phase owes an Endless boss that has not been fought yet.
+func _boss_due() -> bool:
+	return Journey.boss_trials and stage.is_empty() and not daily \
+		and (phase % BossFight.ENDLESS_EVERY == 0 or cards.boss_forced()) and boss_beaten != phase
+
+
 func _update_boss(delta: float) -> void:
 	if boss == null:
-		if intro_active or choosing_upgrade or phase_held():
+		if intro_active or choosing_upgrade or phase_held() or rewards.busy():
 			return   # a resumed run first shows the choice it was closed on
-		# Endless: every BossFight.ENDLESS_EVERY phases, once the choices of the phase-up are closed
-		if Journey.boss_trials and stage.is_empty() and not daily and phase % BossFight.ENDLESS_EVERY == 0 and boss_beaten != phase:
+		# Endless: every BossFight.ENDLESS_EVERY phases, once the ribbons of the phase-up are gone
+		if _boss_due():
 			var id: String = boss_resume if BossFight.can_fight(boss_resume) and boss_resume != god_id else BossFight.draw_rival(god_id, rng_curses)
 			if BossFight.can_fight(id):
 				var from := Data.phase_start_points(phase)
@@ -12055,6 +12214,7 @@ func _boss_defeated() -> void:
 		_stage_won()
 		return
 	boss_beaten = phase
+	cards.on_boss_won()
 	boss_curse_t = BossFight.CURSE_EVERY
 	boss_last_curse = ""
 	boss_last_drawn = ""
@@ -12160,17 +12320,28 @@ func _stage_lost() -> void:
 
 func _stage_continue() -> void:
 	ad_continue_used = true
+	_back_from_the_fall(Board.REVIVE_ROWS, tr("REVIVE_AD"))
+
+
+func _vault_continue() -> void:
+	if not continue_offer or not cards.pay_vault():
+		return
+	_back_from_the_fall(CardEffects.VAULT_ROWS, tr("VAULT_SAVED"))
+	shop.commit()
+
+
+func _back_from_the_fall(rows: int, banner: String) -> void:
 	game_over = false
 	_portrait_emotion_reset()
 	finalized = false
 	Settings.set_playing(true)
 	_close_results()
-	board.revive()
+	board.revive_rows(rows)
 	tower_alarm.hold = true
 	board.running = rhythm_game == null
 	continue_offer = false
 	_save_run()   # an app closed right after the ad does not lose the continue
-	_banner(tr("REVIVE_AD"))
+	_banner(banner)
 
 
 func _show_stage_won(stars: int, reward: int, first: bool) -> void:

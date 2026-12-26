@@ -60,6 +60,15 @@ func _step(g, s: float) -> void:
 			g.board.step(DT)
 
 
+## Goes to the fair's ribbon and taps it, as the run does.
+func _open_fair(g) -> void:
+	for i in 60:
+		if g.rewards.showing == "fair":
+			break
+		g.rewards.tick(1.0 / 30.0)
+	g.rewards.tap()
+
+
 ## Phase-up by points, with the banner read and the relic taken.
 func _to_phase(g, p: int) -> void:
 	g.score = data.phase_start_points(p)
@@ -67,6 +76,8 @@ func _to_phase(g, p: int) -> void:
 	g._check_phase()
 	g.relic_offers_pending = 0
 	g.phase_hold = 0.0
+	g.phase_banner_due = false
+	g.banner_left = 0.0
 
 
 ## Freed between frames, as the game does: the layout calls its screen still has queued find it alive.
@@ -123,7 +134,7 @@ func _test_opening() -> void:
 	g.seq_level = 3
 	g.seq_timer = 1.2
 	g.mummy_timer = 9.0
-	g._try_open_choices()
+	_open_fair(g)
 	check(g.shop.visiting() and g.choosing_upgrade and not g.board.running, "the fair opens and the run is frozen")
 	check(save.shop_coins == 325 and g.shop.unbanked() == 0, "the coins of this run are in the purse when it opens")
 	_step(g, 2.0)
@@ -149,7 +160,7 @@ func _test_opening() -> void:
 	check(not g.shop_pending, "no fair on phase 9")
 	_to_phase(g, 11)
 	check(g.shop_pending, "a jump from phase 9 to 11 does not lose the fair of phase 10")
-	g._try_open_choices()
+	_open_fair(g)
 	ui = g.shop.visit_ui.ui
 	g.shop.visit_ui.ui._enter_shop()
 	await process_frame
@@ -181,16 +192,19 @@ func _test_opening() -> void:
 	j._check_phase()
 	check(not j.shop_pending, "no fair in a Journey stage")
 	await _drop(j)
+	var daily = load("res://scripts/modes/daily_event.gd")
+	daily.forced_now = int(Time.get_unix_time_from_datetime_dict({"year": 2026, "month": 12, "day": 22, "hour": 13, "minute": 0, "second": 0}))
 	var firsts := []
 	for i in 2:
 		var d = _game("ra", {}, true)
 		_to_phase(d, 5)
 		d.shop.rng.randi()
 		d.rng_relics.randi()
-		d._try_open_choices()
+		_open_fair(d)
 		firsts.append(d.shop.visit_ui.ui.offers.map(func(o): return o.id))
 		await _drop(d)
 	check(firsts[0] == firsts[1] and firsts[0].size() == 3, "daily event: everyone gets the same first offers %s" % [firsts[0]])
+	daily.forced_now = -1
 
 
 ## Takes card `i` of an open choice as soon as it lets.
@@ -201,7 +215,7 @@ func _take(layer, i: int) -> void:
 	layer.finish()
 
 
-## Phase 10 with everything at once: relic, spell upgrade, fair, boss, one after the other.
+## Phase 10 with everything at once: reward ribbon (relic and spell), fair ribbon, boss, one after the other.
 func _test_order() -> void:
 	for god in ["ra", "anubis"]:
 		save._reset_fields()
@@ -218,14 +232,27 @@ func _test_order() -> void:
 		_step(g, g.phase_hold - 0.2)
 		check(not g.choosing_upgrade and g.boss == null, "%s: the phase banner is read first" % god)
 		_step(g, 0.3)
-		if g.relic_layer != null:
-			seen.append("relic")
-			await _take(g.relic_layer, 0)
-		if g.upgrade_layer != null and not g.shop.visiting():
-			seen.append("spell")
-			await _take(g.upgrade_layer, 0)
-		if g.shop.visiting() and g.boss == null:
+		check(g.rewards.showing == "reward" and g.boss == null, "%s: the reward ribbon comes before the boss" % god)
+		if g.rewards.showing == "reward":
+			seen.append("reward")
+			check(g.rewards.items.size() == 2 and String(g.rewards.items[0].kind) == "relic" and String(g.rewards.items[1].kind) == "spell",
+				"%s: the reward ribbon carries the relic and the spell" % god)
+			check(g.rewards.tap() and g.reward_layer != null and g.boss == null, "%s: the reward ribbon opens the reward screen" % god)
+			var picks := []
+			for i in g.rewards.items.size():
+				picks.append(String(g.rewards.options(i)[0]))
+			g.rewards.take_all(picks)
+			var layer = g.reward_layer
+			layer.closed.emit()
+			layer.free()
+		for i in 60:
+			if g.rewards.showing == "fair":
+				break
+			_step(g, DT)
+		if g.rewards.showing == "fair":
+			check(g.boss == null, "%s: the boss waits for the fair ribbon" % god)
 			seen.append("fair")
+			check(g.rewards.tap() and g.shop.visiting() and g.boss == null, "%s: the fair ribbon opens the fair" % god)
 			_step(g, 1.0)
 			check(g.boss == null, "%s: the boss waits for the fair" % god)
 			while not g.shop.visit_ui.fx._started:
@@ -234,11 +261,17 @@ func _test_order() -> void:
 			var deadline := Time.get_ticks_msec() + 8000
 			while g.shop.visiting() and Time.get_ticks_msec() < deadline:
 				await process_frame
-		_step(g, 0.2)
+		var can: bool = load("res://scripts/boss_fight.gd").can_fight(journey.BOSSES[god])
+		if can:
+			for i in 60:
+				if g.boss != null:
+					break
+				_step(g, DT)
+		else:
+			_step(g, 0.2)
 		if g.boss != null:
 			seen.append("boss")
-		var can: bool = load("res://scripts/boss_fight.gd").can_fight(journey.BOSSES[god])
-		check(seen == (["relic", "spell", "fair", "boss"] if can else ["relic", "spell", "fair"]), "%s: the stops of phase 10 come in order %s" % [god, seen])
+		check(seen == (["reward", "fair", "boss"] if can else ["reward", "fair"]), "%s: the stops of phase 10 come in order %s" % [god, seen])
 		journey.boss_trials = trials
 		await _drop(g)
 
@@ -498,7 +531,7 @@ func _test_level_card() -> void:
 	save.shop_coins = 500
 	var g = _game("anubis")
 	_to_phase(g, 5)
-	g._try_open_choices()
+	_open_fair(g)
 	var ui = g.shop.visit_ui.ui
 	ui._enter_shop()
 	ui.offers[1] = ui._offer(Catalog.card("spell_level"))
@@ -522,7 +555,7 @@ func _test_restore() -> void:
 	var g = _game()
 	g.run_coins = 60
 	_to_phase(g, 5)
-	g._try_open_choices()
+	_open_fair(g)
 	var uid: int = g.shop.uid
 	var ui = g.shop.visit_ui.ui
 	var ids: Array = ui.offers.map(func(o): return o.id)
@@ -532,6 +565,7 @@ func _test_restore() -> void:
 	save.load_data()
 	check(save.shop_coins == 460, "closed at the gate: the purse is on disk")
 	g = _game("ra", save.load_run())
+	g.rewards.tick(0.0)
 	check(g.shop.uid == uid and g.shop.visiting(), "the resumed run opens the fair again")
 	ui = g.shop.visit_ui.ui
 	check(save.shop_coins == 460 and g.shop.unbanked() == 0, "its coins are not banked twice")
@@ -552,6 +586,7 @@ func _test_restore() -> void:
 	save.load_data()
 	check(save.shop_coins == coins, "the profile keeps the payment")
 	g = _game("ra", save.load_run())
+	g.rewards.tick(0.0)
 	check(g.shop.level(id) == 1, "and the card, even with an older run file")
 	ui = g.shop.visit_ui.ui
 	ui._enter_shop()
@@ -562,6 +597,7 @@ func _test_restore() -> void:
 	ids = ui.offers.map(func(o): return o.id)
 	await _drop(g)
 	g = _game("ra", save.load_run())
+	g.rewards.tick(0.0)
 	ui = g.shop.visit_ui.ui
 	check(not ui.ad_ready and ui.offers.map(func(o): return o.id) == ids, "a used ad draw does not come back")
 	while not g.shop.visit_ui.fx._started:
@@ -601,7 +637,7 @@ func _test_purse() -> void:
 		var g = _game()
 		g.run_coins = 30
 		_to_phase(g, 5)
-		g._try_open_choices()
+		_open_fair(g)
 		save.shop_coins -= 10
 		g.shop.leave_visit()
 		g.choosing_upgrade = false

@@ -238,13 +238,14 @@ func _set_clepsydra_copies(n: int) -> void:
 ## and no longer offered once the run reaches 5 s (3 copies).
 func _test_clepsydra() -> void:
 	var data = root.get_node("Data")
-	var save = root.get_node("Save")
+
 	var cd: Dictionary = data.relic("clepsydra")
 	check(not cd.is_empty() and cd.rarity == "common" and data.RARITY_WEIGHTS.has(cd.rarity),
 		"clepsydra relic exists with a valid rarity")
 	check(bool(cd.get("stack", false)) and is_equal_approx(float(cd.get("mods", {}).get("seq_bonus", 0.0)), 1.0),
 		"clepsydra stacks +1 s of Sequence window per copy")
-	check("clepsydra" in data.STARTING_RELICS and "clepsydra" in save.unlocked, "clepsydra is unlocked from the start")
+	_set_clepsydra_copies(0)
+	check(game._relic_usable("clepsydra"), "clepsydra can be offered from the first run")
 	check(data.relic_name("clepsydra") != "RELIC_CLEPSYDRA_NAME" and data.relic_desc("clepsydra") != "RELIC_CLEPSYDRA_DESC",
 		"clepsydra has localized name and description")
 
@@ -290,9 +291,7 @@ func _test_clepsydra() -> void:
 		check(game._seq_fraction() == 0.0, "empty timer empties the bar on the %.0f s window" % window)
 	game._end_sequence()
 
-	# Offers: available at 0 and 2 copies, gone at 3 copies even while still in Save.unlocked.
-	if not ("clepsydra" in save.unlocked):
-		save.unlocked.append("clepsydra")
+	# Offers: available at 0 and 2 copies, gone at 3 copies.
 	game.phase = 1
 	_set_clepsydra_copies(0)
 	game.rng_relics.seed = 20261216
@@ -319,5 +318,5 @@ func _test_clepsydra() -> void:
 		if "clepsydra" in game._roll_relic_offer():
 			seen_three = true
 			break
-	check(not seen_three, "clepsydra never appears in offers with 3 copies, even while in Save.unlocked")
+	check(not seen_three, "clepsydra never appears in offers with 3 copies (the cap)")
 	_set_clepsydra_copies(0)

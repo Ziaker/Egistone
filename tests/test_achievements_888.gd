@@ -1,12 +1,12 @@
 extends SceneTree
-## The 936 achievements (888 until Horus, 2026-12-23) (docs/settings-and-app-basics.md §5): the table of families, each one reached by its own stat, the
+## The 926 achievements (888 until Horus, 2026-12-23; the 10 of the Altar left on 2026-12-26) (docs/settings-and-app-basics.md §5): the table of families, each one reached by its own stat, the
 ## counters written by a real run (scripts/modes/run_tally.gd), old profiles, bursts, and the list drawn on demand.
 ## Run:
 ##   godot --headless --path . -s res://tests/test_achievements_888.gd -- --fresh
 
 const TABLE := {"score_endless": 72, "score_daily": 72, "score_total": 24, "chain": 48, "combo": 36, "cleared": 72, "stars": 15,
 	"stages": 9, "scales": 16, "relics_distinct": 10, "relics_picked": 16, "phase": 60, "streak": 12, "daily_played": 12,
-	"runs": 20, "gold": 20, "altar": 10, "ascension": 12,
+	"runs": 20, "gold": 20, "ascension": 12,
 	"blocks": 105, "spell": 80, "drawings": 10, "sequence": 9, "matches": 12, "chain_mode": 18, "boss": 8, "boss_god": 12,
 	"boss_endless": 6, "boss_clean": 6, "daily_star": 3, "daily_stars": 10, "daily_perfect": 5, "daily_boss": 6, "modifier": 15,
 	"shop_visits": 9, "shop_bought": 9, "shop_card": 11, "curiosities": 6, "transitions": 3, "bases": 4, "synergy": 3,
@@ -69,8 +69,8 @@ func _test_table() -> void:
 		if int(by.get(f, 0)) != TABLE[f]:
 			wrong.append("%s %d" % [f, by.get(f, 0)])
 	check(wrong.is_empty() and by.size() == TABLE.size(), "every family has the count of the table %s" % str(wrong))
-	check(ach.defs.size() == 936 and ach.TOTAL == 936, "936 in all (%d)" % ach.defs.size())
-	check(idle == 144 and ach.available_defs().size() == 792, "144 wait for the three gods nobody can play yet")
+	check(ach.defs.size() == 926 and ach.TOTAL == 926, "926 in all (%d)" % ach.defs.size())
+	check(idle == 144 and ach.available_defs().size() == 782, "144 wait for the three gods nobody can play yet")
 	var ids := {}
 	var names := {}
 	var twice := []
@@ -83,7 +83,7 @@ func _test_table() -> void:
 			if names.has(both) or both.contains("ACH_") or both.contains("MOD_") or both.contains("%"):
 				twice.append(both)
 			names[both] = true
-	check(ids.size() == 936 and twice.is_empty(), "no two alike, no raw key, in both languages %s" % str(twice.slice(0, 4)))
+	check(ids.size() == 926 and twice.is_empty(), "no two alike, no raw key, in both languages %s" % str(twice.slice(0, 4)))
 	# tiers climb, and gold follows 10 + 5 * tier
 	var bad := []
 	for st in ach._by_stat:
@@ -96,12 +96,14 @@ func _test_table() -> void:
 		if int(d.reward) != 10 + 5 * int(d.tier) or int(d.tier) < 1 or int(d.tier) > 24:
 			bad.append(d.id)
 	check(bad.is_empty(), "targets climb and rewards are 10 + 5 x tier %s" % str(bad.slice(0, 5)))
-	check(ach.PLAYED_GODS == data.STORY_GOD_IDS, "the new families follow the gods the story tells (the list the 936 were counted with)")
+	check(ach.PLAYED_GODS == data.STORY_GOD_IDS, "the new families follow the gods the story tells (the list the 926 were counted with)")
 	var spells := []
 	for g in data.STORY_GOD_IDS:
 		spells.append_array(data.spell_order(g))
-	check(ach.SPELLS == spells and ach.SYNERGY_IDS == data.SYNERGIES.map(func(s): return s.id) and ach.CURSES == data.CURSED_RELICS.map(func(r): return r.id),
-		"spells, synergies and cursed relics are the ones of the game")
+	var cursed_ids: Array = data.CURSED_RELICS.map(func(r): return r.id)
+	check(ach.SPELLS == spells and ach.SYNERGY_IDS == data.SYNERGIES.map(func(s): return s.id) and ach.CURSES == ["red_crown_of_set", "restless_sands"]
+		and ach.CURSES.all(func(id): return id in cursed_ids),
+		"spells, synergies and cursed relics are the ones of the game (the 3 new cursed relics have no achievements)")
 	check(ach.SHOP_CARDS == load("res://scripts/ui/shop_catalog.gd").CARDS.map(func(c): return c.id), "and so are the cards of the shop")
 	check(ach.CURIOSITIES[-1] <= load("res://scripts/transitions/facts_data.gd").ALL.size() and ach.BASES[-1] == save.BASE_IDS.size()
 		and ach.TRANSITIONS[-1] == load("res://scripts/transitions/trans_data.gd").ALL.size(), "curiosities, transitions and bases stop at what exists")
@@ -123,7 +125,7 @@ func _test_each_family() -> void:
 		ach.check()
 		if not ach.is_unlocked(d.id):
 			stuck.append(d.id)
-	check(stuck.is_empty(), "each of the 792 opens when its stat gets there %s" % str(stuck.slice(0, 5)))
+	check(stuck.is_empty(), "each of the 782 opens when its stat gets there %s" % str(stuck.slice(0, 5)))
 	check(early.is_empty(), "and not one step before %s" % str(early.slice(0, 5)))
 	_blank()
 

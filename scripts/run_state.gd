@@ -5,7 +5,7 @@ extends RefCounted
 const INT_BLOCK := ["t", "s", "seed", "hits", "walk", "wrap_to", "sand_moves", "drum", "drum_lv", "weak", "war_drum", "order_lit", "order_bonus", "puppet", "puppet_lv", "mimics", "doll", "doll_taps", "cross_bar", "yank", "snare"]
 const FLOAT_BLOCK := ["timer", "sx", "sx0", "fy", "fall", "sy", "sy0", "pop", "fx_t", "fx_total", "crack_t", "mummy_t", "walk_t", "wrap_t", "scorch", "bound", "morph", "music", "war_drum_t", "signal_t", "doll_t"]
 const STR_BLOCK := ["sp", "mode", "mummy_cause"]
-const BOOL_BLOCK := ["chain", "throw_armed", "burn", "metal_spent", "fire", "lit", "sky", "pulled"]
+const BOOL_BLOCK := ["chain", "throw_armed", "burn", "metal_spent", "fire", "lit", "sky", "pulled", "coin"]
 const COUNTER_I := ["chain_peak", "max_combo", "chains_made", "scales_run", "free_retries", "chain_gold", "tile_gold", "relic_offers_pending", "run_coins",
 	"stage_symbols", "sand_next_count", "seal_next_count", "metal_next_count", "chameleon_next_count", "boss_beaten"]
 const COUNTER_F := ["seq_timer", "run_time", "time", "hour", "apep_timer", "apep_interval", "mummy_timer",
@@ -15,6 +15,17 @@ const COUNTER_B := ["shop_pending", "ad_continue_used", "continue_offer", "apep_
 const BOARD_RA := {"zenith_col": -1, "zenith_t": 0.0, "sunrise_t": 0.0, "sunrise_wait": 0.0, "eye_left": 0.0, "eye_rocks": 0}
 ## Curses of Set still at work on the board (scripts/board.gd), with their values at rest.
 const BOARD_SET := {"mallet_col": -1, "mallet_left": 0, "mallet_t": 0.0, "order_stage": 0, "order_t": 0.0, "order_lit_n": 0, "order_taps": 0, "signal_t": 0.0}
+const BOARD_FLAGS := ["burst_first", "shield_ready"]
+
+static func board_flags(board) -> Dictionary:
+	var out := {}
+	for k in BOARD_FLAGS:
+		out[k] = bool(board.get(k))
+	return out
+
+static func restore_board_flags(board, d: Dictionary) -> void:
+	for k in BOARD_FLAGS:
+		board.set(k, bool(d.get(k, false)))
 
 
 static func _cell_arr(p: Vector2i) -> Array:
@@ -81,6 +92,7 @@ static func serialize(game) -> Dictionary:
 		"mummy_next_count": game.mummy_next_count,
 		"ink_next_count": game.ink_next_count, "ink_clock": game.board.ink_clock,
 		"boss_last_curse": game.boss_last_curse, "boss_last_drawn": game.boss_last_drawn, "doom_armed": game.board.doom_armed, "doom_left": game.board.doom_left, "doom_t": game.board.doom_t,
+		"burst_first": game.board.burst_first, "shield_ready": game.board.shield_ready,
 	}
 	for list in [COUNTER_I, COUNTER_F, COUNTER_B]:
 		for k in list:
@@ -119,7 +131,7 @@ static func serialize(game) -> Dictionary:
 		"curse_rng": [str(game.rng_curses.seed), str(game.rng_curses.state)],
 		"row_no": game.board.row_no, "drawn_rows": game.board.drawn_rows.duplicate(true),
 		"history": game.board.destroyed_history.duplicate(true),
-		"counters": ct, "shop": game.shop.to_dict(),
+		"counters": ct, "shop": game.shop.to_dict(), "rewards": game.rewards.to_dict(), "cards": game.cards.to_dict(),
 		"event_mods": game.event_mods.duplicate(),
 		"modifiers": game.modifiers.to_dict() if game.modifiers != null else {},
 	}
@@ -201,6 +213,9 @@ static func restore(game, d: Dictionary) -> void:
 	_restore_rng(game.rng_relics, d.get("relic_rng", []))
 	_restore_rng(game.rng_coins, d.get("coin_rng", []))
 	_restore_rng(game.rng_curses, d.get("curse_rng", []))
+	var rew = d.get("rewards", {})
+	if rew is Dictionary and not (rew as Dictionary).is_empty():
+		game.rewards.from_dict(rew)
 	game.board.row_no = int(d.get("row_no", game.board.row_no))
 	game.board.start_drawn_rows()
 	var drawn = d.get("drawn_rows", [])
@@ -222,6 +237,7 @@ static func restore(game, d: Dictionary) -> void:
 		game.mummy_next_count = int(ct.get("mummy_next_count", game.mummy_next_count))
 		game.ink_next_count = int(ct.get("ink_next_count", game.ink_next_count))
 		game.board.ink_clock = float(ct.get("ink_clock", 0.0))
+		restore_board_flags(game.board, ct)
 		game.boss_last_curse = String(ct.get("boss_last_curse", ""))
 		game.boss_last_drawn = String(ct.get("boss_last_drawn", game.boss_last_curse))
 		game.board.doom_armed = bool(ct.get("doom_armed", false))
@@ -268,6 +284,9 @@ static func restore(game, d: Dictionary) -> void:
 	var fair = d.get("shop", {})
 	if fair is Dictionary:
 		game.shop.from_dict(fair)
+	fair = d.get("cards", {})
+	if fair is Dictionary:
+		game.cards.from_dict(fair)
 	var em = d.get("event_mods", [])
 	if em is Array and not em.is_empty():
 		game.event_mods = em.map(func(id): return int(id))

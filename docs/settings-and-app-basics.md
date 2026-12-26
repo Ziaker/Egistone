@@ -88,7 +88,9 @@
   `.bak`, rename); a missing or corrupted file is read back from the temp or `.bak` copy. Run state saved every 3 s
   while playing, on pause, on quitting and on focus loss. Test: `tests/test_interruption.gd`.
 
-## 5. Achievements — 936 implemented (creator, 2026-12-23)
+## 5. Achievements — 926 implemented (creator, 2026-12-26)
+
+> **2026-12-26:** the total is **926**, 782 within reach: the 10 of spinning the Altar left the game with the draw ("Tirar as 10").
 
 > **2026-12-23:** the total is **936**: the 888 plus the 48 of Horus (12 + 12 score, 8 chain, 6 combo, 10 phases). 792 can be earned
 > today (Set became playable on 2026-12-25); 144 wait for the three gods not playable yet. The count by family is pinned in `tests/test_achievements_888.gd`; the table
@@ -117,7 +119,7 @@
 | Daily run streak / daily runs played | global | 12 (3 → 180 days) + 12 (5 → 550) | 24 |
 | Runs played | global | 20 (5 → 2,500) | 20 |
 | Gold earned (lifetime) | global | 20 (250 → 360,000) | 20 |
-| Altar of Thoth spins | global | 10 (5 → 350) | 10 |
+
 | Ascension levels cleared | 3 levels × phases | 4 (phases 5 / 8 / 11 / 14) | 12 |
 | **Total** | | | **488** |
 

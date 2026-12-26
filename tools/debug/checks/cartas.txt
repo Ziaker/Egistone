@@ -1,0 +1,26 @@
+# Fishing Net: a match of 4 turns a negative block into a coin; one with no colour becomes the universal coin
+run ra 4; waves off; rise off; stops off; hint off; god on; wait 0.3; relic fishing_net
+board 0 . . . . ./0 . . . . ./1 0 . 1 2 3/0 2 3 4 1 m2; swap 0 10; wait 1.5
+expect board.grid[11][5].sp == "wild" and board.grid[11][5].coin and game._is_coin(board.grid[11][5])
+# Universal coin pays and counts toward run coins
+run ra 4; waves off; rise off; stops off; hint off; god on; wait 0.3; board 3 2 w0 3 1 0
+get board.grid[11][2].set("coin", true); wait 0.3; expect game.run_coins == 0; swap 0 11; wait 3.5
+expect game.run_coins >= 2 and game.coin_shown == game.run_coins
+expect board.grid[11][1] == null and board.grid[11][2] == null and board.grid[11][3] == null
+# Shield of Neith: after a spell, one tap breaks a seal
+run ra 4; waves off; rise off; stops off; hint off; god on; wait 0.3; relic shield_of_neith; board 0 1 2 3 4 0/1 2 3 4 0 1
+cast line_cut; until board.shield_ready 10; wait 2; board 0 1 2 3 4 l; wait 0.3; touch 5 11; wait 1
+expect board.grid[11][5] == null and not board.shield_ready
+# Night Barque: the first match of a phase takes every block of its colour
+run ra 4; waves off; rise off; stops off; hint off; god on; wait 0.3; relic night_barque merchant_scales; board 1 1 0 1 2 3
+near; swap 2 11; until game.phase == 5 10; expect board.burst_first; wait 1
+board . . . . 0 ./0 0 1 0 2 3; wait 0.3; swap 2 11; wait 2
+expect not board.burst_first and board.grid[10][4] == null and board.grid[11][4] != null
+# Corner Stone: raising a row is a step of the open Sequence, and here it reaches the Tithe
+run ra 4; waves off; rise off; stops off; hint off; god on; wait 0.3; relic sequence_tithe sequence_tithe sequence_tithe corner_stone
+board 0 1 2 3 4 0; seq 3; get game._pillar_raise(); wait 0.2
+expect game.seq_level == 4 and game.run_coins == 15; wait 3; expect game.coin_shown == 15
+# a saved run keeps the shield
+run ra 4; waves off; rise off; stops off; hint off; god on; wait 0.3; relic shield_of_neith; board 0 1 2 3 4 0
+get board.set("shield_ready", true); snap cartas; get board.set("shield_ready", false); load cartas; wait 0.5
+expect board.shield_ready

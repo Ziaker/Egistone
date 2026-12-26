@@ -1,4 +1,4 @@
-# Auditoria menu 2: BUG 37 (QuitBox prende o foco) e BUG 35 (dois toques no altar compram dois giros).
+# Auditoria menu 2: BUG 37 (QuitBox prende o foco) e BUG 35 (dois toques no altar cobram duas vezes).
 lang pt; set opt.reduce_motion off
 
 # BUG 37: voltar no título abre a pergunta de sair e prende o foco atrás dela; "Ficar" fecha e devolve o foco.
@@ -12,11 +12,16 @@ wait 0.2
 expect not menu.has_node("QuitBox")
 expect menu.screen.focus_behavior_recursive == 0
 
-# BUG 35: dois toques seguidos no giro do altar (dentro do corte de 0,16 s) cobram e sorteiam uma vez só.
-profile new; coins 200
+# BUG 35: dois toques seguidos em "Liberar · 20.000" (dentro do corte de 0,16 s) cobram uma vez só.
+# 50.000 moedas: cada transição custa 20.000, então uma segunda compra seria possível se o bug existisse.
+profile new; coins 50000
 go altar; wait 0.8
-expect Save.stat("altar_spins") == 0
-tap "Girar o altar"
-tap "Girar o altar"
+expect Save.unlocked_transitions == ["desert"]
+expect Save.stat("gold_spent") == 0
+get menu.screen.find_children("*", "ScrollContainer", true, false)[0].set("scroll_vertical", 2700)
+wait 0.2
+tap "Liberar · 20.000"
+tap "Liberar · 20.000"
 wait 0.8
-expect Save.stat("altar_spins") == 1
+expect Save.stat("gold_spent") == 20000
+expect Save.unlocked_transitions.size() == 2

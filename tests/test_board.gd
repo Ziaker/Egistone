@@ -368,19 +368,24 @@ func test_data() -> void:
 			ok = false
 		ids[r.id] = true
 	check(ok, "relics have unique ids and valid rarities")
-	for id in d.STARTING_RELICS:
-		check(ids.has(id), "starting relic exists: " + id)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 3
-	var tally := {"common": 0, "rare": 0, "legendary": 0}
-	for i in 10000:
-		tally[d.roll_rarity(rng)] += 1
-	check(abs(tally.common - 6000) < 300 and abs(tally.rare - 3000) < 300 and abs(tally.legendary - 1000) < 200,
-		"altar roll follows 60/30/10 (%s)" % str(tally))
-	# Weights per phase: legendary more likely deeper, without becoming the majority.
+	# No relic is locked: all are offerable from the first run and the exotic rarity sits between rare and legendary.
+	check(d.RARITIES == ["common", "rare", "exotic", "legendary"] and d.RARITY_COLORS.has("exotic")
+		and d.RARITY_WEIGHTS.common == 45 and d.RARITY_WEIGHTS.rare == 30 and d.RARITY_WEIGHTS.exotic == 15
+		and d.RARITY_WEIGHTS.legendary == 10, "four rarities, exotic colour and the phase 1 weights")
+	check(d.CURSED_RELICS.size() == 5 and d.CURSED_RELICS.all(func(r): return bool(r.cursed) and r.rarity == "legendary"),
+		"the cursed relics are legendary")
+	# SEQ_CAPS raises the cap of the Sequence multiplier with each Prosperity Pyramid copy.
+	check(d.SEQ_CAPS == [16, 24, 36, 48] and d.seq_mult(5, d.SEQ_CAPS[0]) == 16 and d.seq_mult(6, d.SEQ_CAPS[1]) == 24
+		and d.seq_mult(7, d.SEQ_CAPS[2]) == 36 and d.seq_mult(7, d.SEQ_CAPS[3]) == 48,
+		"prosperity pyramid raises the Sequence cap (16/24/36/48)")
+	# Weights per phase: strong rarities gain room with depth; common keeps a floor of 15.
 	var w1: Dictionary = d.weights_for_level(1)
 	var w6: Dictionary = d.weights_for_level(6)
-	check(w6.legendary > w1.legendary and w6.common < w1.common, "rarity weights scale with the phase")
+	var w8: Dictionary = d.weights_for_level(8)
+	check(w1.legendary == 10 and w1.common == 45 and w6.legendary > w1.legendary and w6.common < w1.common
+		and w6.exotic > w1.exotic, "rarity weights scale with the phase")
+	check(w8.common == 15 and w8.rare == 44 and w8.exotic == 29 and w8.legendary == 31,
+		"weights at phase 8: common 15 (floor), rare 44, exotic 29, legendary 31 (%s)" % str(w8))
 	check(d.ascension_unlocked(2) == 0 and d.ascension_unlocked(5) == 3, "ascension unlocks by phase")
 	check(d.relic("red_crown_of_set").cursed == true, "cursed relic exists")
 	d.free()

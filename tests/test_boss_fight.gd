@@ -587,6 +587,8 @@ func _test_ra_fight() -> void:
 	game.queue_free()
 	await _frames(3)
 	# daily event boss hook
+	var DailyEvent = load("res://scripts/modes/daily_event.gd")
+	DailyEvent.forced_now = int(Time.get_unix_time_from_datetime_dict({"year": 2026, "month": 12, "day": 22, "hour": 13, "minute": 0, "second": 0}))
 	game = load("res://scripts/game_3d.gd").new("ra", true, {}, "")
 	game.probe_lock = true
 	root.add_child(game)
@@ -598,6 +600,7 @@ func _test_ra_fight() -> void:
 		"event boss: _start_event_boss sets target, par and other god")
 	game.queue_free()
 	await _frames(2)
+	DailyEvent.forced_now = -1
 
 
 ## The boss casts with its own voice, the one its god has on a sequence of 4, and never cuts the voice of the player's god.
@@ -963,37 +966,42 @@ func _test_endless() -> void:
 	game.score = 85000
 	game.phase = 9
 	game._check_phase()
-	check(game.phase == 10 and game.boss == null, "endless: phase 10 opens its choices first")
-	for i in 5:
-		await process_frame
-	if game.upgrade_layer != null and is_instance_valid(game.upgrade_layer):
-		game.upgrade_layer.queue_free()
-	game.choosing_upgrade = false
-	game.relic_offers_pending = 1
-	game.board.running = true
-	await _frames(4)
-	check(game.boss == null, "endless: a choice still owed keeps the boss waiting")
-	game.relic_offers_pending = 0
-	var had_shop: bool = game.shop_pending
-	game.shop_pending = true
-	await _frames(4)
-	check(game.boss == null, "endless: the Feira do Nilo still to open keeps the boss waiting")
-	game.shop_pending = had_shop
-	await _frames(2)
-	check(game.phase_held() and game.boss == null, "endless: and so does the phase banner while it is read")
-	var stops := 0
-	for i in 80:   # by the clock: headless frames are much shorter than the reading time
-		if game.boss != null:
-			break
-		if game.choosing_upgrade:   # the spell upgrade of 85,000 points (and the shop of phase 10): closed at once
-			stops += 1
-			if game.upgrade_layer != null and is_instance_valid(game.upgrade_layer):
-				game.upgrade_layer.queue_free()
-			game.choosing_upgrade = false
-			game.board.running = true
+	check(game.phase == 10 and game.boss == null and game.phase_held(), "endless: phase 10 opens its reward before the boss")
+	var guard := 0
+	var guard2 := 0
+	var guard3 := 0
+	while game.rewards.showing != "reward" and game.boss == null and guard < 100:
+		guard += 1
 		await create_timer(0.05, true, false, true).timeout
-	check(stops > 0 and not game.shop_pending, "endless: every stop of the phase opened before the boss (%d)" % stops)
-	check(game.boss != null and game.boss.id in BF.rivals("ra") and game.boss.target == 15000 and game.boss.from_score == 85000,
+	check(game.rewards.showing == "reward" and game.rewards.items.size() == 1 and game.boss == null,
+		"endless: the reward ribbon keeps the boss waiting")
+	check(game.rewards.tap() and game.reward_layer != null, "endless: the ribbon opens the reward screen")
+	await _frames(4)
+	check(game.boss == null and game.choosing_upgrade and game.reward_layer != null, "endless: the open reward screen keeps the boss waiting")
+	var picks := []
+	for i in game.rewards.items.size():
+		picks.append(String(game.rewards.options(i)[0]))
+	game.rewards.take_all(picks)
+	var rl = game.reward_layer
+	rl.closed.emit()
+	rl.queue_free()
+	while game.rewards.showing != "fair" and game.boss == null and guard2 < 60:
+		guard2 += 1
+		await create_timer(0.05, true, false, true).timeout
+	check(game.rewards.showing == "fair" and game.boss == null, "endless: the fair ribbon keeps the boss waiting")
+	check(game.rewards.tap() and game.shop.visiting(), "endless: the fair opens from its ribbon")
+	await _frames(4)
+	check(game.boss == null and game.shop.visiting(), "endless: the boss waits for the fair")
+	while not game.shop.visit_ui.fx._started:
+		await process_frame
+	game.shop.visit_ui.request_exit()
+	var deadline := Time.get_ticks_msec() + 8000
+	while game.shop.visiting() and Time.get_ticks_msec() < deadline:
+		await process_frame
+	while game.boss == null and guard3 < 100:
+		guard3 += 1
+		await create_timer(0.05, true, false, true).timeout
+	check(game.boss != null and game.boss.id in BF.rivals("ra") and game.boss.target == 15000 and game.boss.from_score == 85000 and not game.shop_pending,
 		"endless: then a rival of Ra comes, 15,000 points (%s)" % (game.boss.id if game.boss != null else "none"))
 	# the run is closed in the fight and resumed: the boss is only back after the entrance, and no wave may fall before it
 	game.mummy_timer = 0.5
@@ -1003,14 +1011,9 @@ func _test_endless() -> void:
 	game = load("res://scripts/game_3d.gd").new("ra", false, saved, "")
 	game.probe_lock = true
 	root.add_child(game)
-	for i in 80:   # its choices were thrown away above, never taken: the resumed run offers them again before the boss
-		if game.boss != null:
-			break
-		if game.choosing_upgrade:
-			if game.upgrade_layer != null and is_instance_valid(game.upgrade_layer):
-				game.upgrade_layer.queue_free()
-			game.choosing_upgrade = false
-			game.board.running = true
+	var guard4 := 0
+	while game.boss == null and guard4 < 80:
+		guard4 += 1
 		await create_timer(0.05, true, false, true).timeout
 	check(game.boss != null and game.boss.id == String(saved.get("boss", "")) and game.board.mummy_count() == 0
 		and is_equal_approx(game.mummy_timer, 0.5), "endless: a resumed fight gets the same rival and no wave")
@@ -1051,6 +1054,8 @@ func _test_endless() -> void:
 	check(draw_ok, "endless: the draw never picks the player's own god and picks only gods with curses")
 	check(all_rivals_seen, "endless: every rival of a god can be drawn (random, not fixed)")
 	game = await _open("anubis", "")
+	check(game.rewards.items.is_empty(), "endless: no reward is queued before the drawn rival")
+	game.spells.next_upgrade_score = 1 << 30
 	game.phase = 10
 	game.score = 85000
 	await _frames(6)

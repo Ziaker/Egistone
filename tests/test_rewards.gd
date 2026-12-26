@@ -9,6 +9,7 @@ const FairDraw = preload("res://scripts/modes/fair_draw.gd")
 var passes := 0
 var fails := 0
 var save
+var DailyEvent
 
 
 func check(cond: bool, label: String) -> void:
@@ -29,6 +30,10 @@ func _initialize() -> void:
 
 func _wait(s: float) -> void:
 	await create_timer(s, true, false, true).timeout
+
+
+func _at(y: int, m: int, d: int, h := 0, mi := 0, s := 0) -> int:
+	return int(Time.get_unix_time_from_datetime_dict({"year": y, "month": m, "day": d, "hour": h, "minute": mi, "second": s}))
 
 
 func _game(data := {}, daily := false, stage := ""):
@@ -92,6 +97,7 @@ func _clean() -> void:
 
 func _run() -> void:
 	await process_frame
+	DailyEvent = load("res://scripts/modes/daily_event.gd")
 	save = root.get_node("Save")
 	root.get_node("Settings").values["reduce_motion"] = "off"
 	root.get_node("Locale").apply("pt_BR")
@@ -195,6 +201,7 @@ func _test_closed_on_offer() -> void:
 
 func _test_not_offered() -> void:
 	_clean()
+	DailyEvent.forced_now = _at(2026, 12, 22, 13)      # a normal day
 	var g = _game({}, true)
 	g.score = 9000
 	_pile(g)
@@ -203,12 +210,20 @@ func _test_not_offered() -> void:
 	g._show_results()
 	check(_button(g, "DOUBLE_GOLD_AD") == null, "nor double gold")
 	g.free()
+	DailyEvent.forced_now = _at(2026, 12, 26, 13)      # a Saturday: the fight of the week
+	var b = _game({}, true)
+	check(String(b.stage.get("id", "")) == "daily_boss" and b.boss != null, "Saturday: the daily run is the boss fight")
+	_pile(b)
+	b._on_topped_out()
+	check(b.game_over and not b.continue_offer and _button(b, "OVER_CONTINUE_AD") == null, "a lost boss fight offers no continue")
+	b.free()
 	var s = _game({}, false, "ra_1")
 	s._on_topped_out()
 	check(not s.continue_offer and _button(s, "OVER_CONTINUE_AD") != null, "a Journey stage keeps its own poster and continue")
 	await _press_ad(s, "OVER_CONTINUE_AD")
 	check(not s.game_over and s.ad_continue_used, "and its continue goes through the same door")
 	s.free()
+	DailyEvent.forced_now = -1
 
 
 func _test_double() -> void:

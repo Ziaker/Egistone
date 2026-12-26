@@ -53,7 +53,7 @@ func _run() -> void:
 	Engine.time_scale = 1.0
 	_test_board_alone()
 	_test_game_relics()
-	_test_altar_and_offer()
+	_test_offer()
 	_test_paused_and_choice()
 	_test_run_state()
 	Engine.time_scale = 1.0
@@ -263,29 +263,16 @@ func _test_game_relics() -> void:
 		"shen_ring has Codex lore in English and Portuguese")
 
 
-func _test_altar_and_offer() -> void:
-	check(not ("shen_ring" in data.STARTING_RELICS), "shen_ring is not a starting relic")
-	save.unlocked = []
-	for r in data.RELICS:
-		if r.id != "shen_ring":
-			save.unlocked.append(r.id)
-	save.coins = 100000
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4242
-	var got := false
-	for i in 200:
-		save.spin_altar(rng)
-		if "shen_ring" in save.unlocked:
-			got = true
-			break
-	check(got, "shen_ring unlocks at the Altar")
-	save.unlocked = ["shen_ring"]
+func _test_offer() -> void:
 	var g = _game()
 	g.relics = []
 	g.phase = 1
-	g.rng_relics.seed = 7
-	var offer: Array = g._roll_relic_offer()
-	check("shen_ring" in offer, "an unlocked shen_ring appears in _roll_relic_offer (%s)" % str(offer))
+	var seen := false
+	for i in 300:
+		if "shen_ring" in g._roll_relic_offer():
+			seen = true
+			break
+	check(seen, "shen_ring can be offered from the first run")
 	g.free()
 
 

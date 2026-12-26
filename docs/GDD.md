@@ -318,10 +318,9 @@ Belly of Apep, and a new player who picks him has the first lesson with Ra.
   the time ends with **nothing drawn or no target chosen**, the spell keeps the 100 % charge and goes on a **10 s cooldown**
   (`SPELL_FAIL_COOLDOWN`). A cast spends the charge.
 - **Levels 1–3:** every **5,000 points** (`SPELL_UPGRADE_SCORE_STEP`) the player picks one spell to raise a
-  level (up to 3). Spells with max level are not offered. The choice is a full-screen poster
-  (`scripts/ui/choice_board.gd`, the same one as the relics, §7): the board darkens, the sheet comes down slowly, and the cards can be
-  taken once the ink of their emblems is in. Nothing shakes or flashes before the pick, so it does not startle the player in a run.
-  When the last choice closes, the board comes back stopped under the 3-2-1 of the start of a run, so that the player finds their
+  level (up to 3). Spells with max level are not offered. The choice waits on the reward ribbon, like the relics (§7).
+  The "Spell Level" card of the fair still opens its own poster (`scripts/ui/choice_board.gd`).
+  When the choice closes, the board comes back stopped under the 3-2-1 of the start of a run, so that the player finds their
   place again; nothing of the run moves in those 3 s, and pausing makes the count start again.
 - **Drawing spells** (Divine Light triangle, Light Burst X; Anubis: Linen Bindings 3-loop coil, Ankh Return
   ankh, Duat Flames scales) show the stencil while aiming and grade the drawing (PERFECT ≥ 90 %, GOOD ≥ 50 %,
@@ -419,23 +418,46 @@ Mandatory checklist for every new or playable god before calling the character c
 
 ## 7. Relics
 
-- **25 normal relics + 2 cursed relics + 3 synergies** (`scripts/data.gd`). Rarities: Common / Rare / Legendary
-  with base weights 60 / 30 / 10 (rarity weights shift with phase: Common −5 per phase, Rare +2, Legendary +3,
-  Common floor 30).
-- **Starting relics (6, owned from the start):** Feather of Maat, Sand Hourglass, Papyrus Sandals, Djed Pillar,
-  Papyrus Scroll, Clepsydra. The other relics are unlocked permanently at the **Altar of Thoth** (gold) and
-  then enter the run offer pool.
+- **37 normal relics + 5 cursed relics + 3 synergies** (`scripts/data.gd`). Rarities: Common / Rare / **Exotic** / Legendary, weights 45 / 30 / 15 / 10 at
+  phase 1; per phase Common −5 (floor 15), Rare +2, Exotic +2, Legendary +3, frozen at phase 8 (15 / 44 / 29 / 31). Exotic is jade green `#2c9a62` (creator, 2026-12-26).
+- **No relic is ever locked** (creator, 2026-12-26): every normal relic can be offered from the first run.
 - **Run offers:** at every phase-up the player chooses **1 of 3** offered relics (weighted by rarity, soft
   anti-duplicate: each owned copy divides the weight by 1 + 0.5·copies; non-stacking relics already in the run
   leave the pool). From **phase 3** a **cursed relic** is added below as a fourth option (strong bonus with a
   cost). Unusable relics (Nub Purse beyond 3 copies, Clepsydra beyond the 5 s cap) leave the offer pool.
+- **Reward ribbon (creator, 2026-12-26; in the code, its look in the game not judged yet):** a reward (relic or spell upgrade) never opens a screen by itself. A ribbon
+  shows at the top right for **8 s** and the run goes on. A tap stops the run and opens **one screen with every reward that waits**, one row each
+  (`scripts/ui/reward_board.gd`); choices can be changed until "Back to the game". A new reward joins the ribbon and restarts the 8 s. With no tap the game
+  draws one of the 3 normal cards of each reward, never the cursed one, without stopping the run. The clock stops while the ribbon cannot be tapped (aim, Ankh,
+  rhythm, pause, 3-2-1). Rules: `scripts/modes/reward_queue.gd`; look: `scripts/ui/reward_ribbon.gd`; [decisions.md §60](decisions.md).
 - **Synergies** (automatic while both relics are in the run): Rhythm of the Nile (Papyrus Scroll + Was Scepter,
   +15 % chain), Royal Treasure (Oil Lamp + Copper Bracelet, +20 % gold), Divine Fury (Djed Pillar + Lapis
   Collar, +10 % spell charge).
-- **Cursed relics (2):** Red Crown of Set (+60 % score, rise +30 %), Restless Sands (chain bonus ×2, no stop
-  time).
+- **Cursed relics (5):** Red Crown of Set (+60 % score, rise +30 %), Restless Sands (chain bonus ×2, no stop time), Death Mask, Uraeus Serpent and Reversed Ankh (table).
+- **The 15 cards of 2026-12-26** (creator; rules in `scripts/modes/card_effects.gd` and `scripts/board.gd`, [decisions.md §60](decisions.md)). 1/2/3 are per copy; without
+  three values a card does not stack. "Gold" here is the coin of the Feira, the counter under the score.
+
+  | Card | Rarity | Rule |
+  |---|---|---|
+  | Banner of Wepwawet | Common | Negative waves take 15 / 30 / 45 % longer |
+  | Nile Hat | Common | Casting a spell with no Sequence open starts one of 1 / 2 / 3 matches |
+  | Sequence Tithe | Rare | A Sequence of 8 / 6 / 4 matches pays 15 gold, once per Sequence |
+  | Vault of Ptah | Rare | Single use: on losing, 100 gold revive the run and destroy the 3 top rows. Beside the ad continue, which stays available |
+  | Corner Stone | Rare | Raising a row is one more step of an open Sequence |
+  | Prosperity Pyramid | Rare | The Sequence multiplier goes up to 24 / 36 / 48 (16 without it) |
+  | Merchant's Scales | Exotic | Each new phase turns 1 / 2 / 3 random blocks, plain or negative, into coins; a block with no colour becomes a **universal coin**, which matches any colour |
+  | Kyphi Incense | Exotic | Ending a Sequence of 3+ matches delays the nearest negative wave by 2 / 3 / 5 s |
+  | Shield of Neith | Exotic | After a spell, the next stone, red mummy or seal tapped is destroyed at once (one charge, it does not pile up) |
+  | Scribe's Brush | Exotic | A PERFECT drawing pays 50 gold |
+  | Fishing Net | Exotic | A match of 4+ turns a random negative block into a coin |
+  | Night Barque | Exotic | The first match of each phase detonates every block of its colour |
+  | Death Mask | Cursed | 20 % chance that a new phase is a boss phase; beating a boss pays 150 gold |
+  | Uraeus Serpent | Cursed | Spells charge 2× faster; negative waves come 25 % sooner |
+  | Reversed Ankh | Cursed | Beating a boss gives a free revive; the stack rises 15 % faster |
+
+  Not offered where they would do nothing: the Brush to a god with no drawing; Mask, Reversed Ankh and Vault in the Daily Event (no boss waves, no continue).
 - **Relic art:** creator-supplied badges (`assets/art/relics/icons`) and animated atlases
-  (`assets/art/relics/anim`, 14 relics; can be turned off in Settings).
+  (`assets/art/relics/anim`, 14 relics; can be turned off in Settings). The 15 cards of 2026-12-26 have still badges drawn in code (`docs/art-previews/cartas-novas-2026-12-26/fonte`).
 
 ## 8. Modes
 
@@ -462,7 +484,8 @@ The main roguelite run, played with the selected god (Ra or Anubis).
     (sand: max 5 per wave, five-chance cap 60 %, no limit on the board).
 - **Shop and boss (creator, 2026-12-21; in the game):** the **Feira do Nilo opens every 5 phases** (5, 10, 15,
   20…) and a **boss fight happens every 10 phases** (10, 20, 30…), right after the shop, whether the player entered it
-  or skipped it. The boss phase is the fight itself: it is won by scoring the 15,000 points of that phase (§8.4).
+  or skipped it. The fair waits **15 s** on its own ribbon, never together with the reward ribbon; with no tap the visit is lost (creator, 2026-12-26).
+  The boss comes once the ribbons of the phase are gone, and the phase does not advance before the fight. The boss phase is the fight itself: it is won by scoring the 15,000 points of that phase (§8.4).
 - **Per phase:** rise speeds up (§4.1), Lotus joins from phase 3, one relic choice, phase banner and day/night
   sky shift; stone, sand, mummy and seal waves follow §5.
 - **Every 5,000 points:** a spell upgrade choice (one spell Lv.+1).
@@ -709,10 +732,8 @@ Everything is scaled by the Settings (screen shake, flash mode, reduce motion).
 
 - **Gold** (`Save.coins`, single currency): earned in runs, Journey wins, achievements; starting balance 80.
   Spent at the **Altar of Thoth**.
-- **Altar of Thoth:** 40 gold per spin (`ALTAR_COST`), 60/30/10 % rarity roll; unlocks a relic of that rarity
-  that is still locked; if all of that rarity are owned, 15 gold is refunded (`ALTAR_REFUND`). The collection
-  grid shows every relic by rarity (dulled "?" until found); tapping a tablet shows what it does. Never bought
-  with real money.
+- **Altar of Thoth:** shows every normal relic, all open, coloured by rarity (tapping one tells what it does), and sells screen transitions, ground bases and pillars. The
+  40-gold draw that unlocked relics left the game (creator, 2026-12-26). Never bought with real money.
 - **Shop coins** (`Save.shop_coins`): earned from coin blocks in free runs; used at the **Feira do Nilo**.
 - **Feira do Nilo (official Endless shop; opens inside the run every 5 phases, §8.1):** 11 shop-exclusive cards in three
   colours — orange **Forja** (combat/stones/gold), green **Nilo** (special blocks/harvest), purple **Arcano**
@@ -720,13 +741,13 @@ Everything is scaled by the Settings (screen shake, flash mode, reduce motion).
   Radiant Heart, Echo of Isis, Blacksmith's Blow, Spell Level. Prices in shop coins (70–160; Spell Level 115 per
   level); reroll costs 40, and one draw per visit is free for a rewarded ad. Screen in `scripts/ui/shop_ui.gd` + `shop_feira_fx.gd`, visit in
   `scripts/modes/shop_visit.gd`, effects of the cards on the run in `scripts/modes/shop_effects.gd`.
-- **Achievements:** **936 implemented** (888 until Horus came with his 48; creator, 2026-12-23), 792 of them within reach today: the 144 of
+- **Achievements:** **926 implemented** (936 until the 10 of spinning the Altar left; creator, 2026-12-26), 782 of them within reach today: the 144 of
   the three gods not playable yet stay out of the list. Data-driven families × tiers with gold rewards
   (10 + 5·tier), filters (All / Unlocked / Locked / per god / per mode), progress bar, announced in play on the right pillar, each pillar in its own way (`scripts/ui/wall_carving.gd`); while Apep is on the screen the plate waits, and it leaves faster when she comes back
   (max 2 on screen) and gold ribbons in the results panel. Families: best score per mode × god (12 tiers),
   total score (24), chain per god (8), combo per god (6), tiles cleared per symbol (12), Journey stars per
   region (6), Journey stages (33), stones cracked (16), relics distinct (10) / picked (16), phases reached
-  per god (10), daily streak (12) / daily runs (12), runs played (20), gold earned (20), Altar spins (10),
+  per god (10), daily streak (12) / daily runs (12), runs played (20), gold earned (20),
   ascension levels (3 × 4). Full table in [settings-and-app-basics.md](settings-and-app-basics.md) §5.
 - **First lesson** (`scripts/modes/tutorial.gd`): opens at the first Play of a new player and again from Settings. Six steps on a board that cannot be
   lost: match, chain, raise, sequence, spell and red mummy.
@@ -803,6 +824,7 @@ the same delivery (rule at the top).
 
 **Not built**
 
+- **Reward ribbons, the 15 new cards and the Altar with every relic open** (§7, §9): in the game; the creator has not judged how they look there (the ribbons were approved as a prototype).
 1. **Set** (§3, §6.2, §6.3): **missing title screen art** (`bg_title_set`, `Nilo.TITLE_BG`, `title_alive.gd`, `title_ambience.gd`, `title_ribbons.gd`), **4 loading palettes** (`inks.gd`), **own pause colours** (`pause_base.gd`/`pause_ink.gd`), **boss fight music theme**, **own 3D pillar** (`GOD_PILLARS`), and his **Journey unlock** (campaign not defined yet; creator, 2026-12-25: "ignore por ora"). He was made playable before these by the creator's order (2026-12-25, `decisions.md` §55): the title shows Ra's painting and the loadings Ra's colours. His spells, curses, combat VFX, 29 SFX WAVs, `theme_set.mp3`, voice `Set-Hehe.wav`, poster ribbon and `HUDB_GODS["set"]` are already in the game. Every character is finished before the campaign is reworked (creator, 2026-12-25).
 2. **Gods:** Isis and Sobek have art and appear in the gallery, but have no spells in the code, **title screen art**, theme music, boss fight music theme, spell/curse SFX, own pillar or voice and cannot be played. Sobek's kit is decided (§6.2, §8.4); Isis's waits for the creator's idea. Horus has his 4 spells, 4 curses, loading palettes, UI/pause/poster colours, night cutouts, approved standardized icons and 4 Spell Vessel stones implemented (2026-12-25, §3, §6.2, §8.4), without **title screen art**, combat VFX, theme music, boss fight music theme, voice, spell/curse SFX, own pillar or unlock yet; he stays out of `ACTIVE_GOD_IDS` and the random Endless boss pool (`LIVE_BOSSES`) until then. The 192 achievements of the four non-playable gods stay out of the list until each can be played.
 3. **Loading palettes:** Set, Isis and Sobek have their colours read from the art (§3), but which one goes to sky, sand, line or star is the

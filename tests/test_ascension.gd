@@ -103,8 +103,11 @@ func _rise() -> void:
 		g._apply_rise()
 		check(ok and absf(_spr(g) - 1.3) < 0.01, "level %d: %d%% faster from the first row, never under 1.3 s" % [n, n * 10])
 		g.free()
+	var DailyEvent = load("res://scripts/modes/daily_event.gd")
+	DailyEvent.forced_now = int(Time.get_unix_time_from_datetime_dict({"year": 2026, "month": 12, "day": 22, "hour": 13, "minute": 0, "second": 0}))
 	g = _game("ra", true)
 	check(g.ascension == 0 and absf(_spr(g) - 14.0) < 0.01, "daily event: no Ascension")
+	DailyEvent.forced_now = -1
 	g.free()
 	g = _game("ra", false, {}, "ra_1")
 	check(g.ascension == 0 and absf(_spr(g) - g.rise_spr_for_phase(g.phase)) < 0.01, "Journey: no Ascension")
@@ -310,13 +313,7 @@ func _statistics() -> void:
 	save.buy_transition("nilo", 20000)
 	save.buy_base("nilo")
 	check(save.stat("gold_spent") == 25000, "gold spent on transitions and bases (%d)" % save.stat("gold_spent"))
-	var had: int = save.coins
-	var spent: int = save.stat("gold_spent")
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	for i in 40:
-		save.spin_altar(rng)
-	check(save.stat("gold_spent") - spent == had - save.coins, "and at the Altar, refunds taken off")
+
 	# read back from disk
 	save.save_data()
 	save._reset_fields()

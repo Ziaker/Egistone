@@ -14,6 +14,10 @@ signal topped_out
 signal gold_cleared(count: int)
 ## Coin blocks left the board (detonated): their cells (Vector2i), for the payout VFX.
 signal coins_cleared(cells: Array)
+## Cards: blocks turned into coins; first match of `burst_first`; a shield tap spent.
+signal coined(cells: Array)
+signal first_burst(cell: Vector2i)
+signal shield_used(cell: Vector2i)
 ## Apep's scales cracked back into normal tiles. `chain_level` is the chain that cracked them.
 signal scales_cracked(count: int, chain_level: int)
 ## A tap on Apep's rock: `hits` so far; `broken` when it reached ROCK_HITS and left the board.
@@ -293,6 +297,9 @@ var radiant_rate := RADIANT_RATE # chance of a radiant stone per row (Blessing o
 var coin_every := 0
 var next_coin_col := -1
 var coin_gap := -1
+## Cards: next real match bursts its colours; next tap breaks a stone, mummy or seal.
+var burst_first := false
+var shield_ready := false
 ## Shop blocks coming up in the incoming row (column -> sp), filled by `row_hook` when the row is generated, like the coin.
 var next_specials := {}
 var row_hook := Callable()
@@ -423,7 +430,7 @@ func new_block(t: int, seed_value: int = -1) -> Dictionary:
 		"drum": 0, "drum_lv": 0, "sky": false, "music": 0.0,
 		"weak": 0, "war_drum": 0, "war_drum_t": 0.0, "signal_t": 0.0, "order_lit": 0, "order_bonus": 0,
 		"puppet": 0, "puppet_lv": 0, "mimics": 0, "pulled": false, "doll": 0, "doll_taps": 0, "doll_t": 0.0,
-		"cross_bar": 0, "yank": 0, "snare": 0}
+		"cross_bar": 0, "yank": 0, "snare": 0, "coin": false}
 
 
 ## Starting stack with uneven heights, no ready-made matches and at least one possible move.
@@ -765,7 +772,7 @@ func _update_clears(delta: float) -> void:
 			cham_out[clear_cause].append(p)
 		elif b.sp == "gold":
 			gold_count += 1
-		elif b.sp == "coin":
+		elif b.sp == "coin" or (b.sp == "wild" and bool(b.get("coin", false))):
 			coin_cells.append(p)
 		elif b.sp in SHOP_SPS:
 			shop_out.append([p, b.sp, int(b.t), clear_cause])
@@ -1097,10 +1104,14 @@ func _resolve_wildcards() -> void:
 					var pt := _pair_type(b1, b2) if ok else -1
 					if pt >= 0:
 						b.t = pt
-						b.sp = ""
-						special_gone.emit("wild")
+						if bool(b.get("coin", false)):
+							b.sp = "coin"
+							b.coin = false
+						else:
+							b.sp = ""
+							special_gone.emit("wild")
 						break
-				if b.sp == "":
+				if b.sp == "" or b.sp == "coin":
 					break
 
 
@@ -1130,6 +1141,13 @@ func _start_matches(extra_mark: Dictionary = {}) -> void:
 		var mb = grid[p.y][p.x]
 		if mb != null and bool(mb.get("burn", false)):
 			burn_types[int(mb.t)] = true
+	if burst_first and extra_mark.is_empty():
+		burst_first = false
+		first_burst.emit(mark.keys()[0])
+		for p in mark:
+			var wb = grid[p.y][p.x]
+			if wb != null and String(wb.sp) != "wild" and String(wb.sp) != "ink":
+				burn_types[int(wb.t)] = true
 	if not burn_types.is_empty():
 		last_duat_blast = true
 		for dr in ROWS:
@@ -2091,6 +2109,7 @@ func tap_rock(cell: Vector2i) -> bool:
 	var b = grid[cell.y][cell.x]
 	if b == null or b.sp != "scale" or b.s != S.IDLE or (bool(b.get("sky", false)) and b.fy < 0.0) or _arriving(cell.y, cell.x):
 		return false
+	_shield_spend(cell, b, rock_hits)
 	b.hits = int(b.get("hits", 0)) + 1
 	b.pop = POP_TIME * 0.7
 	if b.hits >= rock_hits:
@@ -3388,6 +3407,7 @@ func _ink_apply(cell: Vector2i, to_t: int) -> void:
 	var from_sp := String(b.sp)
 	b.t = to_t
 	b.sp = ""
+	b.coin = false
 	b.hits = 0
 	b.pop = POP_TIME
 	b.chain = true
@@ -3402,6 +3422,7 @@ func tap_seal(cell: Vector2i) -> bool:
 	var b = grid[cell.y][cell.x]
 	if b == null or b.sp != "seal" or b.s != S.IDLE or b.fy < 0.0:
 		return false
+	_shield_spend(cell, b, SEAL_HITS)
 	b.hits = int(b.get("hits", 0)) + 1
 	b.pop = POP_TIME * 0.7
 	if b.hits >= SEAL_HITS:
@@ -3423,6 +3444,7 @@ func tap_mummy(cell: Vector2i) -> bool:
 	var b = grid[cell.y][cell.x]
 	if b == null or b.sp != "mummy" or b.s != S.IDLE or (bool(b.get("sky", false)) and b.fy < 0.0) or _arriving(cell.y, cell.x):
 		return false
+	_shield_spend(cell, b, mummy_hits)
 	b.hits = int(b.get("hits", 0)) + 1
 	b.pop = POP_TIME * 0.7
 	if b.hits >= mummy_hits:
@@ -3770,6 +3792,7 @@ func _finish_wrap(cell: Vector2i, b) -> void:
 	var to := int(b.get("wrap_to", 0))
 	b.wrap_to = 0
 	b.wrap_t = 0.0
+	b.coin = false
 	if to == 3:
 		b.sp = "mummy"
 		b.hits = 0
@@ -4021,6 +4044,49 @@ const NEGATIVE_SPS := ["mummy", "scale", "sand", "seal", "metal"]
 func _is_negative_block(b) -> bool:
 	return b != null and String(b.sp) in NEGATIVE_SPS
 
+## Card rule: turns up to n idle settled plain or negative blocks into coins; returns their cells.
+func turn_to_coins(n: int, dice: RandomNumberGenerator, only_negative: bool) -> Array:
+	var pool := []
+	for r in ROWS:
+		for c in COLS:
+			var b = grid[r][c]
+			if b == null or b.s != S.IDLE or b.fy < 0.0 or _arriving(r, c) or (drag_active and drag_cell == Vector2i(c, r)):
+				continue
+			if _is_negative_block(b):
+				pool.append(Vector2i(c, r))
+			elif not only_negative and _horus_plain(b):
+				pool.append(Vector2i(c, r))
+	var out := []
+	while out.size() < n and not pool.is_empty():
+		var p: Vector2i = pool.pop_at(dice.randi_range(0, pool.size() - 1))
+		var b = grid[p.y][p.x]
+		var keeps_colour: bool = String(b.sp) in ["", "sand", "metal"]
+		_reset_turned_block(b)
+		if keeps_colour:
+			b.sp = "coin"
+			b.coin = false
+		else:
+			b.sp = "wild"
+			b.coin = true
+			b.t = dice.randi_range(0, types - 1)
+		b.pop = POP_TIME
+		out.append(p)
+	if not out.is_empty():
+		coined.emit(out)
+	return out
+
+func _reset_turned_block(b) -> void:
+	b.hits = 0; b.sand_moves = 0; b.metal_spent = false; b.mummy_t = 0.0; b.mummy_cause = ""
+	b.mummy_target = Vector2i(-1, -1); b.throw_armed = false; b.scorch = 0.0; b.bound = 0.0
+	b.burn = false; b.fire = false; b.lit = false; b.crack_t = 0.0; b.walk = 0
+	b.walk_t = 0.0; b.wrap_to = 0; b.wrap_t = 0.0
+
+func _shield_spend(cell: Vector2i, b, hits_max: int) -> void:
+	if shield_ready:
+		shield_ready = false
+		shield_used.emit(cell)
+		b.hits = hits_max - 1
+
 
 ## True while `cell` holds a resting block Set spell 1 can pick: not negative, not falling/swapping/clearing.
 func can_copy_beat_target(cell: Vector2i) -> bool:
@@ -4202,9 +4268,13 @@ func tap_drum(cell: Vector2i) -> bool:
 
 ## Continue after losing: clears the top and freezes the rise.
 func revive() -> void:
+	revive_rows(REVIVE_ROWS)
+
+## Same as revive(), clearing n rows of the stack.
+func revive_rows(n: int) -> void:
 	over = false
 	grace = 0.0
-	power_clear_top(REVIVE_ROWS, true)
+	power_clear_top(n, true)
 	rise_pause = REVIVE_STOP
 
 

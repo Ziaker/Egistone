@@ -134,6 +134,9 @@ func _run() -> void:
 	await _frames(3)
 	check(int(g2.tile_gold) == 37, "16: tile_gold restored (%d)" % int(g2.tile_gold))
 	check(int(g2.relic_offers_pending) == 2, "16: relic_offers_pending restored (%d)" % int(g2.relic_offers_pending))
+	g2.skip_intro()
+	await _frames(2)
+	check(int(g2.relic_offers_pending) == 0 and g2.rewards.items.size() == 2, "16: the two pending offers come back as rewards")
 	g2.queue_free()
 	await _frames(2)
 

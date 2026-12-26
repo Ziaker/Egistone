@@ -151,15 +151,13 @@ func _test_unseen_rule() -> void:
 	check(save.stat("block_seen_gold") == 1 and Entries.block_met("gold"), "note_block unlocks gold block in Codex")
 	Entries.note_boss("anubis")
 	check(save.stat("boss_seen_anubis") == 1 and Entries.boss_met("anubis") and Entries.god_met("anubis"), "note_boss unlocks boss and god")
-	var relic_id := ""
-	for r in root.get_node("Data").RELICS:
-		if not r.id in root.get_node("Data").STARTING_RELICS:
-			relic_id = String(r.id)
-			break
-	if relic_id != "":
-		check(not Entries.relic_met(relic_id), "unseen relic starts hidden")
-		save.stat_max("relic_seen_" + relic_id, 1)
-		check(Entries.relic_met(relic_id), "relic_seen stat unlocks relic")
+	var relic_id := String(data.RELICS[0].id)
+	check(relic_id != "" and not Entries.relic_met(relic_id), "unseen relic starts hidden")
+	var unseen_entry: Dictionary = Entries.entries("relics").filter(func(e): return String(e.id) == relic_id)[0]
+	check(String(unseen_entry.hint) == String(Entries._tr("CODEX_HINT_RELIC")),
+		"an unmet normal relic always shows the normal hint")
+	save.stat_max("relic_seen_" + relic_id, 1)
+	check(Entries.relic_met(relic_id), "relic_seen stat unlocks relic")
 
 
 func _test_tabs_and_empty_stats() -> void:

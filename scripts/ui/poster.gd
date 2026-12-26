@@ -1,10 +1,12 @@
 extends Control
 ## A full-screen poster in the paper language of HUD B (creator, 2026-12-22): a halftone night sheet, torn papers, the god's reaction
 ## portrait, a title on a ribbon, sparks and scraps, and the clock that lands everything at once when the show is skipped.
-## Staged by results_board.gd (the results) and choice_board.gd (the choice of a spell upgrade or a relic).
+## Staged by results_board.gd (the results), choice_board.gd (the choice of a spell upgrade or a relic), reward_board.gd (every reward that
+## waits, on one sheet) and reward_ribbon.gd (the ribbon that announces them).
 
 const DrawBox := preload("res://scripts/draw_box.gd")
 const PAPER := preload("res://scripts/fx/torn_paper.gdshader")
+const MEDAL := preload("res://scripts/fx/choice_medal.gdshader")
 const NOISE := preload("res://assets/ui/nilo/alive/noise.png")
 const GRAIN := preload("res://assets/ui/hud_b/crayon_tile.png")
 const HATCH := preload("res://assets/ui/hud_b/hatch_tight.png")
@@ -30,6 +32,8 @@ var _papers: Array = []
 var _world: Control                        # everything but the background and the sparks: it shakes
 var _shake := 0.0
 var _dust: Control
+var _boil := 0
+var _emblems: Array = []                   # the printed emblems of the cards, redrawn when the crayon boils
 var _grains: Array = []
 var _rng := RandomNumberGenerator.new()
 var _serif: Font
@@ -253,6 +257,49 @@ func _ribbon(c: Vector2, col: Color, font_size: int, delay: float, sound: String
 	_go(_put.bind(rb.material, "open"), 0.0, 1.0, delay, 0.26)
 	_go(_fade.bind(l), 0.0, 1.0, delay + 0.10, 0.14)
 	_at(delay, func() -> void: _snd(sound))
+
+
+## The emblem of a card as a cut-out sticker of radius `r`: spells get their glyph in cream on their own ink, relics their icon.
+func _medal(card: Dictionary, c: Vector2, r: float, parent: Control) -> Control:
+	var full := Vector2.ONE * (r * 2.0 + 72.0)
+	var q := _quad(Rect2(c - full * 0.5, full), _mat(MEDAL, {"size": full.x, "radius": r, "col": card.col, "grain_tex": GRAIN, "hatch_tex": HATCH, "seed": _rng.randf() * 7.0}), parent)
+	var k := 1.36 if d.kind == "spell" else 1.64
+	var emblem := DrawBox.new(func(ci: Control) -> void: card.icon.call(ci, full * 0.5, r * k, _boil), full)
+	q.add_child(emblem)
+	_emblems.append(emblem)
+	return q
+
+
+## Wrapped text inside `r`: the player's text size, shrunk until it fits.
+func _text(text: String, sz: int, font: String, col: Color, r: Rect2, parent: Control, valign := VERTICAL_ALIGNMENT_TOP, align := HORIZONTAL_ALIGNMENT_CENTER, least := 19) -> void:
+	const GAP := -2
+	text = RegEx.create_from_string("(\\d) (?=s\\b)").sub(text, "$1\u00a0", true)   # "5 s" stays in one line
+	var f: Font = _serif if font == "serif" else Ui.font(font)
+	var s: int = Ui.fs(sz)
+	while s > least and not fits(f, text, s, r.size, GAP):
+		s -= 1
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", f)
+	l.add_theme_font_size_override("font_size", s)
+	l.add_theme_constant_override("line_spacing", GAP)
+	l.add_theme_color_override("font_color", col)
+	l.horizontal_alignment = align
+	l.vertical_alignment = valign
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.position = r.position
+	l.size = r.size
+	l.mouse_filter = MOUSE_FILTER_IGNORE
+	parent.add_child(l)
+
+
+## Whether `text` wraps inside `box` without breaking a word.
+static func fits(f: Font, text: String, s: int, box: Vector2, gap: int) -> bool:
+	for w in text.split(" "):
+		if f.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x > box.x:
+			return false
+	var h := f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, box.x, s).y
+	return h + gap * (roundf(h / f.get_height(s)) - 1.0) <= box.y
 
 
 # ---------------- sparks and scraps ----------------

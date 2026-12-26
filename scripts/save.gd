@@ -22,7 +22,7 @@ var shop_coins := 0
 var shop_ledger := {}
 var best := 0
 var best_daily := 0
-var unlocked: Array = []
+
 var ascension := 0
 var ascension_unlocked := 0
 var runs := 0
@@ -80,7 +80,7 @@ func _reset_fields() -> void:
 	coins = Data.STARTING_COINS
 	shop_coins = 0
 	shop_ledger = {}
-	unlocked = Data.STARTING_RELICS.duplicate()
+
 	best = 0
 	best_daily = 0
 	ascension = 0
@@ -124,17 +124,7 @@ func load_data() -> void:
 	best_daily = int(d.get("best_daily", best_daily))
 	ascension_unlocked = int(d.get("ascension_unlocked", ascension_unlocked))
 	ascension = int(d.get("ascension", ascension))
-	var u = d.get("unlocked", unlocked)
-	if u is Array:
-		unlocked = []
-		for id in u:
-			var nid: String = Data.LEGACY_IDS.get(id, id)
-			if not Data.relic(nid).is_empty() and not unlocked.has(nid):
-				unlocked.append(nid)
-	# Relics added to the starting set after a profile was saved join existing saves too.
-	for id in Data.STARTING_RELICS:
-		if not unlocked.has(id):
-			unlocked.append(id)
+
 	runs = int(d.get("runs", runs))
 	best_level = int(d.get("best_level", best_level))
 	best_chain = maxi(1, int(d.get("best_chain", best_chain)))
@@ -317,7 +307,7 @@ func _clean_missions(raw) -> Dictionary:
 
 func to_dict() -> Dictionary:
 	return {"version": VERSION, "coins": coins, "shop_coins": shop_coins, "shop_ledger": shop_ledger, "best": best, "best_daily": best_daily,
-		"unlocked": unlocked, "runs": runs, "best_level": best_level, "best_chain": best_chain,
+		"runs": runs, "best_level": best_level, "best_chain": best_chain,
 		"total_score": total_score, "history": history, "ascension": ascension,
 		"ascension_unlocked": ascension_unlocked, "stats": stats, "achievements": achievements, "ach_rev": ach_rev,
 		"tutorial_done": tutorial_done, "daily_last_day": daily_last_day, "daily_streak": daily_streak,
@@ -743,30 +733,6 @@ func clear_all_runs() -> void:
 	clear_run()
 	clear_run(true)
 
-
-## Spins the Altar of Thoth: charges gold, rolls a rarity and unlocks a relic that is still locked.
-func spin_altar(rng: RandomNumberGenerator) -> Dictionary:
-	if coins < Data.ALTAR_COST:
-		return {"ok": false}
-	coins -= Data.ALTAR_COST
-	stat_add("altar_spins")
-	stat_add("gold_spent", Data.ALTAR_COST)
-	var rarity := Data.roll_rarity(rng)
-	var locked := []
-	for r in Data.RELICS:
-		if r.rarity == rarity and not (r.id in unlocked):
-			locked.append(r.id)
-	var res := {"ok": true, "rarity": rarity, "repeat": false, "id": ""}
-	if locked.is_empty():
-		coins += Data.ALTAR_REFUND
-		stat_add("gold_spent", -Data.ALTAR_REFUND)
-		res["repeat"] = true
-	else:
-		var id: String = locked[rng.randi_range(0, locked.size() - 1)]
-		unlocked.append(id)
-		res["id"] = id
-	save_data()
-	return res
 
 
 ## Gold reward (runs, achievements). Counts toward the lifetime gold stat.

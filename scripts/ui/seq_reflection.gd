@@ -64,7 +64,7 @@ func _process(delta: float) -> void:
 	if on and game.seq_level != level:
 		level = game.seq_level
 		pop = 0.0 if calm else 1.0
-		_write("×%d" % Data.seq_mult(level))
+		_write("×%d" % game.seq_mult_of(level))
 	if on:
 		_move(game.board.row_occupied(0) or game.board.row_occupied(1))
 	if vis <= 0.0:

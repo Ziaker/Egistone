@@ -44,6 +44,15 @@ func _drop(g) -> void:
 	await process_frame
 
 
+## Goes to the fair's ribbon and taps it, as the run does.
+func _open_fair(g) -> void:
+	for i in 60:
+		if g.rewards.showing == "fair":
+			break
+		g.rewards.tick(1.0 / 30.0)
+	g.rewards.tap()
+
+
 func _run() -> void:
 	await process_frame
 	save = root.get_node("Save")
@@ -58,7 +67,7 @@ func _run() -> void:
 	g._check_phase()
 	g.relic_offers_pending = 0
 	g.phase_hold = 0.0
-	g._try_open_choices()
+	_open_fair(g)
 	check(g.shop.visiting(), "the fair opens on phase 5")
 	var ui = g.shop.visit_ui.ui
 	ui._enter_shop()
@@ -77,6 +86,7 @@ func _run() -> void:
 	await _drop(g)
 	save.load_data()
 	g = _game("ra", save.load_run())
+	g.rewards.tick(0.0)
 	check(g.shop.visiting(), "the resumed run opens the fair again")
 	ui = g.shop.visit_ui.ui
 	check(ui.state == "shop" and bool(ui.locked), "the fair is back on the spell pick")

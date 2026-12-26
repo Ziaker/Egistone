@@ -52,7 +52,8 @@ func _run() -> void:
 	await _wait(0.4)
 	first.score = 4321
 	first.phase = 3
-	var relic_id := String(save.unlocked[0])
+	var data_node = root.get_node("Data")
+	var relic_id := String(data_node.RELICS[0].id)
 	first.relics = [relic_id]
 	first._recompute_relic_mods()
 	first.chain_peak = 5
