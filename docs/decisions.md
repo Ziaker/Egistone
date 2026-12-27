@@ -1516,3 +1516,11 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   está contando; Tinta e Camaleão não são ondas negativas e ficam de fora; Barca Noturna começa a valer na fase seguinte; Máscara, Ankh Reversa e Cofre não aparecem no Evento Diário (sem chefe
   de fase e sem continuar), e o Pincel não aparece para um deus sem desenho; o Cofre fica ao lado do anúncio, que continua disponível, e só aparece com 100 moedas ou mais; a carta amaldiçoada
   mostra "Amaldiçoada" no lugar da raridade.
+
+## 61. Magias do Lótus: emblema azul sobre o branco (criador, 2026-12-26) — no jogo
+
+- **Pedido:** "set tem uma de suas magias com a cor branca no fundo, fica impossivel de saber quando tá pronta ou não e também raramente da pra ver o ícone, corrija."
+- **Escolha:** "A" (flor azul, fundo branco mantido), entre A e B (fundo roxo). Nas Faixas de Linho do Anúbis também: "sim".
+- **Regra:** emblema creme sobre a cor do Lótus vira azul `#2c57a0`, como a flor do bloco. Na carta que carrega, só a parte sobre o branco fica azul; a onda da carga também.
+- **Flor da Batucada:** desenho a lápis de cinco pétalas, igual à do bloco, na carta e na escolha de melhoria. A página de Poderes da pausa mantém o desenho dela.
+- **Código:** `_spell_ink`, `_draw_spell_emblem` e o desenho 25 de `_hudb_glyph` em `scripts/game_3d.gd`. Revisão: `docs/art-previews/carta-batucada-2026-12-26/index.html`.

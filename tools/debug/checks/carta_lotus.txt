@@ -1,0 +1,11 @@
+# Spell emblem on the lotus stone (colour 5): cream ink becomes blue, other colours stay.
+run set 5; waves off; rise off; stops off
+expect game._spell_ink("drumming", Color("fbe9d2")).get_luminance() <= game._sym_color(5).get_luminance() - 0.4
+expect game._spell_ink("drumming", Color(251.0 / 255.0, 233.0 / 255.0, 210.0 / 255.0, 0.72)).is_equal_approx(Color(44.0 / 255.0, 87.0 / 255.0, 160.0 / 255.0, 0.72))
+expect game._spell_ink("copy_beat", Color("fbe9d2")).is_equal_approx(Color("fbe9d2")) and game._spell_ink("drumming", Color(1.0, 0.0, 0.0)).is_equal_approx(Color(1.0, 0.0, 0.0))
+expect game._hudb_glyph(25)["strokes"].size() == 6
+level all 1; charge all 0; wait 0.3; charge all 50; wait 0.3; charge all 100; wait 0.3
+expect game.spells.is_ready("drumming")
+run anubis 5; waves off; rise off; stops off
+expect game._spell_ink("linen_wrap", Color("fbe9d2")).is_equal_approx(Color("2c57a0"))
+expect game._spell_ink("mummy_path", Color("fbe9d2")).is_equal_approx(Color("fbe9d2"))

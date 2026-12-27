@@ -8796,6 +8796,18 @@ func _hudb_glyph(sym: int) -> Dictionary:
 				tail.append(Vector2(18.5, 22.5) + Vector2(cos(ta), sin(ta)) * lerpf(16.0, 1.6, pow(u, 0.86)))
 			return _bbox_of({"strokes": [tail, PackedVector2Array([Vector2(35, 21), Vector2(38, 22.5)]), PackedVector2Array([Vector2(32, 30), Vector2(35, 32.5)]),
 				PackedVector2Array([Vector2(25, 36), Vector2(27, 39)])], "dots": []})
+		LOTUS_GLYPH:  # lotus (Set Drumming emblem): the five petals and the stem of the stone's flower
+			var st: Array = []
+			for p: Vector3 in [Vector3(20, 4, 6.5), Vector3(10, 9, 5), Vector3(30, 9, 5), Vector3(3, 19, 4.5), Vector3(37, 19, 4.5)]:
+				var foot := Vector2(20, 28)
+				var tip := Vector2(p.x, p.y)
+				var belly := foot.lerp(tip, 0.55)
+				var wide := (tip - foot).normalized().orthogonal() * p.z
+				var petal := _qcurve(foot, belly + wide, tip, 8)
+				petal.append_array(_qcurve(tip, belly - wide, foot, 8).slice(1))
+				st.append(petal)
+			st.append(PackedVector2Array([Vector2(20, 28), Vector2(20, 37)]))
+			return _bbox_of({"strokes": st, "dots": []})
 	return {}
 
 
@@ -8818,7 +8830,8 @@ static func _bbox_of(g: Dictionary) -> Dictionary:
 
 ## A pencil line that boils: points are resampled every ~2 units and nudged by summed sines whose phase jumps
 ## 8 times a second (the study's 3-seed line boil), never by hashed noise.
-func _hudb_stroke(ci: Control, pts: PackedVector2Array, xf: Callable, col: Color, w: float, boil: int) -> void:
+## Below `cut` (y on `ci`) the line takes the colour `low`.
+func _hudb_stroke(ci: Control, pts: PackedVector2Array, xf: Callable, col: Color, w: float, boil: int, cut := INF, low := Color.WHITE) -> void:
 	var out := PackedVector2Array()
 	for k in pts.size() - 1:
 		var a := pts[k]
@@ -8832,10 +8845,16 @@ func _hudb_stroke(ci: Control, pts: PackedVector2Array, xf: Callable, col: Color
 		var p := out[k]
 		out[k] = xf.call(p + Vector2(sin(p.y * 0.55 + ph) + sin(p.y * 1.3 - ph * 1.7),
 			cos(p.x * 0.6 - ph) + sin(p.x * 1.1 + ph * 1.3)) * 0.22)
-	ci.draw_polyline(out, col, w, true)
+	if cut == INF:
+		ci.draw_polyline(out, col, w, true)
+	else:
+		var cols := PackedColorArray()
+		for p in out:
+			cols.append(low if p.y > cut else col)
+		ci.draw_polyline_colors(out, cols, w, true)
 	if pts[0].distance_to(pts[pts.size() - 1]) > 0.01:
-		ci.draw_circle(out[0], w * 0.5, col, true, -1.0, true)
-		ci.draw_circle(out[out.size() - 1], w * 0.5, col, true, -1.0, true)
+		for p: Vector2 in [out[0], out[out.size() - 1]]:
+			ci.draw_circle(p, w * 0.5, low if p.y > cut else col, true, -1.0, true)
 
 
 func _draw_hudb_glyph(ci: Control, c: Vector2, sym: int, size: float, col: Color, boil: int) -> void:
@@ -8847,7 +8866,7 @@ func _draw_hudb_glyph(ci: Control, c: Vector2, sym: int, size: float, col: Color
 
 
 ## Draws one glyph dictionary (strokes + dots) centred on `c`, scaled so its 40-unit box is `size` px.
-func _draw_glyph_strokes(ci: Control, c: Vector2, g: Dictionary, size: float, col: Color, boil: int) -> void:
+func _draw_glyph_strokes(ci: Control, c: Vector2, g: Dictionary, size: float, col: Color, boil: int, cut := INF, low := Color.WHITE) -> void:
 	var k := size / 40.0
 	var bc: Vector2 = (_bbox_of(g).bbox as Rect2).get_center()
 	var w := 2.6 * k
@@ -8856,7 +8875,7 @@ func _draw_glyph_strokes(ci: Control, c: Vector2, g: Dictionary, size: float, co
 		var pc := Color("3a1c18") if pass_i == 0 else col
 		var xf := func(p: Vector2) -> Vector2: return c + off + (p - bc) * k
 		for st in g.strokes:
-			_hudb_stroke(ci, st, xf, pc, w, boil)
+			_hudb_stroke(ci, st, xf, pc, w, boil, cut if pass_i == 1 else INF, low)
 		for d in g.dots:
 			ci.draw_circle(c + off + (Vector2(d.x, d.y) - bc) * k, d.z * k, pc, true, -1.0, true)
 
@@ -8866,10 +8885,24 @@ func _draw_glyph_strokes(ci: Control, c: Vector2, g: Dictionary, size: float, co
 const SPELL_GLYPH_IDS := {"mummy_path": 11, "linen_wrap": 13, "ankh_return": 14, "duat_flames": 15, "pull_strings": 14}
 
 
-func _draw_spell_emblem(ci: Control, c: Vector2, sid: String, size: float, col: Color, boil: int) -> void:
-	var gid := int(SPELL_GLYPH_IDS.get(sid, -1))
+## The lotus stone is white with a blue flower: cream ink is lost on its colour, so there the emblem is blue
+## (creator, 2026-12-26: "A", docs/art-previews/carta-batucada-2026-12-26).
+const LOTUS := 5
+const LOTUS_GLYPH := 25
+const LOTUS_INK := Color("2c57a0")
+
+
+## Ink of a spell emblem over the colour of its symbol.
+func _spell_ink(sid: String, col: Color) -> Color:
+	var cream := col.is_equal_approx(Color(HUDB_CREAM, col.a))
+	return Color(LOTUS_INK, col.a) if cream and int(Data.spell_def(sid).symbol) == LOTUS else col
+
+
+## `cut`: y on `ci` where the symbol's colour begins (a card still charging); all of the emblem lies on it by default.
+func _draw_spell_emblem(ci: Control, c: Vector2, sid: String, size: float, col: Color, boil: int, cut := -INF) -> void:
+	var gid := LOTUS_GLYPH if sid == "drumming" else int(SPELL_GLYPH_IDS.get(sid, -1))
 	if gid >= 0:
-		_draw_glyph_strokes(ci, c, _hudb_glyph(gid), size, col, boil)
+		_draw_glyph_strokes(ci, c, _hudb_glyph(gid), size, col, boil, cut, _spell_ink(sid, col))
 	else:
 		_draw_hudb_glyph(ci, c, int(Data.spell_def(sid).symbol), size, col, boil)
 
@@ -8901,31 +8934,33 @@ func _draw_spell_card(ci: Control, i: int) -> void:
 	ci.draw_texture_rect(_hudb("card_hatch_%d" % i), dst, false, Color(1, 1, 1, 0.55))
 	# the stone's colour rises from the bottom with the charge (study: clip-path inset from the top)
 	var fill := 1.0 if ready else clampf(charge / 100.0, 0.0, 1.0)
+	var ink_cut := INF
 	if fill > 0.0:
 		var cut := card.position.y + card.size.y * (1.0 - fill)   # top of the colour, in screen px
 		if fill >= 1.0:
 			cut = dst.position.y
+		ink_cut = cut
 		var frac := (cut - dst.position.y) / dst.size.y
 		var src := Rect2(0.0, 240.0 * frac, 240.0, 240.0 * (1.0 - frac))
 		ci.draw_texture_rect_region(_hudb("card_paper_%d" % i), Rect2(dst.position.x, cut, dst.size.x, dst.end.y - cut),
 			src, _sym_color(sym))
 		if fill > 0.04 and fill < 0.99:
-			# the meniscus: a cream wave rides the top of the charge
+			# the meniscus: a cream wave rides the top of the charge (blue on the white of the lotus)
 			var wave_pts := PackedVector2Array()
 			for k in 9:
 				var u := float(k) / 8.0
 				var wx := lerpf(card.position.x + 6.0, card.end.x - 6.0, u)
 				var wy := cut + (0.0 if Settings.reduce_motion() else sin(u * TAU * 1.5 + time * 7.0 + float(i)) * 2.0)
 				wave_pts.append(Vector2(wx, wy))
-			ci.draw_polyline(wave_pts, Color(HUDB_CREAM, 0.72), 2.2, true)
+			ci.draw_polyline(wave_pts, _spell_ink(sid, Color(HUDB_CREAM, 0.72)), 2.2, true)
 	var halo_col := Color(1, 1, 1, 1)
 	if ready:
 		halo_col = Color(1.0, 0.92, 0.6, 0.75 + 0.25 * sin(time * 5.0))
 	ci.draw_texture_rect(_hudb("card_halo_%d_%d" % [i, boil]), dst, false, halo_col)
 	if cd <= 0.0:
 		var gcol: Color = Color("fbe9d2") if (ready or charge > 0.0) else Color("fbe9d2", 0.85)
-		if _is_anubis_spell(sid) or sid in ["pull_strings", "free_strings", "set_puppet", "taut_string"]:
-			_draw_spell_emblem(ci, c, sid, 58.0 * sc, gcol, boil)
+		if _is_anubis_spell(sid) or sid in ["drumming", "pull_strings", "free_strings", "set_puppet", "taut_string"]:
+			_draw_spell_emblem(ci, c, sid, 58.0 * sc, gcol, boil, ink_cut)
 		else:
 			_draw_hudb_glyph(ci, c, sym, 56.0 * sc, gcol, boil)
 	for p in lv:

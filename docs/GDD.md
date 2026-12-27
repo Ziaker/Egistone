@@ -82,7 +82,7 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
   (`scripts/ui/title_ribbons.gd`). Only **Ra** (`bg_title.webp`) and **Anubis** (`bg_title_anubis.jpg`) have one
   today; **Set**, **Horus**, **Sobek**, and **Isis** still lack theirs. Full per-character checklist: §6.3.
 - **HUD B (Nilo) in the run:** painted top cards (god portrait + phase bar, score, gold/coins, pause), the four
-  spell cards on the left pillar (symbol, charge, level, seal overlay when sealed), the raise pillar on the
+  spell cards on the left pillar (symbol, charge, level, seal overlay when sealed; on the white of the Lotus the emblem is blue, `decisions.md` §61), the raise pillar on the
   right, callouts, threat announcement cards, banner, toasts and results panels.
   The portrait hangs 30 px lower than in the first study (creator, 2026-12-22). In a boss fight the portraits have their own place (§8.4).
 - **Board on the screen:** on 16:9 the board, the side walls, the spell cards and the banners sit 60 px lower than in the
