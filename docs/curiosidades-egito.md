@@ -1,6 +1,6 @@
 # Curiosidades do Egito Antigo
 
-45 itens (30 originais + 15 curiosidades adicionadas em 2026-12-22), em inglês e português, com leitura em até 10 segundos e no mínimo 3 fontes cada. Ainda não está no jogo.
+75 itens (30 originais + 15 adicionados em 2026-12-22 + 30 adicionados em 2026-12-26), em inglês e português, com leitura em até 10 segundos e no mínimo 3 fontes cada. Todos estão no jogo (`scripts/transitions/facts_data.gd`).
 
 **Tipos:** *Mito* é narrativa religiosa; *Conto antigo* é ficção escrita pelos próprios egípcios; *História* é fato ou costume registrado (o que vem de autores gregos é o relato deles); *Curiosidade* é fato avulso sobre escrita, ciência, arquitetura, medicina, jogos ou rituais; *Cotidiano* é hábito, trabalho, higiene, alimentação, objetos ou direitos da vida diária. Nos contos, as fontes são traduções e resumos do mesmo papiro antigo.
 
@@ -363,3 +363,243 @@
 - **EN:** Egyptian hieroglyphs could be written left to right, right to left or in columns. The trick is simple: look at the signs with faces, such as people and birds, and read toward the side they face.
 - **PT:** Os hieróglifos podiam ser escritos da esquerda para a direita, da direita para a esquerda ou em colunas. O truque é simples: olhe para as figuras com rosto, como pessoas e aves, e comece a ler do lado para onde elas olham.
 - **Fontes:** [Wikipedia: Egyptian hieroglyphs](https://en.wikipedia.org/wiki/Egyptian_hieroglyphs) · [Principia Parva](https://www.principiaparva.co.uk/post/ten-minute-hieroglyphs-lesson-4-direction-of-writing-and-reading-words) · [Egypt Trip Market](https://egypttripmarket.com/hieroglyphs-explained/)
+
+## 46. O diário mais antigo em papiro
+
+*The oldest diary on papyrus* · História
+
+- **EN:** Over 4,500 years ago, inspector Merer wrote down day by day the boat trips of his crew, taking limestone blocks from Tura to Giza at the time of the Great Pyramid. They are the oldest known papyri with writing, found in 2013.
+- **PT:** Há mais de 4.500 anos, o inspetor Merer anotou dia a dia as viagens de barco do seu grupo, levando blocos de calcário de Tura até Gizé, na época da Grande Pirâmide. São os papiros escritos mais antigos conhecidos, achados em 2013.
+- **Fontes:** [Smithsonian Magazine](https://www.smithsonianmag.com/history/ancient-egypt-shipping-mining-farming-economy-pyramids-180956619/) · [National Geographic](https://www.nationalgeographic.com/premium/article/red-sea-scrolls-pyramids-egypt) · [History of Information](https://www.historyofinformation.com/detail.php?id=5026) · [Wikipedia: Diary of Merer](https://en.wikipedia.org/wiki/Diary_of_Merer)
+
+## 47. Faltou porque o escorpião picou
+
+*Absent: the scorpion bit him* · Cotidiano
+
+- **EN:** Around 1250 BC, a flake of limestone recorded the absences of 40 workmen of the royal tombs. The reasons include brewing beer, embalming a relative and suffering with the eyes. Of a man named Seba it says: "the scorpion bit him".
+- **PT:** Por volta de 1250 a.C., uma lasca de calcário registrou as faltas de 40 operários das tumbas reais. Entre os motivos estão fazer cerveja, embalsamar um parente e sofrer dos olhos. Sobre um certo Seba, está escrito: "o escorpião o picou".
+- **Fontes:** [My Modern Met](https://mymodernmet.com/ancient-egyptians-attendance-record) · [Greek Reporter](https://greekreporter.com/2024/05/27/ancient-egyptian-shards-show-reasons-for-absence-from-work/) · [TheCollector](https://www.thecollector.com/ancient-egyptian-builders-excuses-skip-work/)
+
+## 48. A carta do rei menino
+
+*The letter of the boy king* · História
+
+- **EN:** Pharaoh Pepi II was still a child when he heard that Harkhuf was bringing a dancing pygmy from the south. He sent an anxious letter: do not let him fall in the water, and check on him ten times a night. Harkhuf had the letter carved on his tomb.
+- **PT:** O faraó Pepi II ainda era criança quando soube que Harkhuf trazia do sul um dançarino pigmeu. Mandou uma carta aflita: que não o deixassem cair na água e que o vigiassem dez vezes por noite. Orgulhoso, Harkhuf gravou a carta em sua tumba.
+- **Fontes:** [Ancient Origins](https://www.ancient-origins.net/history-important-events/egyptian-explorer-021982) · [EBSCO: Harkhuf](https://ebsco.com/research-starters/biography/harkhuf) · [Pepi II and the Dwarf](https://www.oocities.org/egyptsight/K-Q6.html) · [Wikipedia: Harkhuf](https://en.wikipedia.org/wiki/Autobiography_of_Harkhuf)
+
+## 49. O cão que ganhou enterro de nobre
+
+*The dog buried like a noble* · História
+
+- **EN:** Abuwtiyuw, guard dog of a pharaoh more than 4,200 years ago, was buried with ceremony at Giza. The king ordered him a coffin from the royal treasury, fine linen, incense and a tomb of his own, so that he would be honoured before Anubis.
+- **PT:** Abuwtiyuw, cão de guarda de um faraó há mais de 4.200 anos, foi enterrado com cerimônia em Gizé. O rei mandou dar a ele um caixão do tesouro real, linho fino, incenso e uma tumba própria, para que fosse honrado diante de Anúbis.
+- **Fontes:** [Wikipedia: Abuwtiyuw](https://en.wikipedia.org/wiki/Abuwtiyuw) · [Museum of Fine Arts, Boston (1936)](https://gizamedia.rc.fas.harvard.edu/images/MFA-images/Giza/GizaImage/full/library/bmfa_pdfs/bmfa34_1936_96to99.pdf) · [Papers Past (1937)](https://paperspast.natlib.govt.nz/newspapers/MT19370505.2.132)
+
+## 50. Um dedo de madeira feito sob medida
+
+*A wooden toe made to measure* · Curiosidade
+
+- **EN:** About 3,000 years ago, a woman buried near Luxor wore a big toe made of wood and leather. A study of the piece showed that it was refitted several times to suit her foot. It is one of the oldest prostheses known.
+- **PT:** Há cerca de 3.000 anos, uma mulher enterrada perto de Luxor usava um dedão do pé de madeira e couro. O estudo da peça mostrou que ela foi reajustada várias vezes para servir bem. É uma das próteses mais antigas que se conhecem.
+- **Fontes:** [Smithsonian Magazine](https://www.smithsonianmag.com/smart-news/study-reveals-secrets-ancient-cairo-toe-180963783/) · [ScienceDaily](https://www.sciencedaily.com/releases/2017/06/170620093118.htm) · [Archaeology Magazine](https://archaeology.org/news/2017/06/20/170620-egypt-prosthetic-toe/)
+
+## 51. As trombetas de Tutancâmon
+
+*The trumpets of Tutankhamun* · História
+
+- **EN:** The tomb of Tutankhamun held two trumpets, one of silver and one of bronze. On 16 April 1939 an army bandsman played them live on a BBC broadcast, for an estimated 150 million listeners, after 3,000 years of silence.
+- **PT:** Na tumba de Tutancâmon havia duas trombetas, uma de prata e outra de bronze. Em 16 de abril de 1939, um músico militar as tocou ao vivo numa transmissão da BBC, para cerca de 150 milhões de ouvintes, depois de 3.000 anos de silêncio.
+- **Fontes:** [Wikipedia: Tutankhamun's trumpets](https://en.wikipedia.org/wiki/Tutankhamun%27s_trumpets) · [Egypt Museum](https://egypt-museum.com/trumpets-of-tutankhamun/) · [4barsrest](https://4barsrest.com/articles/2020/1881.asp)
+
+## 52. O vestido mais antigo do mundo
+
+*The oldest dress in the world* · Curiosidade
+
+- **EN:** The Tarkhan dress, made of pleated linen, is over 5,000 years old and is the oldest woven garment ever found. It was dug up in 1913 in a heap of cloth, but only in 1977 did anyone notice that there was a dress in it.
+- **PT:** O vestido de Tarkhan, de linho pregueado, tem mais de 5.000 anos e é a roupa tecida mais antiga já encontrada. Foi escavado em 1913 num monte de panos, mas só em 1977 alguém percebeu que ali no meio havia um vestido.
+- **Fontes:** [National Geographic](https://www.nationalgeographic.com/history/article/160218-oldest-dress-egypt-tarkhan-archaeology) · [UCL Petrie Museum](https://www.ucl.ac.uk/news/2016/feb/ucl-petrie-museums-tarkhan-dress-worlds-oldest-woven-garment) · [Archaeology Magazine](https://archaeology.org/issues/may-june-2016/digs-discoveries/trenches-egypt-predynastic-period-tarkhan-dress/) · [Wikipedia: Tarkhan dress](https://en.wikipedia.org/wiki/Tarkhan_dress)
+
+## 53. Uma tatuagem de 5.000 anos
+
+*A 5,000-year-old tattoo* · Curiosidade
+
+- **EN:** A mummy from Gebelein had dark smudges on his arm that nobody paid attention to. In 2018, infrared images showed what they were: a wild bull and a sheep. They are among the oldest known tattoos that picture something.
+- **PT:** Uma múmia de Gebelein tinha no braço manchas escuras a que ninguém dava atenção. Em 2018, imagens em infravermelho mostraram o que eram: um touro selvagem e um carneiro. São das tatuagens com figuras mais antigas que se conhecem.
+- **Fontes:** [Smithsonian Magazine](https://www.smithsonianmag.com/smart-news/earliest-figural-tattoos-discovered-5000-year-old-mummies-180968321/) · [Archaeology Magazine](https://archaeology.org/news/2018/03/01/180301-egypt-mummies-tattoos/) · [Hyperallergic](https://hyperallergic.com/430131/oldest-figural-tattoos-gebelein-mummies)
+
+## 54. O mapa geológico mais antigo
+
+*The oldest geological map* · Curiosidade
+
+- **EN:** Around 1150 BC, a papyrus showed in colour the kinds of rock in a desert valley, with its quarry, its gold mine and even a well. It was made for an expedition of Ramesses IV. The next known geological map came almost 3,000 years later.
+- **PT:** Por volta de 1150 a.C., um papiro mostrou em cores os tipos de rocha de um vale do deserto, com a pedreira, a mina de ouro e até um poço. Foi feito para uma expedição de Ramsés IV. O mapa geológico seguinte só viria quase 3.000 anos depois.
+- **Fontes:** [Earthdate](https://www.earthdate.org/episodes/the-oldest-geological-map) · [National Geographic](https://www.nationalgeographic.com/history/article/gold-mining-egypt-turin-papyrus-map-archaeology) · [Wikipedia: Turin Papyrus Map](https://en.wikipedia.org/wiki/Turin_Papyrus_Map)
+
+## 55. Mehen, o jogo da serpente
+
+*Mehen, the game of the snake* · Curiosidade
+
+- **EN:** The board of Mehen was a coiled snake divided into spaces, and the pieces included lions and small balls. The game vanished from Egypt over 4,000 years ago, and its rules are lost. It may have been a race from the tail to the head.
+- **PT:** O tabuleiro do Mehen era uma serpente enrolada, dividida em casas, e entre as peças havia leões e bolinhas. O jogo sumiu do Egito há mais de 4.000 anos, e as regras se perderam. Talvez fosse uma corrida da cauda até a cabeça.
+- **Fontes:** [Wikipedia: Mehen (game)](https://en.wikipedia.org/wiki/Mehen_(game)) · [The Met: Board games](https://www.metmuseum.org/essays/board-games-from-ancient-egypt-and-the-near-east) · [Fitzwilliam Museum](https://fitzmuseum.cam.ac.uk/objects-and-artworks/highlights/EGA44641943)
+
+## 56. Cleópatra está mais perto de nós
+
+*Cleopatra is closer to us* · Curiosidade
+
+- **EN:** The Great Pyramid was finished around 2560 BC. Cleopatra died in 30 BC, some 2,500 years later. People walked on the Moon in 1969, about 2,000 years after her. To Cleopatra, the pyramids were already ancient.
+- **PT:** A Grande Pirâmide ficou pronta por volta de 2560 a.C. Cleópatra morreu em 30 a.C., uns 2.500 anos depois. Já o homem pisou na Lua em 1969, cerca de 2.000 anos depois dela. Para Cleópatra, as pirâmides já eram antigas.
+- **Fontes:** [WorldAtlas](https://www.worldatlas.com/articles/so-cleopatra-lived-closer-in-time-to-the-first-lunar-landing-than-the-great-pyramids.html) · [IFLScience](https://www.iflscience.com/cleopatra-lived-closer-in-time-to-the-artemis-ii-launch-than-to-the-construction-of-the-pyramids-83380) · [History Collection](https://historycollection.com/cleopatra-moon-landing-pyramids-timeline/)
+
+## 57. Um criado para cada dia
+
+*A servant for each day* · Curiosidade
+
+- **EN:** Egyptians took to the tomb figurines called shabtis, which would work for them in the afterlife. A full set could reach 401: 365 workers, one for each day of the year, and 36 overseers, one for each ten-day week.
+- **PT:** Os egípcios levavam para a tumba estatuetas chamadas shabtis, que trabalhariam por eles no além. Um conjunto completo chegava a 401: 365 trabalhadores, um para cada dia do ano, e 36 chefes, um para cada semana de dez dias.
+- **Fontes:** [Art Institute of Chicago](https://www.artic.edu/digital-publications/42/ancient-egyptian-art-at-the-art-institute-of-chicago/124/about-shabtis-and-ushabtis) · [The Met: Shabti of Hor](https://www.metmuseum.org/art/collection/search/671403) · [Penn Museum](https://www.penn.museum/sites/expedition/afterlife-workforce/)
+
+## 58. A deusa que engole o sol
+
+*The goddess who swallows the sun* · Mito
+
+- **EN:** Nut, the goddess of the sky, arched her star-covered body over the earth. Every evening she swallowed the sun, which travelled through her body during the night. At dawn Nut gave birth to it again, and the day began anew.
+- **PT:** Nut, a deusa do céu, curvava o corpo coberto de estrelas sobre a terra. Todo fim de tarde ela engolia o sol, que atravessava seu corpo durante a noite. Ao amanhecer, Nut o dava à luz de novo, e o dia recomeçava.
+- **Fontes:** [Scientific American](https://www.scientificamerican.com/article/the-milky-way-illuminated-ancient-egypts-goddess-of-the-sky/) · [Natural History Museum of Utah](https://nhmu.utah.edu/blog/2021/egyptian-creation-myths) · [Wikipedia: Nut](https://en.wikipedia.org/wiki/Nut_(goddess))
+
+## 59. O deus oleiro
+
+*The potter god* · Mito
+
+- **EN:** Khnum, the ram-headed god, shaped people from the clay of the Nile on his potter's wheel. He made the body and also the ka, the life force, and then placed the finished child in its mother's womb.
+- **PT:** Khnum, o deus com cabeça de carneiro, moldava as pessoas com barro do Nilo em sua roda de oleiro. Fazia o corpo e também o ka, a força de vida, e depois colocava a criança pronta no ventre da mãe.
+- **Fontes:** [Timeless Myths](https://timelessmyths.com/gods/egyptian/khnum) · [Ancient Origins](https://www.ancient-origins.net/node/13695) · [Wikipedia: Khnum](https://en.wikipedia.org/wiki/Khnum)
+
+## 60. O besouro que empurra o sol
+
+*The beetle that pushes the sun* · Mito
+
+- **EN:** Egyptians watched the scarab roll balls of dung and imagined that a divine beetle, Khepri, pushed the sun across the morning sky. The young came out of the ball as if born from nothing, and the insect became an amulet of rebirth.
+- **PT:** Os egípcios viam o escaravelho rolar bolas de esterco e imaginaram que um besouro divino, Khepri, empurrava o sol pelo céu da manhã. Os filhotes saíam da bola como se nascessem do nada, e o inseto virou amuleto de renascimento.
+- **Fontes:** [Wikipedia: Khepri](https://en.wikipedia.org/wiki/Khepri) · [The Met: Scarab](https://www.metmuseum.org/art/collection/search/549258) · [Johns Hopkins Archaeological Museum](https://archaeologicalmuseum.jhu.edu/exhibitions/current-exhibitions/ancient-egyptian-amulets/scarabs)
+
+## 61. O príncipe condenado
+
+*The doomed prince* · Conto antigo
+
+- **EN:** The goddesses foretold that a prince would die by a crocodile, a snake or a dog. He set out, leapt up to a towering window and married the princess who lived there. His wife killed the snake, but the end of the papyrus is lost.
+- **PT:** As deusas anunciaram que um príncipe morreria por um crocodilo, uma serpente ou um cão. Ele partiu, saltou até uma janela altíssima e casou com a princesa que morava lá. A esposa matou a serpente, mas o fim do papiro se perdeu.
+- **Fontes:** [Petrie, Egyptian Tales (UCSD)](https://pages.ucsd.edu/~dkjordan/arch/egypt/Petrie/PetrieTale8.html) · [Wikipedia: Tale of the Doomed Prince](https://en.wikipedia.org/wiki/Tale_of_the_Doomed_Prince) · [Wikisource](https://en.wikisource.org/wiki/Egyptian_Literature/Egyptian_Tales/The_Doomed_Prince)
+
+## 62. Duzentos soldados em sacos
+
+*Two hundred soldiers in sacks* · Conto antigo
+
+- **EN:** To take the city of Joppa, general Djehuty pretended to surrender and sent gifts. Inside the sacks hid 200 soldiers, who came out within the walls and won. The trick recalls the Trojan Horse and the thieves of Ali Baba.
+- **PT:** Para tomar a cidade de Jope, o general Djehuty fingiu se render e mandou presentes. Dentro dos sacos iam 200 soldados escondidos, que saíram lá dentro e venceram. O truque lembra o Cavalo de Troia e os ladrões de Ali Babá.
+- **Fontes:** [Wikipedia: The Taking of Joppa](https://en.wikipedia.org/wiki/The_Taking_of_Joppa) · [Petrie, Egyptian Tales (UCSD)](https://pages.ucsd.edu/~dkjordan/arch/egypt/Petrie/PetrieTale7.html) · [COJS](https://cojs.org/?p=7896)
+
+## 63. Oito milhões de cães para Anúbis
+
+*Eight million dogs for Anubis* · História
+
+- **EN:** Next to the temple of Anubis at Saqqara, tunnels once held close to 8 million animal mummies, according to a 2015 study. More than 90% were dogs, but there were also jackals, foxes, falcons, cats and mongooses.
+- **PT:** Ao lado do templo de Anúbis em Saqqara, túneis chegaram a guardar perto de 8 milhões de múmias de animais, segundo um estudo de 2015. Mais de 90% eram cães, mas havia também chacais, raposas, falcões, gatos e mangustos.
+- **Fontes:** [CBS News](https://www.cbsnews.com/news/8-million-dog-mummies-found-in-egyptian-mass-grave) · [Archaeology Magazine](https://archaeology.org/news/2015/06/18/150618-saqqara-dog-mummies) · [Cardiff University](https://cardiff.ac.uk/research/explore/find-a-project/view/1145229-the-catacombs-of-anubis)
+
+## 64. O deus que virou meme
+
+*The god who became a meme* · Curiosidade
+
+- **EN:** The Book of the Dead says that Medjed shoots with his eyes and cannot be seen. Almost nothing else is known about him. Drawn like a sheet with eyes and legs, he became an internet craze in Japan in 2012 and ended up in games and anime.
+- **PT:** O Livro dos Mortos diz que Medjed atira com os olhos e não pode ser visto. Quase nada mais se sabe dele. Desenhado como um pano com olhos e pernas, ele virou febre na internet do Japão em 2012 e foi parar em jogos e animes.
+- **Fontes:** [Wikipedia: Medjed](https://en.wikipedia.org/wiki/Medjed) · [Arts (MDPI), 2025](https://mdpi.com/2076-0752/14/4/87) · [University of Oxford](https://ora.ox.ac.uk/objects/uuid:ed73a01f-1eff-48d3-a4ff-4359409ba304/files/r8c97ks313)
+
+## 65. Árvores que viajaram de navio
+
+*Trees that travelled by ship* · História
+
+- **EN:** The pharaoh Hatshepsut sent ships to the distant land of Punt in search of incense. They came back with 31 live trees, their roots protected in baskets. The voyage was carved on the walls of her temple at Deir el-Bahari.
+- **PT:** A faraó Hatshepsut enviou navios à distante terra de Punt em busca de incenso. Eles voltaram com 31 árvores vivas, de raízes protegidas em cestos. A viagem foi gravada nas paredes do templo dela, em Deir el-Bahari.
+- **Fontes:** [World History Encyclopedia](https://www.worldhistory.org/punt/) · [Ancient Egypt and Archaeology](https://www.ancient-egypt.co.uk/deir%20el%20bahri/pages/deir_el_bahri_jul_2006_0048.htm) · [PBS NOVA](https://www.pbs.org/wgbh/nova/article/egypt-punt/)
+
+## 66. A pedra que abriu os hieróglifos
+
+*The stone that unlocked hieroglyphs* · História
+
+- **EN:** The Rosetta Stone carries the same decree of 196 BC in three scripts: hieroglyphs, demotic and Greek. As Greek could still be read, it served as a key. In 1822 Champollion announced that he had deciphered hieroglyphs.
+- **PT:** A Pedra de Roseta traz o mesmo decreto de 196 a.C. em três escritas: hieróglifos, demótico e grego. Como o grego ainda era lido, ela serviu de chave. Em 1822, Champollion anunciou que tinha decifrado os hieróglifos.
+- **Fontes:** [Wikipedia: Rosetta Stone](https://en.wikipedia.org/wiki/Rosetta_Stone) · [National Geographic](https://www.nationalgeographic.com/history/article/how-the-rosetta-stone-unlocked-the-secrets-of-ancient-civilizations) · [Live Science](https://www.livescience.com/60154-rosetta-stone.html)
+
+## 67. Sobrancelhas raspadas pelo gato
+
+*Eyebrows shaved for a cat* · Cotidiano
+
+- **EN:** The Greek writer Herodotus said that when a cat died a natural death, the people of the house shaved their eyebrows in mourning. If the dog died, they shaved the whole body, head included.
+- **PT:** O grego Heródoto contou que, quando um gato morria de morte natural, os moradores da casa raspavam as sobrancelhas em sinal de luto. Se morria o cachorro, raspavam o corpo todo, inclusive a cabeça.
+- **Fontes:** [Herodotus 2.66 (Lexundria)](https://lexundria.com/hdt/2.66/mcly) · [Ancient Origins](https://www.ancient-origins.net/node/18999) · [TheCollector](https://www.thecollector.com/ancient-egypt-animals-herodotus-histories/)
+
+## 68. O obelisco que nunca se levantou
+
+*The obelisk that never stood* · História
+
+- **EN:** In a quarry at Aswan still lies an obelisk almost 42 metres long and weighing over 1,000 tons. Cracks appeared in the granite, and the workers abandoned it, still attached to the rock. Standing, it would be the largest of ancient Egypt.
+- **PT:** Numa pedreira de Assuã ainda está deitado um obelisco de quase 42 metros e mais de 1.000 toneladas. Rachaduras apareceram no granito, e os operários o abandonaram, ainda preso à rocha. De pé, seria o maior de todos do Egito antigo.
+- **Fontes:** [Wikipedia: Unfinished obelisk](https://en.wikipedia.org/wiki/Unfinished_obelisk) · [Egyptian Ministry of Tourism and Antiquities](https://egymonuments.gov.eg/en/monuments/the-unfinished-obelisk/) · [My Modern Met](https://mymodernmet.com/unfinished-obelisk-aswan-egypt)
+
+## 69. O irmão que guardou o coração
+
+*The brother who hid his heart* · Conto antigo
+
+- **EN:** Falsely accused, Bata fled from his brother Anpu, and a god set a river of crocodiles between them. Bata hid his heart in the flower of a cedar. The tree was cut and he died, but Anpu found the heart and revived him. Bata ended up king.
+- **PT:** Acusado sem culpa, Bata fugiu do irmão Anpu, e um deus pôs entre os dois um rio de crocodilos. Bata escondeu o coração na flor de um cedro. Cortaram a árvore, e ele morreu, mas Anpu achou o coração e o trouxe de volta. Bata acabou rei.
+- **Fontes:** [Wikipedia: Tale of Two Brothers](https://en.wikipedia.org/wiki/Tale_of_Two_Brothers) · [Petrie, Egyptian Tales (UCSD)](https://pages.ucsd.edu/~dkjordan/arch/egypt/Petrie/PetrieTale9.html) · [EBSCO: Two Brothers](https://www.ebsco.com/research-starters/literature-and-writing/two-brothers-egyptian-myth)
+
+## 70. O camponês que falava bem demais
+
+*The peasant who spoke too well* · Conto antigo
+
+- **EN:** Robbed by a powerful man, a peasant went to ask for justice. He spoke so well that the king ordered no answer, just so that he would go on and all be written down. After nine speeches he was at last given the goods of the man who robbed him.
+- **PT:** Roubado por um homem poderoso, um camponês foi pedir justiça. Falou tão bem que o rei mandou não responder nada, só para ele continuar e tudo ser escrito. Depois de nove discursos, enfim recebeu os bens de quem o roubou.
+- **Fontes:** [World History Encyclopedia](https://www.worldhistory.org/article/1127/the-eloquent-peasant--egyptian-justice/) · [Wikipedia: The Eloquent Peasant](https://en.wikipedia.org/wiki/The_Eloquent_Peasant) · [Fordham University](https://sourcebooks.web.fordham.edu/ancient/1800egypt-peasant.asp)
+
+## 71. Bes, o guarda dos bebês
+
+*Bes, guardian of babies* · Mito
+
+- **EN:** Short, bearded and grim-faced, Bes protected pregnant women, children and sleep. It was believed that he danced, shouted and shook a rattle to scare evil spirits away during childbirth.
+- **PT:** Baixinho, barbudo e de cara feia, Bes protegia as grávidas, as crianças e o sono. Acreditava-se que ele dançava, gritava e sacudia um chocalho para espantar os maus espíritos na hora do parto.
+- **Fontes:** [World History Encyclopedia](https://www.worldhistory.org/Bes) · [Wikipedia: Bes](https://en.wikipedia.org/wiki/Bes) · [Egypt Museum](https://egypt-museum.com/bes/)
+
+## 72. A devoradora de corações
+
+*The devourer of hearts* · Mito
+
+- **EN:** Ammit had the head of a crocodile, the body of a lion and the hindquarters of a hippo. At the judgment of the dead she waited by the scales. If the heart weighed more than the feather of truth, she ate it: the second death, with no return.
+- **PT:** Ammit tinha cabeça de crocodilo, corpo de leão e traseiro de hipopótamo. No julgamento dos mortos, ela esperava ao lado da balança. Se o coração pesasse mais que a pena da verdade, Ammit o comia: era a segunda morte, sem volta.
+- **Fontes:** [Egypt Museum](https://egypt-museum.com/ammit/) · [Wikipedia: Ammit](https://en.wikipedia.org/wiki/Ammit) · [History Skills](https://www.historyskills.com/classroom/year-7/ammit/)
+
+## 73. As 130 bengalas de Tutancâmon
+
+*Tutankhamun's 130 walking sticks* · Curiosidade
+
+- **EN:** The tomb of Tutankhamun held about 130 walking sticks and staves. Some scholars think he needed support to walk. Others point out that staves were a sign of authority and that many were probably for ceremonies.
+- **PT:** Na tumba de Tutancâmon havia cerca de 130 bengalas e bastões. Alguns estudiosos acham que ele precisava de apoio para andar. Outros lembram que bastões eram sinal de autoridade e que muitos deviam servir para cerimônias.
+- **Fontes:** [American Research Center in Egypt](https://arce.org/?p=2471) · [The Past](https://the-past.com/?p=38474) · [World History Encyclopedia](https://www.worldhistory.org/image/22278/display-of-walking-sticks-and-canes-belonging-to-t/)
+
+## 74. A faraó de barba postiça
+
+*The pharaoh with a false beard* · História
+
+- **EN:** Hatshepsut ruled Egypt as pharaoh, and many statues show her with the false beard and the clothes of a king. After her death, many of them were broken, probably by order of her successor, Thutmose III.
+- **PT:** Hatshepsut governou o Egito como faraó, e muitas estátuas a mostram com a barba postiça e as roupas de um rei. Depois da morte dela, várias foram quebradas, provavelmente por ordem do sucessor, Tutmés III.
+- **Fontes:** [Smithsonian Magazine](https://www.smithsonianmag.com/history/the-queen-who-would-be-king-130328511/) · [The Met: Statue of Hatshepsut](https://www.metmuseum.org/art/collection/search/544449) · [World History Encyclopedia](https://www.worldhistory.org/article/1096/the-statuary-of-maatkare-hatshepsut/)
+
+## 75. A capital que durou uma geração
+
+*The capital that lasted a generation* · História
+
+- **EN:** Pharaoh Akhenaten raised a whole capital in the desert for the Aten, the disc of the sun. Soon after his death the court left and the city emptied. Within a couple of decades its temples were already being taken apart.
+- **PT:** O faraó Akhenaton ergueu no deserto uma capital inteira para Aton, o disco do sol. Pouco depois da morte dele, a corte foi embora e a cidade se esvaziou. Em algumas décadas, seus templos já eram desmontados.
+- **Fontes:** [PBS](https://www.pbs.org/empires/egypt/special/virtual_library/akenhaten_refs.html) · [TheCollector](https://www.thecollector.com/amarna-ancient-egypt-akhenaten-captital/) · [Archaeology Magazine](https://archaeology.org/news/2025/10/23/study-revisits-egypts-plague-of-akhetaten/) · [Wikipedia: Amarna](https://en.wikipedia.org/wiki/Amarna)

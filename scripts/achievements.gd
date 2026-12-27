@@ -74,7 +74,7 @@ const MODIFIERS := 15
 const SHOP := [2, 6, 15, 30, 50, 80, 120, 170, 240]
 const SHOP_CARDS := ["chisel", "rainbow", "eclipse", "vessel", "ink", "offering", "ra_blessing", "radiant_heart", "isis_echo",
 	"blacksmith", "spell_level"]
-const CURIOSITIES := [5, 12, 22, 34, 48, 57]
+const CURIOSITIES := [5, 12, 22, 34, 48, 87]
 const TRANSITIONS := [2, 3, 4]
 const BASES := [2, 3, 4, 7]
 const SYNERGY_IDS := ["rhythm_of_the_nile", "royal_treasure", "divine_fury"]

@@ -1,5 +1,5 @@
 extends SceneTree
-## Verifies every requirement in docs/decisions.md §23 (transitions, Altar 20k unlocks, 57 curiosities,
+## Verifies every requirement in docs/decisions.md §23 (transitions, Altar 20k unlocks, 87 curiosities,
 ## history locking, infinite loading default, chosen audio files, countdown and UI screens).
 
 const TransData = preload("res://scripts/transitions/trans_data.gd")
@@ -45,8 +45,8 @@ func _run() -> void:
 		ok(ResourceLoader.exists(String(td.audio)), "audio exists: " + String(td.audio))
 	ok(ResourceLoader.exists(TransData.COUNTDOWN_AUDIO), "countdown audio exists: " + TransData.COUNTDOWN_AUDIO)
 
-	# 3. 57 curiosities (23 exact photos + 34 text-only)
-	ok(FactsData.ALL.size() == 57, "57 curiosities total (got %d)" % FactsData.ALL.size())
+	# 3. 87 curiosities (32 exact photos + 55 text-only)
+	ok(FactsData.ALL.size() == 87, "87 curiosities total (got %d)" % FactsData.ALL.size())
 	var with_ph := 0
 	var bad_ph := 0
 	var bad_meta := 0
@@ -58,9 +58,9 @@ func _run() -> void:
 			with_ph += 1
 			if not FileAccess.file_exists(pp):
 				bad_ph += 1
-	ok(with_ph == 23, "23 curiosities with exact photos (got %d)" % with_ph)
-	ok(bad_ph == 0, "all 23 photo files exist on disk (missing %d)" % bad_ph)
-	ok(bad_meta == 0, "all 57 curiosities have PT/EN text and source links (bad %d)" % bad_meta)
+	ok(with_ph == 32, "32 curiosities with exact photos (got %d)" % with_ph)
+	ok(bad_ph == 0, "all 32 photo files exist on disk (missing %d)" % bad_ph)
+	ok(bad_meta == 0, "all 87 curiosities have PT/EN text and source links (bad %d)" % bad_meta)
 
 	# 4. Buying, persistence & locked-curiosity hiding
 	save.coins = 19999
