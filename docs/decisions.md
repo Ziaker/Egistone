@@ -1673,3 +1673,9 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   em que foi salva; a música que acabou de tocar não é sorteada em seguida.
 - **Arquivos:** `assets/audio/ambience/` (originais sem alteração e cópias `_fast` a 1,35x), `music_calm_fast.wav`. Código e testes do DeepSeek: `scripts/run_music.gd`, `tests/test_run_music.gd`, cena
   `musica_dia_noite`, comando `music` do debug.
+
+## 65. Revisões ficam fora do GitHub (criador, 2026-12-28)
+
+- **Pedido:** "deletar as paginas imagens e videos de revisão, eles não devem ir pro github, é só pra ir o jogo com todas features que já existem".
+- `docs/art-previews/` está no `.gitignore`. As páginas, imagens, vídeos e áudios de revisão foram apagados; os caminhos citados neste arquivo e no GDD são só histórico. Os originais (Blender,
+  modelos, scripts e as imagens de entrada) ficam só no computador do criador. Protótipos novos continuam nessa pasta, sem ir para o GitHub.

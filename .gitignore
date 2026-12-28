@@ -37,3 +37,6 @@ egistone_codigo.txt
 
 # Connector of the TikTok bridge (npm install)
 tools/tiktok_bridge/node_modules/
+
+# Review pages, pictures, videos and Blender sources stay on the creator's computer (creator, 2026-12-28)
+docs/art-previews/
