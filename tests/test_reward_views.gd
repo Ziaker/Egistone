@@ -34,6 +34,7 @@ func _open(god: String) -> void:
 	game.probe_lock = true
 	root.add_child(game)
 	await process_frame
+	game.rewards.luck.seed = 4242
 	game.skip_intro()
 	game.spells.next_upgrade_score = 1 << 30
 	game.board.running = true
@@ -51,6 +52,21 @@ func _wait(cond: Callable, sec := 6.0) -> bool:
 			return false
 		await process_frame
 	return true
+
+
+## True once `cond` holds for 3 frames in a row (TRANS_BACK passes 1 before settling), limited to `sec` real seconds.
+func _settled(cond: Callable, sec := 6.0) -> bool:
+	var end := Time.get_ticks_msec() + int(sec * 1000.0)
+	var held := 0
+	while Time.get_ticks_msec() <= end:
+		if cond.call():
+			held += 1
+			if held >= 3:
+				return true
+		else:
+			held = 0
+		await process_frame
+	return false
 
 
 func _relic(n: int, ids: Array, cursed := "") -> Dictionary:
@@ -96,7 +112,7 @@ func _ribbon(god: String) -> void:
 	var q = game.rewards
 	var rb = game.reward_ribbon
 	q.add(_relic(2, ["feather_of_maat", "hourglass", "golden_scarab"]))
-	check(await _wait(func(): return rb.up() and rb._in > 0.99), god + ": the ribbon comes in")
+	check(await _settled(func(): return rb.up() and rb._in == 1.0), god + ": the ribbon comes in")
 	check(rb._tag.position.x >= 440.0 and rb._tag.position.y >= 120.0, god + ": under the phase card, on the right")
 	check(rb._title.text == "Recompensa" and not rb._badge.visible, god + ": one reward has no count")
 	q.add(_spell(5000))
@@ -141,6 +157,8 @@ func _inside(b) -> void:
 
 
 func _single() -> void:
+	game.relics.clear()
+	game._recompute_relic_mods()
 	var b = await _open_with([_relic(2, ["feather_of_maat", "hourglass", "golden_scarab"])])
 	_inside(b)
 	var n: int = game.relics.size()
@@ -150,6 +168,10 @@ func _single() -> void:
 
 
 func _three() -> void:
+	for sid in game.spells.order:
+		game.spells.spells[sid].level = 1
+	game.relics.clear()
+	game._recompute_relic_mods()
 	var b = await _open_with([_relic(3, ["feather_of_maat", "khepresh_crown", "ankh_amulet"], "red_crown_of_set"), _spell(5000), _spell(10000)])
 	_inside(b)
 	check(b._reach == 0.0, "three rows fit on the sheet")
@@ -173,6 +195,8 @@ func _three() -> void:
 
 
 func _many() -> void:
+	game.relics.clear()
+	game._recompute_relic_mods()
 	var items := []
 	for i in 5:
 		items.append(_relic(4 + i, ["feather_of_maat", "papyrus_sandals", "papyrus_scroll"], "restless_sands" if i == 0 else ""))

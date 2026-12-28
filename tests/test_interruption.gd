@@ -26,6 +26,15 @@ func _wait(s: float) -> void:
 	await create_timer(s, true, false, true).timeout
 
 
+func _until(cond: Callable, s: float) -> bool:
+	var end := Time.get_ticks_msec() + int(s * 1000.0)
+	while not cond.call():
+		if Time.get_ticks_msec() > end:
+			return false
+		await process_frame
+	return true
+
+
 func _initialize() -> void:
 	create_timer(TIMEOUT_S, true, false, true).timeout.connect(func():
 		print("TIMEOUT: test_interruption")
@@ -134,12 +143,14 @@ func _test_focus() -> void:
 	var p = g.pause_layer
 	p.finish()
 	p.take("resume")
-	await process_frame
-	await process_frame
+	# leave() sets leaving at once: interrupting without waiting frames keeps the focus loss inside the way back
+	check(p.leaving, "the way back is under way before the app is left")
 	g.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
-	await _wait(1.5)
-	check(g.paused and g.pause_layer == p and not p.leaving and not p.busy and not g.board.running,
-		"leaving during the way back keeps the pause at rest")
+	var at_rest := func() -> bool:
+		return g.paused and g.pause_layer == p and not p.leaving and not p.busy and not g.board.running
+	check(await _until(at_rest, 15.0), "leaving during the way back keeps the pause at rest")
+	await _wait(0.5)
+	check(at_rest.call(), "the pause stays at rest after the interruption")
 	p.take("resume")
 	p.finish()
 	check(not g.paused and g.pause_layer == null and g.board.running, "Continue works afterwards")
