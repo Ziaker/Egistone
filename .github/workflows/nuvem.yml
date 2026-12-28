@@ -43,3 +43,14 @@ jobs:
             nuvem.png
             mcp.log
           retention-days: 7
+
+  deepseek:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Preparar DeepSeek na nuvem (idempotente)
+        run: docker run --rm -v "$PWD:/repo" ubuntu:24.04 bash -c "bash /repo/tools/cloud/setup_deepseek.sh && bash /repo/tools/cloud/setup_deepseek.sh && bash /repo/tools/cloud/check_deepseek.sh --sem-chave"

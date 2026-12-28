@@ -21,18 +21,31 @@ renderer and says nothing about the game.
 `bash tools/cloud/setup_blender.sh` installs Blender 5.2.2, the add-on of the Blender MCP, Motion Lens and its skill. In a Claude Code cloud
 environment:
 
-1. Network access: **Limited**, keep **Allow package managers** on, and add `download.blender.org` to **Allowed domains**.
+1. Network access: **Limited**, keep **Allow package managers** on, and add `download.blender.org` and
+   `api.commandcode.ai` (DeepSeek) to **Allowed domains**, one per line.
 2. Setup script (it brings its own copy of the repository, so it does not matter whether the session's one is there yet; about 2 minutes):
 
 ```
-git clone --depth 1 https://github.com/Ziaker/Egistone.git /opt/egistone && bash /opt/egistone/tools/cloud/setup.sh && bash /opt/egistone/tools/cloud/setup_blender.sh
+git clone --depth 1 https://github.com/Ziaker/Egistone.git /opt/egistone && bash /opt/egistone/tools/cloud/setup.sh && bash /opt/egistone/tools/cloud/setup_blender.sh && bash /opt/egistone/tools/cloud/setup_deepseek.sh
 ```
 
    In each new session run `bash tools/cloud/setup.sh` once, to import the project in the folder of the session.
 3. `.mcp.json` starts the server `blender-nuvem` (`tools/cloud/blender/mcp.sh`), which opens Blender on a virtual screen by itself.
 
 `python3 tools/cloud/blender/check.py --out photo.png` checks the whole chain. There is no video card: use small previews, renders are slow.
-On the creator's computer `blender-nuvem` stays off (`.claude/settings.local.json`); the server there is `blender`.
+
+### DeepSeek
+
+`tools/cloud/setup_deepseek.sh` installs Command Code and puts `ds-watch.mjs` in `~/.claude/tools/`. The key is only in the **Environment
+variables** of the cloud environment, as `COMMAND_CODE_API_KEY=...` (made at commandcode.ai/studio). It never goes to a file, a commit or a message.
+
+- Delegate from the root of the repository: `PATH="$HOME/.local/bin:$PATH" DS_NO_POPUP=1 node ~/.claude/tools/ds-watch.mjs brief.md out-base`. The answer is applied to the files;
+  `out-base.txt` keeps the text. Keep the brief and `out-base` outside the repository.
+- `bash tools/cloud/check_deepseek.sh` checks the installation and makes one tiny real call.
+
+### On the creator's computer
+
+`blender-nuvem` stays off (`.claude/settings.local.json`); the server there is `blender`.
 
 ## For playing: `DEBUG.bat`
 

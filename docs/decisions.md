@@ -1277,6 +1277,8 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
     dele: mudou lá, copiar de novo para cá.
   - **Prova:** `python3 tools/cloud/blender/check.py --out foto.png` testa a cadeia inteira; o GitHub roda isso a cada mudança em `tools/cloud/` (`.github/workflows/nuvem.yml`).
   - Os `.blend` e modelos de `docs/art-previews/` não estão no GitHub (§65): para mexer num deles na nuvem, o criador precisa mandar o arquivo.
+- **DeepSeek também na nuvem (criador, 2026-12-28):** "sim". `bash tools/cloud/setup_deepseek.sh` instala o Command Code e o `ds-watch.mjs`; a regra do trabalho não visual vale lá também. A chave
+  fica só nas variáveis do ambiente da nuvem (`COMMAND_CODE_API_KEY`), nunca no GitHub.
 
 ## 42. Tela de pausa: Gravura, e Tinta com o Pente de tinta (criador, 2026-12-24)
 
