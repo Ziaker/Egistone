@@ -6,6 +6,15 @@ BLENDER_VERSION="5.2.2"
 BLENDER_DIR="$HOME/blender/$BLENDER_VERSION"
 BLENDER_BIN="$BLENDER_DIR/blender"
 BLENDER_URL="https://download.blender.org/release/Blender5.2/blender-5.2.2-linux-x64.tar.xz"
+if [ -n "${BLENDER_URLS:-}" ]; then
+    read -r -a BLENDER_SOURCES <<< "$BLENDER_URLS"
+else
+    BLENDER_SOURCES=(
+        "$BLENDER_URL"
+        "https://mirror.clarkson.edu/blender/release/Blender5.2/blender-5.2.2-linux-x64.tar.xz"
+        "https://ftp.nluug.nl/pub/graphics/blender/release/Blender5.2/blender-5.2.2-linux-x64.tar.xz"
+    )
+fi
 BLENDER_SHA256="84098912789dc450e95697c4184fb8a90acbe5111c2ba4aede3fecb57806a168"
 MCP_COMMIT="ed60f22a78d1a30e57178622092dcb6bda0fa9e6"
 MCP_SHA256="cf957619f04998be726da94d8b6407f6ff0802715b7302b85cfd13b96938c6eb"
@@ -69,12 +78,25 @@ mkdir -p "$(dirname "$BLENDER_DIR")"
 if [ ! -x "$BLENDER_BIN" ]; then
     echo "baixando Blender ${BLENDER_VERSION}..."
     archive="$tmp/blender.tar.xz"
-    if ! curl -fsSL --retry 3 -o "$archive" "$BLENDER_URL"; then
-        echo "erro: nao consegui baixar o Blender; download.blender.org precisa estar nos dominios permitidos do ambiente da nuvem" >&2
-        exit 1
-    fi
-    if ! printf '%s  %s\n' "$BLENDER_SHA256" "$archive" | sha256sum -c - >/dev/null; then
-        echo "erro: sha256 do Blender ${BLENDER_VERSION} nao confere" >&2
+    got=0
+    for url in "${BLENDER_SOURCES[@]}"; do
+        host="${url#*://}"
+        host="${host%%/*}"
+        if ! curl -fsSL --connect-timeout 20 --retry 3 -o "$archive" "$url"; then
+            echo "aviso: falha ao baixar de ${host}; tentando a proxima origem" >&2
+            rm -f "$archive"
+            continue
+        fi
+        if ! printf '%s  %s\n' "$BLENDER_SHA256" "$archive" | sha256sum -c - >/dev/null 2>&1; then
+            echo "aviso: sha256 do arquivo de ${host} nao confere; descartando e tentando a proxima origem" >&2
+            rm -f "$archive"
+            continue
+        fi
+        got=1
+        break
+    done
+    if [ "$got" -ne 1 ]; then
+        echo "erro: nao consegui baixar o Blender de nenhuma origem; permita download.blender.org, mirror.clarkson.edu e ftp.nluug.nl nos dominios do ambiente da nuvem" >&2
         exit 1
     fi
     mkdir -p "$tmp/blender"

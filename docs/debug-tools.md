@@ -21,15 +21,18 @@ renderer and says nothing about the game.
 `bash tools/cloud/setup_blender.sh` installs Blender 5.2.2, the add-on of the Blender MCP, Motion Lens and its skill. In a Claude Code cloud
 environment:
 
-1. Network access: **Limited**, keep **Allow package managers** on, and add `download.blender.org` and
-   `api.commandcode.ai` (DeepSeek) to **Allowed domains**, one per line.
-2. Setup script (it brings its own copy of the repository, so it does not matter whether the session's one is there yet; about 2 minutes):
+1. Network access: **Limited**, keep **Allow package managers** on, and put in **Allowed domains**, one per line: `download.blender.org`,
+   `mirror.clarkson.edu`, `ftp.nluug.nl` (official mirrors, for when the first refuses the machine) and `api.commandcode.ai` (DeepSeek).
+2. Setup script (it brings its own copy of the repository, so it does not matter whether the session's one is there yet; about 3 minutes). A part
+   that fails does not stop the others nor the session:
 
 ```
-git clone --depth 1 https://github.com/Ziaker/Egistone.git /opt/egistone && bash /opt/egistone/tools/cloud/setup.sh && bash /opt/egistone/tools/cloud/setup_blender.sh && bash /opt/egistone/tools/cloud/setup_deepseek.sh
+git clone --depth 1 https://github.com/Ziaker/Egistone.git /opt/egistone
+for s in setup setup_blender setup_deepseek; do bash /opt/egistone/tools/cloud/$s.sh || echo "FALHOU: $s"; done
 ```
 
-   In each new session run `bash tools/cloud/setup.sh` once, to import the project in the folder of the session.
+   In each new session run `bash tools/cloud/setup.sh` once, to import the project in the folder of the session. If something is missing, run the
+   script of that part again.
 3. `.mcp.json` starts the server `blender-nuvem` (`tools/cloud/blender/mcp.sh`), which opens Blender on a virtual screen by itself.
 
 `python3 tools/cloud/blender/check.py --out photo.png` checks the whole chain. There is no video card: use small previews, renders are slow.

@@ -17,6 +17,8 @@ jobs:
           fetch-depth: 1
 
       - name: Instalar Blender 5.2.2, MCP e Motion Lens
+        env:
+          BLENDER_URLS: https://download.blender.org/release/Blender5.2/nao-existe.tar.xz https://download.blender.org/release/Blender5.2/blender-5.2.2-linux-x64.tar.xz https://mirror.clarkson.edu/blender/release/Blender5.2/blender-5.2.2-linux-x64.tar.xz https://ftp.nluug.nl/pub/graphics/blender/release/Blender5.2/blender-5.2.2-linux-x64.tar.xz
         run: bash tools/cloud/setup_blender.sh
 
       - name: Rodar a instalacao de novo (idempotente)
