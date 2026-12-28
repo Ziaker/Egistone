@@ -33,6 +33,8 @@ const RunState = preload("res://scripts/run_state.gd")
 const EventRun = preload("res://scripts/modes/event_run.gd")
 const Modifiers = preload("res://scripts/modes/modifiers.gd")
 const SoundMix = preload("res://scripts/sound_mix.gd")
+const BossMusic = preload("res://scripts/boss_music.gd")
+const RunMusic = preload("res://scripts/run_music.gd")
 const ResultsAchievementsScript = preload("res://scripts/ui/results_achievements.gd")
 const Cli = preload("res://scripts/util/cli.gd")
 const CodexData = preload("res://scripts/ui/codex_data.gd")
@@ -295,6 +297,8 @@ var intro_ctrl = null                # active entrance controller Node (scripts/
 var intro_blocker: Control           # full-screen tap catcher over the HUD while the entrance plays
 var intro_piece_hook := Callable()   # optional per-piece pose hook (unused by the current entrance)
 var hour := 0.0
+var sky_night := false            # period the sky shows (scripts/run_music.gd sets it)
+var sky_tween: Tween = null       # the 2.5 s tween that moves hour when the period changes
 var game_over := false
 var paused := false
 var pause_after_intro := false   # the app lost the focus during the entrance: the pause menu opens when it ends
@@ -442,7 +446,8 @@ var _spell_cooling := {}       # spell id -> was in its failure cooldown last fr
 var _chain_end_pending := false   # ChainEnd waits for Ra's falcon call to finish (creator's order)
 var sfx_used := {}              # voice -> [frame, name] of the last sound it was given
 var heart_t := 0.0
-var music_players: Array = []
+var run_music = null              # scripts/run_music.gd: songs of the run, day and night (the music turns the sky)
+var boss_music = null             # scripts/boss_music.gd: theme of the god being fought
 var duck := 0.0
 
 # hud
@@ -650,8 +655,9 @@ func enter_play() -> void:
 	staged = false
 	process_mode = Node.PROCESS_MODE_INHERIT
 	Settings.set_playing(not game_over)      # the screen before this one switched it off as it left
-	for mp in music_players:
-		mp.play()      # a sleeping node still sounds: the music waits for this moment
+	run_music.begin()      # a sleeping node still sounds: the music waits for this moment
+	if boss != null:
+		boss_music.start(boss.id)
 
 
 func _build_run() -> void:
@@ -680,6 +686,10 @@ func _build_run() -> void:
 	noise.frequency = 0.9
 	await _fetch()
 	await _build_audio()
+	boss_music = BossMusic.new()
+	add_child(boss_music)
+	run_music = RunMusic.new()
+	add_child(run_music)
 	_compute_layout()
 	await _build_world()
 	await _breathe()
@@ -745,9 +755,18 @@ func _build_run() -> void:
 		if stage.is_empty():
 			board.types = 6 if phase >= Data.LOTUS_PHASE else 5   # 11. the lotus joins from phase III in free runs
 		_spell_audio_watch(true)   # restored charges stay silent
+		hour = 1.0 if hour >= 0.5 else 0.0
+		sky_night = hour > 0.5
+		run_music.prepare(sky_night)
+		if not staged:
+			run_music.begin()
 		_apply_daylight(true)
 		if continue_offer:
 			RunRewards.reopen(self)
+	else:
+		run_music.prepare(false)
+		if not staged:
+			run_music.begin()
 	var live_args: PackedStringArray = Cli.args()
 	live_args.append_array(Cli.user_args())
 	var has_live_ws := false
@@ -844,22 +863,6 @@ func _build_audio() -> void:
 		if f.ends_with(".wav"):
 			sfx[f.get_basename()] = load("res://assets/audio/duat/" + f)
 			await _breathe()
-	for n in ["music_calm", "music_tension"]:
-		var st: AudioStreamWAV = sfx.get(n)
-		if st == null:
-			continue
-		st.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		st.loop_begin = 0
-		st.loop_end = int(round(st.get_length() * st.mix_rate))
-		var mp := AudioStreamPlayer.new()
-		mp.stream = st
-		if AudioServer.get_bus_index("Music") >= 0:
-			mp.bus = "Music"
-		mp.volume_db = (-9.0 if n == "music_calm" else -60.0) + SoundMix.db("music_calm" if n == "music_calm" else "music_tension")
-		add_child(mp)
-		music_players.append(mp)
-		if not staged:
-			mp.play()
 	# Anubis spell 2 "Linen Bindings": seamless 2.0 s loop bed under the wrap (kit B, creator 2026-12-19)
 	var linen_st: AudioStreamWAV = sfx.get("anubis_linen_loop")
 	if linen_st != null:
@@ -4200,8 +4203,6 @@ func _check_phase() -> void:
 		cards.on_phase()
 		_save_run()
 		_phase_banner()
-		var tw := create_tween()
-		tw.tween_property(self, "hour", Data.sky_hour_for_phase(phase), 2.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 ## The phase banner, once the ribbon already on screen (a wave that has just dropped) was read.
@@ -10190,11 +10191,16 @@ func _process(delta: float) -> void:
 	_apply_daylight()
 
 	duck = maxf(0.0, duck - delta * 1.6)
-	if music_players.size() == 2:
-		var tension := clampf(0.22 * float(phase - 1) + danger, 0.0, 1.0)
-		var dk := -12.0 * duck
-		music_players[0].volume_db = -9.0 + dk - 4.0 * danger + SoundMix.db("music_calm")
-		music_players[1].volume_db = (linear_to_db(maxf(tension, 0.001)) - 7.0) + dk + SoundMix.db("music_tension")
+	var dk := -12.0 * duck
+	boss_music.tick(real_delta, dk)
+	run_music.tick(real_delta, dk, danger, boss_music.is_on(), boss_music.mix)
+	if run_music.night != sky_night and not paused and not game_over:
+		sky_night = run_music.night
+		if sky_tween != null and sky_tween.is_valid():
+			sky_tween.kill()
+		sky_tween = create_tween()
+		var step: PropertyTweener = sky_tween.tween_property(self, "hour", 1.0 if sky_night else 0.0, 2.5)
+		step.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 	gain_t = maxf(0.0, gain_t - delta)
 	if gain_lbl != null:
@@ -10411,7 +10417,12 @@ func demo_reset(seed_value := 7, height := 8) -> void:
 		linen_loop_player.stop()
 	if duat_loop_player != null and duat_loop_player.playing:
 		duat_loop_player.stop()
+	if sky_tween != null and sky_tween.is_valid():
+		sky_tween.kill()
 	hour = 0.0
+	sky_night = false
+	if run_music.night:
+		run_music.restart(false)
 	run_achievements.clear()
 	_summary_pending = false
 	_clear_ach_toasts()
@@ -11009,26 +11020,6 @@ func probe_scenario(name: String, probe) -> void:
 			await probe._shot("seq_7_timeout_ends")
 			_showcase_caption("")
 			get_viewport().gui_disable_input = false
-		"sky_cycle":
-			# Free-run phases above 8 (creator, 2026-12-21): the sky cycles every 6 phases after phase 7. Each phase is
-			# reached through the real score path (_check_phase: banner, rise, sky tween); the relic modal is held off.
-			get_viewport().gui_disable_input = true
-			var sk_movie := Engine.get_write_movie_path() != ""
-			demo_reset(11, 8)
-			choosing_upgrade = true
-			phase = 5
-			hour = Data.sky_hour_for_phase(5)
-			_apply_daylight(true)
-			await _real_wait(1.0)
-			for sp in [6, 7, 8, 9, 10, 11, 12, 13, 14, 15]:
-				score = Data.phase_start_points(sp)
-				_check_phase()
-				_showcase_caption("FASE %s  ·  CÉU %d%%  ·  SOBE 1 LINHA A CADA %.2f s" % [_roman(sp), int(round(Data.sky_hour_for_phase(sp) * 100.0)), rise_spr_for_phase(sp)])
-				await _real_wait(3.0)
-				if not sk_movie:
-					await probe._shot("sky_p%02d" % sp)
-			_showcase_caption("")
-			get_viewport().gui_disable_input = false
 		"dusk":
 			for hv in [0.0, 0.33, 0.66, 1.0]:
 				hour = hv
@@ -11301,8 +11292,7 @@ func probe_scenario(name: String, probe) -> void:
 			# 3 the stacked fall and the chain; 4 the match and a power; 5 a wave of three (phase 13+).
 			get_viewport().gui_disable_input = true
 			var mb_part := int(name.trim_prefix("metal_block_")) if name != "metal_block" else 0
-			for mp_b in music_players:
-				mp_b.volume_db = -60.0
+			run_music.muted = true
 			if mb_part in [0, 1]:
 				demo_reset(11, 5)
 				_showcase_caption("FASE 9: A CARTA AVISA NOS ÚLTIMOS 10 s")
@@ -11364,8 +11354,7 @@ func probe_scenario(name: String, probe) -> void:
 			get_viewport().gui_disable_input = true
 			pause_after_intro = false
 			demo_reset(11, 5)
-			for ip_s in music_players:
-				ip_s.volume_db = -60.0
+			run_music.muted = true
 			_showcase_caption("ANÚNCIO: ENXURRADA")
 			time = 40.0
 			last_move = time - stall_time
@@ -11436,8 +11425,7 @@ func probe_scenario(name: String, probe) -> void:
 			get_viewport().gui_disable_input = true
 			var mc_movie := Engine.get_write_movie_path() != ""
 			demo_reset(11, 5)
-			for mp_c in music_players:
-				mp_c.volume_db = -60.0
+			run_music.muted = true
 			_showcase_caption(["OPÇÃO A: PRENSADO", "OPÇÃO B: ESTILHAÇO LATERAL", "OPÇÃO C: MOÍDO A PÓ"][metal_crush_style])
 			await _real_wait(0.9)
 			for mc_i in 4:
@@ -12208,6 +12196,8 @@ func _start_boss(id: String, from_score: int, target: int) -> void:
 	boss = BossFight.new()
 	add_child(boss)
 	boss.setup(self, id, from_score, target)
+	if not staged:
+		boss_music.start(id)
 
 
 ## Boss day of the daily event (GDD §8.4): starts the other god with `points` to score and `par` s for 3 stars
@@ -12246,6 +12236,7 @@ func _update_boss(delta: float) -> void:
 
 
 func _boss_defeated() -> void:
+	boss_music.stop()
 	Save.stat_add("boss_wins")
 	Save.stat_add("boss_wins_" + boss.id)
 	run_tally.boss_won()

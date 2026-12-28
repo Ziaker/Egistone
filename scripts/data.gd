@@ -669,14 +669,6 @@ func roman(n: int) -> String:
 	return out
 
 
-## Sky hour (0 dawn -> 1 night) of a free-run phase: the first day runs over phases 1-7; from phase 8 the cycle
-## repeats every 6 phases (phase 8 = dawn, phase 13 = night, phase 14 = dawn again).
-func sky_hour_for_phase(phase: int) -> float:
-	if phase <= 7:
-		return clampf(float(phase - 1) / 6.0, 0.0, 1.0)
-	return float((phase - 8) % 6) / 5.0
-
-
 ## Rarity weights per phase: strong rarities gain room with depth (frozen at RARITY_FREEZE_PHASE).
 func weights_for_level(level: int) -> Dictionary:
 	var t := maxi(0, mini(level, RARITY_FREEZE_PHASE) - 1)

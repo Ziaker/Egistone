@@ -24,7 +24,7 @@ const HELP := {
 	"loading": ["Ir para", "[desert|grains|marble|suns] [s]", "a tela de carregamento, pulada aos s segundos (padrão 1.5)"],
 	"back": ["Ir para", "", "o botão voltar do Android"],
 	"intro": ["Ir para", "on|off", "mostra ou pula a entrada da partida (padrão off)"],
-	"phase": ["Partida", "N", "fase N: pontos, céu, velocidade e símbolos dela, sem abrir as paradas; limpa recompensas e faixa"],
+	"phase": ["Partida", "N", "fase N: pontos, velocidade e símbolos dela, sem abrir as paradas; limpa recompensas e faixa"],
 	"near": ["Partida", "", "a 10 pontos da próxima fase, ou do objetivo da Jornada"],
 	"score": ["Partida", "N", "pontos"],
 	"charge": ["Partida", "[magia|all] [0-100]", "carga das magias (padrão: todas a 100)"],
@@ -34,6 +34,7 @@ const HELP := {
 	"fair": ["Partida", "", "chama a faixa da Feira do Nilo (pelo menos 500 moedas na bolsa)"],
 	"seq": ["Partida", "N", "sequência em N"],
 	"hour": ["Partida", "0-1", "hora do céu (0 manhã, 1 noite)"],
+	"music": ["Partida", "[ID | end | info]", "música da partida: toca a música ID, pula para o fim (end) ou mostra o estado (info)"],
 	"coins": ["Partida", "N", "ouro do perfil"],
 	"god": ["Partida", "on|off", "imortal: a pilha nunca derruba"],
 	"mods": ["Partida", "1,5 | none", "modificadores do evento diário nesta partida"],
@@ -140,6 +141,7 @@ var busy := false                  # a list of commands is running
 var last := ""                     # the command running, for the log of a problem
 var speed := 1.0
 var frozen := false
+var fast_clock := false
 var keep_intro := false
 var immortal := false
 var no_stops := false              # the choices of the run never open by themselves
@@ -176,6 +178,9 @@ func begin(args: PackedStringArray) -> void:
 		return args[i + 1] if i >= 0 and i + 1 < args.size() else d
 	out = opt.call("--out", ProjectSettings.globalize_path("res://captures/debug/live"))
 	box = opt.call("--box")
+	var engine_args: PackedStringArray = OS.get_cmdline_args()
+	fast_clock = ("--fixed-fps" in engine_args or "--fast-clock" in args) \
+		and not ("--write-movie" in engine_args) and not ("--real" in args)
 	DirAccess.make_dir_recursive_absolute(out)
 	Save.path = "user://debug_save.json"
 	Save.run_path = "user://debug_run.json"
@@ -321,6 +326,8 @@ func c_go(a: Array) -> String:
 func _entered() -> String:
 	while game == null or not game.is_built:
 		await get_tree().process_frame
+	if fast_clock and game.run_music != null:
+		game.run_music.free_clock = true
 	if panel == null:
 		game.live_mode = true        # a window nobody is looking at must not pause the run
 	if not keep_intro and game.intro_active:
@@ -461,8 +468,6 @@ func c_phase(a: Array) -> String:
 			g.reward_ribbon._clear()
 	g.phase_hold = 0.0
 	g.phase_banner_due = false
-	g.hour = Data.sky_hour_for_phase(n)
-	g._apply_daylight(true)
 	g.apep_armed = false
 	g.sand_armed = false
 	for k in WAVES:
@@ -569,6 +574,27 @@ func c_hour(a: Array) -> String:
 	if _in_run():
 		game.hour = clampf(float(a[0]) if not a.is_empty() else 0.0, 0.0, 1.0)
 		game._apply_daylight(true)
+	return ""
+
+
+func c_music(a: Array) -> String:
+	if not _in_run():
+		return ""
+	var g = game
+	var what: String = String(a[0]) if not a.is_empty() else "info"
+	if what == "info":
+		return str(g.run_music.info())
+	if what == "end":
+		var info: Dictionary = g.run_music.info()
+		var id: String = String(info["song"])
+		if id == "":
+			return fail("não há música tocando")
+		g.run_music.play_song(id, maxf(0.0, float(info["end"]) - 2.0))
+		return ""
+	var mid: String = what.to_lower()
+	if not g.run_music.SONGS.has(mid):
+		return fail("músicas: " + ", ".join(g.run_music.SONGS.keys()))
+	g.run_music.play_song(mid)
 	return ""
 
 

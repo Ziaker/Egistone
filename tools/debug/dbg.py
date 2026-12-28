@@ -59,7 +59,7 @@ def command(name, show, real, extra):
         cmd.append("--headless")
     if not real:
         cmd += ["--fixed-fps", "60"]
-    cmd += ["-s", "res://tools/debug/play.gd", "--", "--fresh", "--no-loading", "--no-countdown", "--out", (HOME / name).as_posix(), *extra]
+    cmd += ["-s", "res://tools/debug/play.gd", "--", "--fresh", "--no-loading", "--no-countdown", "--out", (HOME / name).as_posix(), *(["--fast-clock"] if not real else []), *extra]
     return engine.windowed(cmd) if show else cmd
 
 

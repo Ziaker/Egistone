@@ -41,8 +41,7 @@ func _run() -> void:
 	root.gui_disable_input = true
 	game.skip_intro()
 	B = game.board
-	for mp in game.music_players:
-		mp.volume_db = -60.0
+	game.run_music.muted = true
 	var args := OS.get_cmdline_user_args()
 	if args.has("--kit"):
 		for p in ["wave", "change", "tap", "end"]:

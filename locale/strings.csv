@@ -431,7 +431,8 @@ SND_SHOP_REROLL,Reroll offers,Re-sortear ofertas
 SND_SHOP_DENY,Insufficient balance,Saldo insuficiente
 SND_SHOP_EXIT,Leaving the shop,Sair da loja
 SND_MUSIC_CALM,Calm music,Música calma
-SND_MUSIC_TENSION,Tension music,Música tensa
+SND_MUSIC_RUN,Run music,Músicas da partida
+SND_MUSIC_BOSS,Boss fight music,Música das lutas de chefe
 SND_GAMEOVER,Game over,Fim de jogo
 SPELL_MUMMY_PATH_NAME,Wandering Mummy,Múmia Viajante
 SPELL_LINEN_WRAP_NAME,Linen Bindings,Amarras de Linho

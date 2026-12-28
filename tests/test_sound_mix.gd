@@ -206,23 +206,36 @@ func _test_game_playback() -> void:
 	settings.set_value("snd_voice_ra", 1.0)
 	game.god_voice_player.stop()
 
-	# music: calm and tension channels shift the running mix
-	settings.set_value("snd_music_calm", 1.0)
-	settings.set_value("snd_music_tension", 1.0)
+	# music: the run song and calm channels shift the running mix
+	var p0: AudioStreamPlayer = game.run_music.players[0]
+	game.run_music.play_song("waters_day")
+	for i in 240:
+		if String(game.run_music.song) == "waters_day":
+			break
+		await process_frame
 	await process_frame
 	await process_frame
-	var calm0: float = game.music_players[0].volume_db
-	var tens0: float = game.music_players[1].volume_db
+	var run0: float = p0.volume_db
+	settings.set_value("snd_music_run", 0.5)
+	await process_frame
+	await process_frame
+	check(absf((p0.volume_db - run0) - linear_to_db(0.5)) < 0.01,
+		"run music slider 50%% lowers its mix 6.02 dB (%.2f)" % (p0.volume_db - run0))
+	settings.set_value("snd_music_run", 1.0)
+	game.run_music.play_song("calm")
+	for i in 240:
+		if String(game.run_music.song) == "calm":
+			break
+		await process_frame
+	await process_frame
+	await process_frame
+	var calm0: float = p0.volume_db
 	settings.set_value("snd_music_calm", 0.5)
-	settings.set_value("snd_music_tension", 0.5)
 	await process_frame
 	await process_frame
-	check(absf((game.music_players[0].volume_db - calm0) - linear_to_db(0.5)) < 0.01,
-		"calm music slider 50%% lowers its mix 6.02 dB (%.2f)" % (game.music_players[0].volume_db - calm0))
-	check(absf((game.music_players[1].volume_db - tens0) - linear_to_db(0.5)) < 0.01,
-		"tension music slider 50%% lowers its mix 6.02 dB (%.2f)" % (game.music_players[1].volume_db - tens0))
+	check(absf((p0.volume_db - calm0) - linear_to_db(0.5)) < 0.01,
+		"calm music slider 50%% lowers its mix 6.02 dB (%.2f)" % (p0.volume_db - calm0))
 	settings.set_value("snd_music_calm", 1.0)
-	settings.set_value("snd_music_tension", 1.0)
 
 	# Sun Beam charge bed (own AudioStreamPlayer in scripts/fx/sun_beam_fx.gd)
 	game.spell_fx.sun_beam_fx.charge_player.stop()
@@ -385,7 +398,7 @@ func _test_menu_screen() -> void:
 			check(vis_count.call() == 2, "search 'coin' filters to the 2 coin sliders (%d)" % vis_count.call())
 			le.text = "music"
 			le.text_changed.emit("music")
-			check(vis_count.call() == 2, "search 'music' finds the 2 music sliders via the group name (%d)" % vis_count.call())
+			check(vis_count.call() == 3, "search 'music' finds the 3 music sliders via the group name (%d)" % vis_count.call())
 			check(m._sound_norm("Música") == "musica" and m._sound_norm("Voz - Rá") == "voz - ra",
 				"search normalizer folds case and accents")
 			le.text = "character"

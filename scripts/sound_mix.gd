@@ -95,8 +95,9 @@ const GROUPS := [
 		["shop_exit", "SND_SHOP_EXIT"],
 	]},
 	{"key": "SET_SND_GROUP_MUSIC", "items": [
+		["music_run", "SND_MUSIC_RUN"],
 		["music_calm", "SND_MUSIC_CALM"],
-		["music_tension", "SND_MUSIC_TENSION"],
+		["music_boss", "SND_MUSIC_BOSS"],
 	]},
 	{"key": "SET_SND_GROUP_RESULT", "items": [
 		["gameover", "SND_GAMEOVER"],
@@ -114,7 +115,7 @@ const SFX_CHANNELS := {
 	"sun_ding": "sun_ding",
 	"cutin": "cutin", "divine_light": "divine_light", "sun_beam_charge": "sun_beam_charge",
 	"sun_beam_fire": "sun_beam_fire", "sun_beam_impact": "sun_beam_impact", "gameover": "gameover",
-	"music_calm": "music_calm", "music_tension": "music_tension",
+	"music_calm": "music_calm", "music_calm_fast": "music_calm", "music_tension": "music_calm",
 	# Anubis spell 1 "Mummy Path": creator's kit C (2026-12-19)
 	"anubis_mummy_aim": "anubis_mummy_aim", "anubis_mummy_pick": "anubis_mummy_pick",
 	"anubis_mummy_wrap": "anubis_mummy_wrap", "anubis_mummy_ready": "anubis_mummy_ready",

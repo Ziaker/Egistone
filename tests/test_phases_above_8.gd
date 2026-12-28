@@ -60,6 +60,7 @@ func _run() -> void:
 	check(d.phase_start_points(0) == 0 and d.phase_start_points(-3) == 0, "phase <= 1 needs 0 points")
 
 	# the run no longer stops at phase 8 (relic modal off: it needs a live HUD tree)
+	load("res://scripts/journey.gd").boss_trials = false
 	game.choosing_upgrade = true
 	game.phase = 8
 	game.score = 70000
@@ -108,19 +109,6 @@ func _run() -> void:
 		check(d.roman(n) == exp[n], "roman(%d) = %s" % [n, exp[n]])
 		check(game._roman(n) == exp[n], "game._roman(%d) = %s" % [n, exp[n]])
 	check(d.roman(0) == "" and d.roman(-2) == "", "roman of < 1 is empty")
-
-	# sky: first day over phases 1-7, then 6-phase cycles (8 dawn ... 13 night, 14 dawn)
-	check(absf(d.sky_hour_for_phase(1) - 0.0) < 0.001 and absf(d.sky_hour_for_phase(7) - 1.0) < 0.001, "first day: phase 1 dawn, phase 7 night")
-	check(absf(d.sky_hour_for_phase(8) - 0.0) < 0.001, "phase 8 is dawn again")
-	check(absf(d.sky_hour_for_phase(13) - 1.0) < 0.001, "phase 13 is night")
-	check(absf(d.sky_hour_for_phase(14) - 0.0) < 0.001, "phase 14 is dawn again")
-	check(absf(d.sky_hour_for_phase(20) - 0.0) < 0.001, "phase 20 is dawn (6-phase cycle)")
-	var in_range := true
-	for p in range(1, 100):
-		var h: float = d.sky_hour_for_phase(p)
-		if h < 0.0 or h > 1.0:
-			in_range = false
-	check(in_range, "sky hour always inside 0..1")
 
 	# rarity weights frozen at phase 8
 	var w8: Dictionary = d.weights_for_level(8)

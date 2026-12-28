@@ -630,7 +630,7 @@ Decisões fechadas em conversa (uma pergunta por decisão; as de valor foram pro
 
 - **Pontos por fase:** +15.000 por fase acima da 8 (fase 9 = 70.000, 10 = 85.000, 11 = 100.000, 20 = 235.000, 32 = 415.000). Fórmula linear aprovada ("sim").
 - **Subida da pilha:** continua acelerando. Criador pediu "um pouco menos" que a proposta ×0,92 / piso 1,0 s; aprovado **×0,94 por fase e piso de 1,3 s por linha** (2,50 s na fase 8, 2,35 na 9, 1,95 na 12, 1,62 na 15, piso na fase 19).
-- **Céu:** cicla. Ciclo de **6 fases** depois da fase 7 (volta ao amanhecer na fase 8). É mudança visual: exige protótipo com vídeo + stills e página aberta no Browser antes de entrar (a transição noite → amanhecer deve aparecer no vídeo).
+- **Céu (substituído em 2026-12-28 pela §64: quem manda no céu é a música):** cicla. Ciclo de **6 fases** depois da fase 7 (volta ao amanhecer na fase 8). É mudança visual: exige protótipo com vídeo + stills e página aberta no Browser antes de entrar (a transição noite → amanhecer deve aparecer no vídeo).
 - **Fase máxima:** infinito, sem teto.
 - **Numeração:** romano completo (XI, XII, XX, XXXII…) no banner, na escolha de relíquia, no game over e no HUD (hoje `_roman` para no X).
 - **Raridade das relíquias:** trava na fase 8 (os pesos param nos valores da fase 8).
@@ -1535,3 +1535,24 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Regra:** emblema creme sobre a cor do Lótus vira azul `#2c57a0`, como a flor do bloco. Na carta que carrega, só a parte sobre o branco fica azul; a onda da carga também.
 - **Flor da Batucada:** desenho a lápis de cinco pétalas, igual à do bloco, na carta e na escolha de melhoria. A página de Poderes da pausa mantém o desenho dela.
 - **Código:** `_spell_ink`, `_draw_spell_emblem` e o desenho 25 de `_hudb_glyph` em `scripts/game_3d.gd`. Revisão: `docs/art-previews/carta-batucada-2026-12-26/index.html`.
+
+## 63. Luta de chefe: música própria (criador, 2026-12-28) — no jogo
+
+- **Pedido:** "implemente essas musicas temas de boss fights para os seguintes personagens mencionados".
+- **Música, no jogo:** toca a do chefe enfrentado. `boss_ra.mp3` (Solar Falcon), `boss_anubis.mp3` (Lantern's Vigil), `boss_set.mp3` (Desert Duel) e `boss_isis.mp3` (Winged Ascendance, espera ela
+  virar chefe) em `assets/audio/themes/`, sem alteração. Khepri não existe no jogo: "Guardar para depois" (`boss_khepri.mp3`, Desert Mirage, sem tocar em lugar nenhum).
+  - Entra em 0,8 s no lugar da música da partida, repete sem o silêncio das pontas e devolve a música da partida quando o chefe cai. -9 dB, na altura da música calma. Controle próprio nas opções de
+    som, "Música das lutas de chefe" (tempos, volume e controle: escolhas do agente).
+  - Código e testes do DeepSeek: `scripts/boss_music.gd`, ligação em `scripts/game_3d.gd`, `sound_mix.gd`, `settings.gd`; `tests/test_boss_music.gd`.
+
+## 64. Músicas da partida, dia e noite (criador, 2026-12-28) — no jogo, som e passagem aprovados ("aprovo")
+
+- **Pedido:** "adicione estas músicas ambience no jogo (sem tomar lugar da antiga) para darem play"; "o jogo deve ir pra versão noite 3 segundos depois que a versão dia acaba, isso inclui com
+  o jogo ficando de noite como já ocorre"; "a seleção de músicas é aleatória".
+- **Respostas do criador:** Submerged Trial "pode ser ambos dia ou noite"; a antiga entra no sorteio, "Só de dia"; no céu, "Só a música manda"; depois da noite, "Amanhece, novo sorteio"; na passagem
+  para a noite, "Sorteia outra noite" (não é o par fixo); depois do chefe, "Recomeça depois" (outra do mesmo horário, o céu não muda na luta).
+- **Perigo:** "a musica fica .35x mais rápida", "só mais rápido, mesmo tom" (as versões mais lentas foram ouvidas e descartadas). A antiga "Acelera como as novas". A camada de tensão saiu.
+- **Escolhas do agente:** a antiga toca 160 s (7 voltas); volume −9 dB, como o tema de chefe; "Músicas da partida" no lugar de "Música tensa" nas opções de som; partida continuada volta no horário
+  em que foi salva; a música que acabou de tocar não é sorteada em seguida.
+- **Arquivos:** `assets/audio/ambience/` (originais sem alteração e cópias `_fast` a 1,35x), `music_calm_fast.wav`. Código e testes do DeepSeek: `scripts/run_music.gd`, `tests/test_run_music.gd`, cena
+  `musica_dia_noite`, comando `music` do debug.

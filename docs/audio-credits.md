@@ -119,3 +119,9 @@ CC0 recordings (the originals need a login). All were cut, filtered, levelled an
 | `an_grilo_3.ogg` | sparse cricket | "Night Cricket (single)", Nakhas — https://freesound.org/s/523540/ | CC0 1.0 |
 | `an_chama.ogg` | hum of the blue flame | original, synthesized by the script above (no recording) | original |
 CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ — both credits are in Settings > Credits (`CREDITS_SOUNDS`).
+
+## Run music, day and night (2026-12-28)
+- Files: `assets/audio/ambience/nile_waters_day.mp3`, `nile_waters_night.mp3` ("Nile Waters"), `nile_mirage_day.mp3` ("Nile Mirage"),
+  `nile_nightfall_night.mp3` ("Nile Nightfall") and `submerged_trial.mp3` ("Submerged Trial"), sent by the creator and kept unmodified.
+  The artist tag of the files is `galaxybanjo5`.
+- `*_fast.mp3` and `assets/audio/duat/music_calm_fast.wav`: the same songs at 1.35x, same pitch (ffmpeg `atempo`), for the tall tower.

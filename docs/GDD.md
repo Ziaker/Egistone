@@ -66,7 +66,7 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
 - **The 3D well:** the run is presented as a 3D stone well (`scripts/game_3d.gd` + `prototypes/egistone/*.gdshader*`):
   3D carved stones (`assets/art/stones/stone_*.obj` + albedo/normal/fx textures; `seal.glb`; mummy cut, coin),
   a rock/sand well, pillars, sky/desert maps (`assets/art/maps`, `assets/art/pillars`), ink-outline and
-  paper-grain filters, day/night sky shift by phase.
+  paper-grain filters, day/night sky moved by the music (§11).
 - **Ink & Papyrus filter:** reaching a chain of x15 in a run unlocks the "Ink & Papyrus" visual filter
   (`Save.INK_FILTER_CHAIN_REQ = 15`); it can be switched on/off in Settings > Gameplay & accessibility (Visual
   Filter: Standard / Ink & Papyrus).
@@ -196,7 +196,7 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
   stop-time clock only starts counting once the match's clears/falls settle, so the full stop is actually available
   (walking mummies march on the settled board during it).
 - **Danger and top out:** the stack is in danger while any of the top 3 rows is occupied (the serpent of
-  the tall-tower warning, heartbeat, tension music). If the stack reaches the top and stays blocked for the 2.0 s grace period, the run is lost. No number shows that time: the
+  the tall-tower warning, heartbeat, faster music). If the stack reaches the top and stays blocked for the 2.0 s grace period, the run is lost. No number shows that time: the
   frieze of the brim breaks while it runs (below).
   The `Shen Ring` relic (rare, at most 3 copies) adds 1 s per copy: 3, 4, 5 s. `scripts/fx/tower_alarm.gd` measures how high the tower stands
   (rows 3, 2 and 1) for the tall-tower warning: **Apep** comes down (`scripts/fx/apep_alarm.gd`), two loops behind the tower at the third row, a
@@ -373,7 +373,7 @@ upgrade rules as the other gods (§6.1). Rules in `scripts/spells/spell_controll
 | 4 | **Rhythm** | Eye | The board stops and 3 blocks light up, each to be tapped at the right time. A block hit in time turns musical: the match it is in scores 20 % more. A miss loses only that block. Look (approved 2026-12-24, "Salto"): the block jumps, the right time is its landing, and a musical block becomes a tambourine. | 4 blocks, 35 %. | 5 blocks, 50 %. |
 
 The names are working names. **Unlock:** in the Journey (creator), not by a phase of Endless; how and where is decided later.
-**Still missing for Set (checked against code, 2026-12-25):** **title screen art** (`bg_title_set`, `Nilo.TITLE_BG`, `title_alive.gd`, `title_ambience.gd`, `title_ribbons.gd`), **4 loading palettes** in `scripts/transitions/inks.gd`, **own pause colours** (`pause_base.gd` `own` and `pause_ink.gd`; poster ribbon and `HUDB_GODS["set"]` already exist), **boss fight music theme** (currently only `music_calm`/`music_tension` exist), **own 3D pillar** (`GOD_PILLARS`), and Journey unlock. (His theme music `theme_set.mp3`, voice `Set-Hehe.wav`, 29 spell/curse SFX WAVs and 4 Spell Vessel stones are already in the game.)
+**Still missing for Set (checked against code, 2026-12-25):** **title screen art** (`bg_title_set`, `Nilo.TITLE_BG`, `title_alive.gd`, `title_ambience.gd`, `title_ribbons.gd`), **4 loading palettes** in `scripts/transitions/inks.gd`, **own pause colours** (`pause_base.gd` `own` and `pause_ink.gd`; poster ribbon and `HUDB_GODS["set"]` already exist), **own 3D pillar** (`GOD_PILLARS`), and Journey unlock. (His theme music `theme_set.mp3`, voice `Set-Hehe.wav`, 29 spell/curse SFX WAVs and 4 Spell Vessel stones are already in the game.)
 
 **Horus, The Puppeteer (creator, 2026-12-23; spells & curses approved & base built 2026-12-25 — no combat VFX yet):** a falcon in a tall crown and a starred cloak, working a red puppet with strings.
 Full figure (`assets/ui/nilo/full_horus.webp` + `night/full_horus.webp`: approved harmonized "O Mestre de Cerimônias", 2026-12-25, `decisions.md` §54), standardized zoomed icons (`portrait_horus.png`, `head_horus.webp`, `night/head_horus.webp`, 5 reactions and 18 halos — approved 2026-12-25), HUD/Pause/Poster colours, 4 loading palettes (`inks.gd`) and 4 Spell Vessel stones (`tools/art/vessel_stones.py`) are in the game (stills in `docs/art-previews/horus-basico-2026-12-25/` and `docs/art-previews/horus-corpo-novo-2026-12-25/`). **Main icon (creator, 2026-12-23; reaffirmed 2026-12-24):** `portrait_horus.png` and `head_horus.webp` use the `horus_vantagem`
@@ -473,15 +473,14 @@ The main roguelite run, played with the selected god (Ra or Anubis).
   phase 3 at 6,500, phase 4 at 12,000, phase 5 at 19,000, phase 6 at 28,000, phase 7 at 40,000, phase 8 at
   55,000. **Design (creator, 2026-12-20/21): phases continue past 8, with no maximum phase** (the achievement
   tiers go to phase 32 and the negative-wave curves are defined up to phase 20+). *Implemented 2026-12-21 in
-  `Data.phase_start_points`, `Data.roman`, `Data.sky_hour_for_phase` and `rise_spr_for_phase` (game_3d.gd); test
-  `tests/test_phases_above_8.gd`; the sky cycle awaits the creator's visual judgment.* Rules above phase 8
+  `Data.phase_start_points`, `Data.roman` and `rise_spr_for_phase` (game_3d.gd); test
+  `tests/test_phases_above_8.gd`.* Rules above phase 8
   (decided 2026-12-21):
   - **Points:** every phase above 8 needs **+15,000** points over the previous one (phase 9 = 70,000, 10 = 85,000,
     11 = 100,000, 12 = 115,000, 20 = 235,000, 32 = 415,000).
   - **Rise:** seconds per row are multiplied by **×0.94** per phase above 8, with a floor of **1.3 s per row**
     (2.50 s at phase 8, 2.35 at 9, 1.95 at 12, 1.62 at 15, floor reached at phase 19).
-  - **Sky:** the day/night cycle repeats every **6 phases** after phase 7 (back to dawn at phase 8). It is a visual
-    change: it needs a video + stills prototype before it enters the game.
+  - **Sky:** no longer moved by the phase: the music makes day and night (§11, creator, 2026-12-28).
   - **Phase numbering:** full Roman numerals (XI, XII, XX, XXXII…) in the banner, relic pick, game over and HUD.
   - **Relic rarity weights** stop changing at phase 8 (they stay at the phase-8 values).
   - **Negative waves** (sand, stone, red mummy, seal) follow the §5 curves unchanged above phase 8, caps included
@@ -490,8 +489,8 @@ The main roguelite run, played with the selected god (Ra or Anubis).
   20…) and a **boss fight happens every 10 phases** (10, 20, 30…), right after the shop, whether the player entered it
   or skipped it. The fair waits **15 s** on its own ribbon, never together with the reward ribbon; with no tap the visit is lost (creator, 2026-12-26).
   The boss comes once the ribbons of the phase are gone, and the phase does not advance before the fight. The boss phase is the fight itself: it is won by scoring the 15,000 points of that phase (§8.4).
-- **Per phase:** rise speeds up (§4.1), Lotus joins from phase 3, one relic choice, phase banner and day/night
-  sky shift; stone, sand, mummy and seal waves follow §5.
+- **Per phase:** rise speeds up (§4.1), Lotus joins from phase 3, one relic choice, phase banner;
+  stone, sand, mummy and seal waves follow §5.
 - **Every 5,000 points:** a spell upgrade choice (one spell Lv.+1).
 - **End of run:** the stack tops out (or the run is restarted from the pause menu). Results (a torn-paper poster with the
   god's reaction portrait, `scripts/ui/results_board.gd`) show the score, best
@@ -717,6 +716,10 @@ portrait on its defeat icon and blows it into many pieces; then the victory of t
 hit-stop, shake and haptics; each match of the player flies back and knocks the boss's portrait, harder with more points.
 Everything is scaled by the Settings (screen shake, flash mode, reduce motion).
 
+**Music (creator, 2026-12-28; in the game):** each boss brings its own theme: `assets/audio/themes/boss_ra.mp3`, `boss_anubis.mp3`, `boss_set.mp3`. It takes over from the two
+beds in 0.8 s when the fight starts, loops, and gives way to them when the boss falls. It has its own slider ("Boss fight music"). `boss_isis.mp3` is wired and waits for Isis to be a boss;
+`boss_khepri.mp3` is kept for a future character (creator: "Guardar para depois"). Rules: `scripts/boss_music.gd`; test `test_boss_music`; [decisions.md §63](decisions.md).
+
 **State:** both fights, against Anubis and against Ra, are in the game and **on**: Trials of the Journey, Endless every 10 phases and the boss day
 (`scripts/boss_fight.gd`, `scripts/fx/boss_fx.gd`, `scripts/fx/ra_curses.gd`, `scripts/ui/boss_defeat.gd`, curse rules in `scripts/board.gd`; test
 `tests/test_boss_fight.gd`). `-- --boss` on the command line opens a fight directly.
@@ -769,8 +772,17 @@ Everything is scaled by the Settings (screen shake, flash mode, reduce motion).
 ## 11. Sound
 
 - **Buses:** Master (with a hard limiter at −0.8 dB) / Music / SFX; volumes in Settings; "Mute all".
-- **Music:** two looping beds generated by code (`assets/audio/duat/music_calm.wav`,
-  `music_tension.wav`), crossfaded by phase and danger (calm at −9 dB, tension rises with phase/danger).
+- **Music of a run (creator, 2026-12-28; sound and day/night change approved):** songs drawn at random, and the music makes day and night.
+  - **Day pool:** Nile Waters, Nile Mirage, Submerged Trial and the old calm bed (`assets/audio/duat/music_calm.wav`, 7 turns = 160 s).
+    **Night pool:** Nile Waters night, Nile Nightfall, Submerged Trial. The song that has just played is never drawn again right away.
+  - 3 s after a day song ends, a night song starts and the sky turns to night with it (2.5 s); 3 s after the night song ends, the sky dawns
+    with another day song. The phase no longer moves the sky.
+  - **Tall tower:** the song plays 1.35x faster at the same pitch (a second, stretched file: `*_fast`) and 4 dB lower under the heartbeat.
+    There is no tension layer any more.
+  - **Boss fight:** the boss theme takes over and the sky stays; after it, another song of the same period. A continued run comes back in the
+    period it was saved in, with a new song.
+  - Files in `assets/audio/ambience`, rules in `scripts/run_music.gd`, −9 dB, sliders "Run music" and "Calm music";
+    `test_run_music` and the scene `musica_dia_noite`; [decisions.md §64](decisions.md).
 - **Character-selection themes (Gods screen, creator 2026-12-20):** Ra, Anubis and Set play their themes
   (`assets/audio/themes/theme_ra.mp3` 1:17 / `theme_anubis.mp3` 1:21 / `theme_set.mp3` 1:20; pack files unmodified, 192 kbps stereo
   48 kHz, loudness-matched at −11.3 to −11.7 LUFS) while highlighted on the Gods screen. Switching the highlighted
@@ -829,25 +841,24 @@ the same delivery (rule at the top).
 **Not built**
 
 - **Reward ribbons, the 15 new cards and the Altar with every relic open** (§7, §9): in the game; the creator has not judged how they look there (the ribbons were approved as a prototype).
-1. **Set** (§3, §6.2, §6.3): **missing title screen art** (`bg_title_set`, `Nilo.TITLE_BG`, `title_alive.gd`, `title_ambience.gd`, `title_ribbons.gd`), **4 loading palettes** (`inks.gd`), **own pause colours** (`pause_base.gd`/`pause_ink.gd`), **boss fight music theme**, **own 3D pillar** (`GOD_PILLARS`), and his **Journey unlock** (campaign not defined yet; creator, 2026-12-25: "ignore por ora"). He was made playable before these by the creator's order (2026-12-25, `decisions.md` §55): the title shows Ra's painting and the loadings Ra's colours. His spells, curses, combat VFX, 29 SFX WAVs, `theme_set.mp3`, voice `Set-Hehe.wav`, poster ribbon and `HUDB_GODS["set"]` are already in the game. Every character is finished before the campaign is reworked (creator, 2026-12-25).
-2. **Gods:** Isis and Sobek have art and appear in the gallery, but have no spells in the code, **title screen art**, theme music, boss fight music theme, spell/curse SFX, own pillar or voice and cannot be played. Sobek's kit is decided (§6.2, §8.4); Isis's waits for the creator's idea. Horus has his 4 spells, 4 curses, loading palettes, UI/pause/poster colours, night cutouts, approved standardized icons and 4 Spell Vessel stones implemented (2026-12-25, §3, §6.2, §8.4), without **title screen art**, combat VFX, theme music, boss fight music theme, voice, spell/curse SFX, own pillar or unlock yet; he stays out of `ACTIVE_GOD_IDS` and the random Endless boss pool (`LIVE_BOSSES`) until then. The 192 achievements of the four non-playable gods stay out of the list until each can be played.
+1. **Set** (§3, §6.2, §6.3): **missing title screen art** (`bg_title_set`, `Nilo.TITLE_BG`, `title_alive.gd`, `title_ambience.gd`, `title_ribbons.gd`), **4 loading palettes** (`inks.gd`), **own pause colours** (`pause_base.gd`/`pause_ink.gd`), **own 3D pillar** (`GOD_PILLARS`), and his **Journey unlock** (campaign not defined yet; creator, 2026-12-25: "ignore por ora"). He was made playable before these by the creator's order (2026-12-25, `decisions.md` §55): the title shows Ra's painting and the loadings Ra's colours. His spells, curses, combat VFX, 29 SFX WAVs, `theme_set.mp3`, `boss_set.mp3`, voice `Set-Hehe.wav`, poster ribbon and `HUDB_GODS["set"]` are already in the game. Every character is finished before the campaign is reworked (creator, 2026-12-25).
+2. **Gods:** Isis and Sobek have art and appear in the gallery, but have no spells in the code, **title screen art**, theme music, spell/curse SFX, own pillar or voice and cannot be played. Isis's boss fight theme is already in the project; Sobek's is missing. Sobek's kit is decided (§6.2, §8.4); Isis's waits for the creator's idea. Horus has his 4 spells, 4 curses, loading palettes, UI/pause/poster colours, night cutouts, approved standardized icons and 4 Spell Vessel stones implemented (2026-12-25, §3, §6.2, §8.4), without **title screen art**, combat VFX, theme music, boss fight music theme, voice, spell/curse SFX, own pillar or unlock yet; he stays out of `ACTIVE_GOD_IDS` and the random Endless boss pool (`LIVE_BOSSES`) until then. The 192 achievements of the four non-playable gods stay out of the list until each can be played.
 3. **Loading palettes:** Set, Isis and Sobek have their colours read from the art (§3), but which one goes to sky, sand, line or star is the
    creator's call (mandatory per §6.3). Horus's palette is in `scripts/transitions/inks.gd` (item 10 below).
-   Ra and Anubis also still need **boss fight music themes** per §6.3 if not yet delivered.
+   The boss fight themes of Ra, Anubis and Set are in the game (2026-12-28, §8.4).
 4. **Horus's advantage reaction art:** main icon swap is done (`vantagem-v6.png`); `reactions/horus_vantagem.png` still duplicates it until the creator supplies a new advantage reaction art (§6.2).
 5. **For the mobile export (§14):** real ad SDK (ads are simulated), consent and age gate, daily reminder and cloud save. "Keep other apps' music" and
    "Daily run reminder" are switches in Settings with no effect yet; the store, contact, privacy and terms links are example addresses.
 
 **In the game, waiting for the creator's judgment**
 
-6. **Sky cycle** above phase 8 (§8.1).
-7. **Daily event** (§8.2): how it looks (`docs/art-previews/evento-diario-2026-12-23/index.html`), and whether this stays: the relic cards come from the
+6. **Daily event** (§8.2): how it looks (`docs/art-previews/evento-diario-2026-12-23/index.html`), and whether this stays: the relic cards come from the
    collection of each player and the Feira do Nilo spends the shop coins they saved, so a player with more of both has an advantage on the same day.
-8. **Top of the tower** (§4.1): the id, name, text and icon of the `Shen Ring`. The new places of the xN and of the boss's timer were not yet seen moving in the game
+7. **Top of the tower** (§4.1): the id, name, text and icon of the `Shen Ring`. The new places of the xN and of the boss's timer were not yet seen moving in the game
    (`docs/art-previews/aviso-apep-2026-12-24/index.html`).
-9. **Pause** (§3): the two screens in the game, with Powers and Settings, which the prototypes did not have
+8. **Pause** (§3): the two screens in the game, with Powers and Settings, which the prototypes did not have
    (`docs/art-previews/pausa-2026-12-24/index.html`).
-10. **Horus basic identity** (§3, §6.2): the 4 loading screens, HUD B, Gravura/Tinta pause, night-mode Gods portrait and 4 Spell Vessel stones
+9. **Horus basic identity** (§3, §6.2): the 4 loading screens, HUD B, Gravura/Tinta pause, night-mode Gods portrait and 4 Spell Vessel stones
     (`docs/art-previews/horus-basico-2026-12-25/`).
 
 ## 14. Out of scope for this version

@@ -1,0 +1,12 @@
+# Music turns the sky (scripts/run_music.gd): after the day song ends the gap runs, then a night song starts and the sky
+# goes to night.
+run ra 3; stops off
+music waters_day
+until game.run_music.song == "waters_day" 5
+music end
+until game.run_music.song == "" 5
+expect game.run_music.gap > 0.0
+until game.run_music.night 8
+until game.hour > 0.99 6
+expect game.run_music.night
+expect game.hour > 0.99

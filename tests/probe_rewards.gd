@@ -55,7 +55,7 @@ func _open(points: int, phase: int) -> void:
 	game.score = points
 	game.shown_score = float(points)
 	game.phase = phase
-	game.hour = root.get_node("Data").sky_hour_for_phase(phase)
+	game.hour = 0.0
 	game.chain_peak = 5
 	game.chain_gold = 24
 	game.board.types = 6

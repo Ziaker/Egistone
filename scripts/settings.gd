@@ -28,7 +28,7 @@ const DEFAULTS := {
 	# shop (Feira do Nilo, Endless mode): scripts/ui/shop_feira_fx.gd
 	"snd_shop_open": 1.0, "snd_shop_enter": 1.0, "snd_shop_card": 1.0, "snd_shop_select": 1.0, "snd_shop_buy": 1.0,
 	"snd_shop_tick": 1.0, "snd_shop_reroll": 1.0, "snd_shop_deny": 1.0, "snd_shop_exit": 1.0,
-	"snd_music_calm": 1.0, "snd_music_tension": 1.0,
+	"snd_music_run": 1.0, "snd_music_calm": 1.0, "snd_music_boss": 1.0,
 	"snd_gameover": 1.0,
 	"snd_transition": 1.0, "snd_countdown": 1.0,
 	# gameplay and accessibility

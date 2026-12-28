@@ -54,7 +54,7 @@ func _run() -> void:
 	game.skip_intro()
 	game.demo_reset(11, 3)
 	game.phase = int(a.get("phase", "1"))
-	game.hour = root.get_node("Data").sky_hour_for_phase(game.phase)
+	game.hour = 0.0
 	game._apply_daylight(true)
 	for i in 4:
 		game.spells.spells[game.spells.order[i]].level = 3 - mini(i, 2)

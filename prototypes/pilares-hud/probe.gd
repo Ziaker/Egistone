@@ -50,7 +50,7 @@ func _run() -> void:
 	if not a.has("stage"):
 		game.demo_reset(11, 6)
 	game.phase = int(a.get("phase", "1"))
-	game.hour = root.get_node("Data").sky_hour_for_phase(game.phase)
+	game.hour = 0.0
 	game._apply_daylight(true)
 	await _wait(1.2)
 	var pre: String = a.get("pre", "")

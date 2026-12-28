@@ -72,7 +72,7 @@ func _load_until_exit() -> void:
 func _inventory(g) -> Dictionary:
 	return {"meshes": g.meshes.size(), "mats": g.mats.size(), "ghosts": g.ghost_mats.size(), "raw": g.raw_ghosts.size(), "sfx": g.sfx.size(),
 		"hud_tex": g.hudb_tex.size(), "world": g.world.get_child_count(), "hud": g.hud.get_child_count(), "children": g.get_child_count(),
-		"cards": g.hudb_left_cards.size(), "music": g.music_players.size(), "chunks": g.chunk_src.size(), "reactions": g.portrait_reaction_tex.size()}
+		"cards": g.hudb_left_cards.size(), "music": g.run_music.players.size(), "chunks": g.chunk_src.size(), "reactions": g.portrait_reaction_tex.size()}
 
 
 func _run() -> void:
@@ -116,7 +116,7 @@ func _test_own() -> void:
 	await _load_until_built()
 	check(run.is_built and run.hud.visible, "it is whole before the loading ends")
 	check(run.intro_active and run.intro_ctrl.t == 0.0 and not run.board.running, "and its entrance has not moved")
-	check(not run.music_players[0].playing and not run.music_players[1].playing, "its music waits too")
+	check(not run.run_music.players[0].playing and not run.run_music.players[1].playing, "its music waits too")
 	var whole = load("res://scripts/game_3d.gd").new("ra")
 	root.add_child(whole)
 	check(whole.is_built, "without a loading screen the run is built at once")
@@ -146,7 +146,7 @@ func _test_own() -> void:
 	check(host._to >= host._fx.out_len and not run.intro_active and run.process_mode == Node.PROCESS_MODE_INHERIT, "whole, the run goes on")
 	await _tick(8)
 	check(not host.is_busy() and host._layer_root.modulate.a == 1.0, "and its picture has given way to it")
-	check(not run.staged and run.music_players[0].playing and run.music_players[1].playing, "awake, with music")
+	check(not run.staged and String(run.run_music.song) != "" and run.run_music.players[0].playing, "awake, with music")
 	check(host._layer_root.mouse_filter == Control.MOUSE_FILTER_IGNORE and host._fx == null, "nothing of the loading is left over the board")
 	_close()
 
