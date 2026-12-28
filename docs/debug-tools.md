@@ -21,9 +21,14 @@ renderer and says nothing about the game.
 `bash tools/cloud/setup_blender.sh` installs Blender 5.2.2, the add-on of the Blender MCP, Motion Lens and its skill. In a Claude Code cloud
 environment:
 
-1. Network access: **Limited**, keep **Allow package managers** on, and add `download.blender.org` and `raw.githubusercontent.com` to the
-   allowed domains.
-2. Setup script: `bash tools/cloud/setup.sh && bash tools/cloud/setup_blender.sh`, run from the folder of the repository.
+1. Network access: **Limited**, keep **Allow package managers** on, and add `download.blender.org` to **Allowed domains**.
+2. Setup script (it brings its own copy of the repository, so it does not matter whether the session's one is there yet; about 2 minutes):
+
+```
+git clone --depth 1 https://github.com/Ziaker/Egistone.git /opt/egistone && bash /opt/egistone/tools/cloud/setup.sh && bash /opt/egistone/tools/cloud/setup_blender.sh
+```
+
+   In each new session run `bash tools/cloud/setup.sh` once, to import the project in the folder of the session.
 3. `.mcp.json` starts the server `blender-nuvem` (`tools/cloud/blender/mcp.sh`), which opens Blender on a virtual screen by itself.
 
 `python3 tools/cloud/blender/check.py --out photo.png` checks the whole chain. There is no video card: use small previews, renders are slow.
