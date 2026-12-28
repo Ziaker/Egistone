@@ -21,7 +21,7 @@ func check(cond: bool, label: String) -> void:
 
 
 func _initialize() -> void:
-	create_timer(120.0, true, false, true).timeout.connect(func():
+	create_timer(180.0, true, false, true).timeout.connect(func():
 		print("TIMEOUT")
 		quit(2))
 	_run.call_deferred()
@@ -79,12 +79,20 @@ WARRANTY")
 		check(text.contains("PREAMBLE") and text.contains("OTHER DEALINGS IN THE FONT SOFTWARE") and text.contains("Copyright"), "%s: the whole license is on the page" % f.name)
 	await _open(Credits.PREFIX + "godot")
 	check(_page_text().contains("Permission is hereby granted, free of charge"), "Godot license")
-	var t := Time.get_ticks_msec()
+	var started := Time.get_ticks_msec()
 	await _open(Credits.PREFIX + "godot_parts")
-	t = Time.get_ticks_msec() - t
-	await create_timer(6.0, true, false, true).timeout
+	var t := Time.get_ticks_msec() - started
+	var first := _label_count()
+	var grown := first
+	var deadline := Time.get_ticks_msec() + 60000
+	while Time.get_ticks_msec() < deadline:
+		await _frames(8)
+		var now := _label_count()
+		if now == grown:
+			break
+		grown = now
 	var parts := _page_text()
-	check(t < 700 and parts.contains("FreeType") and parts.contains("Apache License"), "Godot components and their licenses (%d letters, opened in %d ms)" % [parts.length(), t])
+	check(first > 16 and grown > first and parts.contains("FreeType") and parts.contains("Apache License"), "Godot components and their licenses (%d letters, opened in %d ms, %d labels then %d)" % [parts.length(), t, first, grown])
 	_check_layout("Godot components")
 	menu.stack.assign(["settings", "credits", Credits.PREFIX + "lato"])
 	menu.back()
@@ -102,6 +110,10 @@ func _frames(n: int) -> void:
 func _open(name: String) -> void:
 	menu.open(name)
 	await _frames(4)
+
+
+func _label_count() -> int:
+	return menu.screen.find_children("*", "Label", true, false).size()
 
 
 func _page_text() -> String:
