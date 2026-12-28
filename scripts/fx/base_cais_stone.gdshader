@@ -18,8 +18,8 @@ varying float v_t;
 void vertex() {
 	float sec = mix(TIME * wind, manual_t, use_manual_t);
 	v_t = mod(sec, BASE_PERIOD) * (BASE_TAU / BASE_PERIOD);
-	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec3 nw = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec3 w = VERTEX;
+	vec3 nw = normalize(NORMAL);
 	v_bl = vec3(w.x, -w.z, w.y);
 	v_bn = vec3(nw.x, -nw.z, nw.y);
 	v_mat = UV.x * 4.0;

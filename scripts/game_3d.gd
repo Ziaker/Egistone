@@ -3809,10 +3809,14 @@ func _place_modal(c: Control) -> void:
 
 
 ## The dune's near edge is pushed towards the camera until it leaves the bottom of the screen. Ripples are drawn in
-## world space, so they keep their size.
+## the space of the mesh, so they keep their size.
 func _extend_sand(vis_y: float) -> void:
-	var need := vis_y + 60.0 - layout_y - BOARD_POS.y + EYE_Y * PX   # px below the eye line
-	var z_need := (Z_MAP + CAM_D) - (-11.6 - EYE_Y) * -1.0 * PX * CAM_D / need
+	var spare := 60.0 if base_surface_id == "" else 50.0   # the bases end 55 px below a 1280 screen, unstretched
+	var need := vis_y + spare - layout_y - BOARD_POS.y + EYE_Y * PX   # px below the eye line
+	var lie := BaseSurfaceLoader.placement() if base_surface_id != "" else Transform3D.IDENTITY
+	var ground_y := (lie * Vector3(0.0, -11.6, 0.0)).y
+	var z_need := (Z_MAP + CAM_D) - (EYE_Y - ground_y) * PX * CAM_D / need
+	z_need = (lie.affine_inverse() * Vector3(0.0, ground_y, z_need)).z   # in the space of the mesh
 	for mi in sand_front_node.find_children("*", "MeshInstance3D", true, false):
 		if bool(mi.get_meta("no_extend", false)):
 			continue   # keep 05 Cais slabs and 02 Lótus leaves/reeds rigid (never stretched)

@@ -981,6 +981,14 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   - `lotus_fx.glb` (114 verts, 112 tris; total 2.106 tris): flores de lótus e anéis em expansão nas laterais.
   - `basalto_fx.glb` (60 verts, 56 tris; total 1.798 tris): duas rajadas de pó prateado com pontas afiladas (`feather_mode = 2`).
   - `cais_fx.glb` (132 verts, 120 tris; total 1.834 tris): espumas suaves contidas nos canais de água entre as lajes (`Z_g = 1,34 / 2,02 / 2,58`).
+- **Costura mais baixa (criador, 2026-12-28: "aprovo a opção B") — no jogo, visual no jogo aprovado ("aprovado, faz o commit"):** "em algumas versões de "areia" [...]
+  fica dificil de ver os blocos quando já estão presentes para serem alterados/dar match". As seis bases cobriam metade da fileira ativa de baixo. A costura
+  desce de −11,50 para −11,89, como na areia do deserto, e o chão encolhe na direção dela (altura 0,65, profundidade 0,54) para a formiga-leão, as lajes e
+  as dobras caberem em 720×1280. A areia do deserto não mudou.
+  - **Consequência corrigida:** com o chão mais baixo aparecia uma faixa preta ao pé do Nilômetro, Naos, Canopos, Anúbis e Rá, porque a pintura deles acaba
+    em −11,88. O shader agora repete a pintura espelhada abaixo dessa linha; os modelos não mudaram.
+  - **Código:** `placement()` em `scripts/fx/base_surface_loader.gd`, shaders `base_*` e `pillar_{hud,anubis,ra}`, `_extend_sand` em `scripts/game_3d.gd` (agente);
+    `test_base_surfaces` e cena `bases_costura` (DeepSeek). Revisão: `docs/art-previews/bases-costura-baixa-2026-12-28/index.html`.
 
 ## 27. Pilares novos precisam nascer em volta do HUD (criador, 2026-12-22)
 

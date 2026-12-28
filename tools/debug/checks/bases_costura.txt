@@ -1,0 +1,17 @@
+# The seam of the six bases stands at or under -11.88: no base may hide half of the lowest active row (bug of 2026-12-28).
+run ra 5; waves off; stops off
+board 012345/234501/450123
+rise off
+expect game.set_base_surface("nilo")
+expect (game.sand_front_node.transform * Vector3(0, -11.5, 0.78)).y <= -11.88
+expect game.set_base_surface("lotus")
+expect (game.sand_front_node.transform * Vector3(0, -11.5, 0.78)).y <= -11.88
+expect game.set_base_surface("basalto")
+expect (game.sand_front_node.transform * Vector3(0, -11.5, 0.78)).y <= -11.88
+expect game.set_base_surface("terra_vermelha")
+expect (game.sand_front_node.transform * Vector3(0, -11.5, 0.78)).y <= -11.88
+expect game.set_base_surface("cais")
+expect (game.sand_front_node.transform * Vector3(0, -11.5, 0.78)).y <= -11.88
+expect game.set_base_surface("obsidiana")
+expect (game.sand_front_node.transform * Vector3(0, -11.5, 0.78)).y <= -11.88
+expect game.set_base_surface("")

@@ -48,7 +48,7 @@ vec3 place(float x, float y, float t) {
 void vertex() {
 	float sec = mix(TIME * wind, manual_t, use_manual_t);
 	float t = mod(sec, BASE_PERIOD) * (BASE_TAU / BASE_PERIOD);
-	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 w = VERTEX;
 	vec3 b = vec3(w.x, -w.z, w.y - BASE_SEAM_Y);
 	vec3 bn = vec3(0.0, 0.0, 1.0);
 	// Only the top moves; the sealed skirt (Blender z -12.01) stays.
@@ -60,8 +60,8 @@ void vertex() {
 		bn = normalize(cross(dx, dy));
 		// Limits of the scene: never over the seam in front of the board, never into the pillars.
 		b.z = min(b.z, w.x > -0.001 && w.x < 6.001 ? 0.0 : BASE_MAX_SIDE_Y - BASE_SEAM_Y);
-		VERTEX = (inverse(MODEL_MATRIX) * vec4(b.x, b.z + BASE_SEAM_Y, -b.y, 1.0)).xyz;
-		NORMAL = normalize((inverse(MODEL_MATRIX) * vec4(bn.x, bn.z, -bn.y, 0.0)).xyz);
+		VERTEX = vec3(b.x, b.z + BASE_SEAM_Y, -b.y);
+		NORMAL = normalize(vec3(bn.x, bn.z, -bn.y));
 	}
 	v_bl = b;
 	v_bn = bn;

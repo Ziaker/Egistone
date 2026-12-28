@@ -21,9 +21,11 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 a = texture(albedo_tex, UV);
-	vec3 fx = texture(fx_tex, UV).rgb;
-	vec3 n = texture(normal_tex, UV).rgb * 2.0 - 1.0;
+	// The atlas is painted down to world y -11.88; the bases of the Altar lie lower, so the plinth goes on mirrored.
+	vec2 uv = vec2(UV.x, UV.y > 0.9935 ? 1.987 - UV.y : UV.y);
+	vec4 a = texture(albedo_tex, uv);
+	vec3 fx = texture(fx_tex, uv).rgb;
+	vec3 n = texture(normal_tex, uv).rgb * 2.0 - 1.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	vec3 col = a.rgb;
 	vec3 glow = vec3(0.0);

@@ -18,7 +18,7 @@ void vertex() {
 	float t = mod(sec, BASE_PERIOD) * (BASE_TAU / BASE_PERIOD);
 	float ang = UV2.x * BASE_TAU;
 	float is_reed = UV.y;
-	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 w = VERTEX;
 	float xb = w.x;
 	float yb = -w.z;
 	float zb = w.y;
@@ -38,7 +38,7 @@ void vertex() {
 	// Hard clamp outside columns at Blender Z <= -11.335
 	zb = min(zb, -11.335);
 	vec3 nw = vec3(xb, zb, -yb);
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(nw, 1.0)).xyz;
+	VERTEX = nw;
 	v_mat = UV.x * 4.0;
 	v_zb = zb;
 }

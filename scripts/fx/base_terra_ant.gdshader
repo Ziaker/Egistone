@@ -25,7 +25,7 @@ varying vec3 v_bn;
 void vertex() {
 	float sec = mix(TIME * wind, manual_t, use_manual_t);
 	float t = mod(sec, BASE_PERIOD) * (BASE_TAU / BASE_PERIOD);
-	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 w = VERTEX;
 	float side = step(0.5, UV.y);
 	float f = mix(PIT_L.w, PIT_R.w, side);
 	float s = strike_at(t, f);
@@ -33,10 +33,10 @@ void vertex() {
 	w.y -= max(0.0, w.y + 11.951) * 0.91 * (1.0 - s);
 	w += vec3(0.018 * s * (1.0 - 2.0 * side), 0.179 * s + 0.025 * bell(t, f - 0.5, 0.24), -0.042 * sin(t - f) * s);
 	w.y = min(w.y, BASE_SEAM_Y);
-	vec3 n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec3 n = normalize(NORMAL);
 	v_bn = vec3(n.x, -n.z, n.y);
 	v_mat = UV.x;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;
+	VERTEX = w;
 }
 
 void fragment() {

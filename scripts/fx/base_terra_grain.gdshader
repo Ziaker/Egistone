@@ -28,7 +28,7 @@ void vertex() {
 	float corner = mod(code, 3.0);
 	vec4 p = side > 0.5 ? PIT_R : PIT_L;
 	float age = mod(frame - (side > 0.5 ? 89.0 : 31.0) + 60.0, 120.0) - 60.0;
-	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 w = VERTEX;
 	vec2 land = vec2(w.x, -w.z) - p.xy;
 	float apex = w.y + 11.9;
 	float u = clamp((age + 3.0 - UV2.x) / UV2.y, 0.0, 1.0);
@@ -39,7 +39,7 @@ void vertex() {
 	float s = UV.y;
 	w = vec3(b.x + s * cos(a) * 1.2, z + s * sin(a), -(b.y + s * 0.54 * sin(a)));
 	w.y = min(w.y, BASE_SEAM_Y);
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;
+	VERTEX = w;
 }
 
 void fragment() {

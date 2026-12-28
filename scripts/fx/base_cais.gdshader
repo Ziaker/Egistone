@@ -16,7 +16,7 @@ varying float v_t;
 void vertex() {
 	float sec = mix(TIME * wind, manual_t, use_manual_t);
 	float t = mod(sec, BASE_PERIOD) * (BASE_TAU / BASE_PERIOD);
-	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 w = VERTEX;
 	float xb = w.x;
 	float yb = -w.z;
 	float zb = w.y;
@@ -30,8 +30,8 @@ void vertex() {
 		}
 		zb = min(zb, BASE_SEAM_Y);
 		vec3 nw = vec3(xb, zb, -yb);
-		VERTEX = (inverse(MODEL_MATRIX) * vec4(nw, 1.0)).xyz;
-		NORMAL = normalize((inverse(MODEL_MATRIX) * vec4(vec3(bn.x, bn.z, -bn.y), 0.0)).xyz);
+		VERTEX = nw;
+		NORMAL = normalize(vec3(bn.x, bn.z, -bn.y));
 	}
 	v_bl = vec3(xb, yb, zb);
 	v_bn = bn;

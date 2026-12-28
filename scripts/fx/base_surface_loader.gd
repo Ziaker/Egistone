@@ -10,6 +10,14 @@ extends RefCounted
 
 const IDS := ["nilo", "lotus", "basalto", "terra_vermelha", "cais", "obsidiana"]
 const PERIOD := 4.0
+## The art was built with its seam at y -11.50, the middle of the lowest playable row. The whole ground is laid lower, at the
+## foot of that row like the desert sand, and squeezed towards its seam (0.65 high, 0.54 deep) so that 720x1280 still shows
+## the ant lions, the three rows of slabs and the folds (creator, 2026-12-28, option B). Shaders work in the art's own space.
+const SEAM := Vector3(0.0, -11.50, 0.78)        # in the art
+const SEAM_Y := -11.89                           # in the world
+const SQUEEZE := Vector3(1.0, 0.65, 0.54)
+const DRIFT_Y := -11.55                          # spindrifts of the desert sand
+const DRIFT_Z := 1.6
 const EXTEND_ROW := 0.85   # depth of one extra row of extended()
 const NOISE_TEX := "res://assets/art/well/bases/base_noise.png"   # 04 and 06 (tools/art/export_base_revisao.py)
 
@@ -38,6 +46,11 @@ static func is_valid(id: String) -> bool:
 	return id in IDS
 
 
+## Where the art of the bases stands in the world.
+static func placement() -> Transform3D:
+	return Transform3D(Basis.from_scale(SQUEEZE), Vector3(0.0, SEAM_Y, SEAM.z) - SEAM * SQUEEZE)
+
+
 static func build(id: String) -> Dictionary:
 	if not is_valid(id):
 		return {}
@@ -47,6 +60,7 @@ static func build(id: String) -> Dictionary:
 		return {}
 	var root := packed.instantiate() as Node3D
 	root.name = "base_surface_%s" % id
+	root.transform = placement()
 	var surf_mat := ShaderMaterial.new()
 	surf_mat.shader = load(SHADERS[id]) as Shader
 	surf_mat.set_shader_parameter("use_manual_t", 1.0)
@@ -168,7 +182,7 @@ const THREAD_Z := [1.95, 2.45, 1.85, 2.30, 1.95, 2.40]
 
 
 ## Ground of 04 and 06 on tall screens: rows of the same mesh go on towards the camera. The shader draws relief and pigment
-## in world space, so nothing is stretched and the pits keep their place, with their ant lions.
+## in the space of the art, so nothing is stretched and the pits keep their place, with their ant lions.
 static func extended(src: Mesh, z_need: float) -> Mesh:
 	var arr := src.surface_get_arrays(0)
 	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
@@ -386,6 +400,8 @@ static func apply_particles(spindrifts: Array, drift_mats: Array, id: String, du
 		if not (sd is GPUParticles3D):
 			continue
 		var p := sd as GPUParticles3D
+		var at := Vector3(p.position.x, DRIFT_Y, DRIFT_Z)
+		p.position = placement() * at if is_valid(id) else at
 		p.amount = int(cfg.amount)
 		p.lifetime = float(cfg.lifetime)
 		var pm := p.process_material as ParticleProcessMaterial

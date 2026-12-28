@@ -108,10 +108,14 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
   (`fixed`), **random among enabled unlocked bases** (`enabled_random`), or **random among all** including locked ones
   (`all_random`, initial default). Applies to **every run, including daily/modifier events (§8.2)**. Each base also drives
   tailored atmospheric particles (mist/spray, golden pollen, silver dust/mica). Side greenery and quay slabs stay rigid
-  on tall screens (`720×1600`), the opaque seam stays locked at Blender Z = −11.50 behind Duat Flames (`z_g = 0.70`), and
+  on tall screens (`720×1600`), the opaque seam stays in front of the Duat Flames (`z_g = 0.70`), and
   motion freezes on pause or with ambient motion off. Tested by `tests/test_base_surfaces.gd` and compared in
   [base-pilares-jogo-2026-12-22](art-previews/base-pilares-jogo-2026-12-22/index.html). See
   [decisions.md §26](decisions.md#26-bases-3d-abaixo-dos-pilares-criador-2026-12-22) for details.
+  **Lower seam (creator, 2026-12-28, option B):** the seam (art Z = −11.50, the middle of the lowest playable row) now lies at world
+  y = −11.89, so the whole active row shows, and the ground is squeezed towards it (0.65 high, 0.54 deep):
+  `BaseSurfaceLoader.placement()`. Guarded by `test_base_surfaces` and the scene `bases_costura`. Captures:
+  [bases-costura-baixa-2026-12-28](art-previews/bases-costura-baixa-2026-12-28/index.html).
 - **Pillars built around the HUD (creator, 2026-12-23) — three pairs, implemented in production:**
   **01 Nilômetro** (with hand-sculpted Heqet frog, 9,894 tris/pillar), **02 Naos** (with Anubis jackal, ≤ 9,900 tris/pillar)
   and **03 Canopos** (with hand-sculpted recumbent lion, 9,894 tris/pillar). Each pair was modeled around the four spell

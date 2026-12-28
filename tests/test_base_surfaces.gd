@@ -4,6 +4,7 @@ extends SceneTree
 ##   - all shaders load and compile with Shader.MODE_SPATIAL
 ##   - bounding box in Godot space (X in [-2, 8], Y in [-12.01, -11.33], Z in [-1.5, 6.5])
 ##   - junction seam, tall layout extension (only Z > 1.5; slabs and greenery stay rigid)
+##   - placement: art lower and squeezed with its seam at SEAM_Y (row 11 shown to its foot), no MODEL_MATRIX, 720x1280 keeps the art front, spindrifts on the placement
 ##   - 04: two ant lions and 82 grains aligned with their pits; 04 and 06: extra rows on tall screens, nothing stretched
 ##   - secondary effects: seamless at frame 120, under the seam in front of the board
 ##   - buying, choosing, the draw among owned bases, saves of older versions
@@ -47,6 +48,7 @@ func _run() -> void:
 	_check_terra_parts()
 	_check_fx_motion()
 	_check_extended()
+	_check_seam()
 
 	# 2. Shaders compile cleanly as spatial
 	for sh_p in [
@@ -188,6 +190,23 @@ func _run() -> void:
 		g._process(0.5)
 		ok(absf(g.base_surface_clock - t_p) < 0.0001, "%s clock frozen while paused" % id)
 		g.paused = false
+		# Verify 720x1280 keeps the art at its original front and the spindrifts on the placement
+		g._extend_sand(1280.0)
+		var art_ok := true
+		for mi in g.sand_front_node.find_children("*", "MeshInstance3D", true, false):
+			if bool(mi.get_meta("no_extend", false)):
+				continue
+			var arr1280 := (mi as MeshInstance3D).mesh.surface_get_arrays(0)
+			var vs1280: PackedVector3Array = arr1280[Mesh.ARRAY_VERTEX]
+			for p in vs1280:
+				if p.z > 6.51:
+					art_ok = false
+		ok(art_ok, "%s keeps its art on 720x1280" % id)
+		var drift_y: float = (BaseSurfaceLoader.placement() * Vector3(0.0, BaseSurfaceLoader.DRIFT_Y, BaseSurfaceLoader.DRIFT_Z)).y
+		var drift_ok: bool = g.spindrifts.size() > 0
+		for sd in g.spindrifts:
+			drift_ok = drift_ok and absf((sd as Node3D).position.y - drift_y) < 0.001
+		ok(drift_ok, "%s spindrifts ride on the seam (y %.3f)" % [id, drift_y])
 		# Verify tall screen extension leaves slabs/greenery untouched and stretches only z > 1.5
 		g._extend_sand(1600.0)
 		var stretched_ok := true
@@ -218,6 +237,11 @@ func _run() -> void:
 	# Restore default sand_front
 	ok(g.set_base_surface(""), "restore default sand_front.glb")
 	ok(g.base_surface_id == "", "default restored cleanly")
+	var back_ok: bool = g.spindrifts.size() > 0
+	for drift in g.spindrifts:
+		var dp: Node3D = drift as Node3D
+		back_ok = back_ok and absf(dp.position.y - BaseSurfaceLoader.DRIFT_Y) < 0.001 and absf(dp.position.z - BaseSurfaceLoader.DRIFT_Z) < 0.001
+	ok(back_ok, "desert spindrifts back at DRIFT_Y and DRIFT_Z")
 
 	g.queue_free()
 	await process_frame
@@ -314,7 +338,7 @@ func _check_fx_motion() -> void:
 					if box.end.x > 0.0 and box.position.x < 6.0:
 						high = maxf(high, box.end.y)
 		ok(moved.size() == built.fx.size(), "%s: all %d secondary effects move" % [id, built.fx.size()])
-		ok(high <= -11.5 + 0.001, "%s: effects stay under the seam (top %.3f)" % [id, high])
+		ok(high <= BaseSurfaceLoader.SEAM_Y + 0.001, "%s: effects stay under the seam (top %.3f)" % [id, high])
 		ok(jump < 0.12, "%s: no effect pops while visible (%.3f)" % [id, jump])
 		built.node.free()
 
@@ -340,6 +364,23 @@ func _check_extended() -> void:
 			tris += m.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size() / 3
 		ok(tris <= 3000, "%s on a tall screen: base + effects = %d triangles" % [id, tris])
 		built.node.free()
+
+
+## The bases stand lower and squeezed: the seam lands at SEAM_Y, above the foot of row 11, in the art's own space.
+func _check_seam() -> void:
+	for id in BaseSurfaceLoader.IDS:
+		var built := BaseSurfaceLoader.build(id)
+		var node: Node3D = built.node
+		ok(node.transform.is_equal_approx(BaseSurfaceLoader.placement()), "%s stands at placement()" % id)
+		var seam_y: float = (BaseSurfaceLoader.placement() * BaseSurfaceLoader.SEAM).y
+		ok(absf(seam_y - BaseSurfaceLoader.SEAM_Y) < 0.0001, "%s seam in the world at %.3f" % [id, seam_y])
+		ok(BaseSurfaceLoader.SEAM_Y >= -11.98 and BaseSurfaceLoader.SEAM_Y <= -11.88, "SEAM_Y %.2f keeps row 11 shown to its foot" % BaseSurfaceLoader.SEAM_Y)
+		var clean := true
+		for m in built.mats:
+			if m is ShaderMaterial and (m as ShaderMaterial).shader != null and (m.shader as Shader).code.contains("MODEL_MATRIX"):
+				clean = false
+		ok(clean, "%s shaders do not use MODEL_MATRIX" % id)
+		node.free()
 
 
 func _check_shop(save: Node, rng: RandomNumberGenerator) -> void:
