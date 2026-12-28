@@ -105,8 +105,8 @@ func _test_table() -> void:
 		and ach.CURSES.all(func(id): return id in cursed_ids),
 		"spells, synergies and cursed relics are the ones of the game (the 3 new cursed relics have no achievements)")
 	check(ach.SHOP_CARDS == load("res://scripts/ui/shop_catalog.gd").CARDS.map(func(c): return c.id), "and so are the cards of the shop")
-	check(ach.CURIOSITIES[-1] <= load("res://scripts/transitions/facts_data.gd").ALL.size() and ach.BASES[-1] == save.BASE_IDS.size()
-		and ach.TRANSITIONS[-1] == load("res://scripts/transitions/trans_data.gd").ALL.size(), "curiosities, transitions and bases stop at what exists")
+	check(ach.CURIOSITIES[-1] == load("res://scripts/transitions/facts_data.gd").ALL.size() and ach.BASES[-1] == save.BASE_IDS.size()
+		and ach.TRANSITIONS[-1] == load("res://scripts/transitions/trans_data.gd").ALL.size(), "curiosities match what exists; transitions and bases stop at what exists")
 	var most: int = data.RELICS.size() + data.CURSED_RELICS.size() + spells.size() + ach.BLOCKS.size()
 	check(ach.KNOWN[-1] <= most, "the Book of Thoth can be filled (%d of %d)" % [ach.KNOWN[-1], most])
 

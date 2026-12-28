@@ -28,6 +28,14 @@ stones, own 3D pillar (no 3D busts), 4 spells + 4 curses (DeepSeek Flash) with c
 music**, **boss fight music theme**, **spell/curse SFX** (plus title ambience), **4× sequence voice**
 (`SoundMix.CHARACTER_VOICES`), tests via `dbg.py`, creator approval, and updated GDD + `decisions.md`.
 
+# CURIOSIDADES NOVAS SOBEM A CONQUISTA (regra do criador, 2026-12-28)
+
+Criador: "sempre aumenta, [...] é obrigação aumentar sempre que tem novas".
+
+- Toda entrega de curiosidades novas sobe a última conquista de leitura (`CURIOSITIES` em `scripts/achievements.gd`) para o **total** de
+  curiosidades, na mesma entrega. **Não perguntar.**
+- Foto de objeto entra com o fundo recortado; só cena ou detalhe sem contorno próprio fica retangular.
+
 # TRABALHO NÃO VISUAL É DO DEEPSEEK FLASH (obrigação do criador, 2026-12-23)
 
 - Todo trabalho **não visual** (regras, lógica, salvamento, números, simulações, testes, auditoria, correção de bugs) é feito
