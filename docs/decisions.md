@@ -1692,3 +1692,10 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   modelos, scripts e as imagens de entrada) ficam só no computador do criador. Protótipos novos continuam nessa pasta, sem ir para o GitHub.
 - **Histórico (criador, 2026-12-28):** "sim" para apagar as revisões também dos commits antigos. As quatro branches foram reescritas sem `docs/art-previews/`; os outros arquivos e os 58 commits são
   os mesmos, com números novos. Toda cópia baixada antes disso precisa ser baixada de novo; nunca enviar uma cópia antiga, que traria tudo de volta.
+
+## 66. Quadrado de perigo e de derrota: sempre vermelho escuro rasgado (criador, 2026-12-28)
+
+- **Decisão:** "SEMPRE vermelho escuro rasgado para todos". Vale para `perigo` e `derrota` de todo deus, os prontos e os futuros. `vantagem`, `magia` e `vitoria` seguem com a cor do personagem.
+- **Hórus corrigido (criador, 2026-12-28):** `horus_perigo` e `horus_derrota` tinham fundo coral vivo e borda sem rasgo. Entre os vermelhos de Rá, Anúbis e Set, o criador escolheu o "vermelho de rá"
+  (`#962f2b`). Só o fundo e a borda mudaram; a pintura é a mesma. Gerador: `tools/art/horus_red_ground.py --game --red ra`. Nenhuma arte pronta está fora da regra.
+- `set_derrota` já cumpre: o fundo é vermelho rasgado (`#ca3d37`), quase todo coberto pelo corpo.
