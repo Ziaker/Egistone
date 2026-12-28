@@ -11,6 +11,8 @@ const RaCurses = preload("res://scripts/fx/ra_curses.gd")
 const BossDefeat = preload("res://scripts/ui/boss_defeat.gd")
 
 const CURSE_EVERY := 8.0
+## Draw weights of Sobek's curses: riptide comes twice as often as each of the others (4 in 10).
+const CURSE_WEIGHTS := {"riptide": 4}
 const CAST_ICON := 1.5           # s the boss stays on the magic icon
 const LAST_STAND := 0.9          # share of the points from which the boss is in danger and shakes
 const SCARE_SEQUENCE := 4        # "more than 3" consecutive matches put the boss in danger
@@ -57,6 +59,7 @@ var release_t := -1.0
 var casting := ""
 var scared_left := 0.0
 var defeated := false
+var waiting := false             # the opening cutscene is on: the portrait enters when it says so (creator, 2026-12-28)
 var slot: Control
 var veil: ColorRect
 var timer: Control
@@ -167,6 +170,18 @@ func next_curse() -> String:
 	game.boss_last_drawn = curse
 	if _castable(curse):
 		return curse
+	if id == "sobek":
+		var cand: Array = (Journey.CURSES[id] as Array).filter(func(c): return c != curse and _castable(c))
+		if cand.is_empty():
+			return ""
+		var pick: String = String(cand[0])
+		var best: int = int(CURSE_WEIGHTS.get(pick, 1))
+		for c in cand:
+			var w: int = int(CURSE_WEIGHTS.get(String(c), 1))
+			if w > best:
+				best = w
+				pick = String(c)
+		return pick
 	var ahead := RandomNumberGenerator.new()
 	ahead.seed = dice.seed
 	ahead.state = dice.state
@@ -179,7 +194,13 @@ func next_curse() -> String:
 
 
 func _drawn(dice: RandomNumberGenerator, last: String) -> String:
-	var pool: Array = (Journey.CURSES[id] as Array).filter(func(c): return c != last)
+	var pool: Array = []
+	for c in (Journey.CURSES[id] as Array):
+		if c == last:
+			continue
+		var w: int = maxi(1, int(CURSE_WEIGHTS.get(c, 1)))
+		for i in w:
+			pool.append(c)
 	return pool[dice.randi_range(0, pool.size() - 1)]
 
 
@@ -192,6 +213,8 @@ func _castable(curse: String) -> bool:
 		return game.board.can_cast_set(curse)
 	if id == "horus":
 		return game.board.can_cast_horus(curse)
+	if id == "sobek":
+		return game.board.sobek.can_cast(curse)
 	return true
 
 
@@ -204,7 +227,7 @@ func cast(curse: String) -> void:
 	_veil = 1.0
 	_timer_pop = 1.0
 	_call_out()
-	if id != "horus":
+	if id != "horus" and id != "sobek":
 		game._sfx("divine_light" if ra != null else ("anubis_linen_cast" if curse == "bind" else "anubis_duat_cast"), 1.0, -3.0)
 	game._shake(0.14)
 	Settings.haptic(18, 0.35)
@@ -231,6 +254,10 @@ func _release() -> void:
 	if id == "horus":
 		game._shake(0.12)
 		_release_horus()
+		return
+	if id == "sobek":
+		game._shake(0.12)
+		_release_sobek()
 		return
 	var b = game.board
 	var from: Vector3 = game._coin_fx_world(_portrait_px() + Vector2(0, 24))
@@ -401,6 +428,11 @@ func _release_horus() -> void:
 			b.cast_snare_string()
 
 
+## Curses of Sobek leave his hands straight into the board (scripts/spells/sobek_rules.gd); his look comes later.
+func _release_sobek() -> void:
+	game.board.sobek.cast(casting)
+
+
 ## Every score of the player flies to the boss's portrait and knocks it back, harder with more points.
 func on_player_hit(pts: int, at: Vector2) -> void:
 	if defeated or enter_t < ENTER:
@@ -466,6 +498,7 @@ func clear_curses() -> void:
 		game.board.set(k, game.RunState.BOARD_RA[k])
 	game.board.clear_set_state()
 	game.board.clear_horus_curses()
+	game.board.sobek.clear_curses()
 
 
 ## Endless: the run goes on without the boss.
@@ -573,7 +606,7 @@ func _process(delta: float) -> void:
 	if game == null or game.paused:
 		return
 	var real := minf(delta / maxf(0.05, Engine.time_scale), 0.05)   # a hit-stop that starts in this frame has its old delta
-	if not game.intro_active and enter_t < ENTER:
+	if not waiting and not game.intro_active and enter_t < ENTER:
 		_enter(real)
 	var want := icon()
 	if want != _icon:

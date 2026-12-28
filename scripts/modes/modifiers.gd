@@ -11,10 +11,11 @@ extends Node
 const Cli = preload("res://scripts/util/cli.gd")
 const Fx = preload("res://scripts/fx/modifier_fx.gd")
 
-const IDS := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+const IDS := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 19]
 const RNG_SALT := 104729
 const METAL_EVERY := 10.0        # s, modifier 1
 const ROW_EVERY := 20.0          # s, modifier 5
+const ROW_METAL_DURATION := 15.0 # s, modifier 5: the row returns to normal after this time
 const ROW_MIN := 4               # blocks a row needs for modifiers 5 and 12
 const MATCH_CHANCE := 0.3        # modifiers 6, 8 and 9
 const WARN := 0.6                # s a block trembles and heats before modifiers 1, 4, 5 and 12 change it
@@ -28,9 +29,10 @@ const CAST_LIMIT := 4.0          # s it waits at most for the board to settle
 ## What modifier 4 can turn a block into ("" = a plain block of another symbol).
 const KINDS := ["", "sand", "metal", "mummy", "seal", "scale", "gold", "coin", "radiant", "ink", "wild"]
 
-## Pairs that never fall together: 1 with 5 (metal by the clock), 13 with 14, 8 with 9; and at most one of the three that
-## answer to a cast when the spells are drawn (3).
-const NEVER := [[1, 5], [13, 14], [8, 9]]
+## Pairs that never fall together: 1 with 5 (metal by the clock), 13 with 14, 8 with 9, 6 with 19 (a raise on a stopped
+## stack), 5 with 12 (two row-to-metal effects); and at most one of the three that answer to a cast when the spells are
+## drawn (3).
+const NEVER := [[1, 5], [13, 14], [8, 9], [6, 19], [5, 12]]
 const ON_CAST := [4, 12, 15]
 
 var game
@@ -47,8 +49,11 @@ var casts := 0                 # 4 / 12 / 15: casts still to be answered
 var cast_t := 0.0
 var drawn_phase := 0           # 3: phase the current spells were drawn for
 var seating := false           # 3: the cards are turning and the new spells have not sat down yet
-var jobs: Array = []           # blocks about to change: {uid, to, sym (-1 = the one it has then), t (s left), only_plain}
+var jobs: Array = []           # blocks about to change: {uid, to, sym (-1 = the one it has then), t (s left), only_plain, row_metal}
 var waves := {}                # 7: what the wave clocks showed in the last frame
+var row_reverts := {}          # 5: uid -> {uid, t_left, old} state before the row turned into metal
+var seq_goal_phase := 0        # 19: phase the sequence goal clock belongs to
+var seq_goal_t := 0.0          # 19: seconds left to reach the target sequence
 
 
 ## True when these modifiers can be drawn together (`boss`: in a boss fight, where some would make it impossible).
@@ -96,9 +101,16 @@ func setup(p_game, p_ids: Array, resumed := false) -> void:
 	counted_move = board.move_serial - (1 if board.move_pending() else 0)
 	board.allow_diagonal_swap = 10 in ids
 	board.allow_vertical_swap = 11 in ids
+	board.freeze_rise = 19 in ids
 	board.mummy_speed = 4.0 if 14 in ids else (2.0 if 13 in ids else 1.0)
 	board.blocks_cleared.connect(_on_cleared)
 	board.mummy_wrapped.connect(fx.red_mummy_ready)
+	if 19 in ids:
+		seq_goal_phase = maxi(1, int(game.phase) if game != null else 1)
+		seq_goal_t = seq_goal_total()
+	else:
+		seq_goal_phase = 0
+		seq_goal_t = 0.0
 	if 7 in ids:
 		if not resumed:
 			_first_waves()
@@ -111,6 +123,7 @@ func setup(p_game, p_ids: Array, resumed := false) -> void:
 func leave() -> void:
 	board.allow_diagonal_swap = false
 	board.allow_vertical_swap = false
+	board.freeze_rise = false
 	board.mummy_speed = 1.0
 	board.blocks_cleared.disconnect(_on_cleared)
 	board.mummy_wrapped.disconnect(fx.red_mummy_ready)
@@ -118,6 +131,28 @@ func leave() -> void:
 
 func has(id: int) -> bool:
 	return id in ids
+
+
+func seq_goal_active() -> bool:
+	return 19 in ids
+
+
+func seq_goal_target() -> int:
+	return mini(10, 1 + maxi(1, int(game.phase) if game != null else 1))
+
+
+func seq_goal_total() -> float:
+	return maxf(5.0, 21.0 - float(maxi(1, int(game.phase) if game != null else 1)))
+
+
+func seq_goal_left() -> float:
+	return seq_goal_t
+
+
+func reset_seq_goal_timer() -> void:
+	if seq_goal_active():
+		seq_goal_phase = maxi(1, int(game.phase) if game != null else 1)
+		seq_goal_t = seq_goal_total()
 
 
 func _rng(id: int) -> RandomNumberGenerator:
@@ -146,8 +181,10 @@ func update(delta: float) -> void:
 	_tick_clocks(delta)
 	_answer_casts(delta)
 	_run_jobs(delta)
+	_tick_row_reverts(delta)
 	_raise_stack()
 	_shuffle_types()
+	_tick_seq_goal(delta)
 
 
 func _tick_clocks(delta: float) -> void:
@@ -161,7 +198,9 @@ func _tick_clocks(delta: float) -> void:
 				_rng(1).state = luck                # the next try is still this one
 				metal_clock = METAL_EVERY - WARN - RETRY
 			for p in one:
-				_plan(p, "metal", METAL_EVERY - metal_clock)
+				var tb = board.grid[p.y][p.x]
+				var plain: bool = tb != null and String(tb.sp) == "" and int(tb.get("walk", 0)) == 0 and int(tb.get("wrap_to", 0)) == 0
+				_plan(p, "metal", METAL_EVERY - metal_clock, plain)
 		if metal_clock >= METAL_EVERY:
 			metal_clock -= METAL_EVERY
 	if 5 in ids:
@@ -174,7 +213,7 @@ func _tick_clocks(delta: float) -> void:
 				_rng(5).state = luck
 				row_clock = ROW_EVERY - WARN - RETRY
 			for p in _row_cells(r, "metal"):
-				_plan(p, "metal", ROW_EVERY - row_clock + SWEEP * p.x, false)
+				_plan(p, "metal", ROW_EVERY - row_clock + SWEEP * p.x, false, -1, true)
 		if row_clock >= ROW_EVERY:
 			row_clock -= ROW_EVERY
 
@@ -355,11 +394,11 @@ func _wild_closes(p: Vector2i) -> bool:
 # Blocks about to change
 # =====================================================================================================
 
-func _plan(p: Vector2i, to: String, wait: float, only_plain := true, sym := -1) -> void:
+func _plan(p: Vector2i, to: String, wait: float, only_plain := true, sym := -1, row_metal := false) -> void:
 	var b = board.grid[p.y][p.x]
 	if not only_plain:
 		jobs = jobs.filter(func(job): return int(job.uid) != int(b.uid))   # one change at a time: a row has no hole
-	jobs.append({"uid": int(b.uid), "to": to, "sym": sym, "t": wait, "only_plain": only_plain})
+	jobs.append({"uid": int(b.uid), "to": to, "sym": sym, "t": wait, "only_plain": only_plain, "row_metal": row_metal})
 
 
 ## Counts the warnings down. A block taken by a match before its time is saved; one in the air waits until it rests.
@@ -384,20 +423,184 @@ func _run_jobs(delta: float) -> void:
 		if float(job.t) > 0.0 or b.s != Board.S.IDLE or b.fy < 0.0:
 			keep.append(job)
 			continue
-		_change(p, b, String(job.to), int(b.t) if int(job.sym) < 0 else int(job.sym))   # ink or a tap may have painted it meanwhile
+		_change(p, b, String(job.to), int(b.t) if int(job.sym) < 0 else int(job.sym), bool(job.get("row_metal", false)))   # ink or a tap may have painted it meanwhile
 	jobs = keep
 	fx.warn(jobs, WARN)
 
 
+## Modifier 5: remembers what the block was before the row turned to metal. A block already waiting to return is not
+## overwritten with "metal": only its clock is renewed, so the pre-metal state stays intact.
+func _note_row_metal(old_state: Dictionary, uid: int) -> void:
+	if uid < 0:
+		return
+	if row_reverts.has(uid):
+		row_reverts[uid].t_left = ROW_METAL_DURATION
+		return
+	row_reverts[uid] = {"uid": uid, "t_left": ROW_METAL_DURATION, "old": _snapshot_state(old_state)}
+
+
+## Plain copy of the block state the row-metal reversal needs (JSON-safe: mummy_target becomes [x, y]).
+func _snapshot_state(b: Dictionary) -> Dictionary:
+	var mt = b.get("mummy_target", Vector2i(-1, -1))
+	var mt_arr := [-1, -1]
+	if mt is Vector2i:
+		mt_arr = [int(mt.x), int(mt.y)]
+	elif mt is Array and mt.size() >= 2:
+		mt_arr = [int(mt[0]), int(mt[1])]
+	return {
+		"sp": String(b.get("sp", "")), "t": int(b.get("t", 0)),
+		"walk": int(b.get("walk", 0)), "walk_t": float(b.get("walk_t", 0.0)),
+		"hits": int(b.get("hits", 0)), "sand_moves": int(b.get("sand_moves", 0)),
+		"metal_spent": bool(b.get("metal_spent", false)), "coin": bool(b.get("coin", false)),
+		"lit": bool(b.get("lit", false)), "bound": float(b.get("bound", 0.0)),
+		"scorch": float(b.get("scorch", 0.0)), "burn": bool(b.get("burn", false)),
+		"mummy_t": float(b.get("mummy_t", 0.0)), "mummy_cause": String(b.get("mummy_cause", "")),
+		"mummy_target": mt_arr, "throw_armed": bool(b.get("throw_armed", false)),
+		"drum": int(b.get("drum", 0)), "drum_lv": int(b.get("drum_lv", 0)),
+		"puppet": int(b.get("puppet", 0)), "puppet_lv": int(b.get("puppet_lv", 0)),
+		"scaly": int(b.get("scaly", 0)), "fire": bool(b.get("fire", false)),
+		"crack_t": float(b.get("crack_t", 0.0)), "morph": float(b.get("morph", 0.0)),
+		"music": float(b.get("music", 0.0)), "weak": int(b.get("weak", 0)),
+		"war_drum": int(b.get("war_drum", 0)), "war_drum_t": float(b.get("war_drum_t", 0.0)),
+		"signal_t": float(b.get("signal_t", 0.0)), "order_lit": int(b.get("order_lit", 0)),
+		"order_bonus": int(b.get("order_bonus", 0)), "mimics": int(b.get("mimics", 0)),
+		"pulled": bool(b.get("pulled", false)), "cross_bar": int(b.get("cross_bar", 0)),
+		"yank": int(b.get("yank", 0)), "snare": int(b.get("snare", 0)),
+		"wrap_to": int(b.get("wrap_to", 0)), "wrap_t": float(b.get("wrap_t", 0.0)),
+		"mode": String(b.get("mode", "")), "doll": int(b.get("doll", 0)),
+		"doll_taps": int(b.get("doll_taps", 0)), "doll_t": float(b.get("doll_t", 0.0)),
+	}
+
+
+func _apply_snapshot(b: Dictionary, old: Dictionary) -> void:
+	b.sp = String(old.get("sp", ""))
+	b.t = int(old.get("t", int(b.get("t", 0))))
+	b.walk = int(old.get("walk", 0))
+	b.walk_t = float(old.get("walk_t", 0.0))
+	b.hits = int(old.get("hits", 0))
+	b.sand_moves = int(old.get("sand_moves", 0))
+	b.metal_spent = bool(old.get("metal_spent", false))
+	b.coin = bool(old.get("coin", false))
+	b.lit = bool(old.get("lit", false))
+	b.bound = float(old.get("bound", 0.0))
+	b.scorch = float(old.get("scorch", 0.0))
+	b.burn = bool(old.get("burn", false))
+	b.mummy_t = float(old.get("mummy_t", 0.0))
+	b.mummy_cause = String(old.get("mummy_cause", ""))
+	var mt = old.get("mummy_target", [-1, -1])
+	if mt is Vector2i:
+		b.mummy_target = mt
+	elif mt is Array and mt.size() >= 2:
+		b.mummy_target = Vector2i(int(mt[0]), int(mt[1]))
+	else:
+		b.mummy_target = Vector2i(-1, -1)
+	b.throw_armed = bool(old.get("throw_armed", false))
+	b.drum = int(old.get("drum", 0))
+	b.drum_lv = int(old.get("drum_lv", 0))
+	b.puppet = int(old.get("puppet", 0))
+	b.puppet_lv = int(old.get("puppet_lv", 0))
+	b.scaly = int(old.get("scaly", 0))
+	b.fire = bool(old.get("fire", false))
+	b.crack_t = float(old.get("crack_t", 0.0))
+	b.morph = float(old.get("morph", 0.0))
+	b.music = float(old.get("music", 0.0))
+	b.weak = int(old.get("weak", 0))
+	b.war_drum = int(old.get("war_drum", 0))
+	b.war_drum_t = float(old.get("war_drum_t", 0.0))
+	b.signal_t = float(old.get("signal_t", 0.0))
+	b.order_lit = int(old.get("order_lit", 0))
+	b.order_bonus = int(old.get("order_bonus", 0))
+	b.mimics = int(old.get("mimics", 0))
+	b.pulled = bool(old.get("pulled", false))
+	b.cross_bar = int(old.get("cross_bar", 0))
+	b.yank = int(old.get("yank", 0))
+	b.snare = int(old.get("snare", 0))
+	b.wrap_to = int(old.get("wrap_to", 0))
+	b.wrap_t = float(old.get("wrap_t", 0.0))
+	b.mode = String(old.get("mode", ""))
+	b.doll = int(old.get("doll", 0))
+	b.doll_taps = int(old.get("doll_taps", 0))
+	b.doll_t = float(old.get("doll_t", 0.0))
+
+
+## Modifier 5: the clock of the blocks turned to metal counts down; when it ends, a living block anywhere on the board
+## returns to what it was once it rests idle (a destroyed or clearing block never comes back).
+func _tick_row_reverts(delta: float) -> void:
+	if row_reverts.is_empty():
+		return
+	var at := {}
+	for r in Board.ROWS:
+		for c in Board.COLS:
+			var b = board.grid[r][c]
+			if b != null and b.s != Board.S.CLEAR:
+				at[int(b.uid)] = Vector2i(c, r)
+	for uid in row_reverts.keys():
+		var rec: Dictionary = row_reverts[uid]
+		rec.t_left = maxf(0.0, float(rec.get("t_left", 0.0)) - delta)
+		if float(rec.t_left) > 0.0:
+			continue
+		if not at.has(int(uid)):
+			row_reverts.erase(uid)
+			continue
+		var p: Vector2i = at[int(uid)]
+		var b = board.grid[p.y][p.x]
+		if b == null or b.s != Board.S.IDLE or float(b.get("fy", 0.0)) < 0.0:
+			continue
+		var oldv = rec.get("old", {})
+		var was: Dictionary = b.duplicate()
+		_apply_snapshot(b, oldv if oldv is Dictionary else {})
+		b.pop = Board.POP_TIME * 0.5
+		row_reverts.erase(uid)
+		if fx != null:
+			fx.turn(b, was, 0.0)
+
+
+## Modifier 19: while alive, the sequence timer restarts each time the player reaches the phase's target sequence;
+## otherwise it counts down (game_3d turns the zero into the normal defeat flow).
+func _seq_goal_alive() -> bool:
+	if game == null or board == null:
+		return false
+	if not board.running or board.over or bool(game.game_over) or bool(game.paused) or bool(game.choosing_upgrade):
+		return false
+	if bool(game.intro_active) or bool(game.counting):
+		return false
+	if game.spells != null and String(game.spells.ankh_phase) != "":
+		return false
+	return game.rhythm_game == null
+
+
+func _tick_seq_goal(delta: float) -> void:
+	if not seq_goal_active() or not _seq_goal_alive():
+		return
+	var phase := maxi(1, int(game.phase))
+	if phase != seq_goal_phase:
+		seq_goal_phase = phase
+		seq_goal_t = seq_goal_total()
+		return
+	if int(game.seq_level) >= seq_goal_target():
+		seq_goal_t = seq_goal_total()
+		return
+	seq_goal_t = maxf(0.0, seq_goal_t - delta)
+
+
 ## The block becomes another one and stays the same piece (same uid), so its stone is what changes.
-func _change(p: Vector2i, b: Dictionary, to: String, sym: int) -> void:
+func _change(p: Vector2i, b: Dictionary, to: String, sym: int, row_metal := false) -> void:
 	var was: Dictionary = b.duplicate()
 	var sp := to.trim_prefix("any:")
+	if row_metal and sp == "metal":
+		_note_row_metal(was, int(b.get("uid", -1)))
 	var nb: Dictionary = board.new_block(sym, int(b.seed))
 	nb.uid = b.uid
 	nb.bound = b.bound                          # the linen and the sun of the boss stay on the stone
 	nb.lit = bool(b.lit) and sp == ""
 	nb.sp = sp
+	if sp in ["sand", "metal"] and int(was.get("walk", 0)) != 0:
+		nb.walk = int(was.get("walk", 0))
+		nb.walk_t = float(was.get("walk_t", 0.0))
+		if sp == "sand":
+			nb.sand_moves = 0
+		else:
+			nb.metal_spent = false
 	board.grid[p.y][p.x] = nb
 	if is_same(board._drag_stone, b):
 		board._drag_stone = nb                  # still the stone the finger holds: its matches are of the same move
@@ -510,23 +713,41 @@ func _watch_waves() -> void:
 # Picking cells
 # =====================================================================================================
 
-## Plain blocks at rest: nothing special, negative, bandaged, burning or walking.
-func _plain_cells() -> Array:
+## Plain blocks at rest: nothing special, negative, bandaged, burning or walking. With `to` = "sand"/"metal", red mummies
+## and walking mummies are included too (modifier 1 can turn them into sand or metal; `_change` keeps the walking state).
+func _plain_cells(to := "") -> Array:
 	var out := []
 	for r in Board.ROWS:
 		for c in Board.COLS:
-			if board._scorchable(board.grid[r][c]) and not _planned(board.grid[r][c]):
+			var b = board.grid[r][c]
+			if to in ["sand", "metal"]:
+				if _metal_sand_candidate(b, to):
+					out.append(Vector2i(c, r))
+			elif board._scorchable(b) and not _planned(b):
 				out.append(Vector2i(c, r))
 	return out
 
 
-## Every block at rest that is not walking, being wrapped or burning.
+func _metal_sand_candidate(b, to: String) -> bool:
+	if b == null or b.s != Board.S.IDLE or float(b.get("fy", 0.0)) < 0.0 or _planned(b):
+		return false
+	if String(b.get("sp", "")) == to or int(b.get("wrap_to", 0)) != 0 or bool(b.get("burn", false)) or float(b.get("morph", 0.0)) > 0.0:
+		return false
+	if board._scorchable(b):
+		return true
+	if String(b.get("sp", "")) == "mummy" and int(b.get("walk", 0)) == 0 and float(b.get("scorch", 0.0)) <= 0.0:
+		return true
+	return int(b.get("walk", 0)) != 0
+
+
+## Every block at rest that is not being wrapped or burning (walking mummies included: modifier 4 can turn them into sand
+## or metal).
 func _still_cells() -> Array:
 	var out := []
 	for r in Board.ROWS:
 		for c in Board.COLS:
 			var b = board.grid[r][c]
-			if b != null and b.s == Board.S.IDLE and b.fy >= 0.0 and int(b.walk) == 0 and int(b.wrap_to) == 0 \
+			if b != null and b.s == Board.S.IDLE and b.fy >= 0.0 and int(b.wrap_to) == 0 \
 					and not bool(b.burn) and float(b.scorch) <= 0.0 and b.sp != "light_burst" and not _planned(b):
 				out.append(Vector2i(c, r))
 	return out
@@ -538,7 +759,7 @@ func _planned(b: Dictionary) -> bool:
 
 ## `n` plain blocks; `to`: the material they will take, so blocks that hold the last move are passed over.
 func _pick_plain(n: int, g: RandomNumberGenerator, to := "") -> Array:
-	var pool := _plain_cells()
+	var pool := _plain_cells(to if to in ["sand", "metal"] else "")
 	var out := []
 	var had: bool = to != "" and _after([])
 	while out.size() < n and not pool.is_empty():
@@ -650,9 +871,18 @@ func to_dict() -> Dictionary:
 	var luck := {}
 	for id in rngs:
 		luck[str(id)] = str(rngs[id].state)
+	var reverts := []
+	for uid in row_reverts:
+		var rec: Dictionary = row_reverts[uid]
+		var oldv = rec.get("old", {})
+		var old_copy := {}
+		if oldv is Dictionary:
+			old_copy = oldv.duplicate(true)
+		reverts.append({"uid": int(rec.get("uid", uid)), "t_left": float(rec.get("t_left", 0.0)), "old": old_copy})
 	return {"metal_clock": metal_clock, "row_clock": row_clock, "shuffle_due": shuffle_due, "raises": raises, "casts": casts,
 		"cast_t": cast_t, "drawn_phase": -1 if seating else drawn_phase,   # closed while the cards turn: the draw comes again
-		"jobs": jobs.duplicate(true), "luck": luck}
+		"jobs": jobs.duplicate(true), "luck": luck, "row_reverts": reverts,
+		"seq_goal_phase": seq_goal_phase, "seq_goal_left": seq_goal_t}
 
 
 func from_dict(d) -> void:
@@ -667,7 +897,22 @@ func from_dict(d) -> void:
 	drawn_phase = int(d.get("drawn_phase", game.phase))
 	jobs = []
 	for job in d.get("jobs", []):
-		jobs.append({"uid": int(job.uid), "to": String(job.to), "sym": int(job.sym), "t": float(job.t), "only_plain": bool(job.only_plain)})
+		jobs.append({"uid": int(job.uid), "to": String(job.to), "sym": int(job.sym), "t": float(job.t),
+			"only_plain": bool(job.only_plain), "row_metal": bool(job.get("row_metal", false))})
+	row_reverts = {}
+	var rev = d.get("row_reverts", [])
+	if rev is Array:
+		for rec in rev:
+			if rec is Dictionary and rec.has("uid"):
+				var ruid := int(rec.get("uid", -1))
+				if ruid >= 0:
+					var oldv = rec.get("old", {})
+					var old_copy := {}
+					if oldv is Dictionary:
+						old_copy = oldv.duplicate(true)
+					row_reverts[ruid] = {"uid": ruid, "t_left": float(rec.get("t_left", 0.0)), "old": old_copy}
+	seq_goal_phase = int(d.get("seq_goal_phase", maxi(1, int(game.phase) if game != null else 1)))
+	seq_goal_t = maxf(0.0, float(d.get("seq_goal_left", seq_goal_total() if seq_goal_active() else 0.0)))
 	var luck: Dictionary = d.get("luck", {})
 	for id in rngs:
 		if luck.has(str(id)):

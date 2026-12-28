@@ -75,6 +75,11 @@ func _init() -> void:
 	test_anti_match_ai()
 	test_swap_partner_rules()
 	test_wave_schedule()
+	test_mummy_path_timeout()
+	test_walking_mummies_material()
+	test_walking_metal_crush_on_fall()
+	test_walking_sand_steps_wear()
+	test_walking_sand_fall_crush()
 	print("RESULT: %d ok, %d failures" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -162,16 +167,22 @@ func test_taps_break_mummy() -> void:
 	b.mummies_removed.connect(func(cells, reason): removed.append([cells.duplicate(), reason]))
 	var pos := Vector2(3 * b.CELL + 40, 11 * b.CELL + 40 - b.rise_offset)
 	check(b.MUMMY_HITS == 5 and b.ROCK_HITS == 10, "mummy: MUMMY_HITS is 5 and ROCK_HITS stays 10")
-	for i in 4:
+	b.press(pos)
+	check(b.drag_active and b.grid[11][3] == m and m.hits == 0, "mummy: press starts a drag without counting the tap")
+	b.release()
+	for i in 3:
 		b.press(pos)
+		b.release()
 	check(b.grid[11][3] == m and m.hits == 4 and m.s == b.S.IDLE, "mummy: survives 4 taps with hits == 4")
-	check(not b.drag_active, "mummy: tapping a mummy never starts a drag")
+	check(not b.drag_active, "mummy: the drag ends on release")
 	check(hit_log.size() == 4 and hit_log[3][0] == Vector2i(3, 11) and hit_log[3][1] == 4 and hit_log[3][2] == false,
 		"mummy: each tap emits mummy_hit with the hit count, not broken yet")
 	check(m.pop > 0.0, "mummy: tap gives pop feedback")
 	check(removed.is_empty(), "mummy: no removal signal before the fifth tap")
 	b.press(pos)
-	check(b.grid[11][3] == null, "mummy: the 5th tap removes it from the grid")
+	check(b.grid[11][3] == m and m.hits == 4, "mummy: the press alone does not count the fifth tap")
+	b.release()
+	check(b.grid[11][3] == null, "mummy: the 5th tap (release without dragging) removes it from the grid")
 	check(hit_log.size() == 5 and hit_log[4][1] == 5 and hit_log[4][2] == true, "mummy: 5th tap emits mummy_hit broken")
 	check(removed.size() == 1 and removed[0][1] == "tap" and removed[0][0].has(Vector2i(3, 11)),
 		"mummy: 5th tap emits mummies_removed with reason tap")
@@ -191,6 +202,91 @@ func test_taps_break_mummy() -> void:
 		b2.tap_mummy(Vector2i(2, 10))
 		check(m2.hits == 0, "mummy: tap ignored while state is " + String(entry[0]))
 		b2.free()
+
+	# Dragging a mummy into the empty cell beside it slides it and is never a tap; a refused drag counts no tap either.
+	var d = make()
+	d.running = true
+	var dm = place_mummy(d, 11, 3)
+	d.press(d.cell_center(Vector2i(3, 11)))
+	d.drag(d.cell_center(Vector2i(4, 11)))
+	d.release()
+	check(d.grid[11][4] == dm and int(dm.hits) == 0, "mummy: a drag into the empty cell slides it and counts no tap")
+	d.free()
+
+	var r = make()
+	r.running = true
+	var rm = place_mummy(r, 11, 3)
+	place(r, 11, 4, 2)
+	r.press(r.cell_center(Vector2i(3, 11)))
+	r.drag(r.cell_center(Vector2i(4, 11)))
+	r.release()
+	check(r.grid[11][3] == rm and int(rm.hits) == 0, "mummy: a refused drag counts no tap")
+	r.free()
+
+	var s = make()
+	s.running = true
+	var sm = place_mummy(s, 11, 2)
+	s.press(s.cell_center(Vector2i(2, 11)))
+	check(s.drag_active and int(sm.hits) == 0, "mummy: press starts a drag without counting the tap")
+	s.release()
+	check(not s.drag_active and int(sm.hits) == 1 and s.grid[11][2] == sm, "mummy: press + release = one tap")
+	s.free()
+
+	# A mummy held by the finger that walks by itself: the press counts the tap first, then the drag is dropped and it walks.
+	var w = make()
+	w.running = true
+	var wm = place_mummy(w, 11, 2)
+	var wp = place(w, 11, 3, 1)
+	w.rng.seed = 123
+	var walked := []
+	w.mummy_moved.connect(func(from, to): walked.append([from, to]))
+	w.press(w.cell_center(Vector2i(2, 11)))
+	check(w.drag_active and int(wm.hits) == 0, "mummy walk: press holds the mummy")
+	wm.mummy_t = w.MUMMY_CYCLE - 0.01
+	w.step(DT)
+	check(walked.size() == 1 and walked[0] == [Vector2i(2, 11), Vector2i(3, 11)] and w.grid[11][3] == wm and w.grid[11][2] == wp,
+		"mummy walk: the held mummy counts the tap, lets go and walks to its neighbour")
+	check(int(wm.hits) == 1 and not w.drag_active and w._seal_tap_cell.x < 0, "mummy walk: the finger no longer holds the mummy or the neighbour")
+	w.release()
+	check(int(wm.hits) == 1, "mummy walk: the later release does not count another tap")
+	w.free()
+
+	# Held mummy that was already dragged: just drop the drag and walk, with no tap.
+	var g = make()
+	g.running = true
+	var gm = place_mummy(g, 11, 2)
+	var gp = place(g, 11, 4, 1)
+	g.press(g.cell_center(Vector2i(2, 11)))
+	g.drag(g.cell_center(Vector2i(3, 11)))
+	check(g.grid[11][3] == gm and g.drag_active and g._seal_tap_moved, "mummy walk: the finger drags the mummy into the empty cell")
+	for i in 20:
+		g.step(DT)
+	var gwalked := []
+	g.mummy_moved.connect(func(from, to): gwalked.append([from, to]))
+	gm.mummy_t = g.MUMMY_CYCLE - 0.01
+	g.step(DT)
+	check(gwalked.size() == 1 and g.grid[11][4] == gm and g.grid[11][3] == gp and not g.drag_active,
+		"mummy walk: an already dragged mummy drops the drag and walks without a tap")
+	check(int(gm.hits) == 0 and g._seal_tap_cell.x < 0, "mummy walk: the dragged mummy takes no tap")
+	g.release()
+	check(int(gm.hits) == 0, "mummy walk: release after the drag adds no tap")
+	g.free()
+
+	# If the tap of the held mummy breaks it, it does not walk.
+	var k = make()
+	k.running = true
+	var km = place_mummy(k, 11, 2)
+	place(k, 11, 3, 1)
+	km.hits = k.MUMMY_HITS - 1
+	var kwalked := []
+	k.mummy_moved.connect(func(from, to): kwalked.append([from, to]))
+	k.press(k.cell_center(Vector2i(2, 11)))
+	km.mummy_t = k.MUMMY_CYCLE - 0.01
+	k.step(DT)
+	check(k.grid[11][2] == null and kwalked.is_empty() and not k.drag_active and k._seal_tap_cell.x < 0,
+		"mummy walk: the fifth tap breaks the held mummy and it does not walk")
+	k.release()
+	k.free()
 
 
 func test_match_adjacency() -> void:
@@ -592,3 +688,129 @@ func test_wave_schedule() -> void:
 	check(partial == 0 and b2.mummy_count() == 0, "mummy waves: a full board drops 0 without error (%d)" % partial)
 	b2.free()
 	d.free()
+
+
+func test_mummy_path_timeout() -> void:
+	var sc = SpellCtrl.new("anubis")
+	sc.spells["mummy_path"].charge = 100.0
+	check(sc.begin_aim("mummy_path"), "mummy_path timeout: aim starts")
+	sc.aim_time_left = 0.25
+	var res: String = sc.tick(0.30, 0.30)
+	check(res == "mummy_path_timeout", "mummy_path timeout: tick returns mummy_path_timeout (%s)" % res)
+	check(sc.aiming_spell == "mummy_path" and sc.aim_time_left == 0.0,
+		"mummy_path timeout: aim stays open for the game to cast the picks")
+	var b = make()
+	fill_no_match(b, 8)
+	var p := Vector2i(2, 9)
+	var made: Dictionary = sc.cast_mummy_path(b, [p])
+	check(bool(made.ok) and made.made == [p] and int(b.grid[9][2].get("wrap_to", 0)) == 1
+		and sc.get_charge("mummy_path") == 0.0,
+		"mummy_path timeout: casting with an already picked block transforms it and spends the charge")
+	b.free()
+	var sc2 = SpellCtrl.new("anubis")
+	sc2.spells["mummy_path"].charge = 100.0
+	sc2.begin_aim("mummy_path")
+	sc2.tick(4.1, 4.1)
+	sc2.fail_aim()
+	check(sc2.get_charge("mummy_path") == 100.0 and is_equal_approx(sc2.get_cooldown("mummy_path"), DataScript.SPELL_FAIL_COOLDOWN),
+		"mummy_path timeout: no valid pick fails the aim, keeps 100%% charge and starts the 10 s cooldown")
+
+
+func test_walking_mummies_material() -> void:
+	var b = make()
+	fill_no_match(b, 6)
+	var sand_cell := Vector2i(2, 10)
+	var metal_cell := Vector2i(3, 10)
+	b.grid[10][2].sp = "sand"
+	b.grid[10][2].sand_moves = 2
+	b.grid[10][3].sp = "metal"
+	b.grid[10][3].metal_spent = true
+	var blocked_cell := Vector2i(1, 10)
+	check(b.can_mummy_target(sand_cell) and b.can_mummy_target(metal_cell),
+		"mummy material: can_mummy_target accepts sand and metal")
+	for sp in ["coin", "mummy", "scale", "seal", "ink", "chameleon"]:
+		b.grid[blocked_cell.y][blocked_cell.x].sp = sp
+		check(not b.can_mummy_target(blocked_cell), "mummy material: %s is still not a target" % sp)
+	b.grid[blocked_cell.y][blocked_cell.x].sp = ""
+	check(b.make_walk_mummy(sand_cell) and b.make_walk_mummy(metal_cell),
+		"mummy material: make_walk_mummy accepts sand and metal")
+	run_for(b, 2.0)
+	var sm = b.grid[10][2]
+	var mm = b.grid[10][3]
+	check(sm.sp == "sand" and int(sm.walk) == 1 and int(sm.sand_moves) == 0,
+		"mummy material: sand stays sand with walk = 1 and sand_moves reset")
+	check(mm.sp == "metal" and int(mm.walk) == 1 and not bool(mm.metal_spent),
+		"mummy material: metal stays metal with walk = 1 and metal_spent reset")
+	b.free()
+
+
+func test_walking_metal_crush_on_fall() -> void:
+	var b = make()
+	var m = b.new_block(0)
+	m.sp = "metal"
+	m.walk = 1
+	m.walk_t = 99.0
+	b.grid[10][2] = m
+	var victim = place(b, 11, 2, 1)
+	var crushed := []
+	b.metal_crushed.connect(func(cell, blk): crushed.append([cell, blk]))
+	run_for(b, 1.0)
+	check(b.grid[11][2] == victim and b.grid[10][2] == m and crushed.is_empty(),
+		"mummy metal: resting over a block does not crush it")
+	b.grid[10][2] = null
+	b.grid[9][2] = m
+	m.s = b.S.IDLE
+	m.fy = 0.0
+	run_for(b, 3.0)
+	check(b.grid[11][2] == m and b.grid[10][2] == null and m.s == b.S.IDLE and not bool(m.metal_spent),
+		"mummy metal: falling onto the block below crushes it once and lands in its cell")
+	check(crushed.size() == 1 and crushed[0][0] == Vector2i(2, 11) and is_same(crushed[0][1], victim),
+		"mummy metal: metal_crushed reported the crushed block")
+	b.free()
+
+
+func test_walking_sand_steps_wear() -> void:
+	var b = make()
+	place(b, 11, 0, 1)
+	place(b, 11, 1, 0)
+	place(b, 11, 2, 0)
+	place(b, 11, 3, 1)
+	var m = b.new_block(0)
+	m.sp = "sand"
+	m.walk = 1
+	m.walk_t = 0.0
+	b.grid[11][4] = m
+	b.rise_pause = 10.0
+	var worn := []
+	var crumbled := []
+	b.sand_worn.connect(func(cell, moves): worn.append([cell, moves]))
+	b.sand_crumbled.connect(func(cells, reason): crumbled.append([cells, reason]))
+	var ok_steps := true
+	for step_i in 3:
+		m.walk_t = 0.0
+		b._update_walk_mummies(DT)
+		ok_steps = ok_steps and worn.size() == step_i + 1 and int(m.sand_moves) == step_i + 1
+		b._update_swaps(BoardScript.WALK_ANIM + 0.02)
+	check(ok_steps, "mummy sand: each walking step wears it and emits sand_worn (3 steps)")
+	check(crumbled.size() == 1 and crumbled[0][1] == "moves" and b.walk_count() == 0,
+		"mummy sand: after the third walking step it crumbles like sand")
+	b.free()
+
+
+func test_walking_sand_fall_crush() -> void:
+	var b = make()
+	var m = b.new_block(0)
+	m.sp = "sand"
+	m.walk = 1
+	m.walk_t = 99.0
+	b.grid[11][2] = m
+	var faller = place(b, 9, 2, 1)
+	b.grid[10][2] = null
+	var crumbled := []
+	b.sand_crumbled.connect(func(cells, reason): crumbled.append([cells, reason]))
+	run_for(b, 2.0)
+	check(b.grid[11][2] == faller and b.walk_count() == 0,
+		"mummy sand: a falling block crushes the walking sand mummy and drops into its cell")
+	check(crumbled.size() == 1 and crumbled[0][0].has(Vector2i(2, 11)) and crumbled[0][1] == "fall",
+		"mummy sand: sand_crumbled reported the fall")
+	b.free()

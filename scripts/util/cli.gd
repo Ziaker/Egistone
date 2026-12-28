@@ -13,3 +13,13 @@ static func user_args() -> PackedStringArray:
 ## Arguments before "--" (Godot's own and the ones the live bridge passes there).
 static func args() -> PackedStringArray:
 	return PackedStringArray() if OS.has_feature("template") else OS.get_cmdline_args()
+
+
+## True when the game opened in one of the livestream modes (scripts/game_3d.gd `live_mode`).
+static func live_mode() -> bool:
+	var all := args()
+	all.append_array(user_args())
+	for a in all:
+		if a == "--live" or a == "--autoplay" or a.begins_with("--live-ws="):
+			return true
+	return false

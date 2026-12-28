@@ -33,7 +33,7 @@ func _run() -> void:
 			players.append(god)
 	for god: String in players:
 		var pool: Array = BossFightScript.rivals(god)
-		var rivals_ok: bool = not (god in pool) and not ("horus" in pool) and BossFightScript.can_fight("horus")
+		var rivals_ok: bool = not (god in pool) and not ("horus" in pool) and not ("sobek" in pool) and BossFightScript.can_fight("horus")
 		for rival: String in pool:
 			rivals_ok = rivals_ok and BossFightScript.can_fight(rival)
 		for other: String in BossFightScript.LIVE_BOSSES:

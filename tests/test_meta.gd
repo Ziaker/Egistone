@@ -299,9 +299,12 @@ func fill_no_match(b, from_row: int) -> void:
 
 func test_scales() -> void:
 	var b = make()
-	place(b, 11, 0, 1); place(b, 11, 1, 1); place(b, 11, 2, 1, "scale")
+	place(b, 11, 0, 1); place(b, 11, 1, 1); place(b, 11, 2, 1, "scale"); place(b, 11, 3, 4)
 	check(b.find_matches().is_empty(), "a scale never completes a match")
-	check(not b.try_swap(11, 2), "a scale cannot be swapped")
+	check(not b.try_swap(11, 2) and not b.try_swap(11, 1), "a scale never trades places with a block")
+	b.grid[11][3] = null
+	check(b.try_swap(11, 2) and b.grid[11][3].sp == "scale" and b.grid[11][2] == null,
+		"a scale slides into the empty cell beside it")
 	b.free()
 	var b2 = make()
 	place(b2, 11, 0, 2); place(b2, 11, 1, 2); place(b2, 11, 2, 2); place(b2, 11, 3, 4, "scale")

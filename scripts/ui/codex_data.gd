@@ -127,7 +127,8 @@ static func entries(group: String) -> Array:
 		"enemies":
 			out.append(_apep())
 			for g in Data.GOD_IDS:
-				if Journey.CURSES.has(g):
+				# a boss with no picture yet would be an empty frame: he waits for his art
+				if Journey.CURSES.has(g) and ResourceLoader.exists("res://assets/ui/hud_b/reactions/%s_magia.png" % g):
 					out.append(_boss(g))
 	return out
 
@@ -200,7 +201,6 @@ static func _relic(r: Dictionary) -> Dictionary:
 	var hint := "CODEX_HINT_RELIC"
 	if cursed:
 		hint = "CODEX_HINT_RELIC_CURSED"
-
 	return _entry("relics", id, Data.relic_name(id), _tr("CODEX_CAT_CURSED") if cursed else Data.rarity_name(r.rarity),
 		Data.relic_desc(id), _lore(id), relic_met(id), _tr(hint), {"kind": "relic", "id": id})
 

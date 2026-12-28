@@ -1,0 +1,19 @@
+# The gold frame of a picked block stays on that block while the stack rises in the slow motion, also when a row comes in.
+run anubis 5; waves off; stops off; rise off; seed 3; height 6; level all 3; charge all; wait 0.5; set game.board.rise_offset 45
+get game._begin_spell_aim("mummy_path"); touch 2 8
+expect game.mummy_pick.size() == 1 and is_same(game.mummy_pick[0], game.board.grid[8][2])
+expect game.pick_mark_rect(game.mummy_pick[0]).get_center() == game.BOARD_POS + game.board.cell_center(Vector2i(2, 8))
+get game.board._shift_up(); wait 0.1
+expect is_same(game.mummy_pick[0], game.board.grid[7][2])
+expect game.pick_mark_rect(game.mummy_pick[0]).get_center() == game.BOARD_POS + game.board.cell_center(Vector2i(2, 7))
+get game._cast_mummy_path(); expect int(game.board.grid[7][2].wrap_to) != 0 and int(game.board.grid[8][2].wrap_to) == 0
+run set 5; waves off; stops off; rise off; seed 3; height 6; level all 3; charge all; wait 0.5; set game.board.rise_offset 45
+get game._begin_spell_aim("copy_beat"); touch 2 8
+expect game.pick_mark_rect(game.copy_beat_pick[0]).get_center() == game.BOARD_POS + game.board.cell_center(Vector2i(2, 8))
+get game.board._shift_up(); wait 0.1
+expect game.pick_mark_rect(game.copy_beat_pick[0]).get_center() == game.BOARD_POS + game.board.cell_center(Vector2i(2, 7))
+run horus 5; waves off; stops off; rise off; seed 3; height 6; level all 3; charge all; wait 0.5; set game.board.rise_offset 45
+get game._begin_spell_aim("pull_strings"); touch 2 8
+expect game.pick_mark_rect(game.pull_strings_pick[0]).get_center() == game.BOARD_POS + game.board.cell_center(Vector2i(2, 8))
+get game.board._shift_up(); wait 0.1
+expect game.pick_mark_rect(game.pull_strings_pick[0]).get_center() == game.BOARD_POS + game.board.cell_center(Vector2i(2, 7))

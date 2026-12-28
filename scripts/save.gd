@@ -14,6 +14,8 @@ const INK_FILTER_CHAIN_REQ := 15
 
 var path := "user://save.json"
 var run_path := "user://run.json"
+## Live modes (--live / --autoplay / --live-ws=...): the autoplay never reaches the disk. Set once from Cli.
+var read_only := false
 var coins := 0
 ## Endless-mode shop currency, earned only from coin blocks in free runs and spent at the Feira do Nilo.
 var shop_coins := 0
@@ -22,7 +24,6 @@ var shop_coins := 0
 var shop_ledger := {}
 var best := 0
 var best_daily := 0
-
 var ascension := 0
 var ascension_unlocked := 0
 var runs := 0
@@ -63,6 +64,7 @@ var unlocked_pillars: Array = ["rock"]
 
 
 func _ready() -> void:
+	read_only = Cli.live_mode()
 	_reset_fields()
 	if "--fresh" in Cli.user_args():
 		path = "user://test_save.json"
@@ -80,7 +82,6 @@ func _reset_fields() -> void:
 	coins = Data.STARTING_COINS
 	shop_coins = 0
 	shop_ledger = {}
-
 	best = 0
 	best_daily = 0
 	ascension = 0
@@ -124,7 +125,6 @@ func load_data() -> void:
 	best_daily = int(d.get("best_daily", best_daily))
 	ascension_unlocked = int(d.get("ascension_unlocked", ascension_unlocked))
 	ascension = int(d.get("ascension", ascension))
-
 	runs = int(d.get("runs", runs))
 	best_level = int(d.get("best_level", best_level))
 	best_chain = maxi(1, int(d.get("best_chain", best_chain)))
@@ -463,6 +463,8 @@ func save_data() -> void:
 ## Writes `text` next to `p` and then replaces `p`. At every instant at least one complete copy exists: `p`, the new
 ## file (`.tmp`) or the previous one (`.bak`); candidates() is the order in which they are read back.
 func write_atomic(p: String, text: String) -> void:
+	if read_only:
+		return
 	var tmp := p + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
@@ -480,6 +482,8 @@ func write_atomic(p: String, text: String) -> void:
 
 
 func replace_file(tmp: String, p: String) -> void:
+	if read_only:
+		return
 	var a := ProjectSettings.globalize_path(tmp)
 	var b := ProjectSettings.globalize_path(p)
 	var old := ProjectSettings.globalize_path(p + ".bak")
@@ -507,6 +511,8 @@ func read_json(p: String) -> Dictionary:
 
 
 func remove_file(p: String) -> void:
+	if read_only:
+		return
 	for c in candidates(p):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(c))
 
@@ -682,6 +688,8 @@ func clear_run(is_stage: bool = false) -> void:
 ## Another run of the same kind starts while one is suspended: the suspended one ends there and is paid once, with
 ## the same sums as game_3d.gd _finalize_run(). A suspended stage ends as a stage that was not cleared.
 func close_suspended(is_stage: bool) -> void:
+	if read_only:
+		return
 	var d := read_json(stage_run_path() if is_stage else run_path)
 	if d.is_empty():
 		return
@@ -732,7 +740,6 @@ func _coin_mult(relics: Array) -> float:
 func clear_all_runs() -> void:
 	clear_run()
 	clear_run(true)
-
 
 
 ## Gold reward (runs, achievements). Counts toward the lifetime gold stat.

@@ -56,6 +56,7 @@ Separated by `;`. `help` lists them all. The ones used most:
 
 ```
 run anubis 8                       a run in phase 8, already on the board
+bossnotice anubis                  o aviso de 5 s antes da luta, no Infinito
 board chain3; swap 2 11            a ready board and its move
 board 0 1 s2 . 3 4/1 2 0 4 3 1     a board drawn by hand (top to bottom)
 wave ink 2                         a wave now

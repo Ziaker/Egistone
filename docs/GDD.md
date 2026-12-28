@@ -232,7 +232,8 @@ The rising stack **is** the sand advancing over the temple. Losing means the tem
 - **Wildcard ("universal"):** a block that matches with any symbol (wild block, white universal walking
   mummy, shop rainbow card). *"Universal" always means wildcard/combining* (creator, 2026-12-20); the seal
   block is **not** universal — it has no figure and no colour and never matches.
-- **Gold block:** a gilded stone; clearing it pays 10 gold.
+- **Gold stone:** a gilded stone; clearing it pays 10 gold. **Nothing brings it in a normal run** (checked in the code, 2026-12-25): only modifier 4 of the Daily
+  Event can make one, by chance. Where it should come from is an open question for the creator (§13).
 - **Coin block:** a coin rises in the incoming row about every 15 rows (`COIN_EVERY = [15, 12, 8, 5]`, Nub
   Purse moves one step per copy, max 3 copies). Detonating it pays 2–15 coins (`COIN_MIN = 2`,
   `COIN_MAX = 15`) with a ribbon payout and slot-machine clinks. In free runs coins go to the **shop purse**
@@ -260,11 +261,11 @@ A negative block still falling from the sky takes no room until its drawing reac
 
 | Block | `sp` | Rules | Colour / glyph / banner |
 |---|---|---|---|
-| **Red mummy** | `mummy` | Never matches and cannot be dragged. **5 taps** break it (`MUMMY_HITS = 5`). Any match orthogonally next to it destroys it. Destructive spells/powers destroy it. Every **4.0 s** of board time (`MUMMY_CYCLE`) an idle mummy shakes from 2.0 s, locks an orthogonal partner in the last 0.45 s and swaps with a safe partner (never creating a match; not a player move). Red mummies do not swap with sand or seal blocks. | `#a9433a` red; glyph 11; banner `mummy` (carnelian, **11 non-symmetric bandage strips**, cream text with wine outline, no sheen) — "RED MUMMIES!" / "MÚMIAS VERMELHAS!" |
-| **Stone** | `scale` | Never matches and cannot be swapped. **10 taps** break and remove it (`ROCK_HITS = 10`; Mason's Chisel sets 6). A match orthogonally next to it **cracks it into the normal tile it hides** (its symbol). Destructive spells crack it instead of destroying it; non-destructive conversion ignores it. | `#8a8a86` grey stone; glyph 12; banner `apep` — "STONES FALLING!" / "PEDRAS CAINDO!" |
+| **Red mummy** | `mummy` | Never matches. **The player can drag it sideways into an empty cell**, whatever is on its other side; it never trades places with a block. **5 taps** break it (`MUMMY_HITS = 5`; a tap without dragging = 1 tap). Any match orthogonally next to it destroys it. Destructive spells/powers destroy it. Every **4.0 s** of board time (`MUMMY_CYCLE`) an idle mummy shakes from 2.0 s, locks an orthogonal partner in the last 0.45 s and swaps with a safe partner (never creating a match; not a player move). Red mummies do not swap with sand or seal blocks. | `#a9433a` red; glyph 11; banner `mummy` (carnelian, **11 non-symmetric bandage strips**, cream text with wine outline, no sheen) — "RED MUMMIES!" / "MÚMIAS VERMELHAS!" |
+| **Stone** | `scale` | Never matches. **The player can drag it sideways into an empty cell**, whatever is on its other side; it never trades places with a block. **10 taps** break and remove it (`ROCK_HITS = 10`; Mason's Chisel sets 6; a tap without dragging = 1 tap). A match orthogonally next to it **cracks it into the normal tile it hides** (its symbol). Destructive spells crack it instead of destroying it; non-destructive conversion ignores it. | `#8a8a86` grey stone; glyph 12; banner `apep` — "STONES FALLING!" / "PEDRAS CAINDO!" |
 | **Sand block** | `sand` | **Matches with its own symbol like a normal block** (creator's correction, 2026-12-20: enters lines of 3+, wildcards complete pairs with sand and a sand match emits `sand_crumbled("match")`); **swappable** by the player; falls by normal gravity; does not move on its own. Each player swap wears it (`sand_moves` 1→3, visual veil erodes top-down in 3 stages); on the 3rd swap it crumbles after the animation, opens the cell and blocks above fall marked for chain. A falling block landing on it crushes it and continues into the cell. Destructive spells destroy it. Walking Mummy cannot pick it (Lv.3 converts negatives); red mummy does not swap with it. | `#c48e2b` burnt yellow (not gold); glyph 16 (dune + falling grains); banner `sandwave` (no sheen, sand filter overlay) — "SAND FALLING!" / "AREIA CAINDO!" |
 | **Seal block** | `seal` | Never matches (breaks lines); **swappable**; falls normally. **6 taps** break it (`SEAL_HITS = 6`; a tap without dragging = 1 tap). While **any** seal is on the board, **all spells are blocked** (`seal_blocking()`): the four spell cards show the petrified clay seal overlay and tapping a spell is refused; a seal falling during an aim cancels the aim. **Destructive spells/powers destroy the seal** (`destroy_cells` includes it; `seal_broken(cells, "power")`, no symbol tally). Non-destructive effects ignore it; not targetable by Walking Mummy (Lv.3 can convert it as a negative). | `#8a8a86` grey stone (choice C); glyph 17 (clay seal, choice A); banner `sealwave` — "SEALS FALLING!" / "SELOS CAINDO!" |
-| **Metal block** | `metal` | Falls with a random active symbol and **matches only with its own symbol**. Landing on a block **crushes that one block and stops** (sand, seal, stone and red mummy included; never another metal). The crushed block just vanishes: no points, no symbol tally, not in the Ankh history. A line formed after the crush counts as a **chain**. The player can move it only when it has **no lateral neighbours**, into an empty cell. Leaves with one match or by destructive spells/powers. Hangs 0.10 s before falling. | `#6b7684` cold steel; glyph 23 (anvil); banner `metalwave` (hammered plate) — "METAL FALLING!" / "METAL CAINDO!"; crushed blocks are ground to powder (pick C), sound kit "Prensa de Ferro" (pick B) |
+| **Metal block** | `metal` | Falls with a random active symbol and **matches only with its own symbol**. Landing on a block **crushes that one block and stops** (sand, seal, stone and red mummy included; never another metal). The crushed block just vanishes: no points, no symbol tally, not in the Ankh history. A line formed after the crush counts as a **chain**. **The player can drag it sideways into an empty cell**, whatever is on its other side; it never trades places with a block. Leaves with one match or by destructive spells/powers. Hangs 0.10 s before falling. | `#6b7684` cold steel; glyph 23 (anvil); banner `metalwave` (hammered plate) — "METAL FALLING!" / "METAL CAINDO!"; crushed blocks are ground to powder (pick C), sound kit "Prensa de Ferro" (pick B) |
 | **Ink block** (special, not negative) | `ink` | **Universal: matches with any symbol** (an ink block between two runs completes either; it needs at least one real block in the run; it vanishes like a normal block when matched). **Swappable**; falls normally. One **global 8 s clock** (`Board.INK_PULSE`, starts when the first ink block lands): charges for the last 0.4 s, then paints the **8 neighbours** — laterals at once, diagonals 0.125 s later — to a **random symbol (may repeat)** and a **plain block** (gold, coin, wild, radiant and light-burst neighbours become plain); it never creates special blocks and never touches negatives (mummy, rock, sand, seal) or other ink blocks. A match formed by the paint clears by itself as a **chain**. Destructive spells/powers destroy it. Own wave from **phase 8**: first at 40 s, then every `50 + 4·(phase−8)` s; 1 block, or 2 with chance `2% + 1%·(phase−8)` (cap 10%). | Visual: option B "Pigmentos em Mancha" (12 drifting pigments, ≈2× the first size, some splashes cover most of the white); card `#3b3f66` indigo charcoal; glyph 22; banner `inkwave` "Enxurrada" (a wave of thick ink that carries the words) — "INK FALLING!" / "TINTA CAINDO!" |
 
 ## 5. Negative-block waves
@@ -368,7 +369,7 @@ upgrade rules as the other gods (§6.1). Rules in `scripts/spells/spell_controll
 | # | Spell | Symbol | Lv.1 | Lv.2 | Lv.3 |
 |---|---|---|---|---|---|
 | 1 | **Copy beat** | Pyramid | Tap a block: the blocks on its 4 diagonals become exact copies of it, special kind and musical bonus included. Negative blocks on a diagonal become copies too; a negative block cannot be the one tapped. Look (approved 2026-12-24, "Pele e areia"): a drum mallet strikes the block, a ring of sound passes, and the paint of the neighbours comes off in grains and settles as the copy. | One more block to tap. | The copies also match in diagonal lines of 3 or more, and go off at once. |
-| 2 | **Drumming** | Lotus | Draw a rectangular handle and a circle: for 5 s every match breaks with a different drum effect (five, drawn at random, never the same twice in a row: Skin, Sand, Wave, Echo, Waist), holds the rise for 1 s more (each match) and scores 25 % more. | 7 s. | 10 s. |
+| 2 | **Drumming** | Lotus | Draw a rectangular handle and a circle: for 5 s every match breaks with a different drum effect (five, drawn at random, never the same twice in a row: Skin, Sand, Wave, Echo, Waist), holds the rise for 1 s more (each match) and scores 25 % more. The light that runs up the board at each beat is kept at a quarter of its first strength (creator, 2026-12-25). | 7 s. | 10 s. |
 | 3 | **Drum block** | Scarab | Draw 3 circles: 1 random block becomes a drum and keeps its symbol and colour. Look: the **War Barrel** (creator, 2026-12-24). One tap only: its beat destroys the negative blocks among its 8 neighbours and the skin tears. A match with the drum, whole or torn, gives 50 extra points. | 2 blocks, 100 points. | 3 blocks, 150 points. |
 | 4 | **Rhythm** | Eye | The board stops and 3 blocks light up, each to be tapped at the right time. A block hit in time turns musical: the match it is in scores 20 % more. A miss loses only that block. Look (approved 2026-12-24, "Salto"): the block jumps, the right time is its landing, and a musical block becomes a tambourine. | 4 blocks, 35 %. | 5 blocks, 50 %. |
 
@@ -394,9 +395,9 @@ Pyramid and Eye are universal. The creator's words, the answers and what is stil
 
 | # | Spell | Symbol | Lv.1 | Lv.2 | Lv.3 |
 |---|---|---|---|---|---|
-| 1 | **High Tide** (`high_tide`) | Lotus | Draw 2 waves (two wavy strokes, one under the other): a tide floods the bottom 2 rows and carries away every negative block in them, 100 points each. | Bottom 3 rows, 200 points each. | Bottom 4 rows, 300 points each. |
+| 1 | **High Tide** (`high_tide`) | Lotus | Draw 2 waves (two wavy strokes, one under the other): a tide floods the bottom 2 rows and carries away every negative block in them, 100 points each. With no negative block there the card refuses and keeps its charge. | Bottom 3 rows, 200 points each. | Bottom 4 rows, 300 points each. |
 | 2 | **Hungry Wave** (`hungry_wave`) | Ankh | Tap a column: a wave rises under it for 10 s. Each tap on the wave eats the deepest block of that column, and the column drops. 2 bites. | 3 bites. | 4 bites. |
-| 3 | **Scaly Block** (`scaly_block`) | Scarab | Draw a simple crocodile, then tap a block: it becomes a living scaly block, universal. Matched, it runs to the nearest block of the symbol it matched with and destroys everything on its way, that block included, 100 points each. Time stops while it runs and the player can still move blocks, its prey too. If the prey is gone before it arrives, it goes after another at once; the run has no limit. | 250 points each. | 350 points each. |
+| 3 | **Scaly Block** (`scaly_block`) | Scarab | Draw a simple crocodile, then tap a block (3 s with the game stopped, or the charge is lost; never a negative block): it becomes a living scaly block, universal. Matched, it runs to the nearest block of the symbol it matched with and destroys everything on its way, that block included, 100 points each. Time stops while it runs and the player can still move blocks, its prey too. If the prey is gone before it arrives, it goes after another at once; the run has no limit. | 250 points each. | 350 points each. |
 | 4 | **Open Jaws** (`open_jaws`) | Sun | Draw a V lying on its side: a crocodile's mouth opens at the top of the board for 7 s and devours every block that rises to the limit; a negative one gives 100 extra points. | 11 s, 200 extra points. | 15 s, 300 extra points. |
 
 ### 6.3 New character delivery checklist (creator, 2026-12-25)
@@ -434,6 +435,9 @@ Mandatory checklist for every new or playable god before calling the character c
   (`scripts/ui/reward_board.gd`); choices can be changed until "Back to the game". A new reward joins the ribbon and restarts the 8 s. With no tap the game
   draws one of the 3 normal cards of each reward, never the cursed one, without stopping the run. The clock stops while the ribbon cannot be tapped (aim, Ankh,
   rhythm, pause, 3-2-1). Rules: `scripts/modes/reward_queue.gd`; look: `scripts/ui/reward_ribbon.gd`; [decisions.md §60](decisions.md).
+- **Notice on the pile (creator, 2026-12-27: option A, with sound D, the dark and the faster flight of 2026-12-28; in the game):** a reward earned by a match is announced where the player is looking: 0.20 s of
+  slow motion with the whole screen 20 % darker except the stones of the match, a copper trumpet (`choice_notice`), the bursting stones show the three cards, and the cards fly as three meteors into the ribbon (the last one lands at 1.12 s; the 8 s, the tap and the draw do not change). Only the dark touches the
+  dunes and nothing solid passes over a stone in play. Reduce motion keeps only the cards on the stones and the trumpet. `scripts/ui/reward_meteors.gd`; [decisions.md §62](decisions.md).
 - **Synergies** (automatic while both relics are in the run): Rhythm of the Nile (Papyrus Scroll + Was Scepter,
   +15 % chain), Royal Treasure (Oil Lamp + Copper Bracelet, +20 % gold), Divine Fury (Djed Pillar + Lapis
   Collar, +10 % spell charge).
@@ -527,8 +531,8 @@ One event per day, played with **puzzle modifiers**: rules that change how the b
 - **Attempts:** **3 per event, +1 for each rewarded ad watched.** The best number of stars counts.
 - **Pause and resume:** the player can leave and come back later, as long as the event is still open.
 - **Modifiers per event:** drawn every day: 1, 2 or 3, with 1 the most common (**60 / 30 / 10 %**, delegated by the creator on
-  2026-12-22). An event never has the same modifier as the event before it. Never together: 1 with 5, 13 with 14, 8 with 9, and at
-  most one of 4, 12 and 15 when 3 is on.
+  2026-12-22). An event never has the same modifier as the event before it. Never together: 1 with 5, 13 with 14, 8 with 9,
+  **5 with 12**, **6 with 19**, and at most one of 4, 12 and 15 when 3 is on.
 - **The rules are told before the run:** on the screen of the event, over the 3-2-1 of the start, and in the pause.
 - **What "the same for everyone" covers:** the starting board, the n-th row that rises (its blocks, coin and radiant block), the
   n-th wave of each kind of negative block, what the n-th coin block pays, the n-th curse of the boss, and the luck of each modifier.
@@ -559,7 +563,7 @@ One event per day, played with **puzzle modifiers**: rules that change how the b
 | 2 | After every match, all blocks change type (except special, interaction and negative blocks) when the timer of consecutive combos ends (the sequence window, §4.1). |
 | 3 | The player's spells are drawn from the spells of every playable character (Ra, Anubis and Set: 12) at the start of each phase. |
 | 4 | Casting a spell turns 5 blocks into other random blocks (any kind). |
-| 5 | Once every 20 seconds, a whole row becomes metal. |
+| 5 | Once every 20 seconds, a whole row becomes metal **for 15 seconds**, then each living block restores its previous state. |
 | 6 | Matches have a 30 % chance to raise the stack. |
 | 7 | The chance and the number of negative blocks falling from the sky are doubled. |
 | 8 | Matches have a 30 % chance to turn a random block into an Anubis mummy (the walking mummy). |
@@ -570,6 +574,15 @@ One event per day, played with **puzzle modifiers**: rules that change how the b
 | 13 | Red mummies move 2 times faster. |
 | 14 | Red mummies move 4 times faster. |
 | 15 | Casting a spell turns a random block into a universal block (wildcard). |
+| 19 | **Halted Stack:** the stack never rises automatically, but the player loses if they fail to reach a sequence of `X` or more within `T` seconds (`X = min(10, 1 + phase)`, `T = max(5, 21 - phase)`, shown on a torn-paper HUD B plaque at the top of the board; reaching `≥ X` resets `T`). |
+
+**Asked for by the creator on 2026-12-25, not built yet** (the numbers follow the list above; open points in §13):
+
+| # | Modifier |
+|---|---|
+| 16 | The player gets 50 % more gold for completing this challenge, which means earning its **first star** (12,000 points): the profile gold, the one spent at the Altar. The run goes on until the player loses, as always. |
+| 17 | The run starts as if the Gold Block card (§13) were already held, with 20 points added to its base chance (20 % per row becomes 40 %); each tap on a Gold Block has a 50 % chance to raise the stack one row. |
+| 18 | Once every 10 seconds, the next match the player makes blows up the whole row, every block in it, and the row scores. A vertical match blows up only its middle row; with 4 blocks, the upper of the two middle rows. |
 
 How they work (the points the table leaves open):
 
@@ -720,6 +733,13 @@ Everything is scaled by the Settings (screen shake, flash mode, reduce motion).
 beds in 0.8 s when the fight starts, loops, and gives way to them when the boss falls. It has its own slider ("Boss fight music"). `boss_isis.mp3` is wired and waits for Isis to be a boss;
 `boss_khepri.mp3` is kept for a future character (creator: "Guardar para depois"). Rules: `scripts/boss_music.gd`; test `test_boss_music`; [decisions.md §63](decisions.md).
 
+**The board starts over (creator, 2026-12-28; in the game):** when a fight starts in Endless the stack is replaced by a new one, as at the start of a run; score, cards, coins and spell charge
+stay. After the win Endless goes on with the stack left from the fight. A cutscene hides the change: two torn posters, the boss above and the player below, close over the board and part
+again (4.35 s, `scripts/ui/boss_intro.gd`). A tap skips it. Then the 3-2-1. It also opens the Trials and the boss day, where the board is already new and stays. A resumed fight has no cutscene.
+**Notice (creator, 2026-12-28: "opção C"):** 5 s before a new fight in Endless (every 10 phases and the Death Mask) a ribbon on the beam says who comes, five lamps go out, one per drum, and each
+drum sends a wave of light down the stones. The player goes on playing, but the stack does not rise, SUBIR included, and the block waves wait. The clock stops in a pause or a card choice. At 5 s
+the hand is let go and the cutscene opens as soon as the stones are at rest. The rival is drawn once and saved. Not in the Trials, the boss day or a resumed fight. `scripts/ui/boss_notice.gd`.
+
 **State:** both fights, against Anubis and against Ra, are in the game and **on**: Trials of the Journey, Endless every 10 phases and the boss day
 (`scripts/boss_fight.gd`, `scripts/fx/boss_fx.gd`, `scripts/fx/ra_curses.gd`, `scripts/ui/boss_defeat.gd`, curse rules in `scripts/board.gd`; test
 `tests/test_boss_fight.gd`). `-- --boss` on the command line opens a fight directly.
@@ -734,6 +754,20 @@ beds in 0.8 s when the fight starts, loops, and gives way to them when the boss 
   turn of the day or week, with a notice.
 - **Where:** a green flag under the gold on the title, with the count of rewards waiting; the board is a papyrus mural, day and night (the game's half moon).
 - Rules in `scripts/modes/missions.gd`, look in `scripts/ui/missions_*.gd`.
+
+### 8.6 Livestream (auto-play; creator, 2026-12-25)
+
+The game plays by itself on a TikTok live and the gifts of the viewers drop help or chaos on the board. Desktop only, off unless the game is opened with
+one of the arguments below; a player never sees it.
+
+- **Open:** `-- --live` (auto-play, keys `1` to `6` simulate the gifts), `-- --autoplay` (auto-play only), `--live-ws=ws://127.0.0.1:8765` and
+  `--live-token=...` (real gifts, through `tools/tiktok_bridge/`, see its README). In the menu, tap **Endless**; from there on nobody touches it.
+- **The bot** (`scripts/live/live_bot.gd`): makes matches, taps seals, stones and mummies, casts every spell of the god that is ready, picks **one card at
+  random** in the spell and relic choices, buys **what the coins can pay** in the Feira do Nilo and leaves, answers the Living Ink, the Ankh and the rhythm,
+  declines the continue by ad and, at the end, starts the next run with **the next god in turn** (`Data.ACTIVE_GOD_IDS`: Ra, Anubis, Set).
+- **Nothing is saved:** in these modes `Save.read_only` stops every write of the profile, the saved run and the settings. A run the player had saved stays as it was.
+- **Gifts** (`data/live_gifts.json`): each gift goes to one of 6 effects (Radiant +1, Sand +1, Light Burst +1, Mummy +1, Radiant +2, Stone +2).
+- **Record of the live:** `user://live_telemetry.csv`, one line per move, card, spell and gift.
 
 ## 9. Meta and progression
 
@@ -840,7 +874,7 @@ the same delivery (rule at the top).
 
 **Not built**
 
-- **Reward ribbons, the 15 new cards and the Altar with every relic open** (§7, §9): in the game; the creator has not judged how they look there (the ribbons were approved as a prototype).
+- **Reward ribbons, the 15 new cards and the Altar with every relic open** (§7, §9): in the game; the creator has not judged how they look there (the ribbons were approved as a prototype). **Boss fight: new board and cutscene** (§8.4): in the game, the creator has not judged how it looks there. **Notice 5 s before a boss** (§8.4): in the game (option C, approved as a prototype), the creator has not judged how it looks there. Same for the notice on the pile before the ribbon (§7; look, sound D and dark approved as prototypes, faster flight asked for on 2026-12-28).
 1. **Set** (§3, §6.2, §6.3): **missing title screen art** (`bg_title_set`, `Nilo.TITLE_BG`, `title_alive.gd`, `title_ambience.gd`, `title_ribbons.gd`), **4 loading palettes** (`inks.gd`), **own pause colours** (`pause_base.gd`/`pause_ink.gd`), **own 3D pillar** (`GOD_PILLARS`), and his **Journey unlock** (campaign not defined yet; creator, 2026-12-25: "ignore por ora"). He was made playable before these by the creator's order (2026-12-25, `decisions.md` §55): the title shows Ra's painting and the loadings Ra's colours. His spells, curses, combat VFX, 29 SFX WAVs, `theme_set.mp3`, `boss_set.mp3`, voice `Set-Hehe.wav`, poster ribbon and `HUDB_GODS["set"]` are already in the game. Every character is finished before the campaign is reworked (creator, 2026-12-25).
 2. **Gods:** Isis and Sobek have art and appear in the gallery, but have no spells in the code, **title screen art**, theme music, spell/curse SFX, own pillar or voice and cannot be played. Isis's boss fight theme is already in the project; Sobek's is missing. Sobek's kit is decided (§6.2, §8.4); Isis's waits for the creator's idea. Horus has his 4 spells, 4 curses, loading palettes, UI/pause/poster colours, night cutouts, approved standardized icons and 4 Spell Vessel stones implemented (2026-12-25, §3, §6.2, §8.4), without **title screen art**, combat VFX, theme music, boss fight music theme, voice, spell/curse SFX, own pillar or unlock yet; he stays out of `ACTIVE_GOD_IDS` and the random Endless boss pool (`LIVE_BOSSES`) until then. The 192 achievements of the four non-playable gods stay out of the list until each can be played.
 3. **Loading palettes:** Set, Isis and Sobek have their colours read from the art (§3), but which one goes to sky, sand, line or star is the
@@ -849,6 +883,20 @@ the same delivery (rule at the top).
 4. **Horus's advantage reaction art:** main icon swap is done (`vantagem-v6.png`); `reactions/horus_vantagem.png` still duplicates it until the creator supplies a new advantage reaction art (§6.2).
 5. **For the mobile export (§14):** real ad SDK (ads are simulated), consent and age gate, daily reminder and cloud save. "Keep other apps' music" and
    "Daily run reminder" are switches in Settings with no effect yet; the store, contact, privacy and terms links are example addresses.
+
+**Decided by the creator on 2026-12-25, only written down for now ("só deixe tudo registrado no gdd por ora")**
+
+- **Gold Block card (legendary):** brings the **Gold Block** into the run; without the card it never appears. With it, each row that rises has a **20 % chance** to bring one. The block is fully interactive (the player moves it like a
+  normal block) and **never matches with anything**. **3 taps** destroy it, and **each tap pays 50 to 200**, drawn at random, into the same counter as the coin
+  blocks (shop coins in Endless, gold in the Journey). A spell that destroys it pays the taps that were left. It is not the gold stone of §4.2: both stay, with
+  clearly different looks. Needs the whole block checklist of `decisions.md` §1, starting with 3 looks in Blender for the creator to pick.
+- **Gold gains card:** raises gold gains by **10 % / 20 % / 30 %**, one step per copy.
+- **Nub Purse:** the coin block goes from 1 in 15 rows to **13, then 10, then 8**. The code still has 12, 8 and 5 (`COIN_EVERY`), and so does the text of the relic.
+- **Gold stone:** has look, rules and Codex page, but no source in a normal run (§4.2). Ask the creator where it comes from.
+- **Daily Event modifiers 16, 17 and 18** (§8.2): more gold at the end, Gold Blocks that may raise the stack, and a match that blows up its row. 17 needs the
+  Gold Block first. The rules of the three are closed.
+- **Open, ask the creator:** whether the Gold Block card
+  stacks; names of both cards; rarity of the gold gains card; whether its bonus also counts for coin blocks and Gold Block taps; which looks, sounds and icons.
 
 **In the game, waiting for the creator's judgment**
 
@@ -860,6 +908,10 @@ the same delivery (rule at the top).
    (`docs/art-previews/pausa-2026-12-24/index.html`).
 9. **Horus basic identity** (§3, §6.2): the 4 loading screens, HUD B, Gravura/Tinta pause, night-mode Gods portrait and 4 Spell Vessel stones
     (`docs/art-previews/horus-basico-2026-12-25/`).
+
+10. **Livestream panels** (§8.6): the panels over the game cover the score, the phase and the blocks of the bottom left corner, and the text box speaks in
+    coordinates ("Troca em (10,4)"). Needs a new layout chosen by the creator.
+11. **Livestream with real gifts** (§8.6): the bridge was tested with a simulated TikTok; it still has to be seen on a live that is on air.
 
 ## 14. Out of scope for this version
 

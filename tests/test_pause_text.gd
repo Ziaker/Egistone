@@ -36,10 +36,21 @@ func _frames(n: int) -> void:
 	for i in n:
 		await process_frame
 
+## Skips the boss opening cutscene and drives it to its end.
+func _cutscene(g) -> void:
+	if g.boss_scene == null:
+		return
+	g.boss_scene.skip()
+	var n := 0
+	while g.boss_scene != null and n < 600:
+		g.boss_scene._process(1.0 / 60.0)
+		n += 1
+
 func _game(god: String, daily := false, data := {}, stage := ""):
 	var g = G.new(god, daily, data, stage)
 	root.add_child(g)
 	g.skip_intro()
+	_cutscene(g)
 	return g
 
 func _drop(g) -> void:

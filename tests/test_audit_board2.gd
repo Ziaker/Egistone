@@ -98,7 +98,10 @@ func _test_mummy_falling() -> void:
 	m.sky = false
 	m.fy = 0.0
 	b.press(b.cell_center(Vector2i(2, 10)))
-	check(is_same(b.grid[10][2], m) and int(m.get("hits", 0)) == 1 and not b._buf_active, "mummy: tap works once landed")
+	check(is_same(b.grid[10][2], m) and int(m.get("hits", 0)) == 0 and not b._buf_active and b.drag_active,
+		"mummy: press works once landed and starts a drag without counting the tap")
+	b.release()
+	check(is_same(b.grid[10][2], m) and int(m.get("hits", 0)) == 1, "mummy: release without dragging counts one tap")
 	b.free()
 
 

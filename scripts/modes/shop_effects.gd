@@ -272,7 +272,7 @@ func _tick_ink(real_delta: float) -> void:
 			choose_side(best_side(int(ink_choice.c), int(ink_choice.under)))
 		return
 	if ink_queue.is_empty() or not board.running or board._board_settling() or board.drag_active \
-			or game.spells.aiming_spell != "" or game.spells.ankh_phase != "" or game.phase_held():
+			or game.spells.aiming_spell != "" or game.spells.ankh_phase != "" or game.board_held():
 		return
 	var e: Dictionary = ink_queue.pop_front()
 	var under := _under(e)

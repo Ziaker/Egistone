@@ -243,7 +243,7 @@ func test_drop_and_negative_cells() -> void:
 	place_sand(b, 7, 3, 0)
 	var neg: Array = b.negative_cells()
 	check(neg.has(Vector2i(1, 7)) and neg.has(Vector2i(3, 7)), "sand: listed in negative_cells for Anubis Lv.3")
-	check(not b.can_mummy_target(Vector2i(1, 7)), "sand: Múmia Viajante cannot pick a sand block")
+	check(b.can_mummy_target(Vector2i(1, 7)), "sand: Múmia Viajante can now pick a sand block")
 	check(b.make_walk_mummy(Vector2i(1, 7), true), "sand: white universal mummy can convert a sand block at Lv.3")
 	b.free()
 

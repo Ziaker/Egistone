@@ -119,7 +119,6 @@
 | Daily run streak / daily runs played | global | 12 (3 → 180 days) + 12 (5 → 550) | 24 |
 | Runs played | global | 20 (5 → 2,500) | 20 |
 | Gold earned (lifetime) | global | 20 (250 → 360,000) | 20 |
-
 | Ascension levels cleared | 3 levels × phases | 4 (phases 5 / 8 / 11 / 14) | 12 |
 | **Total** | | | **488** |
 

@@ -1,0 +1,68 @@
+# The four spells of Sobek, from level 1 to 3.
+run sobek 5; waves off; rise off; stops off
+expect game.god_id == "sobek"
+expect game.spells.order == ["high_tide", "hungry_wave", "scaly_block", "open_jaws"]
+
+# high_tide: level 1 (2 rows, 100 each), level 3 (4 rows, 300 each) and the refusal at the card.
+board t0 t1 2 3 4 5/0 1 2 3 4 5; level all 1; score 0; charge high_tide; cast 1; score 0; wait 1
+expect game.score == 200
+expect board.grid[10][0] == null and board.grid[10][1] == null and board.grid[11][0] != null
+board t0 1 2 . 4 5/0 1 2 t3 4 5/1 2 3 4 5 0/2 3 4 5 0 1/3 4 5 0 1 2; level all 3; score 0; charge high_tide; cast 1; score 0; wait 1
+expect game.score == 300
+expect board.grid[8][3] == null and board.grid[7][0] != null and board.grid[7][0].get("sp", "") == "metal"
+board 012345/012345; level all 1; charge high_tide
+expect not game.spells.can_cast_high_tide(board)
+expect kit.card_refused("high_tide")
+expect game.spells.get_charge("high_tide") == 100 and game.spells.aiming_spell == "" and game.spells.spells["high_tide"].cooldown == 0
+
+# hungry_wave: bites 2 / 4, exact score, what is left and the empty column.
+board 012345/123450/234501/345012; level all 1; score 0; charge hungry_wave; cast hungry_wave 2
+expect board.sobek.wave_active() and board.sobek.wave_cell().x == 2 and game.spells.is_hungry_wave_active()
+expect game.score == 0 and not board.time_stopped()
+bite
+expect game.score == 3 and board.grid[11][2] == null and board.grid[10][2] != null
+bite
+expect game.score == 6 and not board.sobek.wave_active()
+wait 0.1
+expect not game.spells.is_hungry_wave_active()
+board 012345/123450/234501/345012; level all 3; score 0; charge hungry_wave; cast hungry_wave 2
+expect board.sobek.wave_active() and board.sobek.wave_cell().x == 2
+bite; bite; bite; bite
+expect game.score == 12 and not board.sobek.wave_active()
+expect board.grid[11][2] == null and board.grid[10][2] == null and board.grid[9][2] == null and board.grid[8][2] == null and board.grid[8][3] != null
+wait 0.1
+expect not game.spells.is_hungry_wave_active()
+board 0123.5/0123.5
+expect not game._cast_hungry_wave(4) and game.spells.aiming_spell == ""
+
+# scaly_block: draw then pick (level 1 and 3), refusal with no target, pick that runs out.
+board 012345/012345; level all 1; score 0; charge scaly_block; cast scaly_block
+expect board.grid[11][0].get("sp", "") == "wild" and board.grid[11][0].get("scaly", 0) == 1 and game.spells.ankh_phase == "" and board.running
+board 012345/012345; level all 3; score 0; charge scaly_block; cast scaly_block 2 11
+expect board.grid[11][2].get("sp", "") == "wild" and board.grid[11][2].get("scaly", 0) == 3 and game.spells.ankh_phase == ""
+board ......; level all 1; charge scaly_block
+expect not board.sobek.any_scaly_target() and not board.time_stopped()
+expect kit.card_refused("scaly_block")
+expect game.spells.get_charge("scaly_block") == 100 and game.spells.aiming_spell == "" and game.spells.spells["scaly_block"].cooldown == 0
+board 012345/012345; level all 1; score 0; charge scaly_block; cast scaly_block pick
+expect game.spells.ankh_phase == "scaly" and not board.running and game.spells.get_charge("scaly_block") == 0
+wait 3.4
+expect game.spells.ankh_phase == "" and game.spells.get_charge("scaly_block") == 0 and board.running
+
+# open_jaws: level 1 and 3 with negatives on the top row.
+board t0 t1 t2 . . ./0 1 2 3 4 5/1 2 3 4 5 0/2 3 4 5 0 1/3 4 5 0 1 2/4 5 0 1 2 3/5 0 1 2 3 4/0 1 2 3 4 5/1 2 3 4 5 0/2 3 4 5 0 1/3 4 5 0 1 2/4 5 0 1 2 3; level all 1; score 0; charge open_jaws; cast 4; score 0; wait 0.2
+expect game.score == 308
+expect board.grid[0][0] == null and board.grid[0][1] == null and board.grid[0][2] == null and board.grid[1][0] != null and game.spells.is_open_jaws_active()
+set game.spells.jaws_left 0.05; wait 0.2
+expect not game.spells.is_open_jaws_active()
+board t0 t1 t2 . . ./0 1 2 3 4 5/1 2 3 4 5 0/2 3 4 5 0 1/3 4 5 0 1 2/4 5 0 1 2 3/5 0 1 2 3 4/0 1 2 3 4 5/1 2 3 4 5 0/2 3 4 5 0 1/3 4 5 0 1 2/4 5 0 1 2 3; level all 3; score 0; charge open_jaws; cast 4; score 0; wait 0.2
+expect game.score == 908
+expect board.grid[0][0] == null and board.grid[0][1] == null and board.grid[0][2] == null and game.spells.is_open_jaws_active()
+set game.spells.jaws_left 0.05; wait 0.2
+expect not game.spells.is_open_jaws_active()
+
+# A crocodile from a scaly_block stops the board time and the time runs again when it is gone.
+board 412305/040234; level all 1; charge scaly_block; cast scaly_block 1 11; wait 0.1
+expect board.time_stopped() and not board.sobek.crocs.is_empty()
+wait 0.9
+expect not board.time_stopped() and board.sobek.crocs.is_empty()

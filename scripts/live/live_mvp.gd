@@ -32,7 +32,7 @@ func setup(p_game: Node, p_board: Board, keyboard_enabled: bool = false, bot_int
 	board = p_board
 	bot = LiveBotScript.new()
 	bot.name = "LiveBot"
-	bot.setup(p_board, bot_interval)
+	bot.setup(p_board, bot_interval, p_game)
 	add_child(bot)
 	gifts = LiveGiftSimScript.new()
 	gifts.name = "LiveGiftSim"

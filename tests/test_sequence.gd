@@ -238,7 +238,6 @@ func _set_clepsydra_copies(n: int) -> void:
 ## and no longer offered once the run reaches 5 s (3 copies).
 func _test_clepsydra() -> void:
 	var data = root.get_node("Data")
-
 	var cd: Dictionary = data.relic("clepsydra")
 	check(not cd.is_empty() and cd.rarity == "common" and data.RARITY_WEIGHTS.has(cd.rarity),
 		"clepsydra relic exists with a valid rarity")

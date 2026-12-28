@@ -163,6 +163,7 @@ const StageGoal = preload("res://scripts/ui/stage_goal.gd")
 const PauseScreen := preload("res://scripts/ui/pause_base.gd")
 const COUNT_BACK_DB := -6.0        # the bell of the 3-2-1 after a choice: its last toll is no louder than the pick of the card, so it does not startle
 const PHASE_HOLD := 1.35           # the phase banner is read whole (0.25 in, 1.0 still) before the relic choice opens
+const BOSS_NOTICE_FOR := 5.0       # s the notice before an Endless boss lasts (scripts/ui/boss_notice.gd FOR)
 const SHOP_EVERY := 5
 const RISE_FAST_PHASE := 8
 const RISE_ABOVE_8_FACTOR := 0.94   # seconds per row x0.94 per phase above 8 (creator, 2026-12-21)
@@ -403,11 +404,16 @@ var chameleon_recoil := 0.0
 var chameleon_widget: Control
 # Boss fight (GDD §8.4, scripts/boss_fight.gd): null outside a fight
 var boss: BossFight
+var boss_scene = null            # the cutscene of a boss's opening, while it is on screen (scripts/ui/boss_intro.gd)
+var boss_scene_fresh := false    # the cutscene restarts the stack (Endless boss of phase 10/20/...)
 var boss_curse_t := BossFight.CURSE_EVERY
 var boss_last_curse := ""
 var boss_last_drawn := ""   # what the dice said, which is not cast when it has nothing to act on (BossFight.next_curse)
 var boss_beaten := 0             # Endless: the last boss phase already won
 var boss_resume := ""            # Endless: the boss of the saved fight, back after a resume
+var boss_notice = null           # the notice before an Endless boss (scripts/ui/boss_notice.gd)
+var boss_notice_t := 0.0         # s since the notice started
+var boss_next := ""              # the rival already drawn for the notice
 var ink_charge_left := 0.0       # s left of the charge before the pulse (INK_CHARGE -> 0)
 var ink_shots: Array = []        # ink drops flying from an ink block to a neighbour {from, to, delay, dur, t, c}
 var seal_deny_t := 0.0
@@ -469,6 +475,7 @@ var seal_widget: Control
 var left_pillar: Control
 var right_pillar: Control
 var drag_marks: Control
+var seq_goal_hud: Control
 var aim_overlay: Control
 var popups: Control
 var callouts: Control
@@ -476,6 +483,7 @@ var pause_layer: Control
 var upgrade_layer: ChoiceBoard           # the choice of a spell upgrade, while it is open
 var relic_layer: ChoiceBoard             # the choice of a relic, while it is open
 var reward_layer = null                  # the single screen of every reward of the run, while it is open
+var reward_meteors = null                # the notice of a reward on the board (scripts/ui/reward_meteors.gd)
 var reward_ribbon = null                 # the ribbon of rewards and of the fair (scripts/ui/reward_ribbon.gd)
 var results: Control
 var pylon_glow := 0.0
@@ -513,7 +521,7 @@ var sun_drag_start := Vector2.ZERO
 var sun_dragging := false
 
 # Anubis spell flows (2026-12-19)
-var mummy_pick: Array = []        # cells picked during the Wandering Mummy aim
+var mummy_pick: Array = []        # blocks picked during the Wandering Mummy aim (board.grid entries)
 var _mummy_step_i := 0            # pitch cycle counter for walking-mummy steps (kit C)
 var linen_loop_player: AudioStreamPlayer   # Anubis spell 2: seamless 2.0 s loop bed under the 5/10/15 s wrap
 var _linen_was_active := false            # wrap timing/audio tracking (loop, per-second ticks, release)
@@ -550,7 +558,7 @@ var ankh_dim_amt := 0.0
 
 
 func _init(p_god_id: String = "ra", is_daily: bool = false, resume: Dictionary = {}, stage_id: String = "") -> void:
-	god_id = p_god_id if p_god_id in ["ra", "anubis", "set", "horus"] else "ra"
+	god_id = p_god_id if p_god_id in ["ra", "anubis", "set", "horus", "sobek"] else "ra"
 	daily = is_daily
 	pending_run = resume
 	stage = Journey.stage(stage_id) if stage_id != "" else {}
@@ -711,6 +719,9 @@ func _build_run() -> void:
 		reward_ribbon = load("res://scripts/ui/reward_ribbon.gd").new()
 		hud.add_child(reward_ribbon)
 		reward_ribbon.setup(self, rewards)
+		reward_meteors = load("res://scripts/ui/reward_meteors.gd").new()
+		hud.add_child(reward_meteors)
+		reward_meteors.setup(self, reward_ribbon)
 	apep_alarm = ApepAlarm.new()
 	add_child(apep_alarm)
 	apep_alarm.setup(self)
@@ -720,6 +731,7 @@ func _build_run() -> void:
 		add_child(goal_ui)
 	if not stage.is_empty() and stage.goal.type == "boss":
 		_start_boss(String(stage.goal.boss), 0, int(stage.goal.target))
+		boss.waiting = pending_run.is_empty()   # a new fight opens with the cutscene; a resumed one has its own board
 	_apply_layout()
 	get_viewport().size_changed.connect(_on_screen_resized)
 	hud.child_entered_tree.connect(_fit_modal)
@@ -748,6 +760,8 @@ func _build_run() -> void:
 		event_run.begin()
 	if not pending_run.is_empty():
 		RunState.restore(self, pending_run)
+		board.sobek.set_jaws(spells.is_open_jaws_active(), spells.open_jaws_points())
+		_sync_sobek_wave()
 		coin_shown = run_coins
 		pending_run = {}
 		if set_fx == null and set_kit != null and board.weak_count() + board.order_bonus_count() > 0:
@@ -798,6 +812,7 @@ func start_modifiers(resumed := false) -> void:
 
 
 func _exit_tree() -> void:
+	_clear_boss_notice()
 	Engine.time_scale = 1.0
 	Settings.set_playing(false)
 	if Achievements.unlocked.is_connected(_on_achievement):
@@ -828,10 +843,12 @@ func _on_interrupted() -> void:
 	_save_run()
 	if pause_layer != null:
 		pause_layer.stay()
-	if probe_lock or live_mode or paused or game_over or _in_choice() or Engine.get_write_movie_path() != "":
+	if probe_lock or live_mode or paused or game_over or Engine.get_write_movie_path() != "":
 		return
-	if intro_active:
+	if intro_active or _boss_opening():
 		pause_after_intro = true
+		return
+	if _in_choice():
 		return
 	_toggle_pause()
 
@@ -839,7 +856,7 @@ func _on_interrupted() -> void:
 ## Free runs and Journey stages are both kept (separate files). Nothing is written while a relic / upgrade choice is
 ## open: the last save still holds the pending choice, so an app killed there offers it again.
 func _save_run() -> void:
-	if probe_lock or game_over or finalized or _in_choice() or spells.ankh_phase != "" or board.move_pending() or not spells._paid.is_empty():
+	if probe_lock or game_over or finalized or (_in_choice() and not _boss_opening()) or spells.ankh_phase != "" or board.move_pending() or not spells._paid.is_empty():
 		return
 	Save.save_run(RunState.serialize(self))
 
@@ -2022,6 +2039,7 @@ func _build_board() -> void:
 		_apply_rise()
 	board.blocks_cleared.connect(_on_cleared)
 	board.drums_matched.connect(_on_drums_matched)
+	board.sobek.points_won.connect(_on_sobek_points)
 	board.gold_cleared.connect(_on_gold_cleared)
 	board.coins_cleared.connect(_on_coins_cleared)
 	board.coined.connect(_on_blocks_coined)
@@ -3698,6 +3716,15 @@ func _end_intro_option() -> void:
 		intro_blocker = null
 	intro = 0.0
 	intro_ctrl = null
+	if boss != null and boss.waiting and boss_scene == null:
+		_open_boss(boss.id, boss.from_score, boss.target, false)
+		return
+	_start_run_after_intro()
+
+
+## The start of the run after the entrance (and after the boss cutscene, in the Journey): the rules of the event, the
+## 3-2-1 and the choices that were due when the run opened.
+func _start_run_after_intro() -> void:
 	var args := Cli.user_args()
 	var run_countdown := DisplayServer.get_name() != "headless" and (not ("--no-countdown" in args) or "--countdown" in args) and not paused and not choosing_upgrade and not game_over
 	if event_run != null:
@@ -3787,7 +3814,7 @@ func _fit_modal(n: Node) -> void:
 
 
 func _fit_modal_late(c) -> void:
-	if not is_instance_valid(c) or c.get_parent() != hud or c.anchor_bottom < 1.0 or c.anchor_right < 1.0 or c.has_meta("modal") or c == intro_blocker:
+	if not is_instance_valid(c) or c.get_parent() != hud or c.anchor_bottom < 1.0 or c.anchor_right < 1.0 or c.has_meta("modal") or c == intro_blocker or c == boss_notice:
 		return
 	c.set_meta("modal", 0.0)
 	c.child_entered_tree.connect(func(_ch): _place_modal.call_deferred(c))
@@ -3914,12 +3941,29 @@ func _on_drums_matched(points: int, cells: Array) -> void:
 	_popup(points, at)
 
 
+## Sobek's spells: points that the rules give directly, always exact (no Sequence or any other multiplier).
+func _on_sobek_points(points: int, count: int, cell: Vector2i) -> void:
+	var at: Vector2 = BOARD_POS + board.cell_center(cell)
+	if points > 0:
+		score += points
+		_gain(points)
+		_popup(points, at - Vector2(0, 46))
+		if boss != null:
+			boss.on_player_hit(points, at)
+	if count > 0 and run_tally != null:
+		run_tally.report("blocks", count)
+	_check_phase()
+	_check_upgrade_milestone()
+
+
 func _match_sound(level: int, step: int) -> void:
 	_god_voice(level)   # the vocalization leaves BEFORE the stone note (creator's order)
 	_sfx("note_%02d" % step, 1.0, MATCH_NOTE_DB)
 
 
 func _on_cleared(count: int, chain_level: int, from_power: bool, center: Vector2, _symbol: int = 0) -> void:
+	if reward_meteors != null:
+		reward_meteors.note_clear()
 	var duat_blast: bool = board.last_duat_blast
 	# Sequence: an open Sequence counts any non-power match; with none open only the player's swap opens it.
 	var seq_open := seq_level > 0 and seq_timer > 0.0
@@ -4220,6 +4264,16 @@ func phase_held() -> bool:
 	return phase_hold > 0.0 or phase_banner_due
 
 
+## True while the stack, the waves and the news wait for the phase banner or the notice before a boss.
+func board_held() -> bool:
+	return phase_held() or boss_notice != null
+
+
+## True once the notice ran its time and the run waits for the cutscene: no new drag, swap or spell aim.
+func boss_locked() -> bool:
+	return boss_notice != null and boss_notice_t >= BOSS_NOTICE_FOR
+
+
 ## Runs with the live board: the phase banner is read whole; the rewards of the run go to their ribbon as soon as they are earned.
 func _hold_step(real_delta: float) -> void:
 	if phase_banner_due:
@@ -4229,10 +4283,9 @@ func _hold_step(real_delta: float) -> void:
 	if intro_active or counting:
 		return
 	_try_open_choices()
-	if not news_due.is_empty() and not rewards.busy() and not phase_held() and banner_left <= 0.0:
+	if not news_due.is_empty() and not rewards.busy() and not board_held() and banner_left <= 0.0:
 		_banner(news_due.pop_front())
-	board.rise_held = phase_held()
-
+	board.rise_held = board_held()
 
 ## Clock of a wave: one that is due while a ribbon is being read waits for it (its card stays at the last second).
 func _wave_clock(t: float, delta: float) -> float:
@@ -4283,7 +4336,6 @@ func _open_choice(data: Dictionary, taken: Callable) -> ChoiceBoard:
 ## their place on it again (creator, 2026-12-23). Until then the run is stopped as in the choice, but the pause and the save work.
 func _back_to_board() -> void:
 	choosing_upgrade = false
-
 	var won := not stage.is_empty() and boss == null and _goal_value() >= _goal_target()   # nothing left to play
 	if not count_back or won or game_over:
 		_play_on()
@@ -4303,6 +4355,11 @@ func _play_on() -> void:
 
 func _in_choice() -> bool:
 	return choosing_upgrade and not counting
+
+
+## A new Journey trial or boss day whose cutscene is still on screen (no pending choice: closing the app behaves as in the entrance).
+func _boss_opening() -> bool:
+	return boss_scene != null and not boss_scene_fresh
 
 
 ## Where the chosen card goes: the card of the spell on the pillar, the card bought at the fair, or the god of the HUD for a relic.
@@ -4485,7 +4542,6 @@ func _roll_relic_offer() -> Array:
 func _try_open_choices() -> void:
 	if choosing_upgrade or game_over or finalized or collapse:
 		return
-
 	while relic_offers_pending > 0:
 		relic_offers_pending -= 1
 		var offer := _roll_relic_offer()
@@ -4501,7 +4557,6 @@ func _try_open_choices() -> void:
 				ids.append(sid)
 		rewards.add({"kind": "relic", "n": phase - relic_offers_pending, "ids": ids, "cursed": cursed})
 	_check_upgrade_milestone()
-
 
 
 ## Opens the Feira do Nilo inside the run (GDD §8.1): scripts/modes/shop_visit.gd over the frozen board.
@@ -4558,7 +4613,7 @@ func _roman(n: int) -> String:
 # ---------------- Left Pillar Spell Aiming (4s Slow-Mo + 10s Fail Cooldown) ----------------
 
 func _begin_spell_aim(spell_id: String) -> void:
-	if paused or game_over or choosing_upgrade or spells.ankh_phase != "" or rhythm_game != null:
+	if paused or game_over or choosing_upgrade or boss_locked() or spells.ankh_phase != "" or rhythm_game != null:
 		return
 	if seal_blocking():
 		# negative seal block: every spell is sealed while one is on the board (creator: "proíbe o jogador de realizar
@@ -4572,6 +4627,15 @@ func _begin_spell_aim(spell_id: String) -> void:
 			return
 		_start_rhythm()
 		return
+	if spell_id in ["high_tide", "scaly_block"]:
+		# Sobek: refused at the card before the aim opens; the charge stays and there is no cooldown.
+		if spells.aiming_spell == "" and spells.is_ready(spell_id):
+			var unmet: bool = (spell_id == "high_tide" and not spells.can_cast_high_tide(board)) or (spell_id == "scaly_block" and not board.sobek.any_scaly_target())
+			if unmet:
+				seal_deny_t = 0.45
+				spell_tilt[spells.order.find(spell_id)] = 1.0   # the card shakes its head
+				_sfx("shatter", 1.7, -18.0)
+				return
 	if not spells.begin_aim(spell_id):
 		return
 	Engine.time_scale = AIM_SLOW
@@ -4606,6 +4670,8 @@ func _begin_spell_aim(spell_id: String) -> void:
 		pass   # Set stays silent: the artist adds his sounds
 	elif spell_id in ["pull_strings", "free_strings", "set_puppet", "taut_string"]:
 		pass   # Horus stays silent: his sounds come later
+	elif spell_id in ["high_tide", "hungry_wave", "scaly_block", "open_jaws"]:
+		pass   # Sobek stays silent: his sounds come later
 	else:
 		_sfx("cutin", 1.15, -4.0)
 
@@ -4639,6 +4705,27 @@ func _drop_aim() -> void:
 	spells.aiming_spell = ""
 	spells.aim_time_left = 0.0
 	_end_aim_ui()
+
+
+## Sobek spell 2 (Onda Faminta): the tap picked the column; casts only when the column can be bitten.
+func _cast_hungry_wave(col: int) -> bool:
+	var res: Dictionary = spells.cast_hungry_wave(board, col)
+	if not bool(res.get("ok", false)):
+		return false
+	_spell_was_cast()
+	_end_aim_ui()
+	_portrait_trigger_emotion("spell", 1.5)
+	return true
+
+
+## Keeps the board's wave (rules) and the spell's time (controller) from outliving each other.
+func _sync_sobek_wave() -> void:
+	if board == null or board.sobek == null or spells == null:
+		return
+	if board.sobek.wave_active() and not spells.is_hungry_wave_active():
+		board.sobek.end_wave()
+	elif spells.is_hungry_wave_active() and not board.sobek.wave_active():
+		spells.end_hungry_wave()
 
 
 func _on_aim_input(ev: InputEvent) -> void:
@@ -4693,6 +4780,12 @@ func _on_aim_input(ev: InputEvent) -> void:
 					aim_strokes.append(aim_points.duplicate())
 				aim_points.clear()
 				_finish_line_cut()
+	elif sid == "hungry_wave":
+		# Sobek spell 2: one tap anywhere in the width of the well picks that column (below the last row too).
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed:
+			var wave_pos: Vector2 = (ev.position as Vector2) - BOARD_POS
+			if wave_pos.x >= 0.0 and wave_pos.x < float(Board.COLS) * Board.CELL:
+				_cast_hungry_wave(clampi(int(floor(wave_pos.x / Board.CELL)), 0, Board.COLS - 1))
 	elif sid == "copy_beat":
 		# Set spell 1: tap blocks to pick them (1 / 2 / 2 by level); the last pick casts. No drawing glyph.
 		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed:
@@ -4725,11 +4818,14 @@ func _on_aim_input(ev: InputEvent) -> void:
 		# Anubis spell 1: tap blocks to mark them (1 / 2 / 3 by level); the Nth tap casts. No drawing glyph.
 		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed:
 			var cell: Vector2i = board.pos_to_cell((ev.position as Vector2) - BOARD_POS)
-			if cell.x >= 0 and board.can_mummy_target(cell) and not (cell in mummy_pick):
-				mummy_pick.append(cell)
-				_sfx("anubis_mummy_pick", 1.0 + 0.08 * float(mummy_pick.size() - 1), -5.0)
-				if mummy_pick.size() >= spells.mummy_target_count():
-					_cast_mummy_path()
+			mummy_pick = mummy_pick.filter(func(b): return board.set_block_cell(b).x >= 0)
+			if cell.x >= 0 and board.can_mummy_target(cell):
+				var blk = board.grid[cell.y][cell.x]
+				if blk != null and not mummy_pick.any(func(b): return is_same(b, blk)):
+					mummy_pick.append(blk)
+					_sfx("anubis_mummy_pick", 1.0 + 0.08 * float(mummy_pick.size() - 1), -5.0)
+					if mummy_pick.size() >= spells.mummy_target_count():
+						_cast_mummy_path()
 	else:
 		# Drawing spells: Ra's divine_light (triangle) / light_burst (X) and Anubis's linen_wrap (3 loops),
 		# ankh_return (ankh) and duat_flames (scales). A drawing is never refused and never gets a cooldown: once the
@@ -4843,6 +4939,12 @@ func _try_draw_perfect_cast(sid: String) -> bool:
 func _cast_drawing_spell(sid: String) -> void:
 	if spells.aiming_spell != sid:
 		return
+	if sid == "high_tide" and not spells.can_cast_high_tide(board):
+		_drop_aim()
+		return
+	if sid == "scaly_block" and not board.sobek.any_scaly_target():
+		_drop_aim()
+		return
 	var strokes: Array = aim_strokes.duplicate(true)
 	aim_strokes.clear()
 	_draw_cast_t = -1.0
@@ -4882,11 +4984,18 @@ func _cast_drawing_spell(sid: String) -> void:
 		_sync_swap_flags()
 	elif sid == "set_puppet":
 		spells.cast_set_puppet(board)
+	elif sid == "high_tide":
+		spells.cast_high_tide(board)
+	elif sid == "open_jaws":
+		spells.cast_open_jaws(board)
 	_end_aim_ui()
 	_portrait_trigger_emotion("spell", 1.5)
 	if sid == "ankh_return":
 		_begin_ankh_flow()
-	_award_drawing_grade(grade, mid, sid != "ankh_return", strokes.size() > SpellCtrl.stencil_strokes(sid))
+	elif sid == "scaly_block":
+		spells.begin_scaly_pick(board)
+		_update_ankh_overlay()
+	_award_drawing_grade(grade, mid, sid != "ankh_return" and sid != "scaly_block", strokes.size() > SpellCtrl.stencil_strokes(sid))
 	shop.on_drawing(sid, grade)
 
 
@@ -5014,7 +5123,11 @@ func _is_anubis_spell(sid: String) -> bool:
 ## become walking mummies when the wrap ends (Board.walker_ready). Lv.3 also wraps up to 3 negative blocks as
 ## white universal mummies (handled inside SpellController.cast_mummy_path).
 func _cast_mummy_path() -> void:
-	var picks: Array = mummy_pick.duplicate()
+	var picks: Array = []
+	for b in mummy_pick:
+		var at: Vector2i = board.set_block_cell(b)
+		if at.x >= 0:
+			picks.append(at)
 	var res := spells.cast_mummy_path(board, picks)
 	_end_aim_ui()
 	if not bool(res.get("ok", false)):
@@ -5129,6 +5242,14 @@ func _on_rhythm_finished(hits: int) -> void:
 
 
 func _input(ev: InputEvent) -> void:
+	# Sobek spell 2: a left press below the well, under the wave's column, bites it.
+	if ev is InputEventMouseButton:
+		var wave_mb := ev as InputEventMouseButton
+		if wave_mb.button_index == MOUSE_BUTTON_LEFT and wave_mb.pressed:
+			var wave_pos: Vector2 = wave_mb.position - board.position
+			if wave_pos.y >= float(Board.ROWS) * Board.CELL and board.running and not paused and not game_over and not choosing_upgrade and not boss_locked() and spells.aiming_spell == "" and spells.ankh_phase == "":
+				if board.sobek.press(wave_pos):
+					get_viewport().set_input_as_handled()
 	# Set rhythm: taps on the board answer the mini-game while the board is stopped.
 	if rhythm_game == null or paused or game_over or choosing_upgrade:
 		return
@@ -5272,6 +5393,14 @@ func _begin_ankh_flow() -> void:
 	_update_ankh_overlay()
 
 
+## Sobek spell 3: the picked cell turns scaly inside the Ankh pause ("scaly"). A refused cell changes nothing.
+func _place_scaly(cell: Vector2i) -> bool:
+	if not spells.scaly_place(board, cell):
+		return false
+	_update_ankh_overlay()
+	return true
+
+
 func _update_ankh_overlay() -> void:
 	if ankh_overlay == null:
 		return
@@ -5324,6 +5453,9 @@ func _on_ankh_input(ev: InputEvent) -> void:
 			ankh_hud_hover = hp
 		return
 	if not (ev is InputEventMouseButton) or ev.button_index != MOUSE_BUTTON_LEFT or not ev.pressed:
+		return
+	if spells.ankh_phase == "scaly":
+		_place_scaly(board.pos_to_cell(ev.position - BOARD_POS))
 		return
 	if spells.ankh_phase == "choose":
 		for i in ankh_rects.size():
@@ -6535,6 +6667,19 @@ func _draw_ankh_overlay(ci: Control) -> void:
 	var phase: String = spells.ankh_phase
 	if phase == "":
 		return
+	if phase == "scaly":
+		# Sobek spell 3: the words and the time left on a dark plate at the top of the well (provisional: his look comes later)
+		var plate := Rect2(BOARD_POS.x + 8.0, BOARD_POS.y + 12.0, float(Board.COLS) * Board.CELL - 16.0, 84.0)
+		ci.draw_rect(plate, Color("1c120c", 0.9))
+		ci.draw_rect(plate, Color("fbe9d2"), false, 3.0)
+		ci.draw_string(Ui.font("head"), plate.position + Vector2(8.0, 42.0), tr("SPELL_SCALY_PICK"),
+			HORIZONTAL_ALIGNMENT_CENTER, plate.size.x - 16.0, 26, Color("fbe9d2"))
+		var sfrac: float = clampf(spells.ankh_choose_left / maxf(0.1, spells.scaly_pick_time()), 0.0, 1.0)
+		var sbar := Rect2(plate.position + Vector2(24.0, 58.0), Vector2(plate.size.x - 48.0, 10.0))
+		ci.draw_rect(sbar.grow(2.0), Color("5a4438"))
+		ci.draw_rect(Rect2(sbar.position, Vector2(sbar.size.x * sfrac, sbar.size.y)),
+			Color("d9452f") if sfrac < 0.34 else Color("c8902e").lerp(Color("ffd678"), sfrac))
+		return
 	var boil := int(time / maxf(0.05, Engine.time_scale) * 8.0) % 3
 	if ankh_hud_style >= 1 and ankh_hud_style <= 2:
 		# selection HUD (creator, 2026-12-20): 2 = Estandarte de Faiência (approved, default) | 1 = Papiro do Escriba
@@ -7349,6 +7494,8 @@ func _finalize_run() -> void:
 	if finalized:
 		return
 	finalized = true
+	_clear_boss_notice()
+	boss_next = ""
 	if not probe_lock:
 		Save.clear_run(String(stage.get("id", "")) != "" and not daily)   # a run is paid once: from here it cannot be resumed
 	var gold := int(floor((score / 150.0 + phase * 2) * (1.0 + float(relic_mods.coin_mult)))) + chain_gold + tile_gold
@@ -7762,6 +7909,12 @@ void fragment() {
 	drag_marks = DrawBox.new(_draw_drag_marks, Vector2(720, 1280))
 	drag_marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(drag_marks)
+
+	seq_goal_hud = DrawBox.new(_draw_seq_goal_hud, Vector2(720, 1280))
+	seq_goal_hud.visible = false
+	seq_goal_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	seq_goal_hud.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	hud.add_child(seq_goal_hud)
 
 	wrap_overlay = DrawBox.new(_draw_wrap_top, Vector2(720, 1280))
 	wrap_overlay.visible = false
@@ -9231,7 +9384,7 @@ func _pillar_raise() -> bool:
 
 
 func _on_right_pillar_input(ev: InputEvent) -> void:
-	if paused or game_over or choosing_upgrade or spells.aiming_spell != "":
+	if paused or game_over or choosing_upgrade or boss_locked() or spells.aiming_spell != "":
 		return
 	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
 		right_pillar.set_meta("y0", ev.position.y if ev.pressed else -1.0)
@@ -9299,11 +9452,7 @@ func _draw_aim_overlay(ci: Control) -> void:
 		var need := spells.copy_beat_target_count()
 		copy_beat_pick = copy_beat_pick.filter(func(b): return board.set_block_cell(b).x >= 0)
 		for i in copy_beat_pick.size():
-			var p: Vector2i = board.set_block_cell(copy_beat_pick[i])
-			var rc := Rect2(BOARD_POS + Vector2(float(p.x) * Board.CELL, float(p.y) * Board.CELL), Vector2(Board.CELL, Board.CELL))
-			ci.draw_rect(rc.grow(-2.0), Color(1.0, 0.84, 0.45, 0.30))
-			ci.draw_rect(rc.grow(-2.0), Color(1.0, 0.9, 0.62, 0.95), false, 5.0)
-			ci.draw_arc(rc.get_center(), 25.0 + 3.0 * sin(time * 6.0 + float(i)), 0.0, TAU, 24, Color(1.0, 0.9, 0.62, 0.85), 3.0, true)
+			_draw_pick_mark(ci, copy_beat_pick[i], float(i))
 		for i in need:
 			var px := BOARD_POS.x + float(Board.COLS) * Board.CELL * 0.5 - float(need - 1) * 14.0 + float(i) * 28.0
 			var py := BOARD_POS.y - 18.0
@@ -9311,27 +9460,14 @@ func _draw_aim_overlay(ci: Control) -> void:
 				Color(1.0, 0.86, 0.5) if i < copy_beat_pick.size() else Color(0.25, 0.16, 0.12, 0.85))
 	elif sid == "pull_strings" or sid == "taut_string":
 		var picks: Array = pull_strings_pick if sid == "pull_strings" else taut_string_pick
-		for b in picks:
-			var p: Vector2i = board.set_block_cell(b)
-			if p.x < 0:
-				continue
-			var rc := Rect2(BOARD_POS + Vector2(float(p.x) * Board.CELL, float(p.y) * Board.CELL), Vector2(Board.CELL, Board.CELL))
-			ci.draw_rect(rc.grow(-2.0), Color(1.0, 0.84, 0.45, 0.30))
-			ci.draw_rect(rc.grow(-2.0), Color(1.0, 0.9, 0.62, 0.95), false, 5.0)
-		if sid == "taut_string" and picks.size() % 2 == 1:
-			var c0: Vector2i = board.set_block_cell(picks.back())
-			if c0.x >= 0:
-				ci.draw_arc(BOARD_POS + Vector2(float(c0.x) * Board.CELL, float(c0.y) * Board.CELL) + Vector2(Board.CELL, Board.CELL) * 0.5,
-					25.0 + 3.0 * sin(time * 6.0), 0.0, TAU, 24, Color(1.0, 0.9, 0.62, 0.85), 3.0, true)
+		for i in picks.size():
+			# the open end of a string still waiting for its pair keeps the ring
+			_draw_pick_mark(ci, picks[i], 0.0, sid == "taut_string" and i == picks.size() - 1 and picks.size() % 2 == 1)
 	elif sid == "mummy_path":
 		# Anubis spell 1: picked blocks get a gold ring; the pips above the board show how many are still missing
 		var need := spells.mummy_target_count()
 		for i in mummy_pick.size():
-			var p: Vector2i = mummy_pick[i]
-			var rc := Rect2(BOARD_POS + Vector2(float(p.x) * Board.CELL, float(p.y) * Board.CELL), Vector2(Board.CELL, Board.CELL))
-			ci.draw_rect(rc.grow(-2.0), Color(1.0, 0.84, 0.45, 0.30))
-			ci.draw_rect(rc.grow(-2.0), Color(1.0, 0.9, 0.62, 0.95), false, 5.0)
-			ci.draw_arc(rc.get_center(), 25.0 + 3.0 * sin(time * 6.0 + float(i)), 0.0, TAU, 24, Color(1.0, 0.9, 0.62, 0.85), 3.0, true)
+			_draw_pick_mark(ci, mummy_pick[i], float(i))
 		for i in need:
 			var px := BOARD_POS.x + float(Board.COLS) * Board.CELL * 0.5 - float(need - 1) * 14.0 + float(i) * 28.0
 			var py := BOARD_POS.y - 18.0
@@ -9357,6 +9493,26 @@ func _draw_aim_overlay(ci: Control) -> void:
 				ci.draw_polyline(PackedVector2Array(st), Color("ffd678"), 8.0, true)
 		if aim_points.size() >= 2:
 			ci.draw_polyline(PackedVector2Array(aim_points), Color("ffd678"), 8.0, true)
+
+
+## Where the picked block is on the screen right now (empty when it left the board).
+func pick_mark_rect(b) -> Rect2:
+	var p: Vector2i = board.set_block_cell(b)
+	if p.x < 0:
+		return Rect2()
+	return Rect2(BOARD_POS + board.visual_pos(p.y, p.x, b), Vector2(Board.CELL, Board.CELL))
+
+
+## Gold frame of a block picked during the aim. It stays on the block itself: the stack keeps rising in the slow motion, and
+## the block may also be falling or trading places.
+func _draw_pick_mark(ci: Control, b, phase: float, ring := true) -> void:
+	var rc := pick_mark_rect(b)
+	if not rc.has_area():
+		return
+	ci.draw_rect(rc.grow(-2.0), Color(1.0, 0.84, 0.45, 0.30))
+	ci.draw_rect(rc.grow(-2.0), Color(1.0, 0.9, 0.62, 0.95), false, 5.0)
+	if ring:
+		ci.draw_arc(rc.get_center(), 25.0 + 3.0 * sin(time * 6.0 + phase), 0.0, TAU, 24, Color(1.0, 0.9, 0.62, 0.85), 3.0, true)
 
 
 ## Colours of the spell's slow-motion seal (creator chose option C, 2026-12-09).
@@ -9413,6 +9569,8 @@ func pause_restart() -> bool:
 	if event_run != null and not event_run.can_restart():
 		return false
 	Engine.time_scale = 1.0
+	_clear_boss_notice()
+	boss_next = ""
 	if not stage.is_empty() and event_run == null:
 		finalized = true
 		Save.stat_add("time_played", _take_time())
@@ -9427,14 +9585,16 @@ func pause_restart() -> bool:
 ## Quitting only suspends the run (creator, 2026-12-21): gold, record and counts wait for its real end.
 func pause_quit() -> void:
 	_save_run()
+	_clear_boss_notice()
+	boss_next = ""
 	finalized = true
 	back_to_menu.emit()
 
 
 ## At once, both ways. What the player touches goes through the screen of the pause, which calls this when its way back ends.
 func _toggle_pause() -> void:
-	if intro_active:
-		return   # an option intro owns the input until it ends (tap skips it; it never pauses the game)
+	if intro_active or _boss_opening():
+		return   # an option intro or a new boss opening owns the input until it ends (tap skips it; it never pauses the game)
 	paused = not paused
 	board.running = not paused and not choosing_upgrade and not game_over and not counting and spells.ankh_phase == "" and rhythm_game == null
 	_refresh_spindrifts()
@@ -9469,7 +9629,7 @@ func _on_achievement(d: Dictionary) -> void:
 	if staged:
 		return             # earned on the loading screen, not in this run
 	run_achievements.append(d)
-	if _summary_pending or results != null or wall_carving == null:
+	if _summary_pending or results != null or wall_carving == null or not is_inside_tree() or not wall_carving.is_inside_tree():
 		return
 	wall_carving.announce(d)
 
@@ -9529,6 +9689,11 @@ func _update_hint(delta: float) -> void:
 var drag_mark_alpha := 0.0
 
 
+func _draw_seq_goal_hud(ci: Control) -> void:
+	if modifiers != null:
+		modifiers.fx.draw_seq_goal(ci)
+
+
 func _draw_drag_marks(ci: Control) -> void:
 	var rd := get_process_delta_time() / maxf(0.05, Engine.time_scale)
 	var active: bool = board.drag_active and board.drag_cell.y >= 0
@@ -9546,11 +9711,9 @@ func _draw_drag_marks(ci: Control) -> void:
 		if cc < 0 or cc >= Board.COLS:
 			continue
 		var nb = board._move_block(r, cc)
-		if nb != null and (nb.s != Board.S.IDLE or nb.sp == "scale" or nb.sp == "mummy"):
-			continue
 		var held = board._move_block(r, c)
-		if (nb != null and nb.sp == "metal") or (held != null and held.sp == "metal" and not board.metal_can_move(r, c)):
-			continue   # the metal block only slides into an empty cell, with both sides empty
+		if nb != null and (nb.s != Board.S.IDLE or board._heavy(nb) or board._heavy(held)):
+			continue   # stone, metal and mummy only slide into an empty cell
 		var focus := clampf(lean * float(dc), 0.0, 1.0) * (float(modifiers.side_focus()) if modifiers != null else 1.0)
 		var base_col := Color(1.0, 0.85, 0.45).lerp(Color(1.0, 0.96, 0.78), focus)
 		var col := Color(base_col.r, base_col.g, base_col.b, (0.55 + 0.45 * focus) * drag_mark_alpha)
@@ -9869,6 +10032,12 @@ func _banner_leave(root: Control, tw: Tween = null) -> void:
 
 func _process(delta: float) -> void:
 	var real_delta := delta / maxf(0.05, Engine.time_scale)
+	if boss_notice != null:
+		if game_over or finalized:
+			_clear_boss_notice()
+		elif not _boss_due():
+			_clear_boss_notice()
+			boss_next = ""
 	if rhythm_game != null and not paused and not game_over and not choosing_upgrade:
 		rhythm_game.tick(real_delta)
 	time += delta
@@ -9905,6 +10074,8 @@ func _process(delta: float) -> void:
 		spell_ready_burst[i] = maxf(0.0, spell_ready_burst[i] - real_delta * 1.55)
 		spell_tilt[i] = move_toward(spell_tilt[i], 0.0, real_delta * 5.0)
 
+	if reward_meteors != null:
+		reward_meteors.tick(0.0 if paused else real_delta)
 	if not paused:
 		banner_left = maxf(0.0, banner_left - real_delta)
 		callout_left = maxf(0.0, callout_left - real_delta)
@@ -9914,7 +10085,7 @@ func _process(delta: float) -> void:
 		# Ankh of Return: the world stays paused while the destroyed-block picker / placement is open
 		# (and while an eclipse of the shop stops time or its living ink waits for a side)
 		shop.tick(real_delta, 0.0 if rhythm_game != null else delta)
-		var ankh_freeze: bool = spells.ankh_phase != "" or shop.freezes() or rhythm_game != null
+		var ankh_freeze: bool = spells.ankh_phase != "" or shop.freezes() or rhythm_game != null or not board.sobek.crocs.is_empty()
 		if not ankh_freeze:
 			if not portrait_emotion_locked and portrait_emotion != "":
 				portrait_emotion_left -= delta
@@ -9955,9 +10126,20 @@ func _process(delta: float) -> void:
 			else:
 				spells.fail_aim()
 				_end_aim_ui()
+		elif tick_res == "mummy_path_timeout":
+			if mummy_pick.any(func(b): return board.set_block_cell(b).x >= 0):
+				_cast_mummy_path()
+			else:
+				spells.fail_aim()
+				_end_aim_ui()
 		elif tick_res == "ankh_expired":
 			_on_ankh_expired()
+		elif tick_res == "scaly_expired":
+			_update_ankh_overlay()
+			_popup_text(tr("SPELL_SCALY_LOST"), BOARD_POS + Vector2(240, 460), 36, Color("fbe9d2"))
 		board.top_wrap = spells.is_wrap_active()
+		board.sobek.set_jaws(spells.is_open_jaws_active(), spells.open_jaws_points())
+		_sync_sobek_wave()
 		board.drumming_active = spells.is_drumming_active()
 		_sync_swap_flags()
 		if spells.divine_light_left > 0.0:
@@ -9976,7 +10158,7 @@ func _process(delta: float) -> void:
 			_update_boss(delta)
 		# the waves run on the board clock, which is stopped during the entrance: a resumed run would get one without its card,
 		# and a resumed fight before its boss is back
-		var waves_on := boss == null and tutorial == null and not intro_active and not counting and not choosing_upgrade and not phase_held()
+		var waves_on := boss == null and tutorial == null and not intro_active and not counting and not choosing_upgrade and not board_held()
 		var apep_active: bool = waves_on and (stage.has("apep") if not stage.is_empty() else phase >= Data.APEP_FIRST_LEVEL)
 		if apep_active and not ankh_freeze:
 			if not apep_armed:
@@ -10105,6 +10287,12 @@ func _process(delta: float) -> void:
 
 		if modifiers != null and not ankh_freeze:
 			modifiers.update(delta)
+		if modifiers != null and modifiers.seq_goal_active() and modifiers.seq_goal_left() <= 0.0 \
+				and not game_over and not paused and not choosing_upgrade and not intro_active and not counting \
+				and spells.ankh_phase == "" and rhythm_game == null and board.running and not board.over:
+			_on_topped_out()
+			if not game_over and modifiers != null and modifiers.seq_goal_active():
+				modifiers.reset_seq_goal_timer()
 		if not ankh_freeze:
 			if not stage.is_empty():
 				_check_stage()
@@ -10236,6 +10424,11 @@ func _process(delta: float) -> void:
 	hudb_phase_shown = lerpf(hudb_phase_shown, _hudb_phase_target(), clampf(real_delta * 2.5, 0.0, 1.0))
 	hudb_phase.queue_redraw()
 	hudb_score.queue_redraw()
+	if seq_goal_hud != null:
+		var sg_on: bool = modifiers != null and modifiers.seq_goal_active() and not game_over and not intro_active
+		seq_goal_hud.visible = sg_on
+		if sg_on:
+			seq_goal_hud.queue_redraw()
 	# the portrait bobs (2.6 s, 3 px), pops on each sequence step and shakes in danger
 	var bob := -1.5 + 1.5 * cos(TAU * fmod(time / maxf(0.05, Engine.time_scale), 2.6) / 2.6)
 	var shk := Vector2.ZERO
@@ -10407,6 +10600,8 @@ func demo_reset(seed_value := 7, height := 8) -> void:
 	chameleon_next_count = Data.CHAMELEON_FIRST_COUNT
 	chameleon_fx.clear()
 	spells.reset()
+	board.sobek.set_jaws(false, spells.open_jaws_points())
+	_sync_sobek_wave()
 	_sync_swap_flags()
 	_spell_audio_watch(true)
 	_linen_was_active = false
@@ -12188,8 +12383,94 @@ func probe_scenario(name: String, probe) -> void:
 
 # ---------------- Boss fights (GDD §8.4) ----------------
 
+## The opening cutscene of a boss fight (creator, 2026-12-28): the portraits cover the board while the run waits. In Endless
+## the stack starts over at `covered` and the fight begins behind the paper; `revealed` lets the boss enter.
+func _open_boss(id: String, from_score: int, target: int, fresh: bool) -> void:
+	if fresh:
+		_save_run()              # closing the app during the cutscene keeps the run with its phase, score and spells
+	rewards.reset_for_boss()
+	boss_scene_fresh = fresh
+	choosing_upgrade = true      # no input, no pause while the cutscene plays (as BossFight.defeat)
+	board.running = false
+	_end_sequence()
+	_drop_aim()
+	boss_music.start(id)
+	var scene = preload("res://scripts/ui/boss_intro.gd").new()
+	boss_scene = scene
+	scene.covered.connect(func() -> void:
+		if scene != boss_scene or game_over or finalized:
+			return
+		_clear_boss_notice()
+		if fresh:
+			board.restart_stack()
+			_drop_pieces()
+			_start_boss(id, from_score, target)
+			boss.waiting = true)
+	scene.revealed.connect(func() -> void:
+		if scene == boss_scene and boss != null:
+			boss.waiting = false)
+	scene.finished.connect(func() -> void:
+		if scene != boss_scene:
+			return
+		boss_scene = null
+		if finalized:
+			choosing_upgrade = false
+			return
+		_boss_cutscene_done(fresh))
+	scene.play(self, id)
+
+
+## The cutscene is over: in Endless the run goes on as after a choice; in the Journey the start of the run follows.
+func _boss_cutscene_done(fresh: bool) -> void:
+	if fresh:
+		_back_to_board()
+		return
+	choosing_upgrade = false
+	_start_run_after_intro()
+
+
+## The 3D pieces of the stack leave at once, without breaking (tools/debug/kit.gd `_wipe`): nothing keeps a reference to an
+## old stone or its piece. Timers of the run and of the spells stay as they are.
+func _drop_pieces() -> void:
+	if mummy_fx != null:
+		mummy_fx.clear()
+	if metal_fx != null:
+		metal_fx.clear()
+	if chameleon_fx != null:
+		chameleon_fx.clear()
+	for uid in pieces:
+		pieces[uid].mi.visible = false
+		free_mis.append(pieces[uid].mi)
+	pieces.clear()
+	break_plan.clear()
+	matchable_set.clear()
+	hint_cells.clear()
+	new_clears.clear()
+	sand_break_cells.clear()
+	ink_shots.clear()
+	_throw_p.clear()
+	_throw_dir.clear()
+	_throw_to.clear()
+	_frame_throws.clear()
+	ankh_fx = {}
+	if modifiers != null:
+		modifiers.jobs.clear()
+		modifiers.row_reverts.clear()
+		if modifiers.fx != null:
+			for L in modifiers.fx.linen:
+				var voice = L.get("voice")
+				if voice != null:
+					voice.stop()
+			modifiers.fx.linen.clear()
+			modifiers.fx.heating.clear()
+			modifiers.fx.forge.clear()
+			modifiers.fx.veil.clear()
+			modifiers.fx.turns.clear()
+
+
 func _start_boss(id: String, from_score: int, target: int) -> void:
 	boss_resume = ""
+	boss_next = ""
 	CodexData.note_boss(id)
 	if id == "set" and set_fx == null:
 		_build_set_fx()
@@ -12220,21 +12501,91 @@ func _boss_due() -> bool:
 		and (phase % BossFight.ENDLESS_EVERY == 0 or cards.boss_forced()) and boss_beaten != phase
 
 
+## The stones and the run are at rest: the boss cutscene may start behind the posters.
+func _boss_at_rest() -> bool:
+	return not (spells.aiming_spell != "" or board.drag_active or board.move_pending() or board.chain > 1 or board.any_clearing() \
+		or board._board_settling() or spells.ankh_phase != "" or rhythm_game != null)
+
+
+## Starts the 5 s notice before an Endless boss: the rival is already drawn (`boss_next`) and the stack waits at once.
+func _start_boss_notice(id: String) -> void:
+	boss_next = id
+	boss_notice_t = 0.0
+	boss_notice = load("res://scripts/ui/boss_notice.gd").new()
+	hud.add_child(boss_notice)
+	if reward_ribbon != null and reward_ribbon.get_parent() == hud:
+		hud.move_child(boss_notice, reward_ribbon.get_index())
+	boss_notice.play(self, id)
+	board.rise_held = true
+	board.input_locked = false
+
+
+## Frees the notice (at the cutscene's covered or when the run drops it): the board is held only as the run asks.
+func _clear_boss_notice() -> void:
+	if boss_notice != null and is_instance_valid(boss_notice):
+		boss_notice.queue_free()
+	boss_notice = null
+	boss_notice_t = 0.0
+	if board != null and is_instance_valid(board):
+		board.input_locked = false
+		board.rise_held = board_held()
+
+
+## True while the notice stands still: pause, choice, count back, phase banner, Ankh, shop freeze or rhythm game.
+func _boss_notice_held() -> bool:
+	return paused or game_over or choosing_upgrade or counting or phase_held() \
+		or spells.ankh_phase != "" or (shop != null and shop.freezes()) or rhythm_game != null
+
+
+func _step_boss_notice(delta: float) -> void:
+	if boss_notice == null or _boss_notice_held():
+		return
+	boss_notice_t += delta
+	if is_instance_valid(boss_notice):
+		boss_notice.step(boss_notice_t, delta)
+	if boss_notice_t < BOSS_NOTICE_FOR:
+		return
+	if not board.input_locked:
+		board.release()
+		board.input_locked = true
+	if not BossFight.can_fight(boss_next) or boss_next == god_id or not _boss_at_rest():
+		return
+	var from := Data.phase_start_points(phase)
+	var target := Data.phase_start_points(phase + 1) - from
+	_open_boss(boss_next, from, target, true)
+
+
 func _update_boss(delta: float) -> void:
 	if boss == null:
+		if boss_scene != null:
+			return
+		if boss_notice != null:
+			if not _boss_due():
+				_clear_boss_notice()
+				boss_next = ""
+				return
+			_step_boss_notice(delta)
+			return
 		if intro_active or choosing_upgrade or phase_held() or rewards.busy():
 			return   # a resumed run first shows the choice it was closed on
-		# Endless: every BossFight.ENDLESS_EVERY phases, once the ribbons of the phase-up are gone
 		if _boss_due():
-			var id: String = boss_resume if BossFight.can_fight(boss_resume) and boss_resume != god_id else BossFight.draw_rival(god_id, rng_curses)
-			if BossFight.can_fight(id):
-				var from := Data.phase_start_points(phase)
-				_start_boss(id, from, Data.phase_start_points(phase + 1) - from)
+			var from := Data.phase_start_points(phase)
+			var target := Data.phase_start_points(phase + 1) - from
+			var resume: bool = BossFight.can_fight(boss_resume) and boss_resume != god_id
+			if resume:
+				if _boss_at_rest():
+					_start_boss(boss_resume, from, target)
+				return
+			var id: String = boss_next if BossFight.can_fight(boss_next) and boss_next != god_id else BossFight.draw_rival(god_id, rng_curses)
+			if not BossFight.can_fight(id):
+				boss_next = ""
+				return
+			_start_boss_notice(id)
+		return
+	if boss.waiting:
 		return
 	if boss.update(delta):
 		boss.defeat(_boss_defeated)
-
-
 func _boss_defeated() -> void:
 	boss_music.stop()
 	Save.stat_add("boss_wins")
@@ -12304,6 +12655,8 @@ func _stage_won() -> void:
 		return
 	game_over = true
 	Engine.time_scale = 1.0
+	_clear_boss_notice()
+	boss_next = ""
 	_portrait_trigger_emotion("victory", 0.0, true)
 	_end_sequence()
 	_end_aim_ui()
@@ -12333,6 +12686,8 @@ func _stage_lost() -> void:
 		return
 	game_over = true
 	Engine.time_scale = 1.0
+	_clear_boss_notice()
+	boss_next = ""
 	_portrait_trigger_emotion("defeat", 0.0, true)
 	_end_sequence()
 	_drop_aim()   # the continue may bring the stage back
@@ -12370,6 +12725,8 @@ func _back_from_the_fall(rows: int, banner: String) -> void:
 	tower_alarm.hold = true
 	board.running = rhythm_game == null
 	continue_offer = false
+	if modifiers != null and modifiers.seq_goal_active():
+		modifiers.reset_seq_goal_timer()
 	_save_run()   # an app closed right after the ad does not lose the continue
 	_banner(banner)
 

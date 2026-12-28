@@ -219,6 +219,7 @@ const HISTORY_MAX := 24
 const RADIANT_RATE := 0.08
 ## Blocks of the shop cards. They match with their own symbol, swap and fall like a normal block.
 const SHOP_SPS := ["eclipse", "vessel", "livingink"]
+const SobekRules = preload("res://scripts/spells/sobek_rules.gd")
 
 enum S { IDLE, SWAP, FALL, CLEAR }
 
@@ -233,6 +234,7 @@ var push_from := 0.0
 var rise_speed := 10.0
 var rise_mult := 1.0
 var rise_pause := 0.0
+var freeze_rise := false         # daily modifier 19: the stack never rises on its own (does not touch walk_active)
 var rise_held := false           # the stack waits (a phase banner being read): no rise and no top-out clock
 var freeze_mult := 1.0           # Still Water relic: combos and chains freeze the rise longer
 var no_stop := false             # Restless Sands: combos and chains give no stop time
@@ -241,6 +243,7 @@ var mummy_hits := MUMMY_HITS     # taps that break a red mummy (the shop's Obsid
 var hang_time := HANG_TIME
 var grace_time := GRACE_TIME
 var running := true
+var input_locked := false     # boss notice over: no new drag or swap until the cutscene
 var over := false
 var grace := 0.0
 var chain := 1
@@ -275,7 +278,7 @@ var drag_start := Vector2.ZERO
 var ink_clock := 0.0             # s since the first ink block landed (global for all ink blocks)
 var _ink_charged := false
 var _ink_pending: Array = []     # diagonal paints waiting: [{cell, to_t, delay}]
-var _seal_tap_cell := Vector2i(-1, -1)   # negative seal block pressed: a release without dragging counts as a tap
+var _seal_tap_cell := Vector2i(-1, -1)   # tappable block pressed (seal, chameleon, drum, rock, mummy): a release without dragging counts as a tap
 var _seal_tap_pos := Vector2.ZERO
 var _seal_tap_moved := false
 var _buf_active := false
@@ -306,6 +309,7 @@ var row_hook := Callable()
 var rows_in := 0                 # rows that already entered from below
 ## Eclipse (shop card): the rise, the top-out grace and every block clock stand still; swaps, matches and falls go on.
 var time_stop := false
+var sobek: SobekRules = null
 ## Anubis spell 2 (linen wrap): while true the rise locks at the top and reaching it never tops out.
 var top_wrap := false
 ## Set spell 2 (drumming): while true every match holds the rise 1.0 s more.
@@ -387,6 +391,7 @@ var string_yank_t:
 
 
 func _init() -> void:
+	sobek = SobekRules.new(self)
 	custom_minimum_size = Vector2(COLS * CELL, ROWS * CELL)
 	size = custom_minimum_size
 	clip_contents = true
@@ -405,6 +410,7 @@ func _empty_grid() -> void:
 	_clear_causes.clear()
 	clear_set_state()
 	clear_horus_state()
+	sobek.reset()
 	allow_vertical_swap = false
 	allow_diagonal_swap = false
 	ink_clock = 0.0
@@ -430,7 +436,7 @@ func new_block(t: int, seed_value: int = -1) -> Dictionary:
 		"drum": 0, "drum_lv": 0, "sky": false, "music": 0.0,
 		"weak": 0, "war_drum": 0, "war_drum_t": 0.0, "signal_t": 0.0, "order_lit": 0, "order_bonus": 0,
 		"puppet": 0, "puppet_lv": 0, "mimics": 0, "pulled": false, "doll": 0, "doll_taps": 0, "doll_t": 0.0,
-		"cross_bar": 0, "yank": 0, "snare": 0, "coin": false}
+		"cross_bar": 0, "yank": 0, "snare": 0, "scaly": 0, "coin": false}
 
 
 ## Starting stack with uneven heights, no ready-made matches and at least one possible move.
@@ -439,6 +445,16 @@ func setup(seed_value: int = -1, start_height: int = 6) -> void:
 		rng.seed = seed_value
 	else:
 		rng.randomize()
+	_restart_stack(start_height)
+
+
+## A new starting stack of the default height for the same run: a boss fight starts the stones over while the score,
+## phase, cards, coins and spells stay (creator, 2026-12-28). The dice, row_seed and the rules of the daily rows are kept.
+func restart_stack() -> void:
+	_restart_stack(6)
+
+
+func _restart_stack(start_height: int) -> void:
 	row_no = 0
 	over = false
 	grace = 0.0
@@ -446,11 +462,22 @@ func setup(seed_value: int = -1, start_height: int = 6) -> void:
 	_clear_pending()
 	_drag_miss = false
 	_drag_matched = false
+	_drag_counted = false
 	last_clear_from_move = false
 	last_clear_same_move = false
 	walk_window = 0.0
 	walk_stop = 0.0
 	rise_offset = 0.0
+	push_active = false
+	push_t = 0.0
+	push_from = 0.0
+	drag_active = false
+	drag_cell = Vector2i(-1, -1)
+	_drag_stone = null
+	_seal_tap_cell = Vector2i(-1, -1)
+	_seal_tap_moved = false
+	_buf_active = false
+	_buf_t = 0.0
 	for attempt in 12:
 		_generate_stack(start_height)
 		if has_productive_swap():
@@ -483,7 +510,7 @@ func has_productive_swap() -> bool:
 				continue
 			var a = grid[r][c]
 			var b = grid[r][c + 1]
-			if a.sp == "metal" or b.sp == "metal":
+			if _heavy(a) or _heavy(b):
 				continue
 			grid[r][c] = b
 			grid[r][c + 1] = a
@@ -629,10 +656,14 @@ func _process(delta: float) -> void:
 					b.mode = ""
 
 
+func time_stopped() -> bool:
+	return time_stop or not sobek.crocs.is_empty()
+
+
 func step(delta: float) -> void:
 	if over:
 		return
-	if not time_stop and not rise_held:
+	if not time_stopped() and not rise_held:
 		_update_push(delta)
 	_update_swaps(delta)
 	_update_clears(delta)
@@ -641,9 +672,11 @@ func step(delta: float) -> void:
 	_resolve_wildcards()
 	_start_matches()
 	_resolve_pending_move()
-	if time_stop:
+	sobek.step(delta)
+	if time_stopped():
 		_update_chain_flags()
 		_update_morphs(delta)   # a tapped chameleon is the player's own move: it goes on
+		sobek._step_slow()
 		return
 	# Runs after _start_matches so newly matched blocks are already CLEAR (not candidates) and no stale
 	# match makes every swap simulation look unsafe. It is called from step(), so paused boards (running=false
@@ -656,6 +689,7 @@ func step(delta: float) -> void:
 	_update_morphs(delta)
 	_update_curses(delta)
 	_update_rise(delta)
+	sobek._step_slow()
 
 
 ## Manual raise with slow in/out and a slight follow-through ("back" curve) before settling.
@@ -1109,7 +1143,7 @@ func _resolve_wildcards() -> void:
 							b.coin = false
 						else:
 							b.sp = ""
-							special_gone.emit("wild")
+							special_gone.emit("scaly" if int(b.get("scaly", 0)) > 0 else "wild")
 						break
 				if b.sp == "" or b.sp == "coin":
 					break
@@ -1257,6 +1291,7 @@ func _start_matches(extra_mark: Dictionary = {}) -> void:
 	if doomed:
 		doom_triggered.emit(n - staying.size(), center)
 	_horus_after_match(horus_after)
+	sobek.on_match(match_cells)
 	if not tally.diag_bursts.is_empty():
 		last_bursts = tally.bursts
 		destroy_cells(tally.diag_bursts, "light_burst", false)
@@ -1519,6 +1554,8 @@ func _update_rise(delta: float) -> void:
 			topped_out.emit()
 		return
 	grace = 0.0
+	if freeze_rise:
+		return
 	rise_offset += rise_speed * rise_mult * delta
 	if rise_offset >= CELL:
 		_shift_up()
@@ -1559,7 +1596,7 @@ func _shift_up() -> void:
 ## Manual raise (swipe on a pillar): starts a smooth one-row transition. If the previous row is still
 ## sliding when a raise is requested, that push is landed first so a held pillar can chain rows.
 func raise_now() -> bool:
-	if over or not running or time_stop or rise_held or row_occupied(0) or any_clearing():
+	if over or not running or time_stopped() or rise_held or row_occupied(0) or any_clearing():
 		return false
 	if push_active:
 		_update_push(PUSH_TIME)
@@ -1705,41 +1742,72 @@ func _player_swap(p: Vector2i, q: Vector2i) -> bool:
 		grid[p.y][p.x] = b
 	var dx := float(q.x - p.x)
 	var dy := float(q.y - p.y)
+	var st: float = sobek.swap_time(p, q)
 	if a != null:
 		a.s = S.SWAP
-		a.timer = SWAP_TIME
-		a.sw_dur = SWAP_TIME
+		a.timer = st
+		a.sw_dur = st
 		a.sx0 = -CELL * dx
 		a.sx = a.sx0
 		a.sy0 = -CELL * dy
 		a.sy = a.sy0
 	if b != null:
 		b.s = S.SWAP
-		b.timer = SWAP_TIME
-		b.sw_dur = SWAP_TIME
+		b.timer = st
+		b.sw_dur = st
 		b.sx0 = CELL * dx
 		b.sx = b.sx0
 		b.sy0 = CELL * dy
 		b.sy = b.sy0
+	if st > SWAP_TIME + 0.0001:
+		if a != null:
+			sobek.slow.append(a)
+		if b != null:
+			sobek.slow.append(b)
+		var vacated := Vector2i(-1, -1)
+		if a != null and b == null:
+			vacated = p
+		elif b != null and a == null:
+			vacated = q
+		if vacated.y > 0:
+			var ab = grid[vacated.y - 1][vacated.x]
+			if ab != null and ab.s != S.SWAP and ab.s != S.CLEAR and not _arriving(vacated.y - 1, vacated.x):
+				ab.s = S.FALL
+				ab.fall = -st
+				ab.metal_spent = false
 	_cross_bar_follow_swap(p, q, a, b)
 	return true
 
 
-func _swappable(b) -> bool:
+## Heavy blocks (metal, stone and mummy) only slide sideways into an empty cell, whatever stands on their other side;
+## they never trade places with another block.
+const HEAVY_SPS := ["metal", "scale", "mummy"]
+
+
+func _heavy(b) -> bool:
+	return b != null and String(b.sp) in HEAVY_SPS
+
+
+## A block the hand can move: not still dropping in from the sky, not tied, not the doll, idle or settling a swap.
+## `null` (an empty cell) counts.
+func _at_rest_free(b) -> bool:
 	if b != null and bool(b.get("sky", false)) and float(b.fy) <= -CELL:
 		return false
-	if b != null and (b.sp == "scale" or b.sp == "mummy" or float(b.bound) > 0.0 or _is_doll_block(b)):
+	if b != null and (float(b.bound) > 0.0 or _is_doll_block(b)):
+		return false
+	if sobek.is_slow(b):
 		return false
 	return b == null or b.s == S.IDLE or b.s == S.SWAP
 
 
-## Negative metal block: too heavy to push past anything. It only slides into an empty cell, and only while BOTH its
-## lateral cells are empty (the wall is not a block).
-func metal_can_move(r: int, c: int) -> bool:
-	return (c == 0 or _move_block(r, c - 1) == null) and (c == COLS - 1 or _move_block(r, c + 1) == null)
+func _swappable(b) -> bool:
+	if b != null and (b.sp == "scale" or b.sp == "mummy"):
+		return false
+	return _at_rest_free(b)
 
 
-## Whether the player can swap (r, c) with (r, c + 1) right now.
+## Whether the player can swap (r, c) with (r, c + 1) right now. A heavy block only slides into the empty cell beside
+## it; whatever stands on its other side does not matter, and it never trades places with a block.
 func can_swap(r: int, c: int) -> bool:
 	if r < 0 or r >= ROWS or c < 0 or c + 1 >= COLS:
 		return false
@@ -1747,11 +1815,12 @@ func can_swap(r: int, c: int) -> bool:
 	var b = _move_block(r, c + 1)
 	if a == null and b == null:
 		return false
-	if not _swappable(a) or not _swappable(b):
-		return false
-	if a != null and a.sp == "metal" and not metal_can_move(r, c):
-		return false
-	if b != null and b.sp == "metal" and not metal_can_move(r, c + 1):
+	if _heavy(a) or _heavy(b):
+		if a != null and b != null:
+			return false
+		if not _at_rest_free(a) or not _at_rest_free(b):
+			return false
+	elif not _swappable(a) or not _swappable(b):
 		return false
 	return bool(_plan_player_swap(Vector2i(c, r), Vector2i(c + 1, r)).get("ok", false))
 
@@ -1759,7 +1828,7 @@ func can_swap(r: int, c: int) -> bool:
 ## Swaps (r, c) with (r, c + 1). Swapping next to falling blocks is allowed, including putting a block
 ## under one that is hanging.
 func try_swap(r: int, c: int) -> bool:
-	if over or not can_swap(r, c):
+	if over or input_locked or not can_swap(r, c):
 		return false
 	var a = _move_block(r, c)
 	var b = _move_block(r, c + 1)
@@ -1774,14 +1843,14 @@ func try_swap(r: int, c: int) -> bool:
 ## Vertical swap (r, c) with (r + dir, c). Same rule as the horizontal swap. Only used when allow_vertical_swap.
 func try_swap_vertical(r: int, c: int, dir: int) -> bool:
 	var other := r + dir
-	if over or c < 0 or c >= COLS or r < 0 or r >= ROWS or other < 0 or other >= ROWS:
+	if over or input_locked or c < 0 or c >= COLS or r < 0 or r >= ROWS or other < 0 or other >= ROWS:
 		return false
 	var a = _move_block(r, c)
 	var b = _move_block(other, c)
 	if a == null and b == null:
 		return false
-	if (a != null and a.sp == "metal") or (b != null and b.sp == "metal"):
-		return false   # the metal block only slides sideways into an empty cell
+	if _heavy(a) or _heavy(b):
+		return false   # heavy blocks only slide sideways into an empty cell
 	if not _swappable(a) or not _swappable(b):
 		return false
 	if not _player_swap(Vector2i(c, r), Vector2i(c, other)):
@@ -1793,7 +1862,7 @@ func try_swap_vertical(r: int, c: int, dir: int) -> bool:
 
 
 ## Whether the player can swap the block at `cell` with the one on its diagonal `d` (both parts +1 or -1) right now.
-## One of the two cells may be empty, as in a horizontal swap; a metal block never moves on the diagonal.
+## One of the two cells may be empty, as in a horizontal swap; a heavy block never moves on the diagonal.
 func can_swap_diagonal(cell: Vector2i, d: Vector2i) -> bool:
 	var q := cell + d
 	if absi(d.x) != 1 or absi(d.y) != 1 or mini(cell.x, q.x) < 0 or maxi(cell.x, q.x) >= COLS \
@@ -1803,14 +1872,14 @@ func can_swap_diagonal(cell: Vector2i, d: Vector2i) -> bool:
 	var b = _move_block(q.y, q.x)
 	if a == null and b == null:
 		return false
-	if (a != null and a.sp == "metal") or (b != null and b.sp == "metal"):
+	if _heavy(a) or _heavy(b):
 		return false
 	return _swappable(a) and _swappable(b) and bool(_plan_player_swap(cell, q).get("ok", false))
 
 
 ## Diagonal swap (daily modifier 10). Same rule and same animation as the horizontal one.
 func try_swap_diagonal(cell: Vector2i, d: Vector2i) -> bool:
-	if over or not can_swap_diagonal(cell, d):
+	if over or input_locked or not can_swap_diagonal(cell, d):
 		return false
 	var q := cell + d
 	var a = _move_block(cell.y, cell.x)
@@ -1875,7 +1944,7 @@ func vertical_ok(p: Vector2i) -> bool:
 		return false
 	var a = _move_block(p.y, p.x)
 	var b = _move_block(p.y + 1, p.x)
-	return a != null and b != null and a.sp != "metal" and b.sp != "metal" and _swappable(a) and _swappable(b)
+	return a != null and b != null and not _heavy(a) and not _heavy(b) and _swappable(a) and _swappable(b)
 
 
 ## Negative sand block: every player swap involving it wears the filter one step (0..SAND_MOVES); the third swap
@@ -1993,7 +2062,7 @@ func find_matchable_cells() -> Array:
 			if allow_vertical_swap and r + 1 < ROWS:
 				var a = grid[r][c]
 				var d = grid[r + 1][c]
-				if _swappable(d) and (a != null or d != null) and (a == null or a.sp != "metal") and (d == null or d.sp != "metal"):
+				if _swappable(d) and (a != null or d != null) and not _heavy(a) and not _heavy(d):
 					ends.append(p + Vector2i(0, 1))
 			if allow_diagonal_swap:
 				for dx: int in [-1, 1]:
@@ -2267,6 +2336,7 @@ func _update_curses(delta: float) -> void:
 	_update_ra(delta)
 	_update_set(delta)
 	_update_horus(delta)
+	sobek.step_curses(delta)
 
 
 # ---------------- Curses of Ra (2026-12-22) ----------------
@@ -3006,7 +3076,8 @@ func order_bonus_count() -> int:
 
 
 # ---------------- Red mummies ----------------
-# A red mummy is a fully wrapped block (sp == "mummy") that never matches normal symbols and cannot be dragged.
+# A red mummy is a fully wrapped block (sp == "mummy") that never matches normal symbols and only slides sideways into an
+# empty cell like the other heavy blocks; a press without dragging counts as one tap.
 # It is destroyed by 5 taps (reuses `hits`, same as Apep's rock), by any match orthogonally next to it, or by
 # powers/spells. Every MUMMY_CYCLE seconds of board time an idle mummy shakes from MUMMY_WARN on and then swaps
 # with a safe orthogonal neighbour, never creating a match and never counting as a player move.
@@ -3548,16 +3619,28 @@ func _mummy_target_ok(cell: Vector2i, target: Vector2i) -> bool:
 ## Tries the automatic orthogonal swap for the mummy at `cell`; if no neighbour is safe the mummy stays put
 ## (the caller already reset its timer, so the next cycle warns again). `preferred` is the partner locked
 ## when the bandage throw started; it is used when it is still a safe orthogonal partner, otherwise a safe
-## neighbour is picked now. Returns true when it moved.
+## neighbour is picked now. Returns true when it moved. A finger holding this mummy counts the tap first (when
+## it has not moved yet), lets the mummy go and never ends up holding the neighbour.
 func _mummy_auto_move(cell: Vector2i, preferred := Vector2i(-1, -1)) -> bool:
+	var target := Vector2i(-1, -1)
 	if preferred.x >= 0 and _mummy_target_ok(cell, preferred):
-		_swap_blocks_animated(cell, preferred)
-		mummy_moved.emit(cell, preferred)
-		return true
-	var safe := _mummy_safe_targets(cell)
-	if safe.is_empty():
-		return false
-	var target: Vector2i = safe[rng.randi_range(0, safe.size() - 1)]
+		target = preferred
+	else:
+		var safe := _mummy_safe_targets(cell)
+		if safe.is_empty():
+			return false
+		target = safe[rng.randi_range(0, safe.size() - 1)]
+	if drag_active and drag_cell == cell:
+		if _seal_tap_cell == cell and not _seal_tap_moved:
+			tap_mummy(cell)
+			if grid[cell.y][cell.x] == null:
+				_drop_drag()
+				_seal_tap_moved = false
+				_close_drag()
+				return false
+		_drop_drag()
+		_seal_tap_moved = false
+		_close_drag()
 	_swap_blocks_animated(cell, target)
 	mummy_moved.emit(cell, target)
 	return true
@@ -3719,7 +3802,8 @@ func replace_block_with(cell: Vector2i, rec: Dictionary) -> bool:
 # ---------------- Anubis spell 1: walking mummies ----------------
 
 ## True while `cell` holds a block spell 1 (Múmia Viajante) can target: idle settled blocks except coins, chameleons and
-## negative blocks (red mummies, Apep rocks and sand blocks). Wildcards, radiant and gold are allowed.
+## red mummies, Apep rocks, sand, seals, ink and metal blocks. Wildcards, radiant and gold are allowed; metal and sand are
+## allowed and stay metal/sand walking mummies (they keep their symbol).
 func can_mummy_target(cell: Vector2i) -> bool:
 	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS:
 		return false
@@ -3728,7 +3812,7 @@ func can_mummy_target(cell: Vector2i) -> bool:
 		return false
 	if int(b.get("walk", 0)) != 0 or int(b.get("wrap_to", 0)) != 0:
 		return false
-	return not (String(b.sp) in ["coin", "mummy", "scale", "sand", "seal", "ink", "metal", "chameleon"] or b.sp in SHOP_SPS)
+	return not (String(b.sp) in ["coin", "mummy", "scale", "seal", "ink", "chameleon"] or b.sp in SHOP_SPS)
 
 
 ## Idle negative blocks on the board (red mummies, Apep rocks, sand, seal and metal blocks), row-major, for Lv.3 conversion.
@@ -3813,7 +3897,12 @@ func _finish_wrap(cell: Vector2i, b) -> void:
 		b.mummy_target = Vector2i(-1, -1)
 		b.walk = 2
 	else:
-		b.sp = ""
+		if not (String(b.sp) in ["metal", "sand"]):
+			b.sp = ""
+		if String(b.sp) == "sand":
+			b.sand_moves = 0
+		elif String(b.sp) == "metal":
+			b.metal_spent = false
 		b.walk = 1
 	b.walk_t = WALK_FIRST
 	b.pop = POP_TIME
@@ -3887,6 +3976,8 @@ func _update_walk_mummies(delta: float) -> void:
 			b3.walk_t = WALK_STEP
 			if nxt.x < 0:
 				continue
+			if String(b3.sp) == "sand":
+				_wear_sand(b3, nxt)
 			walker_stepped.emit(cell, int(b3.get("walk", 0)) == 2)
 			_swap_blocks_animated(cell, nxt, WALK_ANIM)
 
@@ -4099,7 +4190,7 @@ func can_copy_beat_target(cell: Vector2i) -> bool:
 
 
 func _copy_beat_source(b) -> Dictionary:
-	return {"t": int(b.t), "sp": String(b.sp), "drum": int(b.get("drum", 0)), "drum_lv": int(b.get("drum_lv", 1)), "music": float(b.get("music", 0.0))}
+	return {"t": int(b.t), "sp": String(b.sp), "drum": int(b.get("drum", 0)), "drum_lv": int(b.get("drum_lv", 1)), "music": float(b.get("music", 0.0)), "scaly": int(b.get("scaly", 0))}
 
 
 ## A fresh exact copy: same symbol and special kind, without the source's half-spent state.
@@ -4110,6 +4201,7 @@ func _fresh_copy(src: Dictionary) -> Dictionary:
 		nb.drum = 1
 		nb.drum_lv = clampi(int(src.get("drum_lv", 1)), 1, 3)
 	nb.music = float(src.get("music", 0.0))
+	nb.scaly = int(src.get("scaly", 0))
 	return nb
 
 
@@ -5505,7 +5597,9 @@ func _update_input_buffer(delta: float) -> void:
 
 
 func press(pos: Vector2) -> void:
-	if not running or over:
+	if not running or over or input_locked:
+		return
+	if sobek.press(pos):
 		return
 	var cell := pos_to_cell(pos)
 	if cell.x < 0:
@@ -5524,16 +5618,11 @@ func press(pos: Vector2) -> void:
 	if float(b.bound) > 0.0:
 		bind_refused.emit(cell)
 		return
-	if b.sp == "scale":
-		tap_rock(cell)
-		return
-	if b.sp == "mummy":
-		tap_mummy(cell)
-		return
 	# Negative seal block: swappable like a normal block (never matches), but a press without dragging counts as a tap.
-	# The chameleon works the same way: dragging moves it, a tap spends it. A whole drum is tapped the same way.
+	# The chameleon works the same way: dragging moves it, a tap spends it. A whole drum, Apep's rock and the red mummy
+	# are pressed the same way: dragged they slide like a heavy block, let go without dragging they take one tap.
 	_seal_tap_cell = Vector2i(-1, -1)
-	if b.sp == "seal" or b.sp == "chameleon" or int(b.get("drum", 0)) == 1 or _set_tappable(b) or _horus_tappable(b):
+	if b.sp == "seal" or b.sp == "chameleon" or b.sp == "scale" or b.sp == "mummy" or int(b.get("drum", 0)) == 1 or _set_tappable(b) or _horus_tappable(b) or sobek.is_wave_target(cell):
 		_seal_tap_cell = cell
 		_seal_tap_pos = pos
 		_seal_tap_moved = false
@@ -5546,14 +5635,16 @@ func press(pos: Vector2) -> void:
 	drag_start = pos
 
 
-## Release of the pointer: a negative seal block tapped without dragging takes one of its 6 taps, a chameleon is spent.
+## Release of the pointer: a block tapped without dragging takes one tap (seal, drum, rock, mummy) or a chameleon is spent.
 func release() -> void:
 	var was_drag := drag_active
 	drag_active = false
 	_buf_active = false
 	if was_drag and _seal_tap_cell.x >= 0 and not _seal_tap_moved and running and not over:
 		var tapped = grid[_seal_tap_cell.y][_seal_tap_cell.x] if _seal_tap_cell.y >= 0 and _seal_tap_cell.y < ROWS else null
-		if tapped != null and int(tapped.get("drum", 0)) == 1:
+		if sobek.tap(_seal_tap_cell):
+			pass
+		elif tapped != null and int(tapped.get("drum", 0)) == 1:
 			tap_drum(_seal_tap_cell)
 		elif tapped != null and int(tapped.get("war_drum", 0)) > 0:
 			tap_war_drum(_seal_tap_cell)
@@ -5563,6 +5654,10 @@ func release() -> void:
 			tap_set_order(tapped)
 		elif tapped != null and _is_doll_block(tapped):
 			tap_set_doll(_seal_tap_cell)
+		elif tapped != null and tapped.sp == "scale":
+			tap_rock(_seal_tap_cell)
+		elif tapped != null and tapped.sp == "mummy":
+			tap_mummy(_seal_tap_cell)
 		elif not tap_seal(_seal_tap_cell):
 			tap_chameleon(_seal_tap_cell)
 	_seal_tap_cell = Vector2i(-1, -1)
@@ -5581,6 +5676,8 @@ func _check_drag_stone() -> void:
 func drag(pos: Vector2) -> void:
 	if not running or over:
 		drag_active = false
+		return
+	if input_locked:
 		return
 	drag_px = pos.x
 	if _seal_tap_cell.x >= 0 and (absf(pos.x - _seal_tap_pos.x) > 14.0 or absf(pos.y - _seal_tap_pos.y) > 14.0):

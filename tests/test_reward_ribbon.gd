@@ -58,6 +58,7 @@ func _run() -> void:
 	save._reset_fields()
 	save.clear_all_runs()
 	_test_clock()
+	_test_notice()
 	_test_draw()
 	_test_seed()
 	_test_stops()
@@ -90,6 +91,71 @@ func _test_clock() -> void:
 	var t := _tick(g, 8.5, func(): return g.rewards.showing == "drawn")
 	check(g.rewards.showing == "drawn" and t >= 7.95 and t <= 8.15, "the draw comes 8 s after the restart (%.2f s)" % t)
 	check(g.rewards.prizes.size() == 2 and g.board.running, "one card for each reward, the board goes on")
+	g.free()
+
+func _test_notice() -> void:
+	var g = _game()
+	var got: Array = []
+	g.rewards.added.connect(func(item): got.append(item))
+	var a := _relic(1, ["feather_of_maat", "hourglass"])
+	var b := _spell(1500, [g.spells.order[0]])
+	g.rewards.add(a)
+	g.rewards.add(b)
+	check(got.size() == 2 and got[0] == a and got[1] == b, "added is emitted once per add with that item")
+	g.free()
+	g = _game()
+	g.rewards.announce(0.84)
+	check(is_equal_approx(g.rewards.arriving, 0.84) and g.rewards.announced, "announce holds the ribbon for the notice")
+	g.rewards.announce(0.2)
+	check(is_equal_approx(g.rewards.arriving, 0.84), "a smaller announce does not shorten the wait")
+	g.free()
+	g = _game()
+	g.rewards.add(_relic(1, ["feather_of_maat", "hourglass"]))
+	g.rewards.arriving = 0.84
+	_tick(g, 0.7)
+	check(g.rewards.showing == "", "the ribbon waits while the notice has not arrived")
+	_tick(g, 0.16)
+	check(g.rewards.showing == "reward" and g.rewards.left > 7.8, "the ribbon comes in shortly after the notice")
+	g.free()
+	g = _game()
+	g.phase_hold = 1.35
+	g.rewards.add(_relic(1, ["feather_of_maat", "hourglass"]))
+	g.rewards.arriving = 0.0
+	g.rewards.announced = true
+	_tick(g, DT)
+	check(g.rewards.showing == "reward" and g.rewards.early, "the announced ribbon comes in under the phase banner")
+	_tick(g, 1.0)
+	check(is_equal_approx(g.rewards.left, 8.0), "its clock waits while the banner is read")
+	_tick(g, 0.8)
+	check(g.rewards.left < 8.0 and g.rewards.left > 7.4, "it counts once the banner is gone (%.2f s left)" % g.rewards.left)
+	g.free()
+	g = _game()
+	g.phase_hold = 1.0
+	g.rewards.add(_relic(1, ["feather_of_maat", "hourglass"]))
+	g.rewards.arriving = 0.0
+	g.rewards.announced = false
+	_tick(g, 0.5)
+	check(g.rewards.showing == "", "without the notice the ribbon waits for the banner (as today)")
+	g.free()
+	g = _game()
+	g.rewards.add(_relic(1, ["feather_of_maat", "hourglass"]))
+	g.rewards.arriving = 0.0
+	g.rewards.announced = false
+	_tick(g, DT)
+	check(g.rewards.showing == "reward", "the ribbon is up before the announce test")
+	g.rewards.announce(0.5)
+	check(is_equal_approx(g.rewards.arriving, 0.0) and not g.rewards.announced, "announce is ignored while the ribbon is up")
+	g.free()
+	g = _game()
+	g.spells.ankh_phase = "choose"
+	g.spells.ankh_choose_left = 3.0
+	g.rewards.add(_relic(1, ["feather_of_maat", "hourglass"]))
+	g.rewards.arriving = 0.5
+	_tick(g, 0.6)
+	check(is_equal_approx(g.rewards.arriving, 0.0) and g.rewards.showing == "", "the notice wait goes on during the Ankh choice")
+	g.spells.ankh_phase = ""
+	_tick(g, DT)
+	check(g.rewards.showing == "reward", "the ribbon comes as soon as the Ankh is closed")
 	g.free()
 
 func _test_draw() -> void:

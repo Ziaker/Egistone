@@ -33,6 +33,17 @@ func _wait(s: float) -> void:
 	await create_timer(s, true, false, true).timeout
 
 
+## Skips the boss opening cutscene and drives it to its end.
+func _cutscene(g) -> void:
+	if g.boss_scene == null:
+		return
+	g.boss_scene.skip()
+	var n := 0
+	while g.boss_scene != null and n < 600:
+		g.boss_scene._process(1.0 / 60.0)
+		n += 1
+
+
 func _at(y: int, m: int, d: int, h := 0, mi := 0, s := 0) -> int:
 	return int(Time.get_unix_time_from_datetime_dict({"year": y, "month": m, "day": d, "hour": h, "minute": mi, "second": s}))
 
@@ -47,6 +58,7 @@ func _run() -> void:
 	root.get_node("Settings").values["reduce_motion"] = "off"
 	_window()
 	_draw()
+	_no_repeat_long()
 	_texts()
 	_attempts()
 	_stars()
@@ -146,6 +158,29 @@ func _draw() -> void:
 	check(absf(real[1] / n - 60.0) < 7.0 and absf(real[2] / n - 30.0) < 7.0 and absf(real[3] / n - 10.0) < 5.0, "and the calendar keeps them (%s)" % [real])
 
 
+func _no_repeat_long() -> void:
+	var day0 := int(_at(2026, 12, 1) / 86400)
+	var prev := []
+	var bad := []
+	var seen := {}
+	for i in 520:
+		var mods: Array = E.mods_of(day0 + i)
+		for m in mods:
+			if m in prev:
+				bad.append([day0 + i, m])
+			seen[int(m)] = int(seen.get(int(m), 0)) + 1
+		if not Mods.can_join(mods, E.is_boss_day(day0 + i)):
+			bad.append([day0 + i, "blocked"])
+		prev = mods
+	check(bad.is_empty(), "520 days: no modifier repeats on the next day and no blocked set (%s)" % [bad.slice(0, 4)])
+	check(Mods.IDS.size() == 16 and 19 in Mods.IDS and seen.size() == Mods.IDS.size()
+		and Mods.IDS.all(func(m): return int(seen.get(int(m), 0)) > 0),
+		"520 days: every one of the 16 modifiers appears, 19 included (%s)" % [seen])
+	check(not Mods.can_join([6, 19]) and not Mods.can_join([5, 12]) and not Mods.can_join([1, 5])
+		and not Mods.can_join([13, 14]) and not Mods.can_join([8, 9]),
+		"daily pairs: [6,19] and [5,12] never fall together, as the older forbidden pairs")
+
+
 func _texts() -> void:
 	check(E.span(5 * 3600 + 20 * 60) == "5 h 20 min" and E.span(3600) == "1 h" and E.span(1190) == "20 min" and E.span(3) == "1 min", "time left in whole minutes")
 	check(E.stars_for_phase(3) == 0 and E.stars_for_phase(4) == 1 and E.stars_for_phase(7) == 1 and E.stars_for_phase(8) == 2 and E.stars_for_phase(15) == 3, "phases 4 / 8 / 12 give 1 / 2 / 3 stars")
@@ -156,7 +191,7 @@ func _texts() -> void:
 			for k in ["NAME", "DESC"]:
 				var key := "MOD_%d_%s" % [m, k]
 				ok = ok and String(TranslationServer.translate(key)) != key
-		check(ok, "%s: the 15 modifiers have a name and a rule" % lang)
+		check(ok, "%s: the %d modifiers have a name and a rule" % [lang, Mods.IDS.size()])
 	check(E.star_texts(E.event_at(_at(2026, 12, 22, 13))) == ["Fase 4", "Fase 8", "Fase 12"], "a normal day names the phases")
 	check(E.star_texts(_boss_event())[0] == "Vencer" and String(E.star_texts(_boss_event())[2]).begins_with("Até "), "a boss day names the times (%s)" % [E.star_texts(_boss_event())])
 	var glyphs: Script = load("res://scripts/ui/crayon_glyphs.gd")
@@ -436,6 +471,7 @@ func _fight() -> void:
 	check(g.boss != null and g.boss.id == ev.boss and g.boss.target == ev.points and g._goal_target() == ev.points, "Saturday: the run is the fight, %d points against %s" % [ev.points, ev.boss])
 	check(g.board.types == 6, "with all six symbols")
 	g.skip_intro()
+	_cutscene(g)
 	g.score = 1234
 	g._save_run()
 	check(not FileAccess.file_exists(save.stage_run_path()) and Book.suspended(ev).get("stage", "x") == "", "it is suspended in the slot of the event, not of the Journey")
@@ -444,6 +480,7 @@ func _fight() -> void:
 	g.free()
 	g = _game(d)
 	g.skip_intro()
+	check(g.boss_scene == null, "a resumed fight opens without the cutscene")
 	check(g.boss != null and g.score == 1234 and Book.left(ev.id) == 2, "and comes back as the same fight")
 	g.score = int(ev.points)
 	g.boss.win_time = float(ev.par) + 5.0
@@ -456,6 +493,7 @@ func _fight() -> void:
 	g.free()
 	g = _game()
 	g.skip_intro()
+	_cutscene(g)
 	g.score = 2000
 	g._stage_lost()
 	await _wait(0.1)
@@ -976,6 +1014,7 @@ func _fight_pause() -> void:
 		root.get_node("Settings").values["text_size"] = size
 		var g = _game()
 		g.skip_intro()
+		_cutscene(g)
 		g.event_mods = [4, 9, 12]              # the longest list
 		g.run_time = float(ev.par) - 5.0
 		for late in [false, true]:
@@ -1019,20 +1058,22 @@ func _lines_kept() -> void:
 		g.skip_intro()
 		var lost := []
 		var n := 0
-		for a in range(1, 14):
-			for b in range(a + 1, 15):
-				for c in range(b + 1, 16):
-					if not Mods.can_join([a, b, c]):
+		var ids_all: Array = Mods.IDS
+		for ai in range(ids_all.size()):
+			for bi in range(ai + 1, ids_all.size()):
+				for ci in range(bi + 1, ids_all.size()):
+					var trio := [int(ids_all[ai]), int(ids_all[bi]), int(ids_all[ci])]
+					if not Mods.can_join(trio):
 						continue
 					n += 1
-					g.event_mods = [a, b, c]
+					g.event_mods = trio
 					for q in g.callouts.get_children():
 						if q.has_meta("event_rule"):
 							q.free()
 					g.event_run.announce_rules()
 					if g.callouts.get_children().any(func(q): return q.has_meta("event_rule") and q.find_children("*", "Label", true, false).size() < 2):
-						lost.append([a, b, c])
-		check(n > 200 and lost.is_empty(), "text %d: none of %d sets of three loses its lines %s" % [size, n, lost.slice(0, 4)])
+						lost.append(trio)
+		check(n > 300 and lost.is_empty(), "text %d: none of %d sets of three loses its lines %s" % [size, n, lost.slice(0, 4)])
 		g.finalized = true
 		g.free()
 	root.get_node("Settings").values["text_size"] = 0

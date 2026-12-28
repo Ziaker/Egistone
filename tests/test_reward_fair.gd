@@ -34,11 +34,22 @@ func _game(resume := {}):
 	g.spells.next_upgrade_score = 999999
 	return g
 
+func _cutscene(g) -> void:
+	if g.boss_scene == null:
+		return
+	g.boss_scene.skip()
+	var n := 0
+	while g.boss_scene != null and n < 600:
+		g.boss_scene._process(1.0 / 60.0)
+		n += 1
+
+
 func _tick(g, s: float, until := Callable()) -> float:
 	var t := 0.0
 	while t < s - 0.0001 and not (until.is_valid() and until.call()):
 		g._process(DT * Engine.time_scale)
 		g.board._process(DT * Engine.time_scale)
+		_cutscene(g)
 		t += DT
 	return t
 
@@ -133,7 +144,10 @@ func _test_phase10() -> void:
 	check(g.rewards.showing == "fair" and g.boss == null and g.phase == 10, "phase 10: no boss under the fair ribbon")
 	g._check_phase()
 	check(g.phase == 10, "phase 10: 100,000 points still do not pass 10")
-	_tick(g, 11.0, func(): return g.boss != null)
+	_tick(g, 12.0, func(): return g.boss_notice != null)
+	check(g.boss_notice != null and g.boss == null, "phase 10: the notice of the boss comes after the stops")
+	_tick(g, 8.0, func(): return g.boss_scene != null or g.boss != null)
+	_tick(g, 8.0, func(): return g.boss != null)
 	check(g.boss != null and g.phase == 10 and g.rewards.showing == "" and not g.game_over, "phase 10: the boss comes, and the phase is still 10")
 	g.free()
 	J.boss_trials = false

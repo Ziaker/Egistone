@@ -153,7 +153,7 @@ func _hurry() -> void:
 
 ## Starts the next one, but not under the ribbon or the poster that comes with it, nor over Apep: it waits in the queue until they leave.
 func _start() -> void:
-	if plate == null and not queue.is_empty() and not (game.phase_held() or game.banner_left > 0.0 or game._in_choice() or _apep()):
+	if plate == null and not queue.is_empty() and not (game.board_held() or game.banner_left > 0.0 or game._in_choice() or _apep()):
 		_next()
 
 

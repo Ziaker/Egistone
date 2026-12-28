@@ -1,0 +1,30 @@
+# The notice of a reward on the board (scripts/ui/reward_meteors.gd): a real match slows the game and shows the cards
+# over the stones that burst; the ribbon comes while the phase banner is read; without a match there is no notice.
+run ra 4; waves off; rise off
+board 0 2 4 3 2 0/3 1 1 0 1 3/2 0 3 1 4 2/4 3 0 2 1 4/1 2 3 4 0 1
+set game.spells.next_upgrade_score game.score+10
+swap 3 8
+until game.reward_meteors.t >= 0 8
+expect game.reward_meteors._from.size() == 3
+until game.rewards.showing == "reward" 5
+until game.reward_meteors.t < 0 5
+expect Engine.time_scale == 1.0
+expect game.rewards.left > 5.0
+
+# a vertical match that opens the next phase: the ribbon is up while the phase banner is read
+run ra 4; waves off; rise off
+board 0 2 1 3 4 0/3 4 1 0 2 3/2 0 3 1 4 2/4 3 0 2 1 4/1 2 3 4 0 1
+near
+swap 2 9
+until game.reward_meteors.t >= 0 8
+expect game.reward_meteors._from.size() == 3
+until game.rewards.showing == "reward" and game.phase_hold > 0.0 5
+until game.reward_meteors.t < 0 5
+expect Engine.time_scale == 1.0
+expect game.rewards.left > 5.0
+
+# without a clear the reward has no notice to start from
+run ra 4; waves off; rise off; board empty
+reward relic 1
+until game.rewards.showing == "reward" 15
+expect game.reward_meteors.t < 0

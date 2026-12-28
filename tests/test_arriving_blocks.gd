@@ -224,11 +224,11 @@ func _test_using(entry: Dictionary) -> void:
 		var ncol3 := arrived.x - 1 if arrived.x > 0 else arrived.x + 1
 		var nb3 = b.new_block(_spare_type(b, [int(sky.t)]))
 		b.grid[arrived.y][ncol3] = nb3
-		check(not b.metal_can_move(arrived.y, arrived.x) and not b.can_swap(arrived.y, mini(arrived.x, ncol3)),
-			"metal: a lateral neighbour locks metal_can_move")
+		check(not b.can_swap(arrived.y, mini(arrived.x, ncol3)),
+			"metal: a block beside it refuses the swap")
 		b.grid[arrived.y][ncol3] = null
-		check(b.metal_can_move(arrived.y, arrived.x) and b.can_swap(arrived.y, mini(arrived.x, ncol3)),
-			"metal: with both sides empty it can move again")
+		check(b.can_swap(arrived.y, mini(arrived.x, ncol3)),
+			"metal: with the empty cell beside it, it can move again")
 	else:
 		var ncol4 := arrived.x - 1 if arrived.x > 0 else arrived.x + 1
 		var nb4 = b.new_block(_spare_type(b, [int(sky.t)]))
@@ -253,7 +253,7 @@ func _test_metal_beside_arriving() -> void:
 	var m = b.new_block(_spare_type(b, [int(sky.t)]))
 	m.sp = "metal"
 	b.grid[r0][mc] = m
-	check(b.metal_can_move(r0, mc), "metal: arriving neighbour counts as empty for metal_can_move")
+	check(b._move_block(r0, c0) == null and b._arriving(r0, c0), "metal: the arriving neighbour counts as an empty cell")
 	var away := mc - 1 if mc > 0 else mc + 1
 	check(b.can_swap(r0, mini(mc, away)), "metal: can slide away into the empty side beside an arriving block")
 	var left_in := mini(mc, c0)

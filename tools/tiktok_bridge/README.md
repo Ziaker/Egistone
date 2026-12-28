@@ -19,13 +19,14 @@ Godot_v4.7.2-stable_win64.exe --path . -- --live --live-ws=ws://127.0.0.1:8765 -
 
 ## tiktok_bridge (ponte real)
 
-Requer o pacote `tiktok-live-connector` instalado nesta pasta:
+Requer Node 20 ou mais novo e o pacote `tiktok-live-connector`, instalado uma vez a partir da raiz do projeto:
 
 ```bash
-cd tools/tiktok_bridge
-npm install tiktok-live-connector
-node tiktok_bridge.mjs --user=@conta --port=8765 --token=SEGREDO
+npm install --prefix tools/tiktok_bridge tiktok-live-connector@2.6.0
+node tools/tiktok_bridge/tiktok_bridge.mjs "--user=@conta" --port=8765 --token=SEGREDO
 ```
+
+A live precisa estar no ar. A ponte usa a camada compatível do pacote (`tiktok-live-connector/legacy`); nas versões 1.x, a entrada principal.
 
 Opções:
 

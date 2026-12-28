@@ -108,7 +108,6 @@ ACH_RUNS_NAME,Wanderer %s,Andarilho %s
 ACH_RUNS_DESC,Play %s runs.,Jogue %s partidas.
 ACH_GOLD_NAME,Gold of Nubia %s,Ouro da Núbia %s
 ACH_GOLD_DESC,Earn %s gold in total.,Ganhe %s de ouro no total.
-
 ACH_ASCENSION_NAME,Ascension %d · %s,Ascensão %d · %s
 ACH_ASCENSION_DESC,Reach phase %d at Ascension %d.,Chegue à fase %d na Ascensão %d.
 REGION_RA,the Horizon of Ra,o Horizonte de Rá
@@ -121,7 +120,6 @@ ACH_RELICS_DISTINCT_DESC_ONE,Pick a relic.,Escolha uma relíquia.
 ACH_RELICS_PICKED_DESC_ONE,Pick your first relic.,Escolha sua primeira relíquia.
 ACH_DAILY_PLAYED_DESC_ONE,Play a Daily run.,Jogue uma partida Diária.
 ACH_RUNS_DESC_ONE,Play your first run.,Jogue sua primeira partida.
-
 HUD_SCORE,SCORE,PONTOS
 HUD_PHASE,PHASE %d,FASE %d
 HUD_GOAL,GOAL,META
@@ -340,7 +338,6 @@ ACH_CAT_CHAIN,Chains,Chains
 ACH_CAT_JOURNEY,Journey,Jornada
 ACH_CAT_OTHER,Other,Outras
 ACH_REWARD,+%d gold,+%d ouro
-
 PAUSE_POWERS,Powers,Poderes
 SPELL_HOW_line_cut,Draw a line across the stones while time slows. Every stone the line touches breaks. The line has limited ink.,Desenhe uma linha sobre as pedras enquanto o tempo desacelera. Toda pedra que a linha tocar se quebra. A tinta da linha é limitada.
 SPELL_HOW_sun_beam,"Tap a column: the sun burns it from top to bottom, breaking every stone in it.",Toque numa coluna: o sol a queima de cima a baixo e quebra todas as pedras dela.
@@ -390,7 +387,7 @@ SND_GRADE_NICE,Grade: Nice,Avaliação: Legal
 SND_GRADE_MISS,Grade: Miss,Avaliação: Errou
 SND_ANUBIS_MUMMY_AIM,Anubis Mummy: aim,Anúbis Múmia: mira
 SND_ANUBIS_MUMMY_PICK,Anubis Mummy: pick target,Anúbis Múmia: escolher alvo
-SND_ANUBIS_MUMMY_WRAP,Anubis Mummy: bandaging (1.5 s),Anúbis Múmia: bandagem (1,5 s)
+SND_ANUBIS_MUMMY_WRAP,Anubis Mummy: bandaging (1.5 s),"Anúbis Múmia: bandagem (1,5 s)"
 SND_ANUBIS_MUMMY_READY,Anubis Mummy: mummy ready,Anúbis Múmia: múmia pronta
 SND_ANUBIS_MUMMY_STEP,Anubis Mummy: walking step,Anúbis Múmia: passo da múmia
 SND_ANUBIS_LINEN_AIM,Anubis Bindings: aim,Anúbis Amarras: mira
@@ -609,7 +606,6 @@ CODEX_FROM_PHASE,from phase %d,a partir da fase %d
 CODEX_HINT_GOD_SOON,Has not arrived in this story yet.,Ainda não chegou a esta história.
 CODEX_HINT_SPELL,Learned with %s.,Vem com %s.
 CODEX_HINT_RELIC,Pick it when a new phase offers its relics.,Escolha-a quando uma fase nova oferecer relíquias.
-
 CODEX_HINT_RELIC_CURSED,"Pick the fourth card of a new phase, the one with a price.","Escolha a quarta carta de uma fase nova, a que cobra um preço."
 CODEX_HINT_BLOCK_PHASE,Falls in Endless from phase %d.,Cai no Infinito a partir da fase %d.
 CODEX_HINT_BLOCK_RISES,Rises from the sand with the stack.,Sobe da areia com a pilha.
@@ -717,7 +713,7 @@ CODEX_BLOCK_SEAL_NAME,Seal block,Bloco de selo
 CODEX_BLOCK_SEAL,"While it is on the board, no spell can be cast. %d taps break it.","Enquanto estiver no tabuleiro, nenhuma magia sai. %d toques o quebram."
 CODEX_LORE_BLOCK_SEAL,The doors of Tutankhamun's tomb still bore their seals when it was found.,As portas da tumba de Tutancâmon ainda tinham os selos quando ela foi achada.
 CODEX_BLOCK_METAL_NAME,Metal block,Bloco de metal
-CODEX_BLOCK_METAL,"Crushes the block it falls on. Matches only its own symbol, and only moves when no neighbour holds it.",Esmaga o bloco em que cai. Só combina com o próprio símbolo e só se move sem vizinhos ao lado.
+CODEX_BLOCK_METAL,"Crushes the block it falls on. Matches only its own symbol, and only moves into an empty cell beside it.",Esmaga o bloco em que cai. Só combina com o próprio símbolo e só anda para uma casa vazia ao lado.
 CODEX_LORE_BLOCK_METAL,One of Tutankhamun's daggers was made of iron from a meteorite.,Um dos punhais de Tutancâmon foi feito com ferro de meteorito.
 CODEX_LORE_BLOCK_CHAMELEON,The common chameleon still lives in the north of Egypt.,O camaleão-comum vive até hoje no norte do Egito.
 CODEX_BLOCK_ECLIPSE_NAME,Eclipse stone,Pedra do eclipse
@@ -844,7 +840,7 @@ MOD_3_DESC_BOSS,Your 4 spells are drawn among all the gods.,Suas 4 magias são s
 MOD_4_NAME,Spell Echo,Eco da magia
 MOD_4_DESC,Every spell turns 5 random blocks into others.,"Cada magia transforma 5 blocos em outros, ao acaso."
 MOD_5_NAME,Iron Row,Fileira de ferro
-MOD_5_DESC,"Every 20 s, a whole row turns to metal.","A cada 20 s, uma fileira inteira vira metal."
+MOD_5_DESC,"Every 20 s, a row turns to metal, back to normal in 15 s.","A cada 20 s, uma fileira vira metal e volta ao normal em 15 s."
 MOD_6_NAME,Rising Flood,Cheia do Nilo
 MOD_6_DESC,Each match has a 30% chance to raise the stack.,Cada match tem 30% de chance de subir a pilha.
 MOD_7_NAME,Heavy Sky,Céu carregado
@@ -865,6 +861,9 @@ MOD_14_NAME,Furious Mummies,Múmias em fúria
 MOD_14_DESC,Red mummies act 4 times faster.,As múmias vermelhas agem 4 vezes mais rápido.
 MOD_15_NAME,Gift of Magic,Dádiva da magia
 MOD_15_DESC,Every spell turns a random block into a wildcard.,Cada magia transforma um bloco em curinga.
+MOD_19_NAME,Halted Stack,Pilha parada
+MOD_19_DESC,Stack halted. Reach a sequence of 2 to 10 in time (20 to 5 s).,Pilha parada. Sequência 2 a 10 antes do tempo (20 a 5 s).
+MOD_19_HUD,SEQUENCE,SEQUÊNCIA
 MENU_DAILY_HINT_BOSS,Fight of the week: %s · closes in %s,Luta da semana: %s · fecha em %s
 EVENT_KICKER,GOD OF THE DAY,DEUS DO DIA
 EVENT_KICKER_BOSS,FIGHT OF THE WEEK,LUTA DA SEMANA
@@ -1091,6 +1090,33 @@ BANNER_CURSE_CROSS_BAR,CROSSBAR!,CRUZETA!
 BANNER_CURSE_STRING_YANK,STRING YANK!,PUXÃO DE FIOS!
 BANNER_CURSE_SET_DOLL,SET DOLL!,BONECO DE SET!
 BANNER_CURSE_SNARE_STRING,SNARE STRING!,FIO DA ARMADILHA!
+SPELL_HIGH_TIDE_NAME,High Tide,Maré Alta
+SPELL_HUNGRY_WAVE_NAME,Hungry Wave,Onda Faminta
+SPELL_SCALY_BLOCK_NAME,Scaly Block,Bloco Escamoso
+SPELL_OPEN_JAWS_NAME,Open Jaws,Boca Aberta
+SPELL_HOW_high_tide,"Draw two waves: a tide crosses the bottom 2 rows and takes every negative block in them, 100 points each. With no negative block there, the card refuses and keeps its charge.","Desenhe duas ondas: uma maré atravessa as 2 fileiras de baixo e leva todos os blocos negativos delas, 100 pontos cada. Sem nenhum negativo ali, a carta recusa e guarda a carga."
+SPELL_NEXT_high_tide_2,"Lv.2: 3 rows, 200 points each.","Nv.2: 3 fileiras, 200 pontos cada."
+SPELL_NEXT_high_tide_3,"Lv.3: 4 rows, 300 points each.","Nv.3: 4 fileiras, 300 pontos cada."
+SPELL_HOW_hungry_wave,"Tap a column: for 10 s a wave waits under it. Tap the wave, or the lowest block of that column, and it devours that block, up to 2 times; the column drops. It only recharges after the wave ends.","Toque numa coluna: por 10 s uma onda espera embaixo dela. Toque na onda, ou no bloco mais fundo da coluna, e ela devora esse bloco, até 2 vezes; a coluna desce. Só recarrega depois que a onda acaba."
+SPELL_NEXT_hungry_wave_2,Lv.2: 3 bites.,Nv.2: 3 mordidas.
+SPELL_NEXT_hungry_wave_3,Lv.3: 4 bites.,Nv.3: 4 mordidas.
+SPELL_HOW_scaly_block,"Draw a crocodile and tap a block within 3 s: it becomes a scaly block, which matches with any symbol. When you match it, time stops and a crocodile runs to the nearest block of that symbol, destroying everything on its way, 100 points each. You can still move blocks. Negative blocks cannot be picked.","Desenhe um crocodilo e toque num bloco em até 3 s: ele vira um bloco escamoso, que combina com qualquer símbolo. Ao combiná-lo, o tempo para e um crocodilo corre até o bloco mais próximo daquele símbolo, destruindo tudo no caminho, 100 pontos cada. Você ainda pode mover os blocos. Blocos negativos não podem ser escolhidos."
+SPELL_NEXT_scaly_block_2,Lv.2: 250 points per block.,Nv.2: 250 pontos por bloco.
+SPELL_NEXT_scaly_block_3,Lv.3: 350 points per block.,Nv.3: 350 pontos por bloco.
+SPELL_HOW_open_jaws,Draw a V lying on its side: for 7 s a crocodile's mouth waits at the top and devours every block that gets there. Each negative block gives 100 extra points. It only recharges after the mouth closes.,Desenhe um V deitado: por 7 s uma boca de crocodilo espera no topo e devora todo bloco que chega lá. Cada bloco negativo dá 100 pontos extras. Só recarrega depois que a boca fecha.
+SPELL_NEXT_open_jaws_2,"Lv.2: 11 seconds, 200 extra points.","Nv.2: 11 segundos, 200 pontos extras."
+SPELL_NEXT_open_jaws_3,"Lv.3: 15 seconds, 300 extra points.","Nv.3: 15 segundos, 300 pontos extras."
+SPELL_SCALY_PICK,Tap the block that gets the scales,Toque no bloco que vai ganhar escamas
+SPELL_SCALY_LOST,Charge lost!,Carga perdida!
+SPELL_HOW_RULES_SOBEK,"Each spell charges when you match its symbol (shown on the left): lotus, ankh, scarab and sun. Pyramid and eye charge all spells a little. When a spell is full, tap it: time slows for %d seconds to draw its glyph or pick its targets. If the time runs out without a drawing or a target, it keeps its charge but rests for %d seconds. A bad drawing still casts the spell, but costs 250 points. Every %s points you pick one spell to raise a level.","Cada magia carrega quando você combina o símbolo dela (mostrado à esquerda): lótus, ankh, escaravelho e sol. Pirâmide e olho carregam um pouco todas as magias. Quando a magia estiver cheia, toque nela: o tempo desacelera por %d segundos para desenhar o glifo ou escolher os alvos. Se o tempo acabar sem desenho nem alvo, ela mantém a carga, mas descansa por %d segundos. Um desenho mal feito ainda solta a magia, mas custa 250 pontos. A cada %s pontos você escolhe uma magia para subir de nível."
+CODEX_CURSE_TIDE_TRADE,takes 2 blocks away and throws 2 negative blocks on top of the stack,leva 2 blocos embora e joga 2 blocos negativos no topo da pilha
+CODEX_CURSE_RIPTIDE,shuffles a whole row,embaralha uma fileira inteira
+CODEX_CURSE_AMBUSH,marks the special blocks and devours them after 2 s,marca os blocos especiais e os devora depois de 2 s
+CODEX_CURSE_UNDERWATER,floods the bottom 3 rows for 8 s: swaps there take 1 s longer,inunda as 3 fileiras de baixo por 8 s: ali cada troca demora 1 s a mais
+BANNER_CURSE_TIDE_TRADE,TIDE TRADE!,TROCA DA MARÉ!
+BANNER_CURSE_RIPTIDE,RIPTIDE!,CORRENTEZA!
+BANNER_CURSE_AMBUSH,AMBUSH!,TOCAIA!
+BANNER_CURSE_UNDERWATER,UNDERWATER!,DEBAIXO D'ÁGUA!
 REWARD_ONE,Reward,Recompensa
 REWARD_MANY,Rewards,Recompensas
 REWARD_TAP,Tap and choose,Toque e escolha
@@ -1156,3 +1182,4 @@ CODEX_LORE_NILE_HAT,"Hapy, the flood of the Nile, wore a crown of papyrus and lo
 VAULT_PAY,Vault of Ptah · %d gold,Cofre de Ptah · %d de ouro
 VAULT_SAVED,The Vault of Ptah opened!,O Cofre de Ptah se abriu!
 REVIVE_ANKH,The Reversed Ankh saved you!,A Ankh Reversa salvou você!
+BOSS_COMING,%s is coming,%s vem aí

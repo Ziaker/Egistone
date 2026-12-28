@@ -1,7 +1,8 @@
 extends SceneTree
 ## Negative metal block tests (creator, 2026-12-21): matches only with its own symbol; when it falls it crushes ONE block
 ## right below (any but another metal block, also the one it was resting on) and stops; the crushed block just vanishes (no
-## points, no tally, not kept for the Ankh); it hangs 0.10 s; it only slides into an empty cell with both sides empty;
+## points, no tally, not kept for the Ankh); it hangs 0.10 s; it slides sideways into an empty cell whatever stands on its
+## other side and never trades places with a block (metal, stone and mummy share this heavy rule, see _test_moves);
 ## one match or any power destroys it; own wave from phase 9; save / load.
 ## Run: godot --headless --path . -s res://tests/test_metal_block.gd -- --fresh
 
@@ -282,7 +283,6 @@ func _test_moves() -> void:
 	for c in 5:
 		place(b, 11, c, (c * 2) % 5)
 	var m = place(b, 10, 2, 0, "metal")
-	check(b.metal_can_move(10, 2), "no lateral neighbours: it can move")
 	check(b.try_swap(10, 2), "moves right into an empty cell")
 	run_for(b, 0.5)
 	check(b.grid[10][3] == m and b.grid[10][2] == null, "the metal block is one cell to the right")
@@ -290,15 +290,25 @@ func _test_moves() -> void:
 	run_for(b, 0.5)
 	check(b.grid[10][2] == m, "the metal block is back")
 	place(b, 10, 1, 1)
-	check(not b.try_swap(10, 2), "a block on the left locks it, even toward the empty right")
 	check(not b.try_swap(10, 1), "the neighbour cannot be swapped with it either")
-	b.grid[10][1] = null
+	check(b.try_swap(10, 2), "a block on the left does not lock it toward the empty right")
+	run_for(b, 0.5)
+	check(b.grid[10][3] == m and b.grid[10][2] == null, "it moved right with a block on its other side")
+	b.free()
+
+	b = make()
+	place(b, 11, 1, 3)
+	place(b, 11, 2, 4)
+	var m2 = place(b, 10, 2, 0, "metal")
 	place(b, 10, 3, 1)
-	check(not b.try_swap(10, 1), "a block on the right locks it, even toward the empty left")
-	check(not b.try_swap(10, 2), "it never swaps with a block")
-	place(b, 10, 1, 1)
-	check(not b.try_swap(10, 1) and not b.try_swap(10, 2), "locked between two blocks")
-	check(b.grid[10][2] == m and m.s == b.S.IDLE, "a refused move leaves it in place")
+	check(not b.try_swap(10, 2), "it never swaps with a block on the right")
+	check(b.try_swap(10, 1), "a block on the right does not lock it toward the empty left")
+	run_for(b, 0.5)
+	check(b.grid[10][1] == m2 and b.grid[10][2] == null, "it moved left with a block on its other side")
+	place(b, 10, 0, 2)
+	place(b, 10, 2, 1)
+	check(not b.try_swap(10, 0) and not b.try_swap(10, 1), "locked between two blocks")
+	check(b.grid[10][1] == m2 and m2.s == b.S.IDLE, "a refused move leaves it in place")
 	b.free()
 
 	# walls are not blocks
@@ -309,6 +319,15 @@ func _test_moves() -> void:
 	check(b.try_swap(10, 0), "in the first column it can still move into the empty right")
 	run_for(b, 0.5)
 	check(b.grid[10][1] == w, "moved away from the wall")
+	b.free()
+
+	b = make()
+	place(b, 11, 4, 0)
+	place(b, 11, 5, 1)
+	var wl = place(b, 10, 5, 2, "metal")
+	check(b.try_swap(10, 4), "in the last column it can still move into the empty left")
+	run_for(b, 0.5)
+	check(b.grid[10][4] == wl, "moved away from the right wall")
 	b.free()
 
 	# dragging across several empty cells; the row under it is full of metal so nothing is crushed on the way
@@ -355,6 +374,87 @@ func _test_moves() -> void:
 	check(not b.try_swap_vertical(11, 2, -1) and not b.try_swap_vertical(10, 2, 1), "it never swaps vertically")
 	b.free()
 
+	# every heavy kind (metal, stone and mummy) follows the same rule
+	for sp in ["metal", "scale", "mummy"]:
+		b = make()
+		var left = place(b, 10, 2, 1, sp)
+		place(b, 10, 3, 4)
+		check(b.can_swap(10, 1) and b.try_swap(10, 1), "%s: moves left into an empty cell with a block on the right" % sp)
+		check(b.grid[10][1] == left and b.grid[10][2] == null, "%s: left move done" % sp)
+		b.free()
+
+		b = make()
+		var right = place(b, 10, 1, 1, sp)
+		place(b, 10, 0, 4)
+		check(b.can_swap(10, 1) and b.try_swap(10, 1), "%s: moves right into an empty cell with a block on the left" % sp)
+		check(b.grid[10][2] == right and b.grid[10][1] == null, "%s: right move done" % sp)
+		b.free()
+
+		b = make()
+		place(b, 10, 2, 1, sp)
+		place(b, 10, 1, 3)
+		place(b, 10, 3, 4)
+		check(not b.can_swap(10, 1) and not b.can_swap(10, 2) and not b.try_swap(10, 2),
+			"%s: is refused toward a block and a neighbour is refused toward it" % sp)
+		b.free()
+
+		b = make()
+		var tied = place(b, 10, 2, 1, sp)
+		place(b, 10, 3, 4)
+		tied.bound = 3.0
+		check(not b.can_swap(10, 1) and not b.try_swap(10, 1), "%s: refused while bound > 0" % sp)
+		b.free()
+
+		b = make()
+		var first = place(b, 10, 0, 1, sp)
+		check(b.try_swap(10, 0) and b.grid[10][1] == first and b.grid[10][0] == null,
+			"%s: in the first column it slides right into the empty cell" % sp)
+		b.free()
+
+		b = make()
+		var last = place(b, 10, 5, 1, sp)
+		check(b.try_swap(10, 4) and b.grid[10][4] == last and b.grid[10][5] == null,
+			"%s: in the last column it slides left into the empty cell" % sp)
+		b.free()
+
+		b = make()
+		for c in 6:
+			place(b, 11, c, [0, 1, 2, 3, 4, 0][c])
+		place(b, 10, 3, 4)
+		var across = place(b, 10, 0, 2, sp)
+		b.press(b.cell_center(Vector2i(0, 10)))
+		b.drag(b.cell_center(Vector2i(5, 10)))
+		b.release()
+		run_for(b, 0.5)
+		check(b.grid[10][2] == across, "%s: a drag across empty cells stops beside the first block" % sp)
+		if sp != "metal":
+			check(int(across.get("hits", 0)) == 0, "%s: that drag is not a tap" % sp)
+		b.free()
+
+		b = make()
+		place(b, 11, 1, 0)
+		place(b, 11, 2, 1)
+		place(b, 10, 1, 2)
+		place(b, 9, 1, 3)
+		var over = place(b, 8, 1, 4, sp)
+		check(b.try_swap(8, 1), "%s: slides off the stack over a lower column" % sp)
+		run_for(b, 1.2)
+		if sp == "metal":
+			check(b.grid[11][2] == over, "metal: falls down the lower column and crushes the block under it")
+		else:
+			check(b.grid[10][2] == over and b.grid[11][2] != null, "%s: falls onto the block under the gap" % sp)
+		b.free()
+
+		b = make()
+		place(b, 11, 2, 0)
+		place(b, 10, 2, 1, sp)
+		b.allow_vertical_swap = true
+		b.allow_diagonal_swap = true
+		check(not b.try_swap_vertical(10, 2, -1) and not b.try_swap_vertical(10, 2, 1)
+				and not b.can_swap_diagonal(Vector2i(2, 10), Vector2i(1, 1)) and not b.can_swap_diagonal(Vector2i(2, 10), Vector2i(-1, 1)),
+			"%s: never moves vertically or on the diagonal" % sp)
+		b.free()
+
 	# hints and simulated swaps never use an illegal metal move
 	b = make()
 	place(b, 11, 0, 1)
@@ -392,7 +492,7 @@ func _test_other_mechanics() -> void:
 	place(b, 11, 0, 1, "metal")
 	place(b, 11, 1, 2)
 	check(b.negative_cells() == [Vector2i(0, 11)], "negative_cells lists the metal block")
-	check(not b.can_mummy_target(Vector2i(0, 11)), "the Wandering Mummy cannot target it")
+	check(b.can_mummy_target(Vector2i(0, 11)), "the Wandering Mummy can now target metal")
 	check(b.make_walk_mummy(Vector2i(0, 11), true), "Lv.3 converts it into a white mummy")
 	run_for(b, 1.7)
 	check(b.grid[11][0].sp == "wild" and int(b.grid[11][0].walk) == 2, "the converted metal block is a universal walking mummy")

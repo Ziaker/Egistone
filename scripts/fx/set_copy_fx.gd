@@ -346,9 +346,9 @@ func _pose_paint(P: Dictionary, T: Dictionary, S: Dictionary) -> Array:
 		if not T.landed:
 			T.landed = true
 			fx.copy_landed.emit(P.cell)
-		if P.has("set_mat"):
-			P.erase("set_mat")
-			P.mi.material_override = game.mats[P.key]
+			if P.has("set_mat"):   # only once: from here on the look of a musical copy is rhythm's, and it must stay on
+				P.erase("set_mat")
+				P.mi.material_override = game.mats[P.key]
 		var s := t - CHANGE_TIME
 		var q := exp(-s * 13.0) * cos(s * 36.0)
 		return [Vector3(0, 0, -0.05 * q), Vector3.ZERO, Vector3(1.0 + 0.10 * q, 1.0 - 0.09 * q, 1.0)]

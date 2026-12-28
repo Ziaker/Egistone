@@ -24,12 +24,26 @@ for (const arg of args) {
 user = user.trim().replace(/^@+/, "");
 
 let WebcastPushConnection = null;
-try {
-  ({ WebcastPushConnection } = await import("tiktok-live-connector"));
-} catch (err) {
-  console.error("[tiktok] tiktok-live-connector nao esta instalado.");
-  console.error("[tiktok] Instale com: npm install tiktok-live-connector");
-  console.error("[tiktok] (execute dentro de tools/tiktok_bridge)");
+const INSTALL_COMMAND = "npm install --prefix tools/tiktok_bridge tiktok-live-connector@2.6.0";
+let connectorLoaded = false;
+for (const spec of ["tiktok-live-connector/legacy", "tiktok-live-connector"]) {
+  try {
+    const mod = await import(spec);
+    connectorLoaded = true;
+    if (typeof mod.WebcastPushConnection === "function") {
+      WebcastPushConnection = mod.WebcastPushConnection;
+      break;
+    }
+  } catch (err) {}
+}
+if (!WebcastPushConnection) {
+  if (!connectorLoaded) {
+    console.error("[tiktok] tiktok-live-connector nao esta instalado.");
+  } else {
+    console.error("[tiktok] tiktok-live-connector nao tem a classe WebcastPushConnection.");
+  }
+  console.error(`[tiktok] Instale com: ${INSTALL_COMMAND}`);
+  console.error("[tiktok] (execute a partir da raiz do projeto)");
   process.exit(1);
 }
 
@@ -111,8 +125,12 @@ function handleFrames(socket, state, chunk) {
 
 const sockets = new Set();
 
+function safeStringify(value) {
+  return JSON.stringify(value, (key, val) => (typeof val === "bigint" ? val.toString() : val));
+}
+
 function broadcast(event) {
-  const frame = encodeFrame(JSON.stringify(event));
+  const frame = encodeFrame(safeStringify(event));
   for (const socket of sockets) {
     if (!socket.destroyed && !socket.writableEnded) socket.write(frame);
   }
@@ -188,6 +206,14 @@ let reconnectDelay = RECONNECT_BASE_MS;
 let reconnectTimer = null;
 let shuttingDown = false;
 
+function safeDisconnect(conn) {
+  if (!conn || typeof conn.disconnect !== "function") return;
+  try {
+    const result = conn.disconnect();
+    if (result && typeof result.catch === "function") result.catch(() => {});
+  } catch (err) {}
+}
+
 function connectTikTok() {
   if (shuttingDown) return;
   console.log(`[tiktok] conectando em @${user}...`);
@@ -196,10 +222,20 @@ function connectTikTok() {
     enableExtendedGiftInfo: true,
   });
   connection.on("gift", (data) => {
-    const event = toBridgeEvent(data);
-    broadcast(event);
-    const logged = token !== "" ? { ...event, token: "***" } : event;
-    console.log("[tiktok] ->", JSON.stringify(logged));
+    let event;
+    try {
+      event = toBridgeEvent(data);
+    } catch (err) {
+      console.error("[tiktok] evento de gift invalido ignorado:", err && err.message ? err.message : String(err));
+      return;
+    }
+    try {
+      broadcast(event);
+      const logged = token !== "" ? { ...event, token: "***" } : event;
+      console.log("[tiktok] ->", safeStringify(logged));
+    } catch (err) {
+      console.error("[tiktok] evento de gift invalido ignorado:", err && err.message ? err.message : String(err));
+    }
   });
   connection.on("disconnected", () => scheduleReconnect("desconectado"));
   connection.on("streamEnd", () => scheduleReconnect("live encerrada"));
@@ -218,9 +254,7 @@ function connectTikTok() {
 
 function scheduleReconnect(reason) {
   if (shuttingDown || reconnectTimer) return;
-  try {
-    if (connection && typeof connection.disconnect === "function") connection.disconnect();
-  } catch (err) {}
+  safeDisconnect(connection);
   connection = null;
   const delay = reconnectDelay;
   reconnectDelay = Math.min(reconnectDelay * 2, RECONNECT_MAX_MS);
@@ -234,9 +268,7 @@ function scheduleReconnect(reason) {
 process.on("SIGINT", () => {
   shuttingDown = true;
   if (reconnectTimer) clearTimeout(reconnectTimer);
-  try {
-    if (connection && typeof connection.disconnect === "function") connection.disconnect();
-  } catch (err) {}
+  safeDisconnect(connection);
   for (const socket of sockets) socket.destroy();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 500);

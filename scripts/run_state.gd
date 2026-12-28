@@ -2,8 +2,8 @@ extends RefCounted
 ## Serializes/restores a 3D run for Resume: every block field of the board grid, board/relic RNG
 ## states, score, phase, spells, relics and the run counters. Static helpers only.
 
-const INT_BLOCK := ["t", "s", "seed", "hits", "walk", "wrap_to", "sand_moves", "drum", "drum_lv", "weak", "war_drum", "order_lit", "order_bonus", "puppet", "puppet_lv", "mimics", "doll", "doll_taps", "cross_bar", "yank", "snare"]
-const FLOAT_BLOCK := ["timer", "sx", "sx0", "fy", "fall", "sy", "sy0", "pop", "fx_t", "fx_total", "crack_t", "mummy_t", "walk_t", "wrap_t", "scorch", "bound", "morph", "music", "war_drum_t", "signal_t", "doll_t"]
+const INT_BLOCK := ["t", "s", "seed", "hits", "walk", "wrap_to", "sand_moves", "drum", "drum_lv", "weak", "war_drum", "order_lit", "order_bonus", "puppet", "puppet_lv", "mimics", "doll", "doll_taps", "cross_bar", "yank", "snare", "scaly"]
+const FLOAT_BLOCK := ["timer", "sx", "sx0", "fy", "fall", "sy", "sy0", "pop", "fx_t", "fx_total", "crack_t", "mummy_t", "walk_t", "wrap_t", "scorch", "bound", "morph", "music", "war_drum_t", "signal_t", "doll_t", "sw_dur"]
 const STR_BLOCK := ["sp", "mode", "mummy_cause"]
 const BOOL_BLOCK := ["chain", "throw_armed", "burn", "metal_spent", "fire", "lit", "sky", "pulled", "coin"]
 const COUNTER_I := ["chain_peak", "max_combo", "chains_made", "scales_run", "free_retries", "chain_gold", "tile_gold", "relic_offers_pending", "run_coins",
@@ -45,6 +45,7 @@ static func _block_to_dict(b: Dictionary) -> Dictionary:
 		out[k] = int(b.get(k, 0))
 	for k in FLOAT_BLOCK:
 		out[k] = float(b.get(k, 0.0))
+	out["sw_dur"] = float(b.get("sw_dur", Board.SWAP_TIME))
 	for k in STR_BLOCK:
 		out[k] = String(b.get(k, ""))
 	for k in BOOL_BLOCK:
@@ -58,7 +59,9 @@ static func _block_from_dict(board, d: Dictionary) -> Dictionary:
 		if k != "t" and k != "seed":
 			b[k] = int(d.get(k, 0))
 	for k in FLOAT_BLOCK:
-		b[k] = float(d.get(k, 0.0))
+		if k != "sw_dur":
+			b[k] = float(d.get(k, 0.0))
+	b["sw_dur"] = float(d.get("sw_dur", b.get("sw_dur", Board.SWAP_TIME)))
 	for k in STR_BLOCK:
 		b[k] = String(d.get(k, ""))
 	for k in BOOL_BLOCK:
@@ -108,9 +111,11 @@ static func serialize(game) -> Dictionary:
 		"god": game.god_id, "board_seed": game.board_seed, "daily": game.daily,
 		"ascension": game.ascension, "run_id": game.run_id,
 		"boss": game.boss.id if game.boss != null else game.boss_resume,
+		"boss_next": game.boss_next,
 		"set_signal_cur": _cell_arr(game.board.set_block_cell(game.board.signal_block) if game.board.signal_block != null else game.board.signal_cur),
 		"set_signal_queue": game.board.signal_queue.map(func(b) -> Array: return _cell_arr(game.board.set_block_cell(b))),
 		"set_order_cells": game.board.order_blocks.map(func(b) -> Array: return _cell_arr(game.board.set_block_cell(b))),
+		"sobek": game.board.sobek.to_dict(),
 		"horus": hs,
 		"horus_cross_bar": hs.cross_cells, "horus_cross_a": (hs.cross_cells[0] if hs.cross_cells.size() >= 2 else [-1, -1]), "horus_cross_b": (hs.cross_cells[1] if hs.cross_cells.size() >= 2 else [-1, -1]), "horus_cross_t": hs.cross_t,
 		"horus_yank_pairs": hs.yank_pairs, "horus_yank_t": hs.yank_t,
@@ -148,6 +153,7 @@ static func restore(game, d: Dictionary) -> void:
 	game.shown_score = float(game.score)
 	game.phase = int(d.get("phase", 1))
 	game.boss_resume = String(d.get("boss", ""))
+	game.boss_next = String(d.get("boss_next", ""))
 	var rel = d.get("relics", [])
 	if rel is Array:
 		game.relics = []
@@ -170,6 +176,9 @@ static func restore(game, d: Dictionary) -> void:
 					game.board.grid[r][c] = null
 				else:
 					game.board.grid[r][c] = _block_from_dict(game.board, row[c])
+	game.board.sobek.from_dict(d.get("sobek", {}))
+	if not game.spells.is_hungry_wave_active():
+		game.board.sobek.end_wave()
 	var nr = d.get("next_row", [])
 	if nr is Array and nr.size() == Board.COLS:
 		var arr := []

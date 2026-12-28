@@ -34,3 +34,6 @@ __pycache__/
 
 # Dump do código gerado por tools/dump_code.py
 egistone_codigo.txt
+
+# Connector of the TikTok bridge (npm install)
+tools/tiktok_bridge/node_modules/

@@ -12,6 +12,7 @@ signal ribbon(kind: String)      # "reward" or "fair" comes in
 signal grew(count: int)          # another reward joined the ribbon that is up
 signal drawn(prizes: Array)      # time over: [{"kind", "id"}], already applied
 signal gone(kind: String)        # the ribbon leaves
+signal added(item: Dictionary)   # a reward joined the queue (the view announces it on the board)
 
 var game
 var items: Array = []            # {"kind": "relic"|"spell", "n": int, "ids": Array of String, "cursed": String}
@@ -20,6 +21,9 @@ var left := 0.0
 var prizes: Array = []
 var luck := RandomNumberGenerator.new()
 var _gap := 0.0
+var arriving := 0.0              # s until the notice reaches the ribbon
+var announced := false           # the next reward ribbon was announced on the board
+var early := false               # the ribbon came in during the phase banner
 
 
 func setup(p_game) -> void:
@@ -29,6 +33,9 @@ func setup(p_game) -> void:
 	left = 0.0
 	prizes = []
 	_gap = 0.0
+	arriving = 0.0
+	announced = false
+	early = false
 	luck.seed = hash([game.board_seed, LUCK_SALT])
 
 
@@ -57,6 +64,15 @@ func add(item: Dictionary) -> void:
 	if showing == "reward":
 		left = REWARD_TIME
 		emit_signal("grew", items.size())
+	emit_signal("added", item)
+
+
+## The view announced the next reward on the board: the ribbon waits `s` s for the notice and may come in under the phase banner.
+func announce(s: float) -> void:
+	if showing == "reward":
+		return
+	arriving = maxf(arriving, s)
+	announced = true
 
 
 func _could_tap() -> bool:
@@ -71,10 +87,17 @@ func _could_tap() -> bool:
 
 ## Called every frame by game_3d: starts the next ribbon (rewards first, then the fair), counts, ends.
 func tick(dt: float) -> void:
+	arriving = maxf(0.0, arriving - dt)
 	if not _could_tap():
 		return
 	match showing:
 		"reward":
+			if early:
+				if game.phase_hold > 0.0 or game.phase_banner_due:
+					return
+				early = false
+			if game.boss_notice != null:
+				return
 			left = maxf(0.0, left - dt)
 			if left <= 0.0:
 				_draw_all()
@@ -98,12 +121,17 @@ func tick(dt: float) -> void:
 		_gap = maxf(0.0, _gap - dt)
 		if _gap > 0.0:
 			return
-	if game.phase_hold > 0.0 or game.phase_banner_due:
+	if arriving > 0.0:
 		return
+	if game.phase_hold > 0.0 or game.phase_banner_due:
+		if not (announced and not items.is_empty()):
+			return
 	if not items.is_empty():
 		prizes = []
 		showing = "reward"
 		left = REWARD_TIME
+		early = game.phase_hold > 0.0 or game.phase_banner_due or game.boss_notice != null
+		announced = false
 		emit_signal("ribbon", "reward")
 		return
 	if not game.shop_pending:
@@ -118,6 +146,16 @@ func tick(dt: float) -> void:
 	showing = "fair"
 	left = FAIR_TIME
 	emit_signal("ribbon", "fair")
+
+
+## The boss cutscene opens: the ribbon leaves and comes in again, in the fight's size, after the cutscene; the items stay.
+func reset_for_boss() -> void:
+	showing = ""
+	left = 0.0
+	prizes = []
+	_gap = GAP
+	early = false
+	emit_signal("gone", "reward")
 
 
 ## The player tapped the ribbon: opens the single reward screen or the fair. Returns whether it opened.
@@ -269,6 +307,9 @@ func from_dict(d: Dictionary) -> void:
 	left = 0.0
 	prizes = []
 	_gap = 0.0
+	arriving = 0.0
+	announced = false
+	early = false
 	if d.is_empty():
 		return
 	for raw in d.get("items", []):

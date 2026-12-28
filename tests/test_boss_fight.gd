@@ -65,6 +65,7 @@ func _run() -> void:
 	await _test_hud()
 	await _test_burn()
 	await _test_endless()
+	await _test_endless_save()
 	print("RESULT: %d ok, %d failures" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -267,8 +268,31 @@ func _open(god: String, stage: String):
 	root.add_child(g)
 	await _frames(3)
 	g.skip_intro()
+	if g.boss != null and (g.boss.waiting or g.boss.enter_t < g.boss.ENTER):
+		g.boss._process(1.0 / 60.0)
+		check(not g.boss.timer.visible, "hud: no timer before the boss arrives")
+	if g.boss_scene != null:
+		g.boss_scene.skip()
 	await _frames(3)
+	var waited := 0.0
+	while g.boss_scene != null and waited < 8.0:
+		await create_timer(0.05, true, false, true).timeout
+		waited += 0.05
 	return g
+
+
+## Waits for the Endless notice and its cutscene, skips the cutscene and waits for the fight to stand.
+func _opening(g, limit := 240) -> void:
+	var n := 0
+	while g.boss_scene == null and n < limit:
+		n += 1
+		await create_timer(0.05, true, false, true).timeout
+	if g.boss_scene != null:
+		g.boss_scene.skip()
+	var m := 0
+	while g.boss_scene != null and m < 120:
+		m += 1
+		await create_timer(0.05, true, false, true).timeout
 
 
 func _test_fight() -> void:
@@ -834,7 +858,6 @@ func _test_hud() -> void:
 	game = await _open("ra", "ra_trial")
 	var f = game.boss
 	game.board.rise_speed = 0.0
-	check(not f.timer.visible, "hud: no timer before the boss arrives")
 	var n := 0
 	while f.enter_t < f.ENTER and n < 600:
 		n += 1
@@ -998,9 +1021,7 @@ func _test_endless() -> void:
 	var deadline := Time.get_ticks_msec() + 8000
 	while game.shop.visiting() and Time.get_ticks_msec() < deadline:
 		await process_frame
-	while game.boss == null and guard3 < 100:
-		guard3 += 1
-		await create_timer(0.05, true, false, true).timeout
+	await _opening(game)
 	check(game.boss != null and game.boss.id in BF.rivals("ra") and game.boss.target == 15000 and game.boss.from_score == 85000 and not game.shop_pending,
 		"endless: then a rival of Ra comes, 15,000 points (%s)" % (game.boss.id if game.boss != null else "none"))
 	# the run is closed in the fight and resumed: the boss is only back after the entrance, and no wave may fall before it
@@ -1036,8 +1057,8 @@ func _test_endless() -> void:
 		var pool: Array = BF.rivals(god)
 		var want: int = BF.LIVE_BOSSES.filter(func(r): return String(r) != god).size()
 		pools_ok = pools_ok and not (god in pool) and pool.size() == want and pool.all(func(r): return BF.LIVE_BOSSES.has(String(r)))
-		pools_ok = pools_ok and not ("horus" in pool)
-	check(pools_ok, "endless: rivals are the live bosses with curses, never the player's own, and Horus stays out")
+		pools_ok = pools_ok and not ("horus" in pool) and not ("sobek" in pool)
+	check(pools_ok, "endless: rivals are the live bosses with curses, never the player's own, and Horus and Sobek stay out")
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 11
 	var draw_ok := true
@@ -1059,7 +1080,51 @@ func _test_endless() -> void:
 	game.phase = 10
 	game.score = 85000
 	await _frames(6)
+	await _opening(game, 400)
 	check(game.boss != null and game.boss.id in BF.rivals("anubis") and game.boss.target == 15000,
 		"endless: Anubis fights a drawn rival (never himself) on phase 10 (%s)" % (game.boss.id if game.boss != null else "none"))
+	game.queue_free()
+	await _frames(2)
+
+
+## Closing the app during the Endless opening keeps the run saved with its phase, score and spells; the fight opens again on resume.
+func _test_endless_save() -> void:
+	var save = root.get_node("Save")
+	save.clear_all_runs()
+	game = await _open("ra", "")
+	game.spells.next_upgrade_score = 1 << 30
+	var sid: String = game.spells.order[0]
+	game.spells.spells[sid].charge = 42.0
+	game.spells.spells[sid].level = 2
+	game.phase = 10
+	game.score = 85000
+	game.board.rise_pause = 1e9
+	game.probe_lock = false
+	var n := 0
+	while game.boss_scene == null and n < 240:
+		n += 1
+		await create_timer(0.05, true, false, true).timeout
+	check(game.boss_scene != null, "endless save: phase 10 opens the cutscene")
+	var saved: Dictionary = save.load_run()
+	var sp: Dictionary = saved.get("spells", {})
+	check(int(saved.get("phase", 0)) == 10 and int(saved.get("score", 0)) == 85000 and sp.get("order", []) == game.spells.order
+		and is_equal_approx(float(sp.get("spells", {}).get(sid, {}).get("charge", 0.0)), 42.0)
+		and int(sp.get("spells", {}).get(sid, {}).get("level", 0)) == 2,
+		"endless save: closing during the cutscene keeps the phase, score and spells")
+	game.probe_lock = true
+	game.queue_free()
+	await _frames(3)
+	game = load("res://scripts/game_3d.gd").new("ra", false, saved, "")
+	game.probe_lock = true
+	root.add_child(game)
+	await _frames(3)
+	game.skip_intro()
+	check(game.phase == 10 and game.score == 85000 and is_equal_approx(float(game.spells.get_charge(sid)), 42.0)
+		and int(game.spells.get_level(sid)) == 2, "endless save: the resumed run keeps the phase, score and spells")
+	n = 0
+	while game.boss_scene == null and n < 240:
+		n += 1
+		await create_timer(0.05, true, false, true).timeout
+	check(game.boss_scene != null, "endless save: the fight opens again on resume")
 	game.queue_free()
 	await _frames(2)

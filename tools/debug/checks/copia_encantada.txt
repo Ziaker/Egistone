@@ -1,0 +1,9 @@
+# Set's Copy Beat on an enchanted block: the four copies are enchanted too, and look it as soon as their paint has settled.
+run set 5; waves off; stops off; rise off; hint off; board 012340/123401/234012/340123/401234/012340; set game.board.grid[9][2].music 0.2; wait 0.5; strike 2 9; wait 1.5
+expect game.set_fx.copy.casting()
+expect is_equal_approx(game.board.grid[8][1].music, 0.2) and is_equal_approx(game.board.grid[8][3].music, 0.2) and is_equal_approx(game.board.grid[10][1].music, 0.2) and is_equal_approx(game.board.grid[10][3].music, 0.2)
+expect game.set_fx.piece_of(game.board.grid[8][1].uid).has("set_mat") and game.set_fx.piece_of(game.board.grid[8][3].uid).has("set_mat") and game.set_fx.piece_of(game.board.grid[10][1].uid).has("set_mat") and game.set_fx.piece_of(game.board.grid[10][3].uid).has("set_mat")
+run set 5; waves off; stops off; rise off; hint off; board 012340/123401/234012/340123/401234/012340; drums 2 9; wait 0.5; strike 2 9; wait 1.5
+expect game.board.grid[8][1].drum == 1 and game.board.grid[8][3].drum == 1 and game.board.grid[10][1].drum == 1 and game.board.grid[10][3].drum == 1
+run set 5; waves off; stops off; rise off; hint off; board 012340/123401/234012/340123/401234/012340; put *2 2 9; wait 0.5; strike 2 9; wait 1.5
+expect game.board.grid[8][1].sp == "radiant" and game.board.grid[8][3].sp == "radiant" and game.board.grid[10][1].sp == "radiant" and game.board.grid[10][3].sp == "radiant"

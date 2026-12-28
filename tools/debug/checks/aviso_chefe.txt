@@ -1,0 +1,18 @@
+# The notice before an Endless boss: for 5 s the stack waits; then the cutscene, the fight and the stack rises again.
+run ra 10; waves off; rise off; stops off; hint off; intro off
+board 0 1 2 3 4 0/1 2 3 4 0 1/2 3 4 0 1 2/3 4 0 1 2 3/4 0 1 2 3 4/0 1 2 3 4 0/1 2 3 4 0 1/2 3 4 0 1 2/3 4 0 1 2 3/4 0 1 2 3 4/0 1 2 3 4 0/1 2 3 4 0 1
+rise on
+bossnotice anubis
+expect game.boss_notice != null and game.boss_scene == null
+expect board.rise_held
+expect game.boss_next == "anubis"
+until game.boss_scene != null 15
+expect board.rows_in == 0 and board.rise_offset == 0.0
+until game.boss != null and game.boss_scene == null 12
+expect game.boss != null and game.boss.id == "anubis" and game.boss_next == ""
+expect not board.rise_held
+until not game.choosing_upgrade 5
+expect not game.choosing_upgrade
+rise on
+wait 1
+expect board.rise_offset > 0.0 or board.rows_in > 0

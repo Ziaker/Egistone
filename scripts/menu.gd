@@ -66,7 +66,6 @@ var archive_tab := "achievements"   # the scribe's archive: achievements | codex
 var codex_group := "gods"
 var ach_filter := "all"
 var ach_list: VBoxContainer
-
 ## Living title (scripts/ui/title_alive.gd) of the gods that have one; the others keep the still painting.
 var alive: TitleAlive
 var _title_ribbons: Array = []  # the ribbons on the title, and the footer that stays over whatever happens to them
@@ -1079,7 +1078,6 @@ func _build_altar() -> Control:
 		for st in ["normal", "hover", "focus", "disabled"]:
 			tile.add_theme_stylebox_override(st, StoneUi.style(kind, 8))
 		tile.add_theme_stylebox_override("pressed", StoneUi.style_pressed(kind, 8))
-
 		var id: String = rl.id
 		var icon := DrawBox.new(func(ci: Control):
 			ci.draw_circle(Vector2(104, 70), 50.0, Color(0.14, 0.07, 0.03, 0.85))
@@ -1097,7 +1095,6 @@ func _build_altar() -> Control:
 		grid.add_child(tile)
 		StoneUi.drop(tile, 0.35 + mini(j, 8) * 0.05)
 		j += 1
-
 	# Unlockable screen transitions (docs/decisions.md §23): Travessia is base; the other 3 cost 20,000 Save.coins each.
 	var tr_head := _ink(tr("TRANS_TITLE"), 32, "head")
 	tr_head.custom_minimum_size = Vector2(660, 44)

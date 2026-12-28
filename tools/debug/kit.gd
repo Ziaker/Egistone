@@ -19,6 +19,8 @@ const HELP := {
 	"run": ["Ir para", "[ra|anubis|set] [FASE]", "partida infinita, já no tabuleiro"],
 	"stage": ["Ir para", "ID [deus]", "fase da Jornada (ra_1 ... anubis_trial, duat_belly)"],
 	"boss": ["Ir para", "[ra|anubis|set] [deus]", "a luta do deus contra o outro (set: contra o Set, com o próprio Set ou com o deus pedido)"],
+	"bossintro": ["Ir para", "[deus]", "no tabuleiro atual, a abertura da luta contra o deus, como no Infinito (a pilha recomeça)"],
+	"bossnotice": ["Ir para", "[deus]", "no tabuleiro atual, o aviso de 5 s antes da luta contra o deus (padrão ra), como no Infinito (a pilha não sobe)"],
 	"daily": ["Ir para", "[AAAA-MM-DD]", "o evento diário, de hoje ou do dia pedido"],
 	"lesson": ["Ir para", "", "a lição do começo"],
 	"loading": ["Ir para", "[desert|grains|marble|suns] [s]", "a tela de carregamento, pulada aos s segundos (padrão 1.5)"],
@@ -39,7 +41,8 @@ const HELP := {
 	"god": ["Partida", "on|off", "imortal: a pilha nunca derruba"],
 	"mods": ["Partida", "1,5 | none", "modificadores do evento diário nesta partida"],
 	"curse": ["Partida", "NOME", "maldição do boss agora (scorch bind doom blue zenith sunrise eye falcon drumbeat signal mallet order)"],
-	"cast": ["Partida", "magia|1-4 [coluna|limpo]", "carrega e lança a magia, com o desenho certo; limpo = a Batucada liga sem a tela de desenho e sem a nota dele (para filmar)"],
+	"cast": ["Partida", "magia|1-4 [coluna|limpo|pick]", "carrega e lança a magia, com o desenho certo; limpo = a Batucada liga sem a tela de desenho e sem a nota dele (para filmar); pick = o Bloco Escamoso de Sobek deixa a escolha aberta"],
+	"bite": ["Partida", "", "Sobek: dá uma mordida da Onda Faminta (falha sem onda)"],
 	"rhythm": ["Partida", "hit|miss", "responde o bloco aceso do Ritmo (acerto ou erro)"],
 	"marks": ["Partida", "C L [C L ...]", "põe os blocos do Ritmo ativo nas casas escolhidas"],
 	"tempo": ["Partida", "hit miss ...", "toca com o dedo os blocos do Ritmo na hora certa (hit), cedo demais (early) ou não toca (miss)"],
@@ -100,6 +103,7 @@ const HELP := {
 	"layers": ["Ver", "NOME [NÓ ...]", "fotos cruas da mesma cena com tudo, sem o HUD dos pilares e depois sem o efeito (os nós) ou, se não há nó, sem a sombra e sem os pilares; é o que dbg pillars compara"],
 	"info": ["Ver", "[on|off]", "números da partida por cima do jogo"],
 	"grid": ["Ver", "[on|off]", "casas do tabuleiro, com o estado de cada peça"],
+	"guide": ["Ver", "[on|off]", "Sobek: desenho provisório das regras dele (onde e quando agem); não é a arte"],
 	"perf": ["Vigias", "S", "tempo dos quadros por S segundos"],
 	"cost": ["Vigias", "[S]", "quanto cada script da partida gasta por quadro, em S segundos de jogo (padrão 3)"],
 	"leaks": ["Vigias", "N comando / comando", "repete N vezes e conta o que ficou na memória"],
@@ -361,7 +365,7 @@ func c_stage(a: Array) -> String:
 
 func c_boss(a: Array) -> String:
 	var who: String = a[0] if not a.is_empty() else "ra"
-	if who in ["set", "horus"]:
+	if who in ["set", "horus", "sobek"]:
 		normal()
 		Save.clear_all_runs()
 		Save.tutorial_done = true
@@ -371,6 +375,51 @@ func c_boss(a: Array) -> String:
 		await frames(2)
 		return ""
 	return await c_stage([("%s_trial" % who)])
+
+
+func c_bossintro(a: Array) -> String:
+	if not _in_run():
+		return ""
+	var who: String = String(a[0]) if not a.is_empty() else "ra"
+	if not BossFight.can_fight(who):
+		return fail("deus da luta: " + ", ".join(Journey.CURSES.keys()))
+	normal()
+	if game.boss_scene != null:
+		return fail("a abertura já está tocando")
+	if game.boss != null:
+		game.boss.leave()
+		game.boss = null
+	game._open_boss(who, game.score, 3000, true)
+	await frames(2)
+	return ""
+
+
+func c_bossnotice(a: Array) -> String:
+	if not _in_run():
+		return ""
+	var who: String = String(a[0]) if not a.is_empty() else "ra"
+	if not BossFight.can_fight(who):
+		return fail("deus da luta: " + ", ".join(Journey.CURSES.keys()))
+	if who == game.god_id:
+		return fail("o deus do aviso não pode ser o seu")
+	if not game.stage.is_empty() or game.daily:
+		return fail("o aviso é só no Infinito")
+	normal()
+	if game.boss_scene != null:
+		return fail("a abertura já está tocando")
+	if game.boss != null:
+		game.boss.leave()
+		game.boss = null
+	game._clear_boss_notice()
+	game.boss_resume = ""
+	game.boss_beaten = 0
+	if not game._boss_due():
+		game.cards.mask_phase = int(game.phase)
+	if not game._boss_due():
+		return fail("esta partida não pode ter chefe agora")
+	game._start_boss_notice(who)
+	await frames(2)
+	return ""
 
 
 func c_daily(a: Array) -> String:
@@ -741,7 +790,7 @@ func c_cast(a: Array) -> String:
 	if g.spells.aiming_spell != sid:
 		return fail("a mira não abriu (pausa, escolha, selo no tabuleiro ou outra mira)")
 	await frames(2)
-	var col := clampi(int(a[1]) if a.size() > 1 else 2, 0, Board.COLS - 1)
+	var col := clampi(int(a[1]) if a.size() > 1 and String(a[1]).is_valid_int() else 2, 0, Board.COLS - 1)
 	var mid: Vector2 = g.BOARD_POS + Vector2(Board.COLS, Board.ROWS) * Board.CELL * 0.5
 	match sid:
 		"sun_beam":
@@ -754,7 +803,7 @@ func c_cast(a: Array) -> String:
 			for r in range(Board.ROWS - 1, -1, -1):
 				for c in Board.COLS:
 					if g.mummy_pick.size() < g.spells.mummy_target_count() and g.board.can_mummy_target(Vector2i(c, r)):
-						g.mummy_pick.append(Vector2i(c, r))
+						g.mummy_pick.append(g.board.grid[r][c])
 			g._cast_mummy_path()
 		"copy_beat":
 			for r in range(Board.ROWS - 1, -1, -1):
@@ -774,10 +823,48 @@ func c_cast(a: Array) -> String:
 					if g.taut_string_pick.size() < g.spells.taut_string_count() * 2 and g.board.can_taut_string_target(Vector2i(c, r)):
 						g.taut_string_pick.append(g.board.grid[r][c])
 			g._cast_taut_string()
+		"hungry_wave":
+			if not g._cast_hungry_wave(col):
+				g._drop_aim()
+				return fail("a coluna %d não tem bloco para a onda" % col)
+		"scaly_block":
+			g.aim_strokes = g.spells.stencil_segments(sid).map(func(s): return [mid + s[0], mid + s[1]])
+			g._cast_drawing_spell(sid)
+			if a.size() > 1 and String(a[1]) == "pick":
+				return ""
+			var target := Vector2i(-1, -1)
+			if a.size() > 2 and String(a[1]).is_valid_int() and String(a[2]).is_valid_int():
+				target = Vector2i(int(a[1]), int(a[2]))
+			else:
+				for r in range(Board.ROWS - 1, -1, -1):
+					for c in Board.COLS:
+						if target.x < 0 and g.board.sobek.can_make_scaly(Vector2i(c, r)):
+							target = Vector2i(c, r)
+			if not g._place_scaly(target):
+				return fail("a casa %d %d não pode virar bloco escamoso" % [target.x, target.y])
 		_:
 			g.aim_strokes = g.spells.stencil_segments(sid).map(func(s): return [mid + s[0], mid + s[1]])
 			g._cast_drawing_spell(sid)
 	return ""
+
+
+func c_bite(_a: Array) -> String:
+	if not _in_run():
+		return ""
+	if not game.board.sobek.wave_active():
+		return fail("não há onda faminta ativa")
+	if not game.board.sobek.bite():
+		return fail("a onda não pode morder agora")
+	return ""
+
+
+## Sobek: tries the card once and answers true when it was refused at the card, with the charge kept and no cooldown.
+func card_refused(sid: String) -> bool:
+	if game == null:
+		return false
+	var before: float = game.spells.get_charge(sid)
+	game._begin_spell_aim(sid)
+	return game.spells.aiming_spell == "" and game.spells.get_charge(sid) == before and float(game.spells.spells[sid].cooldown) == 0.0
 
 
 func c_rhythm(a: Array) -> String:
@@ -1060,11 +1147,7 @@ func _block(token: String) -> Variant:
 ## The stones on screen go away at once, without breaking.
 func _wipe() -> void:
 	var g = game
-	for uid in g.pieces:
-		g.pieces[uid].mi.visible = false
-		g.free_mis.append(g.pieces[uid].mi)
-	g.pieces.clear()
-	g.break_plan.clear()
+	g._drop_pieces()
 	g.board._empty_grid()
 	g.board._clear_pending()
 	g.board.release()
@@ -1560,6 +1643,8 @@ func advance(delta: float) -> void:
 func _tick(n: Node, delta: float, held: bool) -> void:
 	if not is_instance_valid(n) or n.is_queued_for_deletion():
 		return
+	if n != game and n.process_mode == Node.PROCESS_MODE_DISABLED:
+		return
 	if n.get_script() != null and n.is_processing() and (held or n.can_process()) and n.has_method("_process"):
 		n._process(delta)
 	if is_instance_valid(n):
@@ -1697,7 +1782,6 @@ func c_profile(a: Array) -> String:
 			Save.best_chain = 14
 			Save.total_score = 60000000
 			Save.ascension_unlocked = Data.ASCENSION_MAX
-
 			Save.unlocked_filters = [Save.INK_FILTER_ID]
 			Save.unlocked_transitions = ["desert", "grains", "marble", "suns"]
 			Save.unlocked_bases = Save.BASE_IDS.duplicate()
@@ -1992,6 +2076,21 @@ func c_info(a: Array) -> String:
 
 func c_grid(a: Array) -> String:
 	watch.show_grid = _on(a, not watch.show_grid)
+	return ""
+
+
+func c_guide(a: Array) -> String:
+	if not _in_run():
+		return ""
+	var there: Node = game.get_node_or_null("SobekGuide")
+	if _on(a, there == null) == (there != null):
+		return ""
+	if there != null:
+		there.free()
+		return ""
+	var g = load("res://tools/debug/sobek_guide.gd").new()
+	g.name = "SobekGuide"
+	g.setup(game)
 	return ""
 
 

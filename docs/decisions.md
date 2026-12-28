@@ -688,7 +688,7 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Regras:** negativo, não universal, símbolo sorteado; combina só com o próprio símbolo. Ao cair sobre um bloco, esmaga só
   esse bloco e para (areia, selo, Apep e múmia vermelha também); não esmaga outro metal. O esmagado some sem pontos, fora do
   tally e fora do histórico do Ankh. Se os dois caem juntos, o metal esmaga o de baixo ao pousar. Linha formada depois de
-  esmagar conta como **chain**. Só se move sem vizinhos laterais e para uma célula vazia. Sai em 1 match ou com magia.
+  esmagar conta como **chain**. Anda para uma casa vazia ao lado (§56, substitui "só sem vizinhos laterais"). Sai em 1 match ou com magia.
 - **Queda:** espera de 0,10 s, com riscos brancos **em pé** (no sentido da queda).
 - **Onda:** fase ≥ 9, sem atalho de tempo; 1º timer 60 s; intervalo `max(40, 60 − 3·(fase−9))` s; 1 bloco nas fases 9–12 e
   1 a 3 a partir da 13. Também cai no Duat (nível 10).
@@ -1327,6 +1327,12 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   Aprovado sabendo dos defeitos em correção: símbolo cortado no barril, baqueta que cobre o bloco, anéis cortados pela parede, duas figuras do Vaso pouco claras.
 - **Entregas (criador, 2026-12-25):** "ENTREGAS ASSIM DEVIAM LEVAR NO MÁXIMO 30 MINUTOS".
 - **Magia 1 e bloco musical (criador, 2026-12-24):** as cópias de um bloco musical também ficam musicais ("sim").
+  Em 2026-12-25, "se você escolhe um bloco encantado, as copias diagonais também vão ser encantados": o pandeiro das cópias sumia por quase 2 s e agora
+  aparece assim que a tinta assenta. Cena `copia_encantada` de `tools/debug/checks/`.
+- **Magia 2, brilho da batida (criador, 2026-12-25):** o clarão que sobe pelos blocos distraía. Entre metade, um quarto e sem brilho: "B aprovado", **um quarto**
+  (`shine` em `scripts/fx/set_drum_fx.gd`). Página: `docs/art-previews/batucada-brilho-2026-12-25/index.html`.
+- **Moldura da escolha de bloco (criador, 2026-12-25):** na câmera lenta, a moldura dourada fica no bloco escolhido enquanto a pilha sobe, em todas as magias de
+  escolha; a Múmia Viajante guarda o bloco, não a casa. Cena `marca_escolha`.
 - **Set como boss, quatro maldições (criador, 2026-12-24):** tabela no GDD §8.4. "Visualmente eles aparecem mais rachados pelo som".
   - **Respostas (criador):** 1: um toque no tambor o rasga e impede as outras batidas; alcance de 8 vizinhos. 2: um sinal depois do outro, 3 s cada; vira
     **pedra**. 3: sobe só "aquela coluna", "sempre busca subir a mais baixa, aleatória caso tenha mais" de uma. 4: 6 s.
@@ -1438,10 +1444,12 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **4 magias (texto do criador e respostas dele):**
   1. `high_tide` (**Maré Alta** / *High Tide*, Lótus): "desenhe 2 ondas - uma maré invade o tabuleiro, levando com sigo nas ultimas 2/3/4 fileiras todos blocos negativos, recebendo 100/200/300 pontos por cada."
      São as fileiras **de baixo**, escolha feita depois do aviso de que os negativos caem em cima das colunas. O desenho são dois traços ondulados, um embaixo do outro.
+     Sem nenhum negativo nas fileiras dela, **a carta recusa** e guarda a carga (criador, 2026-12-25).
   2. `hungry_wave` (**Onda Faminta** / *Hungry Wave*, Ankh): "surge uma onda abaixo de uma lacuna escolhida, tocar na onda faz com que ela devore o bloco mais fundo, derrubando a fileira. O jogador pode fazer isso 2/3/4 vezes durante um intervalo de 10 segundos."
      "Lacuna" é **coluna**; todas as mordidas são **na coluna escolhida**.
   3. `scaly_block` (**Bloco Escamoso** / *Scaly Block*, Escaravelho): "desenhe um crocodilo simples - Transforma um bloco em um bloco escamoso vivo (universal especial), fazer um match com ele faz com que ele se mova dirigindo até outro bloco do mesmo tipo que fez match com ele, destruindo todos blocos no processo, recebendo 100/250/350 pontos por cada bloco destruído. Quando o jogador faz um match com este bloco, o tempo para até ele encontrar o bloco equivalente, o jogador ainda pode mover blocos."
-     Depois do desenho, **o jogador toca no bloco**. O alvo é o igual mais próximo, e o crocodilo come ele também. O alvo pode fugir, **sem limite**: "se o alvo for destruído antes dele chegar, ele imediatamente procura outro continuando suas destruições".
+     Depois do desenho, **o jogador toca no bloco**: tem **3 segundos**, com o jogo parado, como no Ankh do Retorno; se o tempo acaba, a carga se perde. Um **negativo não pode** virar Bloco Escamoso (criador, 2026-12-25).
+     O alvo é o igual mais próximo, e o crocodilo come ele também. O alvo pode fugir, **sem limite**: "se o alvo for destruído antes dele chegar, ele imediatamente procura outro continuando suas destruições".
   4. `open_jaws` (**Boca Aberta** / *Open Jaws*, Sol): "uma boca aberta de crocodilo surge no topo do tabuleiro, devorando todos blocos que subirem até o limite durante 7/11/15 segundos, blocos negativos devorados assim dão 100/200/300 pontos extras."
      O desenho é um **V deitado**, como boca aberta.
 - **4 maldições (texto do criador e respostas dele):**
@@ -1454,8 +1462,14 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   4. `underwater` (**Debaixo d'Água** / *Underwater*): "uma maré surge nas ultimas 3 fileiras durante 8 segundos, trocas demoram 1 segundo extra para serem realizadas ( a animação demora) embaixo da água."
      São as 3 fileiras de baixo.
 - **Já existe no código e serve aqui:** tempo parado com o jogador livre é o da pedra do eclipse (`Board.time_stop`); a duração da troca é de cada bloco (`sw_dur`).
-- **Em aberto (perguntar):** Maré Alta sem nenhum negativo nas fileiras dela; se um negativo pode virar Bloco Escamoso; quanto tempo há para tocar no bloco depois do desenho; visual do Bloco Escamoso
-  (o camaleão já tem pele de escamas) e dos efeitos; sons e voz; cores dos loadings (§23); as cinco reações do HUD, que não existem; desbloqueio.
+- **Detalhes pequenos das regras (criador, 2026-12-25: "Você decide e mostra"):** velocidade do crocodilo, caminho, empates e parecidos são do agente, que entrega a lista escrita e os mostra no vídeo; o criador muda o que quiser.
+- **As regras não esperam as reações do HUD (criador, 2026-12-25):** "elas nao precisam, comece".
+- **Em aberto (perguntar):** visual do Bloco Escamoso
+  (o camaleão já tem pele de escamas) e dos efeitos; sons e voz; cores dos loadings (§23); as cinco reações do HUD (abaixo); desbloqueio.
+- **Reações do HUD (criador, 2026-12-25):** "quero que use o antigravity no nivel mais alto possível do neon pra criar 3 opções para cada uma dos gestos do personagem", começando por perigo.
+  Primeira rodada reprovada: "todos péssimos, todos usam a exata mesma pose ,eu pedi 3 opções DIFERENTES, nao iguais". A cota de imagem do Antigravity acabou e volta em 2026-12-30, 07:45.
+  O criador mandou esperar ("QUE ESPERE ATÉ QUE ELA CONSIGA"), guardar os três esboços de pose do agente ("nao descarte") e usá-los "de referencia para as gerações". Os esboços não são arte aprovada.
+  Referências e pedido de pintura: `docs/art-previews/sobek-gestos-2026-12-25/perigo-esbocos/`. **Fundo do quadrado nas reações (criador, 2026-12-26):** "o vermelho escuro rasgado" (igual ao de Rá, Anúbis e Set em `4-perigo-dos-outros-deuses.png`). Cota reconferida em 2026-12-26 (`generate_image` aceita no máximo 3 imagens de referência por chamada): `RESOURCE_EXHAUSTED` até 2026-12-30, 07:45 (-03:00).
 
 ## 54. Checklist de personagem novo, tela de título obrigatória e ícones de Hórus aprovados (criador, 2026-12-25)
 
@@ -1463,8 +1477,9 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   Todo personagem novo/jogável exige arte de tela de título própria (`bg_title_<deus>`, `Nilo.TITLE_BG`, `title_alive.gd`, `title_ambience.gd`, `title_ribbons.gd`). Hoje apenas **Rá** e **Anúbis** têm; **Set**, **Hórus**, **Sobek** e **Ísis** ainda não têm.
 - **Checklist completa de personagem novo (criador):** "crie uma checklist para futuros personagens também, que contenha tudo que é específico para personagens, loadings de cores diferentes, telas de cores diferentes, a arte de título, os icones, a musica tema, o tema de boss fight, os sons das magias, o som da sequencia 4x e etc".
   Checklist consolidada em `docs/GDD.md §6.3` e referenciada em `AGENTS.md` (`# Character deliveries`).
-- **Ícones padronizados de Hórus aprovados (criador: "aprovo alias"):** retrato principal `portrait_horus.png` (`368×454`, quadrado `298 px`, `sq_y=122..411`, zoom interno `1.15×`), `head_horus.webp` e `night/head_horus.webp` (`340×442`, quadrado `301 px`, zoom `1.15×`), as 5 reações (`368×490`, base `y=441..445`, zoom `1.07–1.15×`) e os 18 halos (`_halo_0..2`) com margens positivas. Provas e comparações em `docs/art-previews/horus-icones-padronizados-2026-12-25/`.
-- **Corpo inteiro de Hórus (`full_horus`, criador: "aprovo"):** Opção 1 harmonizada ("O Mestre de Cerimônias", `opcao-1-harmonizada.jpg`, `sat_med=0.364`, nanquim sépia quente `G−B=+7`) aprovada e instalada em produção em `assets/ui/nilo/full_horus.webp` (`700×1068` RGB, figura em `y=12..1045`, margem inferior `22 px`) e `assets/ui/nilo/night/full_horus.webp` (`700×1068` RGBA, recorte sem tocar em `head_horus`/`night/head_horus`). Backups em `docs/art-previews/horus-corpo-novo-2026-12-25/antes/`. Verificado via `dbg.py import` (0 erros), `test_night_mode` (100 ok, 0 falhas) e capturas reais dia/noite em `docs/art-previews/horus-corpo-novo-2026-12-25/deuses-{dia,noite}-novo.png` (0 falhas, 0 problemas).
+- **Ícones padronizados de Hórus:** retrato principal `portrait_horus.png` (`368×454`, quadrado `298 px`, `sq_y=122..411`, zoom `1.15×`), as 5 reações (`368×490`, base `y=441..445`, zoom `1.07–1.15×`) e os 18 halos (`_halo_0..2`) com margens positivas aprovados anteriormente (`docs/art-previews/horus-icones-padronizados-2026-12-25/`). Na sequência, o criador apontou que o ícone da galeria ainda parecia pequeno e aprovou o **`A1 1.25× (sem boneco)`** em `assets/ui/nilo/head_horus.webp` (`340×442` RGB, `43.176 B`) e `assets/ui/nilo/night/head_horus.webp` (`340×442` RGBA, `44.372 B`): `zoom=1.25×` absoluto, `eye_dst_x=156`, quadrado coral contínuo em `y=115..409`, ponta da coroa e espiral inteiras (`0 px` cortados acima de `y=115`) e boneco de Set removido (`0 px` residuais). Backups em `docs/art-previews/horus-icones-padronizados-2026-12-25/antes-125x/`. Verificado via `dbg.py import` (0 erros), `test_night_mode` (100 ok, 0 falhas) e capturas reais dia/noite em `docs/art-previews/horus-icones-padronizados-2026-12-25/deuses-{dia,noite}-125x.png` (0 falhas, 0 problemas). `portrait_horus.png` e as 5 reações do HUD foram mantidos intactos aguardando confirmação do criador.
+- **Corpo inteiro de Hórus (`full_horus`, criador: "aprovo"):** Opção 1 harmonizada ("O Mestre de Cerimônias", `opcao-1-harmonizada.jpg`, `sat_med=0.364`, nanquim sépia quente `G−B=+7`) aprovada e instalada em produção em `assets/ui/nilo/full_horus.webp` (`700×1068` RGB, figura em `y=12..1045`, margem inferior `22 px`) e `assets/ui/nilo/night/full_horus.webp` (`700×1068` RGBA). Backups em `docs/art-previews/horus-corpo-novo-2026-12-25/antes/`.
+- **Recorte do modo noite refinado (2026-12-25):** corrigidos os defeitos em `assets/ui/nilo/night/full_horus.webp` (`156.132 B`) e `assets/ui/nilo/night/head_horus.webp` (`44.286 B`, junto com `head_horus.webp` `43.160 B`): removido o triângulo branco entre manga e cintura, removida a mancha bege/branca do chão entre/sob os banquinhos (restam só hachuras escuras sutis em sépia; madeira e barra 100% preservadas), removidos halo claro/fiapos externos (protegendo os 4 fios e o creme das penas/estrelas/coroa), fechado o furo na estrela direita da barra e limpo o micro-degrau de 2 px no topo direito de `night/head_horus.webp`. Verificado via `dbg.py import` (0 erros), `test_night_mode` (100 ok, 0 falhas), auditoria nas 3 cores noturnas (roxo/azul/marrom) e capturas reais em `docs/art-previews/horus-corpo-novo-2026-12-25/{comparacao-noite-antes-depois,deuses-noite-fix,deuses-dia-fix}.png`.
 
 ## 55. Set liberado para jogar (criador, 2026-12-25)
 
@@ -1476,6 +1491,61 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Exceção à lista do GDD §6.3:** ele foi liberado antes de ter arte de título, cores próprias nos loadings e na pausa, pilar e tema de luta. Até lá o título
   mostra a pintura de Rá. A lista segue valendo para dar o personagem por completo.
 - **Lição:** jogador novo que escolhe Set faz a primeira lição com Rá e depois joga com Set (não há lição nem texto dele).
+
+## 56. Pedra, metal e múmia andam para a casa vazia ao lado (criador, 2026-12-25)
+
+- **Pedido, com um print de um metal travado entre uma casa vazia e outro metal:** "isso é bug, blocos como rochas e blocos de metal é pra serem
+  capazes de ser movidos quando não há nada ao lado deles".
+- **Regra:** "Basta o lado para onde vai": o jogador arrasta pedra, metal ou múmia para a casa vazia ao lado, mesmo com um bloco do outro lado.
+  Nenhum dos três troca de lugar com outro bloco. Substitui a regra do metal de 2026-12-21 (os dois lados vazios).
+- **Múmia:** "Sim, a múmia também", vermelha e azul.
+- **Toques:** pedra e múmia passam a contar o toque ao soltar o dedo sem arrastar, como o selo já fazia; arrastar não gasta toque.
+- **Sem mudança:** na vertical e na diagonal (modificadores 10 e 11) os três continuam parados; bloco enfaixado e o que ainda cai do céu não se movem.
+- **Testes:** `tests/test_metal_block.gd`, `tests/test_mummy.gd`, `tests/test_board.gd` e a cena `pedra_metal_andam` de `tools/debug/checks/`.
+
+## 57. Bloco de Ouro, carta de ganho de ouro e Bolsa de Ouro (criador, 2026-12-25) — só registrado
+
+- **Estado:** nada no código. "só deixe tudo registrado no gdd por ora". Lista em `docs/GDD.md` §13.
+- **Bloco de Ouro:** "completamente interagivel e n faz match com nada"; "pode clicar 3 vezes até ele ser destruído". Cada toque paga um valor sorteado.
+- **Vem de uma carta lendária:** "ao invés dele vir naturalmente, é uma carta lendária e aumente a media pra entre 50 a 200". Substitui só a origem (subia sozinho) e o
+  valor (era de 10 a 50). **A chance definida continua: 20% por fileira**, com a carta ("MAS EU JÁ NÃO DEFINI?").
+- **Onde entra o ouro:** "Mesmo contador das moedas". **Destruído por magia:** "Paga os toques que faltam".
+- **Pedra dourada:** "Ficam as duas".
+- **Carta nova de ganho de ouro:** "aumenta os ganhos de ouro em 10/20/30%".
+- **Bolsa de Ouro (Nub):** "15 par 13 pra 10 pra 8 apartir de agora", no lugar de 15, 12, 8 e 5. Com a base em 15 fileiras, o aumento da moeda para 20% por
+  fileira, pedido antes na mesma conversa, deixa de valer.
+- **Em aberto (perguntar):** se a carta do Bloco de Ouro acumula; nome das duas cartas; raridade da carta de ganho; se o bônus dela
+  vale também para os blocos de moeda e o Bloco de Ouro; visual, sons e ícones.
+
+## 58. Três modificadores novos do Evento Diário (criador, 2026-12-25) — só registrado
+
+- **Estado:** nada no código. "adicione no gdd o pedido pra 3 novos modificadores do desafio diario". No GDD §8.2 são o 16, o 17 e o 18.
+- **16:** "Você recebe 50% mais ouro ao concluir este desafio".
+- **17:** "blocos de ouro tem 20% mais chance de surgirem mas tocar neles tem 50% de chance de avançar a fila". Depende do Bloco de Ouro (§57).
+- **18:** "uma vez a cada 10 segundos, o proximo match que você realiza detona a fileira inteira".
+- **Respostas (criador, 2026-12-25):** 16: "o ouro de desbloquear coisas no altar" (o do perfil, não as moedas da Feira); concluir é ganhar "a primeira" estrela (12.000 pontos), e a partida "continua até perder". 17: "os 20% somam a chance base, é
+  como se o desafio ja comecasse com esta carta ligada": 20% + 20% = 40% por fileira. 18: "ela dá pontos, eu digo a linha inteira detona": saem todos os blocos da fileira, negativos também. Match em pé: "Só a linha do meio"; com 4 blocos, "A de cima" das duas do meio.
+- **Regras dos três fechadas.**
+
+## 59. Auto-play da live do TikTok joga a live inteira (criador, 2026-12-25)
+
+- **Pedido:** "então ele n faz nada e nem funciona". O robô parava na primeira escolha de carta, não usava magias e não recomeçava.
+- **Cartas:** "Sorteia uma carta". **Feira:** "Compra o que der".
+- **Fim da partida:** "Troca de deus a cada partida" (Rá, Anúbis, Set, na ordem de `Data.ACTIVE_GOD_IDS`). O anúncio para continuar é recusado.
+- **Perfil:** "Não, nada é salvo". `Save.read_only` liga com `--live`, `--autoplay` ou `--live-ws=`: perfil, partida guardada e ajustes não são escritos.
+- **Sem combinação pronta**, o robô planeja a jogada seguinte e nunca fica trocando as mesmas duas pedras de um lado para o outro.
+- **Ponte:** `tiktok-live-connector@2.6.0` (camada `/legacy`), Node 20 ou mais novo. Regras em `docs/GDD.md` §8.6.
+- **Testes:** `test_live_autoplay` e `test_live_mvp`.
+
+## 60. Múmias de metal/areia, timeout da Múmia Viajante, reversão do modificador 5 e modificador 19 (criador, 2026-12-27)
+
+- **Implementação não visual:** feita pelo DeepSeek Flash (`deepseek/deepseek-v4.1-flash`, effort `high`, via `commandcode`); HUD visual do modificador 19 feito pelo agente coordenador em `scripts/fx/modifier_fx.gd` (`draw_seq_goal`) + `scripts/game_3d.gd` (`seq_goal_hud`).
+- **1. Timeout de `mummy_path`:** com ≥ 1 bloco vivo em `mummy_pick`, o tempo esgotado agora conjura com os blocos já escolhidos (`"mummy_path_timeout"`, igual a `copy_beat_timeout`); com 0 blocos válidos, mantém 100% da carga e cooldown de 10 s.
+- **2. `mummy_path` aceita `metal` e `sand`:** vira múmia andante **colorida** do símbolo dela (`walk = 1`), retendo `sp`. **Múmia de metal** só esmaga o bloco abaixo quando cai (`S.FALL`, nunca ao andar). **Múmia de areia** se destrói após 3 movimentos (trocas do jogador **e** passos dela andando) ou quando um bloco cai em cima dela.
+- **3. Múmias virando `sand`/`metal` por modificadores (1, 4, 5 e 12):** múmia andante (`walk != 0`) mantém `walk`/`walk_t` (vira múmia de areia/metal, zerando `sand_moves`/`metal_spent`); múmia vermelha (`sp == "mummy"`) é substituída por bloco comum de `sand`/`metal`.
+- **4. Pares proibidos, repetição e reversão de 15 s do modificador 5:** adicionados `[6, 19]` e `[5, 12]` em `Modifiers.NEVER`. O modificador 5 agora reverte cada bloco ainda vivo ao estado anterior (`uid`, `sp`, `walk`, símbolo, contadores) após **15 s** (blocos destruídos não voltam; novo toque não sobrescreve o snapshot original; salvo em `to_dict`/`from_dict`). Auditoria de 480 dias confirmou **0 repetições consecutivas de ID** em `daily_event.gd`: o `5` apareceu em 25/12 e 27/12 (com boss `[15]` em 26/12), e houve 14 ocorrências de `5`/`12` em dias vizinhos.
+- **5. Novo modificador ID 19 (preservando 16–18 no GDD §8.2):** pilha sempre parada (`board.freeze_rise`, sem mexer em `rise_pause`/`walk_active()`); o jogador precisa atingir sequência `≥ X` (`X = min(10, 1 + fase)`) antes de `T` segundos (`T = max(5, 21 - fase)`), mostrado em placa rasgada no estilo HUD B no topo do tabuleiro (`MOD_19_HUD`); cumprir `≥ X` reinicia `T` e zerar `T` dispara derrota pelo fluxo normal (`_on_topped_out()`).
+- **Testes e cena:** `test_mummy` (148), `test_mummy_audio` (55), `test_modifiers` (238 em 4 partes), `test_daily_event` (233), `test_metal_block` (157), `test_sand_block` (91), `test_anubis_spells` (124), `test_modifier_look` (9), `test_board` (6 suítes), e cena `tools/debug/checks/mumia_metal_mod19.txt`.
 
 ## 60. Faixas de recompensa e tela única de escolhas (criador, 2026-12-26) — faixas e as 15 cartas no jogo; visual no jogo ainda não julgado
 
@@ -1528,7 +1598,7 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   de fase e sem continuar), e o Pincel não aparece para um deus sem desenho; o Cofre fica ao lado do anúncio, que continua disponível, e só aparece com 100 moedas ou mais; a carta amaldiçoada
   mostra "Amaldiçoada" no lugar da raridade.
 
-## 61. Magias do Lótus: emblema azul sobre o branco (criador, 2026-12-26) — no jogo
+## 61. Magias do Lótus: emblema azul sobre o branco (criador, 2026-12-26) — no jogo, visual aprovado
 
 - **Pedido:** "set tem uma de suas magias com a cor branca no fundo, fica impossivel de saber quando tá pronta ou não e também raramente da pra ver o ícone, corrija."
 - **Escolha:** "A" (flor azul, fundo branco mantido), entre A e B (fundo roxo). Nas Faixas de Linho do Anúbis também: "sim".
@@ -1536,14 +1606,61 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Flor da Batucada:** desenho a lápis de cinco pétalas, igual à do bloco, na carta e na escolha de melhoria. A página de Poderes da pausa mantém o desenho dela.
 - **Código:** `_spell_ink`, `_draw_spell_emblem` e o desenho 25 de `_hudb_glyph` em `scripts/game_3d.gd`. Revisão: `docs/art-previews/carta-batucada-2026-12-26/index.html`.
 
-## 63. Luta de chefe: música própria (criador, 2026-12-28) — no jogo
+## 62. Aviso de carta na pilha (criador, 2026-12-27) — opção A, Meteoros do match: no jogo, visual no jogo à espera do julgamento
 
-- **Pedido:** "implemente essas musicas temas de boss fights para os seguintes personagens mencionados".
+- **Pedido:** "uma notificação notável de quanto o jogador recebe cartas para selecionar, a ideia é que cada protótipo seja bem diferente e bem perceptível, talvez um deles tenha a notificação diretamente no match".
+- **Problema (criador):** "o jogador NÃO VÊ, ele está distraido olhando para baixo nos blocos e NÃO oolhando pra cima". O aviso nasce na pilha, nunca no topo.
+- **A faixa da §60:** "Vem antes da faixa": o aviso termina virando a faixa; toque, 8 segundos e sorteio não mudam.
+- **Reprovados e apagados (criador, 2026-12-27):**
+  - 1ª leva (5 opções: match vira cartas grandes, onda, cartas de luz, o deus entrega, pontos viram a faixa — "absolutamente TODOS atrapalham o gameplay").
+  - 2ª leva (3 opções: face das pedras do match, na areia, no fundo do poço — "refaça as opções, delete elas").
+  - 3ª leva (`margem`, `paredes`, `meta` apagadas; `cometas`: "a primeira opção de cometas de match quase", "mas ainda assim, todas são imperceptíveis exceto se vc tiver prestando mt atenção").
+- **Regras da 4ª leva (criador, 2026-12-27):**
+  - Dura **~1,5 a 2 s** no momento da conquista (não 0,4 s) e depois fica só a faixa de 8 s lá no topo.
+  - **Proibido mexer nas dunas de areia** ("eu não quero que mexa em nada nas dunas").
+  - Impacto global no momento em que libera (**câmera lenta curta ~0,20 s** sem travar arraste + ondas/moldura) e **cara clara de cartas** carregadas por meteoros largos.
+- **Quarta leva:** `docs/art-previews/aviso-cartas-2026-12-27/index.html` (`meteoros`, `moldura`, `crista` e `hoje`). Auditada em 120 quadros (`0 px` nas dunas, `0` quadros opacos em pedras vivas, `0` bloqueio em magias/`SUBIR`/retrato/letreiro de sequência, presença ativa de `1,37 s` a `1,77 s` e limpeza total do poço após `2,2 s`).
+- **Escolha (criador, 2026-12-27):** "aprovo a opção A" = `meteoros`. Sem vídeo do jogo: "não precisa gravar nenhum video."
+- **No jogo:** câmera lenta de 0,20 s a 0,15× e volta em 0,14 s; as pedras que já estão estourando mostram as três cartas até 0,66 s; dois anéis vazados, cortados acima das dunas; três
+  meteoros saem a partir de 0,54 s; a faixa entra aos 0,84 s e as cartas pousam nela até 1,44 s; tudo limpo aos 2,2 s. Sobre pedra em jogo só passa brilho fino, nunca carta sólida.
+- **Escolhas do agente, sem pedido do criador:** a recompensa que não nasce de um match não tem aviso, só a faixa; na fase nova a faixa já entra durante o letreiro da fase e os 8 s só contam
+  depois dele; mirar, pausar ou abrir a escolha encerra a câmera lenta; com "reduzir movimento" ficam só as cartas nas pedras, sem câmera lenta nem meteoros.
+- **Código:** `scripts/ui/reward_meteors.gd` e `scripts/ui/reward_ribbon.gd` (agente); `scripts/modes/reward_queue.gd` (DeepSeek); ligação em `scripts/game_3d.gd`. Teste
+  `test_reward_meteors` e cena `aviso_cartas` em `tools/debug/checks/` (DeepSeek).
+- **Som, escuro e voo mais rápido (criador, 2026-12-28), no jogo:** "eu acho que devia ter um som característico, prototipa com videos"; "a câmera lenta é imperceptível, talvez a tela devia
+  escurecer uns 20% (exceto nos blocos quer levaram o match, só como teste, adicione nos videos". Escolha entre quatro sons: "Opção D" ("Trombeta do Faraó"); "o trajeto das cartas devia ser mais
+  rápido até a faixa. de resto aprovo, não precisa mais de video, pode já implementar".
+  - **Som:** `assets/audio/duat/choice_notice.wav`, -3 dB, no controle de volume das cartas; as três últimas notas caem no pouso das cartas no jogo. `python tools/audio/reward_notice_sfx.py game`.
+  - **Escuro:** 20% na tela inteira, dunas incluídas, menos em todas as pedras do match; fica por baixo da faixa e das cartas. Entra em 0,06 s com a câmera lenta e sai em 0,18 s quando a primeira carta voa (0,54 s).
+  - **Voo:** 0,42 s em vez de 0,74 s; a faixa entra aos 0,52 s; as cartas pousam entre 0,96 e 1,12 s; tudo limpo em 1,7 s (valem no lugar dos tempos acima).
+  - **Escolhas do agente:** o valor 0,42 s; mirar apaga o escuro; com "reduzir movimento" o som toca, mas a tela não escurece.
+  - Página dos protótipos: `docs/art-previews/aviso-cartas-som-2026-12-28/index.html` (com o voo antigo).
+
+## 63. Luta de chefe: música própria, tabuleiro novo e cutscene (criador, 2026-12-28) — no jogo, com o aviso de 5 s
+
+- **Pedido:** "implemente essas musicas temas de boss fights para os seguintes personagens mencionados"; "quando inicia uma boss fight, o tabuleiro reinicia, isso significa que deve haver uma
+  cutscene pra esconder o tabuleiro sendo reiniciado, quero que prototipe isso".
 - **Música, no jogo:** toca a do chefe enfrentado. `boss_ra.mp3` (Solar Falcon), `boss_anubis.mp3` (Lantern's Vigil), `boss_set.mp3` (Desert Duel) e `boss_isis.mp3` (Winged Ascendance, espera ela
   virar chefe) em `assets/audio/themes/`, sem alteração. Khepri não existe no jogo: "Guardar para depois" (`boss_khepri.mp3`, Desert Mirage, sem tocar em lugar nenhum).
   - Entra em 0,8 s no lugar da música da partida, repete sem o silêncio das pontas e devolve a música da partida quando o chefe cai. -9 dB, na altura da música calma. Controle próprio nas opções de
     som, "Música das lutas de chefe" (tempos, volume e controle: escolhas do agente).
   - Código e testes do DeepSeek: `scripts/boss_music.gd`, ligação em `scripts/game_3d.gd`, `sound_mix.gd`, `settings.gd`; `tests/test_boss_music.gd`.
+- **Tabuleiro (respostas do criador), no jogo:** reinicia "Só as pedras" (pontos, cartas, moedas e carga das magias continuam). Depois da vitória no Infinito, "Continua o da luta".
+- **Cutscene, 3 opções mostradas:** A "Cartazes rasgados" (chefe em cima, jogador embaixo, o papel rasga na emenda); B "A lanterna" (a noite fecha, a luz do chefe traz o tabuleiro novo; cada
+  chefe teria a sua luz); C "A cheia do Nilo" (o rio leva as pedras dentro do poço, o chefe sai da água e salta para o placar). Cerca de 4 s cada, com a música do chefe desde o começo.
+  Página `docs/art-previews/boss-cutscene-2026-12-28/index.html`.
+- **Escolha (criador, 2026-12-28):** "opção A". Um toque pula: sim. Depois dela a luta começa com o 3-2-1. Toca também na Jornada e no dia de chefe do evento diário; lá o tabuleiro já é novo e não muda.
+- **No jogo:** 4,35 s; com o toque, os cartazes ainda fecham (o tabuleiro muda atrás deles) e abrem logo em seguida. Só começa com todas as pedras paradas. Luta salva no meio volta com o tabuleiro
+  dela, sem cutscene. `scripts/ui/boss_intro.gd` e `scripts/fx/boss_poster.gdshader` (agente); `_open_boss` em `game_3d.gd`, `restart_stack` em `board.gd`, `BossFight.waiting`, comando
+  `bossintro`, `tests/test_boss_opening.gd` e cena `abertura_chefe` (DeepSeek).
+- **Escolhas do agente:** as cores do cartaz do Set (roxo e verde-água) e o lugar de cada figura; com "reduzir movimento" os cartazes só aparecem e somem.
+- **Aviso 5 s antes da luta (criador, 2026-12-28), no jogo:** "deve haver uma notificação 5 segundos antes da boss fight iniciar". Vale para o chefe a cada 10 fases e o da Máscara Mortuária;
+  no diário, "Não, só no Infinito". Três opções mostradas: A "Atrás da pilha", B "O pavio", C "O desafio". Página `docs/art-previews/aviso-chefe-2026-12-28/index.html`.
+  - **Escolha:** "aprovo opção C mas durante estes 5 segundos a subida das fileiras deve parar". A subida automática e o SUBIR param; o jogador continua trocando pedras.
+  - **Escolhas do agente:** as ondas de blocos também esperam; o relógio para na pausa e na escolha de cartas; aos 5 s a pedra na mão é solta e a cutscene abre quando tudo parar; prêmio ganho nesses
+    segundos volta na faixa depois da cutscene; o chefe sorteado fica salvo; com pedra na fileira do topo a faixa sobe um pouco para não cobri-la; com "reduzir movimento", o poço clareia de leve
+    a cada batida em vez da onda.
+  - `scripts/ui/boss_notice.gd`, `scripts/fx/boss_wave.gdshader`, `tools/audio/boss_notice_sfx.py` (agente); regras, `tests/test_boss_notice.gd`, comando `bossnotice` e cena `aviso_chefe` (DeepSeek).
 
 ## 64. Músicas da partida, dia e noite (criador, 2026-12-28) — no jogo, som e passagem aprovados ("aprovo")
 

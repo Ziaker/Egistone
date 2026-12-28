@@ -40,11 +40,22 @@ func _game(resume := {}, stage := ""):
 	return g
 
 
+func _cutscene(g) -> void:
+	if g.boss_scene == null:
+		return
+	g.boss_scene.skip()
+	var n := 0
+	while g.boss_scene != null and n < 600:
+		g.boss_scene._process(1.0 / 60.0)
+		n += 1
+
+
 func _tick(g, s: float, until := Callable()) -> float:
 	var t := 0.0
 	while t < s - 0.0001 and not (until.is_valid() and until.call()):
 		g._process(DT * Engine.time_scale)
 		g.board._process(DT * Engine.time_scale)
+		_cutscene(g)
 		t += DT
 	return t
 
@@ -331,7 +342,10 @@ func _test_boss() -> void:
 	layer.free()
 	g.relic_offers_pending = 0
 	g.shop_pending = false
-	_tick(g, 0.7, func(): return g.boss != null)
+	_tick(g, 2.0, func(): return g.boss_notice != null)
+	check(g.boss_notice != null and g.boss == null, "the notice of the boss comes after the stops")
+	_tick(g, 8.0, func(): return g.boss_scene != null or g.boss != null)
+	_tick(g, 8.0, func(): return g.boss != null)
 	check(g.boss != null and g.phase == 10, "the boss comes after the stops")
 	g.free()
 	J.boss_trials = false

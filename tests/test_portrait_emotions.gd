@@ -74,8 +74,10 @@ func _run() -> void:
 	check(src.contains("ci.draw_texture_rect(rt, Rect2(0, 44, 152, 152), false)"), "reaction draws opaque 152x152 at (0, 44)")
 	check(src.contains("func _hudb_portrait_tex(ci: Control, col: Color) -> void:\n\tif portrait_emotion != \"\" and portrait_reaction_tex.get(portrait_emotion) != null:\n\t\treturn"),
 		"flash/danger wash returns early only when a reaction texture is drawn")
-	check(src.contains("func _stage_continue() -> void:\n\tad_continue_used = true\n\tgame_over = false\n\t_portrait_emotion_reset()"),
-		"_stage_continue calls _portrait_emotion_reset() after clearing game_over")
+	check(src.contains("func _stage_continue() -> void:\n\tad_continue_used = true\n\t_back_from_the_fall(Board.REVIVE_ROWS, tr(\"REVIVE_AD\"))"),
+		"_stage_continue calls _back_from_the_fall(...)")
+	check(src.contains("func _back_from_the_fall(rows: int, banner: String) -> void:\n\tgame_over = false\n\t_portrait_emotion_reset()"),
+		"_back_from_the_fall calls _portrait_emotion_reset() after clearing game_over")
 	check(src.contains("func demo_reset(seed_value := 7, height := 8) -> void:\n\t_end_sequence()\n\t_portrait_emotion_reset()"),
 		"demo_reset calls _portrait_emotion_reset()")
 

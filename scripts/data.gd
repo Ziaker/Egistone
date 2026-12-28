@@ -163,6 +163,17 @@ const HORUS_SPELLS := [
 	{"id": "taut_string", "symbol": 4, "name_key": "SPELL_TAUT_STRING_NAME", "universal": false, "max_level": 3,
 		"strings": [1, 2, 2], "targets": [1, 2, 2], "cascade": [false, false, true]},
 ]
+const SOBEK_SPELL_ORDER := ["high_tide", "hungry_wave", "scaly_block", "open_jaws"]
+const SOBEK_SPELLS := [
+	{"id": "high_tide", "symbol": 5, "name_key": "SPELL_HIGH_TIDE_NAME", "universal": false, "max_level": 3,
+		"rows": [2, 3, 4], "points": [100, 200, 300]},
+	{"id": "hungry_wave", "symbol": 3, "name_key": "SPELL_HUNGRY_WAVE_NAME", "universal": false, "max_level": 3,
+		"bites": [2, 3, 4], "duration": 10.0},
+	{"id": "scaly_block", "symbol": 2, "name_key": "SPELL_SCALY_BLOCK_NAME", "universal": false, "max_level": 3,
+		"points": [100, 250, 350], "pick_time": 3.0},
+	{"id": "open_jaws", "symbol": 0, "name_key": "SPELL_OPEN_JAWS_NAME", "universal": false, "max_level": 3,
+		"duration": [7.0, 11.0, 15.0], "points": [100, 200, 300]},
+]
 var GODS := [
 	{"id": "ra", "accent": Color("e07a2f"), "region": "ra"},
 	{"id": "isis", "accent": Color("3f9a6e"), "region": "isis"},
@@ -292,7 +303,6 @@ func synergy_name(id: String) -> String:
 	return tr("SYNERGY_%s" % id.to_upper())
 
 
-
 const STARTING_COINS := 80
 
 ## Ascension: permanent difficulty levels unlocked by the best phase reached.
@@ -325,7 +335,6 @@ func relic(id: String) -> Dictionary:
 		if r.id == id:
 			return r
 	return {}
-
 
 
 ## Phase from which Apep starts dropping scales on the stack in Endless; 3D free run: from phase 5.
@@ -581,6 +590,8 @@ static func spell_list(god_id: String) -> Array:
 		return SET_SPELLS
 	if god_id == "horus":
 		return HORUS_SPELLS
+	if god_id == "sobek":
+		return SOBEK_SPELLS
 	return ANUBIS_SPELLS if god_id == "anubis" else RA_SPELLS
 
 
@@ -589,6 +600,8 @@ static func spell_order(god_id: String) -> Array:
 		return SET_SPELL_ORDER
 	if god_id == "horus":
 		return HORUS_SPELL_ORDER
+	if god_id == "sobek":
+		return SOBEK_SPELL_ORDER
 	return ANUBIS_SPELL_ORDER if god_id == "anubis" else ["line_cut", "sun_beam", "divine_light", "light_burst"]
 
 
@@ -603,6 +616,9 @@ func spell_def(id: String) -> Dictionary:
 		if sp.id == id:
 			return sp
 	for sp in HORUS_SPELLS:
+		if sp.id == id:
+			return sp
+	for sp in SOBEK_SPELLS:
 		if sp.id == id:
 			return sp
 	return {}

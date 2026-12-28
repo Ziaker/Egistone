@@ -11,7 +11,7 @@ const STABLE := ["012340", "123401", "340123", "401234", "123401", "002040"]
 const WAVES := ["mummy", "sand", "seal", "metal", "ink", "apep"]
 
 ## Heavy ones first, so that the parts of `--part` weigh the same. "name:k" runs one third of its cases.
-const TESTS := ["_test_together:0", "_test_together:1", "_test_together:2", "_test_same_luck", "_test_waves", "_test_mummies", "_test_last_move", "_test_boss", "_test_pairs", "_test_metal_clock", "_test_shuffle", "_test_spells", "_test_scramble", "_test_metal_row", "_test_raise", "_test_directions", "_test_cast_row", "_test_speed", "_test_wild", "_test_counting", "_test_resume", "_test_held", "_test_row_time", "_test_light", "_test_row_and_five", "_test_luck_of_all", "_test_luck_of_clocks", "_test_hint", "_test_search", "_test_leftovers"]
+const TESTS := ["_test_together:0", "_test_together:1", "_test_together:2", "_test_same_luck", "_test_waves", "_test_mummies", "_test_last_move", "_test_boss", "_test_pairs", "_test_metal_clock", "_test_shuffle", "_test_spells", "_test_scramble", "_test_metal_row", "_test_raise", "_test_directions", "_test_cast_row", "_test_speed", "_test_wild", "_test_counting", "_test_resume", "_test_held", "_test_row_time", "_test_light", "_test_row_and_five", "_test_luck_of_all", "_test_luck_of_clocks", "_test_hint", "_test_search", "_test_leftovers", "_test_mummy_materials", "_test_row_revert", "_test_seq_goal_19"]
 
 var part := "0/1"
 var only := ""
@@ -88,10 +88,21 @@ func _calm(g) -> void:
 		g.modifiers._read_waves()
 
 
+func _cutscene(g) -> void:
+	if g.boss_scene == null:
+		return
+	g.boss_scene.skip()
+	var n := 0
+	while g.boss_scene != null and n < 600:
+		g.boss_scene._process(1.0 / 60.0)
+		n += 1
+
+
 func _go(g, secs: float) -> void:
 	for i in int(round(secs / DT)):
 		g.board._process(DT)
 		g._process(DT)
+		_cutscene(g)
 
 
 ## The cards turn over with a tween, which these hand made steps do not move.
@@ -168,9 +179,9 @@ func _match_event(g, level := 1, from_move := true) -> void:
 # ---------------------------------------------------------------------------------------------------------------
 
 func _test_pairs() -> void:
-	for ids in [[1, 5], [13, 14], [8, 9], [3, 4, 12], [3, 4, 15], [3, 12, 15]]:
+	for ids in [[1, 5], [13, 14], [8, 9], [6, 19], [5, 12], [3, 4, 12], [3, 4, 15], [3, 12, 15]]:
 		check(not Mods.can_join(ids, false), "%s never fall together" % str(ids))
-	for ids in [[1], [1, 6], [3, 4], [3, 12], [3, 15], [4, 12, 15], [5, 8, 13], [9, 14]]:
+	for ids in [[1], [1, 6], [3, 4], [3, 12], [3, 15], [4, 12, 15], [5, 8, 13], [9, 14], [19], [6, 10]]:
 		check(Mods.can_join(ids, false), "%s can fall together" % str(ids))
 	check(not Mods.can_join([7], true) and not Mods.can_join([1, 7], true), "7 is never in a boss fight (it has no waves)")
 	check(not Mods.can_join([13], true) and not Mods.can_join([14], true), "13 and 14 need something to speed up in a boss fight")
@@ -652,6 +663,7 @@ func _bot(g, secs: float) -> void:
 		spell_t -= DT
 		g.board._process(DT)
 		g._process(DT)
+		_cutscene(g)
 		if g.board.over or g.game_over:
 			return
 		if wait <= 0.0 and not g.board._board_settling() and g.board.running:
@@ -1128,3 +1140,277 @@ func _test_boss() -> void:
 		check(g.board.move_serial >= 4, "%s: the fight goes on with them (%d swaps, %d points)" % [str(ids), g.board.move_serial, g.score])
 		g.free()
 	journey.boss_trials = was
+
+
+## Modifiers 1, 4, 5 and 12: red and walking mummies can turn into sand or metal and keep the right state.
+func _test_mummy_materials() -> void:
+	var g = _game([4], 4242)
+	_fill(g.board, STABLE)
+	var red_cell := Vector2i(2, 9)
+	g.board.make_red_mummy(red_cell)
+	g.board._finish_wrap(red_cell, g.board.grid[9][2])
+	check(g.board.grid[9][2].sp == "mummy", "mummy material: red mummy set up")
+	g.modifiers._change(red_cell, g.board.grid[9][2], "any:metal", int(g.board.grid[9][2].t))
+	var metal_red = g.board.grid[9][2]
+	check(metal_red.sp == "metal" and String(metal_red.mummy_cause) == "" and int(metal_red.hits) == 0
+		and metal_red.mummy_target == Vector2i(-1, -1) and not bool(metal_red.throw_armed),
+		"mummy material: red mummy becomes a common metal block without mummy fields")
+	_fill(g.board, STABLE)
+	g.board.make_red_mummy(red_cell)
+	g.board._finish_wrap(red_cell, g.board.grid[9][2])
+	g.modifiers._change(red_cell, g.board.grid[9][2], "any:sand", int(g.board.grid[9][2].t))
+	check(g.board.grid[9][2].sp == "sand" and int(g.board.grid[9][2].walk) == 0
+		and String(g.board.grid[9][2].mummy_cause) == "",
+		"mummy material: red mummy becomes a common sand block without mummy fields")
+	_fill(g.board, STABLE)
+	var walk_cell := Vector2i(3, 9)
+	var wb = g.board.grid[9][3]
+	wb.bound = 2.5
+	var wuid: int = int(wb.uid)
+	check(g.board.make_walk_mummy(walk_cell), "mummy material: walking mummy set up")
+	g.board._finish_wrap(walk_cell, wb)
+	var walk_t0: float = float(g.board.grid[9][3].walk_t)
+	g.modifiers._change(walk_cell, g.board.grid[9][3], "sand", int(wb.t))
+	var sand_walk = g.board.grid[9][3]
+	check(sand_walk.sp == "sand" and int(sand_walk.walk) == 1 and is_equal_approx(float(sand_walk.walk_t), walk_t0)
+		and int(sand_walk.sand_moves) == 0 and is_equal_approx(float(sand_walk.bound), 2.5) and int(sand_walk.uid) == wuid,
+		"mummy material: walking mummy becomes a sand walking mummy keeping walk, walk_t, bound and uid")
+	g.modifiers._change(walk_cell, sand_walk, "metal", int(sand_walk.t))
+	var metal_walk = g.board.grid[9][3]
+	check(metal_walk.sp == "metal" and int(metal_walk.walk) == 1 and not bool(metal_walk.metal_spent)
+		and is_equal_approx(float(metal_walk.bound), 2.5) and int(metal_walk.uid) == wuid,
+		"mummy material: walking mummy becomes a metal walking mummy keeping walk, bound and uid")
+	_fill(g.board, STABLE)
+	g.board.make_red_mummy(red_cell)
+	g.board._finish_wrap(red_cell, g.board.grid[9][2])
+	check(g.board.make_walk_mummy(walk_cell), "mummy material: second walking mummy set up")
+	g.board._finish_wrap(walk_cell, g.board.grid[9][3])
+	var metal_pool: Array = g.modifiers._plain_cells("metal")
+	check(metal_pool.has(red_cell) and metal_pool.has(walk_cell),
+		"mummy material: modifier 1 pool accepts red and walking mummies for metal")
+	var plain_pool: Array = g.modifiers._plain_cells()
+	check(not plain_pool.has(red_cell) and not plain_pool.has(walk_cell),
+		"mummy material: modifier 2/15 plain pool still excludes mummies")
+	check(g.modifiers._still_cells().has(walk_cell),
+		"mummy material: modifier 4 pool accepts walking mummies")
+	g.free()
+	var g1 = _game([1], 7)
+	_fill(g1.board, [])
+	var rm = g1.board.new_block(3)
+	rm.sp = "mummy"
+	g1.board.grid[11][0] = rm
+	g1.modifiers.jobs = []
+	_due(g1, 1)
+	check(g1.modifiers.jobs.size() == 1 and String(g1.modifiers.jobs[0].to) == "metal"
+		and not bool(g1.modifiers.jobs[0].only_plain),
+		"mummy material: modifier 1 plans a red mummy for metal outside plain-only")
+	for k in 40:
+		g1.modifiers._run_jobs(DT)
+	check(g1.board.grid[11][0] != null and g1.board.grid[11][0].sp == "metal"
+		and String(g1.board.grid[11][0].mummy_cause) == "",
+		"mummy material: modifier 1 turns the red mummy into metal")
+	g1.free()
+
+
+func _row_metal_now(g) -> void:
+	g.modifiers.jobs = []
+	g.modifiers.row_clock = Mods.ROW_EVERY - Mods.WARN - DT * 0.5
+	g.modifiers._tick_clocks(DT)
+
+
+## Modifier 5: the metal row returns to normal after 15 s, wherever the block is, and a destroyed block never returns.
+func _test_row_revert() -> void:
+	var g = _game([5], 8)
+	_fill(g.board, ["012340"])
+	var before := _symbols(g.board)
+	_row_metal_now(g)
+	_go(g, 1.0)
+	check(g.board.metal_count() == 6 and g.modifiers.row_reverts.size() == 6,
+		"5 revert: the whole row turns to metal with its six snapshots (%d, %d)" % [g.board.metal_count(), g.modifiers.row_reverts.size()])
+	var all_old_plain := true
+	for uid in g.modifiers.row_reverts:
+		all_old_plain = all_old_plain and String(g.modifiers.row_reverts[uid].old.sp) == ""
+	check(all_old_plain, "5 revert: snapshots keep the pre-metal state, not metal")
+	_go(g, 13.5)
+	check(g.board.metal_count() == 6, "5 revert: still metal before the 15 s")
+	_go(g, 2.0)
+	check(g.board.metal_count() == 0 and _symbols(g.board) == before and g.modifiers.row_reverts.is_empty(),
+		"5 revert: after 15 s the row returns to what it was")
+	g.free()
+
+	# movement: the block falls/lands elsewhere and is restored at its new cell only when settled
+	g = _game([5], 8)
+	_fill(g.board, ["012340"])
+	_row_metal_now(g)
+	_go(g, 1.0)
+	var from := Vector2i(-1, -1)
+	var uid := -1
+	var old_t := -1
+	for c in 6:
+		var bb = g.board.grid[11][c]
+		if bb != null and bb.sp == "metal":
+			from = Vector2i(c, 11)
+			uid = int(bb.uid)
+			old_t = int(g.modifiers.row_reverts[uid].old.t)
+			break
+	var blk = g.board.grid[11][from.x]
+	g.board.grid[11][from.x] = null
+	g.board.grid[0][0] = blk
+	g.modifiers.row_reverts[uid].t_left = 0.01
+	blk.s = g.board.S.FALL
+	blk.fy = -g.board.CELL
+	g.modifiers.update(DT)
+	check(g.board.grid[0][0] == blk and blk.sp == "metal" and g.modifiers.row_reverts.has(uid),
+		"5 revert: a block still falling waits to return")
+	blk.s = g.board.S.IDLE
+	blk.fy = 0.0
+	g.modifiers.update(DT)
+	check(g.board.grid[0][0] == blk and blk.sp == "" and int(blk.t) == old_t and not g.modifiers.row_reverts.has(uid),
+		"5 revert: a block moved to another cell returns there once idle")
+	g.free()
+
+	# destroyed block does not come back
+	g = _game([5], 8)
+	_fill(g.board, ["012340"])
+	_row_metal_now(g)
+	_go(g, 1.0)
+	var gone_uid := -1
+	var gone_cell := Vector2i(-1, -1)
+	for c in 6:
+		if g.board.grid[11][c] != null and g.board.grid[11][c].sp == "metal":
+			gone_uid = int(g.board.grid[11][c].uid)
+			gone_cell = Vector2i(c, 11)
+			break
+	g.board.destroy_cells([gone_cell], true)
+	_go(g, Board.CLEAR_TIME + 0.5)
+	check(not g.modifiers.row_reverts.has(gone_uid) or g.board.grid[gone_cell.y][gone_cell.x] == null,
+		"5 revert: the destroyed block is already absent/cleared")
+	_go(g, 15.0)
+	var still_alive := false
+	for r in g.board.ROWS:
+		for c in g.board.COLS:
+			if g.board.grid[r][c] != null and int(g.board.grid[r][c].uid) == gone_uid:
+				still_alive = true
+	check(not still_alive and not g.modifiers.row_reverts.has(gone_uid) and g.board.metal_count() == 0,
+		"5 revert: a destroyed block never returns and the others revert")
+	g.free()
+
+	# snapshot is not overwritten if modifier 5 hits a block already in the reversal list
+	g = _game([5], 8)
+	_fill(g.board, ["012340"])
+	_row_metal_now(g)
+	_go(g, 1.0)
+	var su := -1
+	var sc := Vector2i(-1, -1)
+	for c in 6:
+		if g.board.grid[11][c] != null and g.board.grid[11][c].sp == "metal":
+			su = int(g.board.grid[11][c].uid)
+			sc = Vector2i(c, 11)
+			break
+	var old_before: Dictionary = g.modifiers.row_reverts[su].old.duplicate(true)
+	g.modifiers.row_reverts[su].t_left = 2.0
+	g.modifiers._change(sc, g.board.grid[11][sc.x], "metal", int(g.board.grid[11][sc.x].t), true)
+	check(g.modifiers.row_reverts[su].old.sp == old_before.sp and int(g.modifiers.row_reverts[su].old.t) == int(old_before.t),
+		"5 revert: hitting a block already waiting to return keeps the original snapshot")
+	check(is_equal_approx(float(g.modifiers.row_reverts[su].t_left), Mods.ROW_METAL_DURATION),
+		"5 revert: the second hit only renews the 15 s clock")
+	g.free()
+
+	# persistence through JSON: snapshots and clock survive a save/resume, and the row still reverts
+	g = _game([5], 8)
+	_fill(g.board, ["012340"])
+	_row_metal_now(g)
+	_go(g, 1.0)
+	var save_uid := -1
+	for c in 6:
+		if g.board.grid[11][c] != null and g.board.grid[11][c].sp == "metal":
+			save_uid = int(g.board.grid[11][c].uid)
+			break
+	var left_before: float = float(g.modifiers.row_reverts[save_uid].t_left)
+	var old_sp: String = String(g.modifiers.row_reverts[save_uid].old.sp)
+	var old_sym: int = int(g.modifiers.row_reverts[save_uid].old.t)
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(RunState.serialize(g)))
+	var h = _new_game([], "ra", saved)
+	_calm(h)
+	check(h.modifiers != null and h.modifiers.has(5) and h.modifiers.row_reverts.has(save_uid),
+		"5 revert: resume restores the reversal list")
+	check(String(h.modifiers.row_reverts[save_uid].old.sp) == old_sp
+		and int(h.modifiers.row_reverts[save_uid].old.t) == old_sym
+		and is_equal_approx(float(h.modifiers.row_reverts[save_uid].t_left), left_before),
+		"5 revert: resume restores the snapshot and its remaining time")
+	_go(h, 15.0)
+	check(h.board.metal_count() == 0 and h.modifiers.row_reverts.is_empty(),
+		"5 revert: the resumed block still returns after its 15 s")
+	g.free()
+	h.free()
+
+
+## Modifier 19: frozen stack, phase sequence goal and clock, defeat at zero, phase change and persistence.
+func _test_seq_goal_19() -> void:
+	check(19 in Mods.IDS and Mods.IDS.size() == 16, "19: IDS has 16 modifiers including 19")
+	var g = _game([19], 4040)
+	check(g.modifiers.seq_goal_active(), "19: seq goal is active")
+	check(g.board.freeze_rise and g.board.rise_pause < 1.0,
+		"19: the stack is frozen by its own flag, not a giant rise_pause")
+	g.board.rise_pause = 0.0
+	g.board.walk_stop = 0.0
+	g.board.walk_window = 0.0
+	check(not g.board.walk_active(), "19: walk_active is off at rest")
+	g.board.walk_window = 0.5
+	check(g.board.walk_active(), "19: walk_active still answers the walk window while the stack is frozen")
+	g.board.walk_window = 0.0
+	var expect := {1: [2, 20.0], 2: [3, 19.0], 5: [6, 16.0], 9: [10, 12.0], 10: [10, 11.0], 16: [10, 5.0], 20: [10, 5.0]}
+	var ok_formula := true
+	for ph in expect:
+		g.phase = ph
+		ok_formula = ok_formula and g.modifiers.seq_goal_target() == expect[ph][0] \
+			and is_equal_approx(g.modifiers.seq_goal_total(), expect[ph][1])
+	check(ok_formula, "19: X = min(10, 1 + phase) and T = max(5, 21 - phase) from phase 1 to 20")
+	g.phase = 1
+	_fill(g.board, STABLE)
+	g.modifiers.seq_goal_phase = 1
+	g.modifiers.seq_goal_t = 20.0
+	g.seq_level = 0
+	g.board.rise_speed = 100.0
+	var h0: int = g.board.column_height(0)
+	_go(g, 3.0)
+	check(g.board.rise_offset == 0.0 and g.board.column_height(0) == h0 and g.board.freeze_rise,
+		"19: the stack does not rise while the modifier is on")
+	g.modifiers.seq_goal_phase = 1
+	g.modifiers.seq_goal_t = 0.01
+	g.seq_level = 2
+	g.seq_timer = 5.0
+	_go(g, DT)
+	check(is_equal_approx(g.modifiers.seq_goal_left(), 20.0) and not g.game_over,
+		"19: reaching the target sequence resets the timer before it can kill")
+	g.seq_level = 0
+	g.phase = 5
+	g.modifiers.update(DT)
+	check(g.modifiers.seq_goal_phase == 5 and g.modifiers.seq_goal_target() == 6
+		and is_equal_approx(g.modifiers.seq_goal_left(), 16.0),
+		"19: a phase change recalculates X/T and resets the clock")
+	g.modifiers.seq_goal_t = 0.01
+	g.seq_level = 0
+	g.daily = true
+	_go(g, DT)
+	check(g.game_over and g.modifiers.seq_goal_left() <= 0.0,
+		"19: the clock reaching zero triggers the real defeat flow")
+	g.free()
+
+	var g2 = _game([19], 5050)
+	g2.phase = 4
+	g2.modifiers.update(DT)
+	g2.modifiers.update(0.5)
+	var left: float = g2.modifiers.seq_goal_left()
+	check(g2.modifiers.seq_goal_phase == 4 and g2.modifiers.seq_goal_target() == 5 and is_equal_approx(left, 16.5),
+		"19: the clock counts down after a phase reset")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(RunState.serialize(g2)))
+	var back = _new_game([], "ra", saved)
+	_calm(back)
+	check(back.modifiers != null and back.modifiers.seq_goal_active() and back.board.freeze_rise,
+		"19: resume keeps the goal active and the stack frozen")
+	check(back.phase == 4 and back.modifiers.seq_goal_phase == 4 and back.modifiers.seq_goal_target() == 5
+		and is_equal_approx(back.modifiers.seq_goal_left(), left),
+		"19: resume restores the phase, target and timer")
+	g2.free()
+	back.free()

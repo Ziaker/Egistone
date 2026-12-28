@@ -1,0 +1,10 @@
+# The boss's opening in Endless: the posters cover the board, the stack starts over behind them and the fight goes on.
+run ra 10; waves off; rise off; stops off; hint off; intro off
+board 0 1 2 3 4 0/1 2 3 4 0 1/2 3 4 0 1 2/3 4 0 1 2 3/4 0 1 2 3 4/0 1 2 3 4 0/1 2 3 4 0 1/2 3 4 0 1 2/3 4 0 1 2 3/4 0 1 2 3 4/0 1 2 3 4 0/1 2 3 4 0 1
+until game.boss_notice != null 6
+expect board.rise_held
+until game.boss_scene != null 20
+until game.boss != null and game.boss_scene == null 12
+expect game.board.grid[0][0] == null and game.board.grid[4][5] == null and game.board.grid[11][0] != null
+until not game.choosing_upgrade 5
+expect not game.choosing_upgrade

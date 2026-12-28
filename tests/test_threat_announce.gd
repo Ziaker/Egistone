@@ -43,7 +43,10 @@ func _run() -> void:
 		"a card only shows while its own wave is live and its timer is within the last 10 s")
 	check(src.contains('var ttxt := "%ds" % secs') and src.contains("ttxt, HORIZONTAL_ALIGNMENT_CENTER, 68, 20"),
 		"the card draws the countdown in seconds ('Ns')")
-	check(src.contains("var px: float = 674.0 - 66.0 * float(active.size() - 1 - j)"), "visible cards line up from the right (no pile-up)")
+	check(src.contains("var px: float = 674.0 - aside - 66.0 * float(active.size() - 1 - j)"),
+		"visible cards line up from the right, moving aside for the plate (no pile-up)")
+	check(src.contains("var aside: float = 100.0 * under / reward_ribbon.DROP if under > 0.0 and wall_carving != null and wall_carving.plate != null else 0.0"),
+		"the row moves aside only while a reward ribbon is under the plate on the pillar")
 	check(src.contains("if intro_active:") and src.contains("(it[0] as Control).visible = false"), "threat cards stay hidden during the entrance")
 	for intro in ["res://scripts/ui/intro_wind.gd", "res://scripts/ui/intro_base.gd"]:
 		var isrc := FileAccess.get_file_as_string(intro)
@@ -93,6 +96,16 @@ func _run() -> void:
 	check(g.sand_widget.visible and g.mummy_widget.visible and not g.seal_widget.visible, "with a second incoming wave, only those two cards are visible")
 	check(is_equal_approx(g.sand_widget.position.x, 574.0) and is_equal_approx(g.mummy_widget.position.x, 640.0),
 		"two cards line up side by side from the right (sand x 574, mummy x 640; got %.0f / %.0f)" % [g.sand_widget.position.x, g.mummy_widget.position.x])
+	var xs := []
+	for w in [g.sand_widget, g.apep_widget, g.mummy_widget, g.seal_widget, g.ink_widget, g.metal_widget, g.chameleon_widget]:
+		if w.visible:
+			xs.append(w.position.x)
+	xs.sort()
+	var spaced := xs.size() == 2
+	for i in range(1, xs.size()):
+		if not is_equal_approx(xs[i] - xs[i - 1], 66.0):
+			spaced = false
+	check(spaced, "each visible card sits 66 px left of the next, none overlapping (x %s)" % str(xs))
 	check(g.sand_widget.position.x + 68.0 <= 720.0 and g.mummy_widget.position.x + 68.0 <= 720.0, "cards stay inside the screen")
 	# when the sand wave drops, the fired card lingers only for its attack ring (keeping the count that fell), then hides
 	g.sand_timer = 0.2

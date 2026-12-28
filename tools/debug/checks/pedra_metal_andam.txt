@@ -1,0 +1,13 @@
+# Stone, metal and mummy slide into the empty cell beside them, whatever is on the other side; they never trade places with a block.
+run ra 5; waves off; stops off; rise off; intro off
+seed 3; board ..t123/012340; swap 1 10; wait 0.4; expect board.grid[10][1].sp == "metal"; expect board.grid[10][2] == null
+
+board . . t1 3 4 5; swap 1 11; wait 0.4; expect board.grid[11][1].sp == "metal"; expect board.grid[11][2] == null
+board 3 t1 . 4 5 0; swap 1 11; wait 0.4; expect board.grid[11][2].sp == "metal"; expect board.grid[11][1] == null
+board 4 t1 5 0 3 2; expect not board.can_swap(11, 0); expect not board.can_swap(11, 1)
+board . . r1 3 4 5; swap 1 11; wait 0.4; expect board.grid[11][1].sp == "scale"; expect board.grid[11][2] == null
+board 3 r1 . 4 5 0; swap 1 11; wait 0.4; expect board.grid[11][2].sp == "scale"; expect board.grid[11][1] == null
+board 4 r1 5 0 3 2; expect not board.can_swap(11, 0); expect not board.can_swap(11, 1)
+board . . m1 3 4 5; swap 1 11; wait 0.4; expect board.grid[11][1].sp == "mummy"; expect board.grid[11][2] == null
+board 3 m1 . 4 5 0; swap 1 11; wait 0.4; expect board.grid[11][2].sp == "mummy"; expect board.grid[11][1] == null
+board 4 m1 5 0 3 2; expect not board.can_swap(11, 0); expect not board.can_swap(11, 1)

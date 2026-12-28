@@ -1,0 +1,43 @@
+# Correções das múmias de metal/areia, timeout da Múmia Viajante, reversão do modificador 5 e modificador 19.
+run anubis 3; waves off; stops off; intro off; seed 3; height 6; level all 3; charge all; wait 0.3; set board.rise_speed 0; set board.rise_pause 0
+get game._begin_spell_aim("mummy_path"); touch 2 8
+expect game.mummy_pick.size() == 1 and game.spells.aiming_spell == "mummy_path"
+until game.spells.aiming_spell == "" 8
+expect game.mummy_pick.is_empty() and game.spells.get_charge("mummy_path") == 0.0
+until int(game.board.grid[8][2].get("walk", 0)) == 1 4
+expect int(game.board.grid[8][2].get("walk", 0)) == 1
+set spells.spells.mummy_path.charge 100
+get game._begin_spell_aim("mummy_path")
+until game.spells.aiming_spell == "" 8
+expect is_equal_approx(game.spells.get_cooldown("mummy_path"), 10.0) and game.spells.get_charge("mummy_path") == 100.0
+
+run anubis 3; waves off; stops off; intro off; seed 3; wait 0.2; level all 1; charge all; board 0 1 s2 t1 4 3; set board.rise_pause 0; set board.rise_speed 0; wait 0.05
+expect game.board.can_mummy_target(Vector2i(2, 11)) and game.board.can_mummy_target(Vector2i(3, 11))
+get game._begin_spell_aim("mummy_path"); touch 2 11
+expect game.mummy_pick.is_empty() and game.spells.get_charge("mummy_path") == 0.0
+until int(game.board.grid[11][2].get("wrap_to", 0)) == 0 and int(game.board.grid[11][2].get("walk", 0)) == 1 4
+expect game.board.grid[11][2].sp == "sand"
+set spells.spells.mummy_path.charge 100
+get game._begin_spell_aim("mummy_path"); touch 3 11
+expect game.mummy_pick.is_empty() and game.spells.get_charge("mummy_path") == 0.0
+until int(game.board.grid[11][3].get("wrap_to", 0)) == 0 and int(game.board.grid[11][3].get("walk", 0)) == 1 4
+expect game.board.grid[11][3].sp == "metal"
+
+run ra 4; waves off; stops off; intro off; seed 3; wait 0.2; board 0 1 2 3 4 0; set board.rise_pause 0; set board.rise_speed 0; mods 5; wait 0.05
+set game.modifiers.row_clock 19.0; ff 1.8
+expect game.board.metal_count() == 6 and game.modifiers.row_reverts.size() == 6
+ff 10.0
+expect game.board.metal_count() == 6
+ff 6.0
+expect game.board.metal_count() == 0 and game.modifiers.row_reverts.is_empty()
+
+run ra 1; waves off; stops off; intro off; seed 3; wait 0.2; board 0 1 2 3 4 0; set board.rise_pause 0; set board.rise_offset 0; set board.rise_speed 100; mods 19; wait 0.05
+expect game.modifiers.seq_goal_active() and game.board.freeze_rise
+expect game.modifiers.seq_goal_target() == 2 and is_equal_approx(game.modifiers.seq_goal_total(), 20.0)
+expect not game.board.walk_active()
+ff 2.0
+expect game.board.rise_offset == 0.0 and game.modifiers.seq_goal_left() > 16.0 and game.modifiers.seq_goal_left() < 20.0
+set game.seq_level 2; set game.seq_timer 5.0; set game.modifiers.seq_goal_t 0.01; ff 0.1
+expect is_equal_approx(game.modifiers.seq_goal_left(), 20.0) and not game.game_over
+set game.seq_level 0; set game.modifiers.seq_goal_t 0.01; ff 0.2
+expect game.game_over

@@ -34,6 +34,8 @@ var _paper_mat: ShaderMaterial
 var _in := 0.0                             # 0..1: how far it came in
 var _bump := 0.0
 var _shown := -1                           # the drawn card on the ribbon
+var _flying := 0                           # cards of the fan still on their way as meteors (scripts/ui/reward_meteors.gd)
+var _landed := 0
 
 
 func setup(p_game, p_queue) -> void:
@@ -142,6 +144,7 @@ func _build_reward() -> void:
 		mini.position = Vector2(29 if _short else 32, 12)
 		mini.pivot_offset = Vector2(22, 70)
 		mini.rotation_degrees = -20.0 + 20.0 * i
+		mini.visible = i >= _flying or i < _landed
 		_tag.add_child(mini)
 		_minis.append(mini)
 	if not _short:
@@ -159,6 +162,30 @@ func _build_reward() -> void:
 	_badge.pivot_offset = Vector2(25, 19)
 	_tag.add_child(_badge)
 	_count()
+
+
+## The next n cards of the fan arrive as meteors: each one shows up when it lands. 0 = all of them are there.
+func wait_cards(n: int) -> void:
+	_flying = n
+	_landed = 0
+	if queue.showing != "drawn":
+		for i in _minis.size():
+			_minis[i].visible = i >= n
+
+
+func land_card(i: int) -> void:
+	_landed = maxi(_landed, i + 1)
+	if _tag == null or _kind != "reward" or queue.showing == "drawn" or i >= _minis.size():
+		return
+	_minis[i].show()
+	_bump = 1.0
+
+
+## Where card i of the fan is on the screen once the ribbon is in place.
+func card_spot(i: int) -> Vector2:
+	var short: bool = game.boss != null
+	var foot := Vector2(720.0 - (WIDE_BOSS if short else WIDE) + (29.0 if short else 32.0) + 22.0, TOP + 12.0 + 70.0)
+	return foot + Vector2(0, -39).rotated(deg_to_rad(-20.0 + 20.0 * i))
 
 
 func _line(text: String, sz: int, font: String, col: Color, r: Rect2, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:

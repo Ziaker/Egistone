@@ -297,3 +297,51 @@ func draw_drag_marks(ci: Control, breathe: float, diagonal: bool, vertical: bool
 			var side := dir.orthogonal() * 10.0
 			ci.draw_polyline(PackedVector2Array([mid - dir * 7.0 + side, mid + dir * 5.0, mid - dir * 7.0 - side]),
 				Color(1.0, 0.96, 0.8, focus * alpha), 3.4, true)
+
+
+## Modifier 19: torn-paper plaque at the top of the board declaring the required sequence (>= X) and countdown.
+func draw_seq_goal(ci: Control) -> void:
+	if game.modifiers == null or not game.modifiers.seq_goal_active():
+		return
+	var target: int = game.modifiers.seq_goal_target()
+	var left: float = maxf(0.0, game.modifiers.seq_goal_left())
+	var total: float = maxf(0.1, game.modifiers.seq_goal_total())
+	var share := clampf(left / total, 0.0, 1.0)
+	var urgent := left <= 5.0
+	var pulse := 0.0 if (not urgent or Settings.reduce_motion()) else 0.5 + 0.5 * sin(game.time * 12.0)
+	var w := 284.0
+	var h := 72.0
+	var x: float = game.BOARD_POS.x + (float(Board.COLS) * Board.CELL - w) * 0.5
+	var y: float = game.BOARD_POS.y + 52.0
+	var back_col: Color = Color("b23a32").lerp(Color("d65a44"), pulse * 0.45) if urgent else game._hudb_god_cols().acc
+	if game.hudb_serif == null:
+		game.hudb_serif = game.hudb_font()
+	var fnt: Font = game.hudb_serif
+	# offset back card + front torn parchment card (same HUD B paper recipe as score/phase cards)
+	ci.draw_set_transform(Vector2(x, y), deg_to_rad(-1.0 if not urgent else (-1.0 + sin(game.time * 24.0) * (0.0 if Settings.reduce_motion() else 0.8))))
+	game._hudb_paper(ci, "phase_back", Rect2(7, 7, w, h), back_col, false, false)
+	game._hudb_paper(ci, "phase_front", Rect2(0, 0, w, h), game.HUDB_PAPER, false, true)
+	# top caption + target sequence (>= X) + countdown (s)
+	var cap := String(tr("MOD_19_HUD"))
+	var goal_txt := "≥ %d×" % target
+	var time_txt := "%ds" % maxi(0, ceili(left))
+	var sepia: Color = game.HUDB_SEPIA
+	var time_col := Color("a93228") if urgent else sepia
+	ci.draw_string(fnt, Vector2(18, 21), cap, HORIZONTAL_ALIGNMENT_LEFT, 160, 14, Color(sepia, 0.82))
+	ci.draw_string(fnt, Vector2(18, 46), goal_txt, HORIZONTAL_ALIGNMENT_LEFT, 150, 26, sepia)
+	ci.draw_string(fnt, Vector2(w - 116, 46), time_txt, HORIZONTAL_ALIGNMENT_RIGHT, 98, 28, time_col)
+	# hatched countdown bar (matches _draw_hudb_phase)
+	var bx := 18.0
+	var by := 54.0
+	var bw := w - 36.0
+	var bh := 10.0
+	var fill := bw * share
+	var bar_tint := Color(0.76, 0.24, 0.20, 0.72) if urgent else Color(0.87, 0.48, 0.24, 0.58)
+	if fill > 0.5:
+		ci.draw_rect(Rect2(bx, by, fill, bh), bar_tint)
+		ci.draw_texture_rect(game._hudb("hatch_tight"), Rect2(bx, by, fill, bh), true)
+	var o := Vector2(bx, by)
+	var pts := PackedVector2Array([o, o + Vector2(bw * 0.5, 0.4), o + Vector2(bw, 0), o + Vector2(bw + 0.3, bh),
+		o + Vector2(bw * 0.5, bh - 0.3), o + Vector2(0, bh), o])
+	ci.draw_polyline(pts, sepia, 1.9, true)
+	ci.draw_set_transform(Vector2.ZERO)

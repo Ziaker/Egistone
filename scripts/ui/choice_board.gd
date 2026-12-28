@@ -51,9 +51,7 @@ var _ink := 0.0
 var _landed := false
 var _down := -1
 var _since := 0.0                                # s since the pick
-
 var _halos: Array = []                           # {tr, tex: [3]}: the crayon contours of the portraits
-
 var _glint_in := 1.6
 var _glint_i := 0
 var _behind := BackBufferCopy.new()
@@ -191,7 +189,6 @@ func _lay(card: Dictionary, box: Control, medal: Control, rect: Rect2, at: float
 	_at(at, func() -> void:
 		_snd(sound, pitch)
 		_scraps(Rect2(rect.position + Vector2(rect.size.x * 0.1, rect.size.y - 14.0), Vector2(rect.size.x * 0.8, 10.0)), 5, [CURSED_PAPER if card.cursed else PAPER_COL, card.col]))
-
 
 
 # ---------------- at rest ----------------

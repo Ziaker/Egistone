@@ -1,0 +1,38 @@
+# Curses of Sobek as a boss: tide_trade, riptide, ambush and underwater act on the board and leave nothing behind.
+boss sobek ra; curses off; waves off; rise off; stops off; hint off; god on
+# tide_trade: the plain pair goes and two negatives fall
+board 3 . . . . ./0 1 . . 4 5/3 4 0 . 5 0/2 0 1 5 3 4/5 3 0 2 0 1/1 2 5 0 3 4/4 0 1 3 5 2; dice 5; wait 1.2
+curse tide_trade; wait 0.5
+expect not game.board.sobek.can_cast("tide_trade")
+wait 1.2
+expect game.board.sobek.can_cast("tide_trade") and (game.board.scale_count() + game.board.mummy_count() + game.board.sand_count() + game.board.seal_count() + game.board.metal_count()) >= 1
+# riptide: the complete row shuffles and slides sideways for 0.45 s
+board 3 4 0 . 5 0/0 1 5 . 0 2/2 0 1 5 3 4; dice 5; wait 0.4
+curse riptide; wait 0.4
+expect game.board.grid[11][0].s == 1 and game.board.grid[11][5].s == 1
+wait 0.6
+expect game.board.grid[11][0].s == 0 and game.board.grid[11][5].s == 0
+# ambush: the crocodile takes the marked special block after 2 s
+board $1 0 1 2 3 4; dice 5; wait 0.4
+curse ambush; wait 0.5
+expect not game.board.sobek.can_cast("ambush")
+wait 2.2
+expect game.board.grid[11][0] == null and not game.board.sobek.can_cast("ambush")
+# ambush: a special matched before the jump is not taken (the boss lets the curse go 0.3 s after the command; the jump comes 2 s later, at 2.3 s)
+board 2 $2 1 2 3 4; dice 5; wait 0.4
+curse ambush; wait 0.5
+expect game.board.sobek._ambush_on and game.board.grid[11][1] != null and game.board.grid[11][1].sp == "coin"
+swap 2 11; wait 0.8
+expect game.board.grid[11][0] == null and game.board.grid[11][1] == null and game.board.grid[11][2] == null
+wait 1.4
+expect not game.board.sobek._ambush_on and game.board.grid[11][3] != null and game.board.grid[11][3].t == 1 and game.board.grid[11][4] != null and game.board.grid[11][4].t == 3 and game.board.grid[11][5] != null and game.board.grid[11][5].t == 4
+# underwater: the bottom 3 rows slow the player swap to 1.08 s and dry after 8 s
+board 4 5 0 1 2 3/5 0 1 2 3 4; dice 5; wait 0.4
+curse underwater; wait 0.5
+expect not game.board.sobek.can_cast("underwater")
+swap 0 11; wait 0.5
+expect game.board.grid[11][1].t == 5 and game.board.grid[11][1].s == 1 and game.board.grid[11][1].timer > 0.0
+wait 0.8
+expect game.board.grid[11][1].s == 0
+wait 7.0
+expect game.board.sobek.can_cast("underwater")

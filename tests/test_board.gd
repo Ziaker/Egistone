@@ -140,10 +140,39 @@ func test_rock_taps() -> void:
 	var pos := Vector2(3 * b.CELL + 40, 11 * b.CELL + 40 - b.rise_offset)
 	for i in b.ROCK_HITS - 1:
 		b.press(pos)
+		b.release()
 	check(b.grid[11][3] != null and b.grid[11][3].hits == b.ROCK_HITS - 1, "rock survives 9 taps")
-	check(not b.drag_active, "tapping a rock never starts a drag")
 	b.press(pos)
-	check(b.grid[11][3] == null, "the 10th tap breaks the rock")
+	check(b.drag_active and b.grid[11][3].hits == b.ROCK_HITS - 1, "pressing a rock starts a drag without counting the tap")
+	b.release()
+	check(not b.drag_active and b.grid[11][3] == null, "the 10th tap (release without dragging) breaks the rock")
+	b.free()
+
+	# Dragging slides the rock into the empty cell beside it and is never a tap; a refused drag is no tap either.
+	b = make()
+	b.running = true
+	place(b, 11, 3, 1)
+	b.grid[11][3].sp = "scale"
+	place(b, 10, 3, 2)
+	var p3: Vector2 = b.cell_center(Vector2i(3, 11))
+	b.press(p3)
+	b.drag(b.cell_center(Vector2i(4, 11)))
+	b.release()
+	check(b.grid[11][4] != null and b.grid[11][4].sp == "scale" and int(b.grid[11][4].hits) == 0,
+		"dragging a rock into the empty cell slides it without tapping")
+	b.free()
+
+	b = make()
+	b.running = true
+	place(b, 11, 3, 1)
+	b.grid[11][3].sp = "scale"
+	place(b, 11, 4, 2)
+	var p4: Vector2 = b.cell_center(Vector2i(3, 11))
+	b.press(p4)
+	b.drag(b.cell_center(Vector2i(4, 11)))
+	b.release()
+	check(b.grid[11][3] != null and b.grid[11][3].sp == "scale" and int(b.grid[11][3].hits) == 0,
+		"a refused drag of a rock is not a tap")
 	b.free()
 
 

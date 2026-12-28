@@ -53,11 +53,24 @@ func _fill(b, rows: Array) -> void:
 				b.grid[b.ROWS - rows.size() + i][c] = b.new_block(int(ch))
 
 
-func _step(g, s: float) -> void:
+func _cutscene(g) -> void:
+	if g.boss_scene == null:
+		return
+	g.boss_scene.skip()
+	var n := 0
+	while g.boss_scene != null and n < 600:
+		g.boss_scene._process(1.0 / 60.0)
+		n += 1
+
+
+func _step(g, s: float, until := Callable()) -> void:
 	for i in int(ceil(s / DT)):
+		if until.is_valid() and until.call():
+			break
 		g._process(DT)
 		if g.board.running and not g.board.over:
 			g.board.step(DT)
+		_cutscene(g)
 
 
 ## Goes to the fair's ribbon and taps it, as the run does.
@@ -263,10 +276,10 @@ func _test_order() -> void:
 				await process_frame
 		var can: bool = load("res://scripts/boss_fight.gd").can_fight(journey.BOSSES[god])
 		if can:
-			for i in 60:
-				if g.boss != null:
-					break
-				_step(g, DT)
+			_step(g, 2.0, func(): return g.boss_notice != null)
+			check(g.boss_notice != null and g.boss == null, "%s: the notice of the boss comes after the stops" % god)
+			_step(g, 8.0, func(): return g.boss_scene != null or g.boss != null)
+			_step(g, 8.0, func(): return g.boss != null)
 		else:
 			_step(g, 0.2)
 		if g.boss != null:

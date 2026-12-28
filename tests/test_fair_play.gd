@@ -145,7 +145,6 @@ func _test_relics() -> void:
 		for id in ["ink_pot", "sun_lens"]:
 			check(g._relic_usable(id) == (god == "ra"), "%s offered to %s: %s" % [id, god, god == "ra"])
 		g.free()
-
 	var a = _game("anubis")
 	var bad := 0
 	var short := 0

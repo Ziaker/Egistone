@@ -36,6 +36,7 @@ static func offer(game) -> void:
 	game._portrait_trigger_emotion("defeat", 0.0, true)
 	if not game.probe_lock:
 		Save.save_run(RunState.serialize(game))
+	game._clear_boss_notice()
 	Settings.set_playing(false)
 	game._impact(4, 0.6)
 	_show_offer(game)

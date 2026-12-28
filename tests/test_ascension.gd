@@ -313,7 +313,6 @@ func _statistics() -> void:
 	save.buy_transition("nilo", 20000)
 	save.buy_base("nilo")
 	check(save.stat("gold_spent") == 25000, "gold spent on transitions and bases (%d)" % save.stat("gold_spent"))
-
 	# read back from disk
 	save.save_data()
 	save._reset_fields()

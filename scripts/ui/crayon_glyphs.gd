@@ -7,7 +7,7 @@ const PAPERS := {                          # the colour of the scrap of paper ea
 	"metal": Color("66747f"), "red": Color("b8331f"), "blue": Color("3f6fa8"), "gold": Color("d58a2c"),
 	"petrol": Color("1f6f78"), "clay": Color("a9593a"), "wine": Color("6d3350")}
 const KIND := {1: "metal", 2: "clay", 3: "wine", 4: "gold", 5: "metal", 6: "petrol", 7: "clay", 8: "blue", 9: "red", 10: "petrol",
-	11: "petrol", 12: "metal", 13: "red", 14: "red", 15: "gold"}
+	11: "petrol", 12: "metal", 13: "red", 14: "red", 15: "gold", 19: "wine"}
 
 static var _made := {}
 
@@ -100,6 +100,9 @@ static func _make(mod: int) -> Dictionary:
 			return {"strokes": _mummy(28, 6.5) + [_l([2, 8, 16, 8]), _l([5, 14.5, 18, 14.5]), _l([1, 21, 17, 21]), _l([6, 27.5, 18, 27.5]), _l([3, 34, 19, 34])], "dots": []}
 		15:  # the universal stone: every symbol in one star
 			return {"strokes": [_box(Rect2(4, 5, 32, 31)), _star(Vector2(20, 20.6), 11.0, 4.6)], "dots": [Vector3(20, 20.6, 1.9)]}
+		19:  # the stopped stack and its clock: the sequence must close in time
+			return {"strokes": [_box(Rect2(4, 4, 32, 32)), _l([12, 11, 28, 11, 20, 20, 28, 29, 12, 29, 20, 20, 12, 11]),
+				ring(Vector2(20, 20), 15.0, 15.0, 20, PI * 1.5, PI * 1.5 + TAU * 0.7)], "dots": [Vector3(20, 20, 1.7)]}
 	return {"strokes": [], "dots": []}
 
 

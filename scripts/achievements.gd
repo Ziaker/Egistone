@@ -32,7 +32,6 @@ const DAILY_PLAYED := [5, 12, 25, 45, 70, 100, 140, 190, 250, 330, 430, 550]
 const RUNS := [5, 12, 25, 45, 70, 100, 140, 190, 250, 320, 400, 500, 620, 760, 920, 1100, 1350, 1650, 2050, 2500]
 const GOLD := [250, 600, 1200, 2200, 3800, 6000, 9000, 13000, 18000, 25000, 34000, 46000, 62000, 82000, 108000,
 	140000, 180000, 230000, 290000, 360000]
-
 const ASC_PHASES := [5, 8, 11, 14]
 const REGIONS := ["ra", "anubis", "duat"]
 ## The Duat is a single stage (3 stars at most): its star achievements are 1, 2 and 3 stars (creator, 2026-12-21).
@@ -175,7 +174,6 @@ func _build() -> void:
 		_add("runs", "runs_%d" % (i + 1), "runs", RUNS[i], i + 1, [ROMAN[i]], [RUNS[i]])
 	for i in GOLD.size():
 		_add("gold", "gold_%d" % (i + 1), "gold_total", GOLD[i], i + 1, [ROMAN[i]], [GOLD[i]])
-
 	for a in Data.ASCENSION_MAX:
 		for i in ASC_PHASES.size():
 			_add("ascension", "ascension_%d_%d" % [a + 1, ASC_PHASES[i]], "ascension_%d_phase" % (a + 1),

@@ -86,6 +86,12 @@ func _test_entries_and_art() -> void:
 							bad_art.append(a.id)
 		check(bad_text.is_empty(), "all Codex texts valid in %s %s" % [l, str(bad_text.slice(0, 5))])
 		check(bad_art.is_empty(), "all Codex art exists in %s %s" % [l, str(bad_art.slice(0, 5))])
+		var listed_boss: Array = Entries.entries("enemies").filter(func(e): return String(e.id).begins_with("boss_")).map(func(e): return String(e.id))
+		var pictured_boss := []
+		for g in Data.GOD_IDS:
+			if Journey.CURSES.has(g) and ResourceLoader.exists("res://assets/ui/hud_b/reactions/%s_magia.png" % g):
+				pictured_boss.append("boss_" + g)
+		check(listed_boss == pictured_boss, "a boss is listed only when his picture exists in %s %s" % [l, str(listed_boss)])
 		var bad_boss := []
 		for e in Entries.entries("enemies"):
 			if not String(e.id).begins_with("boss_"):

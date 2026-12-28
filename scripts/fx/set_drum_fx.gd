@@ -28,6 +28,7 @@ var game
 var only := 0
 var jobs := {}                          # uid -> {style, order, begun}
 var level := 0.0                        # 0..1 the drumming fading in and out
+var shine := 0.25                       # how bright the beat runs over the faces (1 = as first made; a quarter: creator, 2026-12-25)
 var _bag: Array = []
 var _last := -1
 var _grain_mesh: Array = []
@@ -115,7 +116,7 @@ func pose(P: Dictionary, b, _delta: float) -> Array:
 	var k: float = fx.pulse(late, last)
 	var x := fposmod((fx.beat_t - late) * (2.0 if last else 1.0), 1.0)
 	var drawn := clampf(level * 1.5 - late, 0.0, 1.0)
-	fx.wear(P, 1, 0, k, drawn, x)
+	fx.wear(P, 1, 0, k * shine, drawn, x)
 	if Settings.reduce_motion():
 		return []
 	if k > 0.8 and randf() < 0.05:

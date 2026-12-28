@@ -178,8 +178,8 @@ static func sfx_channel(n: String) -> String:
 	if n.begins_with("set_"):
 		# Set: what breaks or comes from the boss goes with the blocks, his own spells with the spells
 		return "shatter" if n.begins_with("set_boss_") or n.begins_with("set_quebra_") or n.begins_with("set_musical_") else "divine_light"
-	if n.begins_with("choice_"):
-		return "ui_cards"  # the choice of a spell upgrade or a relic
+	if n.begins_with("boss_notice_") or n.begins_with("choice_"):
+		return "ui_cards"  # the notice before a boss, the choice of a spell upgrade or a relic
 	if n.begins_with("res_"):
 		return "gameover"  # the results posters, same slider as the end of a run
 	return String(SFX_CHANNELS.get(n, ""))

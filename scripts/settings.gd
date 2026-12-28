@@ -266,6 +266,8 @@ func _load() -> void:
 
 
 func save() -> void:
+	if Save.read_only:
+		return
 	var cf := ConfigFile.new()
 	for k in values:
 		cf.set_value("settings", k, values[k])

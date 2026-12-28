@@ -15,6 +15,7 @@ const SPELL_ORDER := ["line_cut", "sun_beam", "divine_light", "light_burst"]   #
 const ANUBIS_SPELL_ORDER := ["mummy_path", "linen_wrap", "ankh_return", "duat_flames"]
 const SET_SPELL_ORDER := ["copy_beat", "drumming", "drum_block", "rhythm"]
 const HORUS_SPELL_ORDER := ["pull_strings", "free_strings", "set_puppet", "taut_string"]
+const SOBEK_SPELL_ORDER := ["high_tide", "hungry_wave", "scaly_block", "open_jaws"]
 const ANKH_CHOOSE_TIME := 3.0
 const BASE_CHARGE_PER_BLOCK := 10.0
 const UNIVERSAL_SHARE := 0.4
@@ -70,14 +71,20 @@ var drum_total := 0.0
 var free_left := 0.0          # free_strings: seconds of vertical (and Lv.3 diagonal) swaps; no recharge while > 0
 var free_total := 0.0
 var free_level := 1
-var ankh_phase := ""          # "" | "choose" (3s pick of a destroyed block) | "place" (click a board block)
+# ---- Sobek spell state (creator, 2026-12-26) ----
+var wave_left := 0.0          # hungry_wave: seconds the wave lasts; no recharge while > 0
+var wave_total := 0.0
+var jaws_left := 0.0          # open_jaws: seconds the jaws stay open; no recharge while > 0
+var jaws_total := 0.0
+var jaws_level := 1
+var ankh_phase := ""          # "" | "choose" (3s pick of a destroyed block) | "place" (click a board block) | "scaly"
 var ankh_choose_left := 0.0
 var ankh_choices: Array = []  # [{t, sp}] oldest -> newest among the offered destroyed blocks
 var ankh_pick := -1
 
 
 func _init(p_god_id: String = "ra") -> void:
-	god_id = p_god_id if p_god_id in ["ra", "anubis", "set", "horus"] else "ra"
+	god_id = p_god_id if p_god_id in ["ra", "anubis", "set", "horus", "sobek"] else "ra"
 	defs = DataScript.spell_list(god_id)
 	order = DataScript.spell_order(god_id)
 	reset()
@@ -94,6 +101,9 @@ static func _spell_def(id: String) -> Dictionary:
 		if sp.id == id:
 			return sp
 	for sp in DataScript.HORUS_SPELLS:
+		if sp.id == id:
+			return sp
+	for sp in DataScript.SOBEK_SPELLS:
 		if sp.id == id:
 			return sp
 	return {}
@@ -175,12 +185,41 @@ static func stencil_segments(spell_id: String) -> Array:
 		for cx in [-96.0, 0.0, 96.0]:
 			segs2.append_array(_ellipse_segments(Vector2(cx, 0), 40, 40, 18))
 		return segs2
+	if spell_id == "high_tide":
+		# Sobek high_tide: two waves, 24 steps across 240 px, 34 px amplitude
+		var segs3 := []
+		for y0 in [-56.0, 56.0]:
+			var prev := Vector2(-120.0, y0 + 34.0 * sin(TAU * -120.0 / 160.0))
+			for i in range(1, 25):
+				var x := -120.0 + 10.0 * float(i)
+				var p := Vector2(x, y0 + 34.0 * sin(TAU * x / 160.0))
+				segs3.append([prev, p])
+				prev = p
+		return segs3
+	if spell_id == "scaly_block":
+		# Sobek scaly_block: a crocodile in profile, 2 strokes
+		var polys: Array = [
+			[Vector2(-134, -26), Vector2(-78, -4), Vector2(-56, -30), Vector2(-34, -6), Vector2(-12, -32),
+				Vector2(10, -8), Vector2(30, -36), Vector2(58, -36), Vector2(74, -12), Vector2(134, -12)],
+			[Vector2(134, -12), Vector2(64, 6), Vector2(126, 26), Vector2(56, 26), Vector2(46, 50), Vector2(22, 26),
+				Vector2(-34, 26), Vector2(-46, 50), Vector2(-70, 22), Vector2(-134, -26)],
+		]
+		var segs4 := []
+		for poly in polys:
+			for i in range(1, poly.size()):
+				segs4.append([poly[i - 1], poly[i]])
+		return segs4
+	if spell_id == "open_jaws":
+		# Sobek open_jaws: a V lying on its side, 1 stroke
+		return [[Vector2(110, -86), Vector2(-110, 0)], [Vector2(-110, 0), Vector2(110, 86)]]
 	return []
 
 
 ## How many strokes the drawing takes: the triangle is one continuous outline, the X is two diagonals.
 ## Anubis: infinity = 1 continuous stroke, compact ankh = 2 (stem+loop, crossbar), angular scales = 2 (post, beam+pans).
 static func stencil_strokes(spell_id: String) -> int:
+	if spell_id == "high_tide" or spell_id == "scaly_block":
+		return 2
 	if spell_id == "light_burst" or spell_id == "ankh_return" or spell_id == "duat_flames" or spell_id == "drumming" or spell_id == "free_strings" or spell_id == "set_puppet":
 		return 2
 	if spell_id == "drum_block":
@@ -289,6 +328,11 @@ func reset() -> void:
 	free_left = 0.0
 	free_total = 0.0
 	free_level = 1
+	wave_left = 0.0
+	wave_total = 0.0
+	jaws_left = 0.0
+	jaws_total = 0.0
+	jaws_level = 1
 	ankh_phase = ""
 	ankh_choose_left = 0.0
 	ankh_choices = []
@@ -381,6 +425,10 @@ func add_charge_from_clear(symbol_counts: Dictionary, radiant_counts: Dictionary
 				continue   # Set's drumming spell only recharges after its effect ends
 			if sid == "free_strings" and free_left > 0.0:
 				continue   # Horus's free strings only recharges after its effect ends
+			if sid == "hungry_wave" and wave_left > 0.0:
+				continue   # Sobek's hungry wave only recharges when it ends
+			if sid == "open_jaws" and jaws_left > 0.0:
+				continue   # Sobek's open jaws only recharges when it ends
 			var st: Dictionary = spells[sid]
 			var before := float(st.charge)
 			st.charge = minf(100.0, before + raw_amount)
@@ -415,6 +463,10 @@ func tick(real_delta: float, game_delta: float) -> String:
 		drum_left = maxf(0.0, drum_left - game_delta)
 	if free_left > 0.0:
 		free_left = maxf(0.0, free_left - game_delta)
+	if wave_left > 0.0:
+		wave_left = maxf(0.0, wave_left - game_delta)
+	if jaws_left > 0.0:
+		jaws_left = maxf(0.0, jaws_left - game_delta)
 	if ankh_phase == "choose":
 		ankh_choose_left = maxf(0.0, ankh_choose_left - real_delta)
 		if ankh_choose_left <= 0.0:
@@ -422,12 +474,21 @@ func tick(real_delta: float, game_delta: float) -> String:
 			ankh_choices = []
 			ankh_pick = -1
 			return "ankh_expired"
+	if ankh_phase == "scaly":
+		ankh_choose_left = maxf(0.0, ankh_choose_left - real_delta)
+		if ankh_choose_left <= 0.0:
+			ankh_phase = ""
+			ankh_choose_left = 0.0
+			return "scaly_expired"
 	if aiming_spell != "":
 		aim_time_left -= real_delta
 		if aim_time_left <= 0.0:
 			if aiming_spell == "copy_beat":
 				aim_time_left = 0.0
 				return "copy_beat_timeout"   # the game casts with the picks already made, if any
+			if aiming_spell == "mummy_path":
+				aim_time_left = 0.0
+				return "mummy_path_timeout"  # the game casts with the picks already made, if any
 			fail_aim()
 			return "aim_failed"
 	return ""
@@ -924,6 +985,130 @@ func cast_taut_string(board, cells: Array) -> Dictionary:
 	return {"ok": true, "pairs": pairs, "strings": res.get("strings", []), "level": lvl, "cascade": bool(def.cascade[lvl - 1])}
 
 
+# =====================================================================================================
+# Sobek spells (creator, 2026-12-26)
+# =====================================================================================================
+
+## Sobek spell 1 (Maré Alta): rows 2 / 3 / 4, points 100 / 200 / 300.
+func high_tide_rows() -> int:
+	var def: Dictionary = _spell_def("high_tide")
+	var lvl := clampi(get_level("high_tide"), 1, int(def.max_level))
+	return int(def.rows[lvl - 1])
+
+
+func high_tide_points() -> int:
+	var def: Dictionary = _spell_def("high_tide")
+	var lvl := clampi(get_level("high_tide"), 1, int(def.max_level))
+	return int(def.points[lvl - 1])
+
+
+func can_cast_high_tide(board) -> bool:
+	if board == null or board.sobek == null:
+		return false
+	var rows: int = high_tide_rows()
+	return not board.sobek.tide_targets(rows).is_empty()
+
+
+func cast_high_tide(board) -> Dictionary:
+	var lvl := clampi(get_level("high_tide"), 1, int(_spell_def("high_tide").max_level))
+	if not can_cast_high_tide(board):
+		return {"ok": false, "level": lvl}
+	var rows: int = high_tide_rows()
+	var points: int = high_tide_points()
+	_pay("high_tide")
+	board.sobek.start_tide(rows, points)
+	return {"ok": true, "rows": rows, "points": points, "level": lvl}
+
+
+## Sobek spell 2 (Onda Faminta): bites 2 / 3 / 4 down the column for 10 s.
+func hungry_wave_bites() -> int:
+	var def: Dictionary = _spell_def("hungry_wave")
+	var lvl := clampi(get_level("hungry_wave"), 1, int(def.max_level))
+	return int(def.bites[lvl - 1])
+
+
+func hungry_wave_duration() -> float:
+	var def: Dictionary = _spell_def("hungry_wave")
+	return float(def.duration)
+
+
+func cast_hungry_wave(board, col: int) -> Dictionary:
+	var def: Dictionary = _spell_def("hungry_wave")
+	var lvl := clampi(get_level("hungry_wave"), 1, int(def.max_level))
+	if board == null or col < 0 or col >= Board.COLS or board.sobek == null:
+		return {"ok": false, "level": lvl}
+	if board.sobek.deepest(col).x < 0:
+		return {"ok": false, "level": lvl}
+	var bites: int = hungry_wave_bites()
+	if not board.sobek.start_wave(col, bites):
+		return {"ok": false, "level": lvl}
+	_pay("hungry_wave")
+	wave_total = hungry_wave_duration()
+	wave_left = wave_total
+	return {"ok": true, "col": col, "bites": bites, "duration": wave_left, "level": lvl}
+
+
+func is_hungry_wave_active() -> bool:
+	return wave_left > 0.0
+
+
+func end_hungry_wave() -> void:
+	wave_left = 0.0
+
+
+## Sobek spell 3 (Bloco Escamoso): pays to enter the Ankh pause ("scaly"); a block picked within pick_time becomes
+## scaly at the spell's level. If the pick time runs out the charge is lost (tick returns "scaly_expired").
+func scaly_pick_time() -> float:
+	var def: Dictionary = _spell_def("scaly_block")
+	return float(def.get("pick_time", ANKH_CHOOSE_TIME))
+
+
+func begin_scaly_pick(board) -> bool:
+	if board == null or board.sobek == null or not board.sobek.any_scaly_target():
+		return false
+	_pay("scaly_block")
+	ankh_phase = "scaly"
+	ankh_choose_left = scaly_pick_time()
+	ankh_choices = []
+	ankh_pick = -1
+	return true
+
+
+func scaly_place(board, cell: Vector2i) -> bool:
+	if ankh_phase != "scaly" or board == null or board.sobek == null:
+		return false
+	var def: Dictionary = _spell_def("scaly_block")
+	var lvl := clampi(get_level("scaly_block"), 1, int(def.max_level))
+	if not board.sobek.make_scaly(cell, lvl):
+		return false
+	ankh_phase = ""
+	ankh_choose_left = 0.0
+	ankh_choices = []
+	ankh_pick = -1
+	return true
+
+
+## Sobek spell 4 (Boca Aberta): 7 / 11 / 15 s open, points 100 / 200 / 300.
+func open_jaws_points() -> int:
+	var def: Dictionary = _spell_def("open_jaws")
+	var lvl := clampi(jaws_level, 1, int(def.max_level))
+	return int(def.points[lvl - 1])
+
+
+func is_open_jaws_active() -> bool:
+	return jaws_left > 0.0
+
+
+func cast_open_jaws(board) -> Dictionary:
+	var def: Dictionary = _spell_def("open_jaws")
+	var lvl := clampi(get_level("open_jaws"), 1, int(def.max_level))
+	_pay("open_jaws")
+	jaws_level = lvl
+	jaws_total = float(def.duration[lvl - 1])
+	jaws_left = jaws_total
+	return {"ok": true, "duration": jaws_left, "points": int(def.points[lvl - 1]), "level": lvl}
+
+
 func check_upgrade_milestone(score: int) -> Array:
 	if score < next_upgrade_score:
 		return []
@@ -956,6 +1141,11 @@ func to_dict() -> Dictionary:
 		"free_left": free_left,
 		"free_total": free_total,
 		"free_level": free_level,
+		"wave_left": wave_left,
+		"wave_total": wave_total,
+		"jaws_left": jaws_left,
+		"jaws_total": jaws_total,
+		"jaws_level": jaws_level,
 	}
 
 
@@ -984,6 +1174,11 @@ func from_dict(d: Dictionary) -> void:
 	free_left = maxf(0.0, float(d.get("free_left", 0.0)))
 	free_total = maxf(free_left, float(d.get("free_total", free_left)))
 	free_level = clampi(int(d.get("free_level", 1)), 1, int(_spell_def("free_strings").max_level))
+	wave_left = maxf(0.0, float(d.get("wave_left", 0.0)))
+	wave_total = maxf(wave_left, float(d.get("wave_total", wave_left)))
+	jaws_left = maxf(0.0, float(d.get("jaws_left", 0.0)))
+	jaws_total = maxf(jaws_left, float(d.get("jaws_total", jaws_left)))
+	jaws_level = clampi(int(d.get("jaws_level", 1)), 1, int(_spell_def("open_jaws").max_level))
 	# the ankh selection is a transient gesture, never restored mid-flight
 	ankh_phase = ""
 	ankh_choices = []
