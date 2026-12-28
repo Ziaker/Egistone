@@ -70,7 +70,7 @@ func set_fact(id: String, lang := "pt") -> void:
 	_place(Vector2(ph.get_size()) * s * 0.5, Vector2(vp.size_2d_override) * 0.5)
 
 
-## Sets any curiosity entry from facts_data.gd (all 87 items: 32 with real PD photos + 55 text-only).
+## Sets any curiosity entry from facts_data.gd (all 102 items: 44 with real PD photos + 58 text-only).
 func set_fact_entry(entry: Dictionary, lang := "pt") -> void:
 	var id := String(entry.get("id", ""))
 	if Facts.ALL.has(id):

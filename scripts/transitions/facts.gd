@@ -7,7 +7,7 @@ const DIR := "res://assets/art/curiosidades/"
 
 const ALL := {
 	"memnon": {
-		"cut": false,
+		"cut": true,
 		"pt": ["Colosso de Mêmnon, Luxor", "A estátua que cantava",
 			"Rachada por um terremoto, ela soava ao nascer do sol. Consertada, talvez por um imperador romano, nunca mais cantou.",
 			"Foto: Maxime Du Camp, 1849–50 · The Met", "Fonte: Universidade de Memphis"],
@@ -27,7 +27,7 @@ const ALL := {
 		"url": "https://www.scientificamerican.com/article/what-are-quotbooming-sand/", "photo_url": "https://science.nasa.gov/earth/earth-observatory/linear-dunes-great-sand-sea-egypt-78151/",
 	},
 	"caes_chacais": {
-		"cut": false,
+		"cut": true,
 		"pt": ["Cães e Chacais, c. 1814–1805 a.C.", "Um jogo sem manual",
 			"São 58 furos e dez pinos com cabeça de cão e de chacal. Ninguém sabe ao certo como se jogava.",
 			"Foto: The Met, 26.7.1287", "Fonte: The Met"],

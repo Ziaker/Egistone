@@ -1,5 +1,5 @@
 extends SceneTree
-## Verifies every requirement in docs/decisions.md §23 (transitions, Altar 20k unlocks, 87 curiosities,
+## Verifies every requirement in docs/decisions.md §23 (transitions, Altar 20k unlocks, 102 curiosities,
 ## history locking, infinite loading default, chosen audio files, countdown and UI screens).
 
 const TransData = preload("res://scripts/transitions/trans_data.gd")
@@ -45,8 +45,8 @@ func _run() -> void:
 		ok(ResourceLoader.exists(String(td.audio)), "audio exists: " + String(td.audio))
 	ok(ResourceLoader.exists(TransData.COUNTDOWN_AUDIO), "countdown audio exists: " + TransData.COUNTDOWN_AUDIO)
 
-	# 3. 87 curiosities (32 exact photos + 55 text-only)
-	ok(FactsData.ALL.size() == 87, "87 curiosities total (got %d)" % FactsData.ALL.size())
+	# 3. 102 curiosities (44 exact photos + 58 text-only)
+	ok(FactsData.ALL.size() == 102, "102 curiosities total (got %d)" % FactsData.ALL.size())
 	var with_ph := 0
 	var bad_ph := 0
 	var bad_meta := 0
@@ -58,9 +58,34 @@ func _run() -> void:
 			with_ph += 1
 			if not FileAccess.file_exists(pp):
 				bad_ph += 1
-	ok(with_ph == 32, "32 curiosities with exact photos (got %d)" % with_ph)
-	ok(bad_ph == 0, "all 32 photo files exist on disk (missing %d)" % bad_ph)
-	ok(bad_meta == 0, "all 87 curiosities have PT/EN text and source links (bad %d)" % bad_meta)
+	ok(with_ph == 44, "44 curiosities with exact photos (got %d)" % with_ph)
+	ok(bad_ph == 0, "all 44 photo files exist on disk (missing %d)" % bad_ph)
+	ok(bad_meta == 0, "all 102 curiosities have PT/EN text and source links (bad %d)" % bad_meta)
+	var dup_ids: Array = []
+	var seen_ids: Dictionary = {}
+	for e in FactsData.ALL:
+		var dup_id: String = String(e.id)
+		if seen_ids.has(dup_id):
+			if not dup_ids.has(dup_id):
+				dup_ids.append(dup_id)
+		else:
+			seen_ids[dup_id] = true
+	ok(dup_ids.is_empty(), "curiosity ids must be unique; duplicates: " + str(dup_ids))
+	var bad_ids: Array = []
+	for e in FactsData.ALL:
+		var entry_id: String = String(e.id)
+		if not entry_id.begins_with("eg_"):
+			continue
+		var num: int = entry_id.substr(3).to_int()
+		if num < 46:
+			continue
+		var non_img_links: int = 0
+		for l in (e.links as Array):
+			if String(l.label) != "Imagem":
+				non_img_links += 1
+		if String(e.pt_body).length() > 245 or String(e.en_body).length() > 245 or non_img_links < 3:
+			bad_ids.append(entry_id)
+	ok(bad_ids.is_empty(), "eg_46+ entries need PT/EN body <= 245 chars and >= 3 non-Imagem links; bad ids: " + str(bad_ids))
 
 	# 4. Buying, persistence & locked-curiosity hiding
 	save.coins = 19999

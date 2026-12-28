@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Hosts the REAL animated screen transitions (fx_desert, fx_grains, fx_marble, fx_suns, fx_calm):
-##   - Board entry (`begin_board_load`): full animated transition WITH curiosities (all 87 from facts_data.gd),
+##   - Board entry (`begin_board_load`): full animated transition WITH curiosities (all 102 from facts_data.gd),
 ##     approved bottom dune controls (∞, Outra →, Pular »), minimum 8.0 s, silent shader warmup (once/session, zero
 ##     technical text), and Settings.infinite_loading support. The run is put together behind the picture meanwhile, a little per
 ##     frame, and each transition then builds the board out of its own drawing and colours (creator, 2026-12-23).

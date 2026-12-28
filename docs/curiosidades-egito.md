@@ -1,6 +1,6 @@
 # Curiosidades do Egito Antigo
 
-75 itens (30 originais + 15 adicionados em 2026-12-22 + 30 adicionados em 2026-12-26), em inglês e português, com leitura em até 10 segundos e no mínimo 3 fontes cada. Todos estão no jogo (`scripts/transitions/facts_data.gd`).
+90 itens (30 originais + 15 adicionados em 2026-12-22 + 30 adicionados em 2026-12-26 + 15 adicionados em 2026-12-28), em inglês e português, com leitura em até 10 segundos e no mínimo 3 fontes cada. Todos estão no jogo (`scripts/transitions/facts_data.gd`).
 
 **Tipos:** *Mito* é narrativa religiosa; *Conto antigo* é ficção escrita pelos próprios egípcios; *História* é fato ou costume registrado (o que vem de autores gregos é o relato deles); *Curiosidade* é fato avulso sobre escrita, ciência, arquitetura, medicina, jogos ou rituais; *Cotidiano* é hábito, trabalho, higiene, alimentação, objetos ou direitos da vida diária. Nos contos, as fontes são traduções e resumos do mesmo papiro antigo.
 
@@ -603,3 +603,123 @@
 - **EN:** Pharaoh Akhenaten raised a whole capital in the desert for the Aten, the disc of the sun. Soon after his death the court left and the city emptied. Within a couple of decades its temples were already being taken apart.
 - **PT:** O faraó Akhenaton ergueu no deserto uma capital inteira para Aton, o disco do sol. Pouco depois da morte dele, a corte foi embora e a cidade se esvaziou. Em algumas décadas, seus templos já eram desmontados.
 - **Fontes:** [PBS](https://www.pbs.org/empires/egypt/special/virtual_library/akenhaten_refs.html) · [TheCollector](https://www.thecollector.com/amarna-ancient-egypt-akhenaten-captital/) · [Archaeology Magazine](https://archaeology.org/news/2025/10/23/study-revisits-egypts-plague-of-akhetaten/) · [Wikipedia: Amarna](https://en.wikipedia.org/wiki/Amarna)
+
+## 76. O baú que só servia em Osíris
+
+*The chest that fitted only Osiris* · Mito
+
+- **EN:** The Greek writer Plutarch says Set secretly measured Osiris and had a fine chest made to that size. At a banquet he promised it to whoever fitted inside. Osiris lay down, and 72 accomplices helped seal the lid with nails and molten lead.
+- **PT:** Conta o grego Plutarco que Set mediu Osíris em segredo e mandou fazer um belo baú daquele tamanho. Num banquete, prometeu dá-lo a quem coubesse nele. Osíris se deitou, e 72 cúmplices ajudaram a fechar a tampa com pregos e chumbo derretido.
+- **Fontes:** [Plutarch, Isis and Osiris (LacusCurtius)](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Plutarch/Moralia/Isis_and_Osiris*/A.html) · [Budge, Legends of the Gods (Gutenberg)](https://www.gutenberg.org/cache/epub/9411/pg9411.txt) · [Maricopa Open Digital Press](https://open.maricopa.edu/worldmythologyvolume1godsandcreation/chapter/from-plutarchs-de-iside-et-osiride/) · [Wikipedia: Osiris myth](https://en.wikipedia.org/wiki/Osiris_myth)
+
+## 77. Um crocodilo embrulhado em papéis
+
+*A crocodile wrapped in paperwork* · História
+
+- **EN:** In January 1900, at Tebtunis, a workman expected sarcophagi and found a row of crocodile mummies. Disgusted, he broke one: it was wrapped in papyri. There were others like it, many with the papers of Menches, a village scribe.
+- **PT:** Em janeiro de 1900, em Tebtunis, um operário esperava achar sarcófagos e deu com uma fileira de múmias de crocodilo. Irritado, quebrou uma: estava envolta em papiros. Havia outras assim, muitas com papéis de Menches, escriba de aldeia.
+- **Fontes:** [UC Berkeley: Tebtunis Papyri](https://www.lib.berkeley.edu/visit/bancroft/tebtunis-papyri/about-us) · [UC Berkeley: The collection](https://www.lib.berkeley.edu/visit/bancroft/tebtunis-papyri/collection) · [UC Berkeley: Object Lessons](https://guides.lib.berkeley.edu/objectlessons/dying) · [Wikipedia: Menches](https://en.wikipedia.org/wiki/Menches)
+
+## 78. Os cones na cabeça eram reais
+
+*The head cones were real* · Curiosidade
+
+- **EN:** In Egyptian paintings, banquet guests wear cones on their heads. Some scholars doubted that they were real. In 2019 a study described the first two, found in simple graves at Amarna. They were hollow and made of wax.
+- **PT:** Nas pinturas egípcias, convidados de banquetes usam cones na cabeça. Alguns estudiosos duvidavam que fossem reais. Em 2019, um estudo descreveu os dois primeiros, achados em covas simples de Amarna. Eram ocos e feitos de cera.
+- **Fontes:** [Antiquity (Cambridge)](https://www.cambridge.org/core/journals/antiquity/article/from-representation-to-reality-ancient-egyptian-wax-head-cones-from-amarna/4D5FA4C424606455FF935FFF07C1E5E2) · [National Geographic](https://www.nationalgeographic.com/history/article/ancient-egyptian-head-cone-mystery-solved) · [Archaeology Magazine](https://archaeology.org/news/2019/12/11/191212-amarna-head-cones)
+
+## 79. O exilado que voltou
+
+*The exile who came home* · Conto antigo
+
+- **EN:** Sinuhe fled Egypt when the king died, and could not explain why. Abroad he married, became a tribal chief and beat a champion in a duel. In old age he asked to go back, to be buried in the land where he was born. The pharaoh took him in.
+- **PT:** Sinuhe fugiu do Egito quando o rei morreu, e nem ele sabia explicar por quê. Longe dali, casou, virou chefe de tribo e venceu um campeão em duelo. Já velho, pediu para voltar: queria ser enterrado na terra onde nasceu. O faraó o recebeu.
+- **Fontes:** [EBSCO: The Tale of Sinuhe](https://ebsco.com/research-starters/history/tale-sinuhe) · [Petrie, Egyptian Tales (UCSD)](https://pages.ucsd.edu/~dkjordan/arch/egypt/Petrie/PetrieTale5.html) · [Wikipedia: Story of Sinuhe](https://en.wikipedia.org/wiki/Story_of_Sinuhe)
+
+## 80. A paz escrita duas vezes
+
+*A peace written twice* · História
+
+- **EN:** Years after the battle of Kadesh, Ramesses II and Hittite king Hattusili III made peace. Each sent the other his version. So the Hittite one is carved at Karnak, and the Egyptian one was found in the Hittite capital. The UN has a replica.
+- **PT:** Anos depois da batalha de Kadesh, Ramsés II e o rei hitita Hattusili III firmaram a paz. Cada lado mandou sua versão ao outro. Por isso a versão hitita está gravada em Karnak, e a egípcia foi achada na capital hitita. A ONU tem uma réplica.
+- **Fontes:** [Biblical Archaeology Society](https://library.biblicalarchaeology.org/sidebar/good-peace-the-hittite-egyptian-treaty/) · [COJS](https://cojs.org/ramesses_the_great_and_the_hittite_treaty-_1258_bce/) · [UN Photo, 1970](https://media.un.org/photo/en/asset/oun7/oun7755654) · [PBS](https://www.pbs.org/empires/egypt/special/virtual_library/ramesses_hittite.html)
+
+## 81. O gato que servia o rato
+
+*The cat who waited on a mouse* · Curiosidade
+
+- **EN:** Over 3,000 years ago, Egyptian artists drew animals acting like people. A cat waits on a mouse, dogs carry another in a sedan chair, and a lion plays senet with a gazelle. Nobody knows if it was satire, a lost fable or just fun.
+- **PT:** Há mais de 3.000 anos, artistas egípcios desenharam animais agindo como gente. Um gato serve um rato, cães carregam outro numa liteira, e um leão joga senet com uma gazela. Não se sabe se era sátira, uma fábula perdida ou só diversão.
+- **Fontes:** [Museo Egizio, S. 6296](https://collezioni.museoegizio.it/en-GB/material/S_6296) · [Museo Egizio, S. 6333](https://collezioni.museoegizio.it/en-GB/material/S_6333) · [Arts (MDPI), 2021](https://www.mdpi.com/2076-0752/10/3/40) · [Egypt Museum](https://egypt-museum.com/ostracon-of-cat-waiting-on-mouse/)
+
+## 82. Ísis e os sete escorpiões
+
+*Isis and the seven scorpions* · Mito
+
+- **EN:** Isis travelled with seven scorpions, and a rich woman shut her door on her. They pooled their venom in one of them, Tefen, who stung the woman's son. Isis took pity and cured him with a spell. Her words were carved in stone to treat stings.
+- **PT:** Ísis viajava com sete escorpiões, e uma mulher rica lhe fechou a porta. Eles juntaram o veneno em um deles, Tefen, que picou o filho dela. Ísis teve pena e o curou com um feitiço. As palavras foram gravadas em pedra para tratar picadas.
+- **Fontes:** [Budge, Legends of the Gods (Gutenberg)](https://www.gutenberg.org/cache/epub/9411/pg9411.txt) · [Ancient Egypt Online](https://ancientegyptonline.co.uk/isisscor/) · [Ancient Egypt and Archaeology](https://www.ancient-egypt.co.uk/metropolitan/pages/cippus,%20metropolitan%20museum.htm) · [EBSCO: Isis and the Seven Scorpions](https://www.ebsco.com/research-starters/literature-and-writing/isis-and-seven-scorpions)
+
+## 83. Cartas para os mortos
+
+*Letters to the dead* · Cotidiano
+
+- **EN:** Egyptians wrote letters to dead relatives, many of them on clay bowls. They asked for help with inheritances and illness, and they also complained. A woman named Dedi scolded the late Antef for not looking after the sick maid.
+- **PT:** Os egípcios escreviam cartas a parentes mortos, muitas delas em tigelas de barro. Pediam ajuda com heranças e doenças, e também reclamavam. Uma mulher chamada Dedi repreendeu o falecido Antef por não cuidar da criada doente.
+- **Fontes:** [UCLA Encyclopedia of Egyptology](https://escholarship.org/content/qt6bh8w50t/qt6bh8w50t.pdf) · [American Research Center in Egypt](https://artsandculture.google.com/story/5gVx0_yk3yD6zQ) · [Archimède (Strasbourg)](https://archimede.unistra.fr/websites/misha/archimede/Revue_Archimede_RAHA/Numero_1/09_Archimede_N1_DONNAT_DOI.pdf)
+
+## 84. Um barco em 1.224 peças
+
+*A boat in 1,224 pieces* · História
+
+- **EN:** In 1954, a pit beside the Great Pyramid revealed King Khufu's boat, taken apart into 1,224 pieces. There was no manual, only carpenters' notes on the wood. Ahmed Youssef's team took years to put it together. It is over 43 metres long.
+- **PT:** Em 1954, uma fossa ao lado da Grande Pirâmide revelou o barco do rei Quéops, desmontado em 1.224 peças. Não havia manual, só notas de carpinteiro na madeira. A equipe de Ahmed Youssef levou anos para montá-lo. Tem mais de 43 metros.
+- **Fontes:** [PBS NOVA](https://www.pbs.org/wgbh/nova/pharaoh/expl-nf.html) · [Aramco World (1980)](https://archive.aramcoworld.com/issue/198001/the.smell.of.time.htm) · [Institute of Nautical Archaeology](https://nauticalarch.org/wp-content/uploads/2015/07/Transcription-Notes-HagMoustafa.pdf) · [Wikipedia: Khufu ship](https://en.wikipedia.org/wiki/Khufu_ship)
+
+## 85. O girino que valia cem mil
+
+*The tadpole worth 100,000* · Curiosidade
+
+- **EN:** In hieroglyphs, 100,000 was a tadpole, and a million was Heh, a god with raised arms. There were signs for 1, 10, 100 and so on, repeated until they added up. Writing 999,999 took 54 signs. A million took just one.
+- **PT:** Em hieróglifos, 100.000 era um girino, e um milhão era Heh, um deus de braços erguidos. Havia sinais para 1, 10, 100 e assim por diante, repetidos até completar a conta. Escrever 999.999 exigia 54 sinais. Um milhão, só um.
+- **Fontes:** [Egypt Centre, Swansea University](https://egypt.swansea.ac.uk/wp-content/uploads/2020/09/Virtual-Classroom-Numbers-KS2.pdf) · [The Met: Heh](https://www.metmuseum.org/art/collection/search/551329) · [University of California, Riverside](https://math.ucr.edu/~res/math153-2021/week01unit01/egyptian-addition.pdf) · [MacTutor, University of St Andrews](https://mathshistory.st-andrews.ac.uk/HistTopics/Egyptian_numerals/)
+
+## 86. A alma que voava de dia
+
+*The soul that flew by day* · Mito
+
+- **EN:** For the Egyptians, one part of the soul was the ba, a bird with a human head. By day it left the tomb and went where it liked. At night it had to return to the body. This was one of the reasons for preserving the mummy so well.
+- **PT:** Para os egípcios, uma parte da alma era o ba, um pássaro com cabeça de gente. De dia ele saía da tumba e ia aonde quisesse. À noite tinha de voltar ao corpo. Esse era um dos motivos para conservar tão bem a múmia.
+- **Fontes:** [Queensland Museum](https://www.museum.qld.gov.au/kurilpa/discovering-ancient-egypt-self-guided-tours/kids-tour/09-ba-birds) · [Fitzwilliam Museum](https://book-of-the-dead.fitzmuseum.cam.ac.uk/explore/book-of-the-dead/the-soul-in-ancient-egypt) · [Bristol Museums](https://museums.bristol.gov.uk/narratives.php?irn=4119) · [The Met: Ba-bird](https://www.metmuseum.org/art/collection/search/545942)
+
+## 87. O fantasma da tumba em ruínas
+
+*The ghost of the ruined tomb* · Conto antigo
+
+- **EN:** A ghost told the high priest Khonsemhab that his tomb was in ruins and nobody brought him offerings. The priest promised him a new tomb. The ghost had his doubts: others had promised the same before. The end of the tale is lost.
+- **PT:** Um fantasma contou ao sumo sacerdote Khonsemhab que sua tumba estava em ruínas e que ninguém lhe levava oferendas. O sacerdote prometeu uma tumba nova. O fantasma duvidou: outros já tinham prometido o mesmo. O fim do conto se perdeu.
+- **Fontes:** [Museo Egizio, Suppl. 6619](https://collezioni.museoegizio.it/en-GB/material/S_6619) · [Egypt Museum](https://egypt-museum.com/khonsuemheb-the-ghost-story/) · [Wikipedia: Khonsuemheb and the Ghost](https://en.wikipedia.org/wiki/Khonsuemheb_and_the_Ghost)
+
+## 88. Ouro como pó da terra
+
+*Gold like the dust of the earth* · História
+
+- **EN:** Over 3,300 years ago, foreign kings wrote to the pharaoh on clay tablets. Tushratta of Mitanni asked for much gold: in Egypt, he said, gold was like the dust of the earth. Later he complained that the promised gold statues were gilded wood.
+- **PT:** Há mais de 3.300 anos, reis estrangeiros escreviam ao faraó em placas de argila. Tushratta, de Mitani, pediu muito ouro: no Egito, dizia, havia ouro como pó da terra. Depois reclamou: as estátuas de ouro prometidas eram de madeira dourada.
+- **Fontes:** [Niebuhr, The Tell el Amarna Period (Gutenberg)](https://www.gutenberg.org/cache/epub/26145/pg26145.txt) · [National Geographic](https://www.nationalgeographic.com/history/history-magazine/article/pharaohs-amarna-letters-expose-politics-3300-years-ago) · [The Met: Amarna letter](https://www.metmuseum.org/art/collection/search/544695) · [Wikipedia: Amarna letters](https://en.wikipedia.org/wiki/Amarna_letters)
+
+## 89. Os babuínos que saudavam o sol
+
+*The baboons that greeted the sun* · Curiosidade
+
+- **EN:** Texts at Karnak say that baboons announce Ra, and dance, jump and shout for him. The idea may have come from real life: at dawn these monkeys warm themselves in the sun and make noise. The Egyptians may have seen this as a greeting.
+- **PT:** Textos de Karnak dizem que os babuínos anunciam Ra, dançam, pulam e gritam para ele. A ideia talvez tenha vindo da vida real: ao amanhecer, esses macacos se aquecem ao sol e fazem barulho. Os egípcios teriam visto nisso uma saudação.
+- **Fontes:** [Scientific American](https://www.scientificamerican.com/article/mysteries-of-ancient-egypts-sacred-baboons-revealed/) · [UCL Researchers in Museums](https://blogs.ucl.ac.uk/researchers-in-museums/2013/04/15/i-have-sung-and-praised-the-sun-disc-i-have-joined-the-baboons) · [The Met: Baboon](https://www.metmuseum.org/art/collection/search/549695) · [eLife, 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7738181/)
+
+## 90. A tinta feita de múmias
+
+*The paint made from mummies* · Curiosidade
+
+- **EN:** For centuries, European painters used a brown paint made from ground Egyptian mummies. Edward Burne-Jones was slow to believe it. Once convinced, his wife recalled, he had his only tube buried in the grass, with a daisy planted on top.
+- **PT:** Por séculos, pintores europeus usaram uma tinta marrom feita de múmias egípcias moídas. Edward Burne-Jones custou a acreditar. Quando se convenceu, contou a esposa, mandou enterrar o único tubo na grama, com uma margarida plantada em cima.
+- **Fontes:** [Cabinet Magazine](https://cabinetmagazine.org/issues/47/lee.php) · [Harvard Art Museums](https://harvardartmuseums.org/article/a-pigment-from-the-depths) · [Scientific American](https://www.scientificamerican.com/blog/symbiartic/pinch-of-pigment-mummy-brown/) · [JSTOR Daily](https://daily.jstor.org/when-artists-painted-with-real-mummies/)
