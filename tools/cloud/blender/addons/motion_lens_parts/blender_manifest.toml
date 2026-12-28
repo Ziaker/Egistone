@@ -1,0 +1,11 @@
+schema_version = "1.0.0"
+
+id = "motion_lens"
+version = "2.0.0"
+name = "Motion Lens (Arenamon)"
+tagline = "Animation diagnostics for characters and thrown objects, scoring, auto-fixes, overlay & DTW"
+maintainer = "Arenamon"
+type = "add-on"
+blender_version_min = "5.0.0"
+license = ["SPDX:GPL-3.0-or-later"]
+tags = ["Animation", "Rigging"]

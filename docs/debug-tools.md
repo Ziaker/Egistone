@@ -16,6 +16,19 @@ python3 tools/debug/dbg.py run "board chain3; swap 2 11"
 What does not exist there: `JOGAR.bat`, `DEBUG.bat` (and its panel), sound, and real performance numbers — `perf` measures a software
 renderer and says nothing about the game.
 
+### Blender, Blender MCP and Motion Lens
+
+`bash tools/cloud/setup_blender.sh` installs Blender 5.2.2, the add-on of the Blender MCP, Motion Lens and its skill. In a Claude Code cloud
+environment:
+
+1. Network access: **Limited**, keep **Allow package managers** on, and add `download.blender.org` and `raw.githubusercontent.com` to the
+   allowed domains.
+2. Setup script: `bash tools/cloud/setup.sh && bash tools/cloud/setup_blender.sh`, run from the folder of the repository.
+3. `.mcp.json` starts the server `blender-nuvem` (`tools/cloud/blender/mcp.sh`), which opens Blender on a virtual screen by itself.
+
+`python3 tools/cloud/blender/check.py --out photo.png` checks the whole chain. There is no video card: use small previews, renders are slow.
+On the creator's computer `blender-nuvem` stays off (`.claude/settings.local.json`); the server there is `blender`.
+
 ## For playing: `DEBUG.bat`
 
 Opens the game with a panel beside it. The tabs are buttons for the common commands; the line below them takes any command.

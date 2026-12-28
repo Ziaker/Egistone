@@ -1099,7 +1099,7 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 
 - **Pedido (criador, 2026-12-23):** apagar "todos arquivos temporarios não aprovados que nao estão no jogo".
 - **Saíram:** as páginas de opções já decididas em `docs/art-previews/`, os protótipos `transicoes` e `linha-tempo`, sondas e geradores de uso
-  único. Links antigos deste arquivo para essas páginas não abrem mais. O que estava no git volta com `git show 26f75e4:<caminho>`.
+  único. Links antigos deste arquivo para essas páginas não abrem mais. O que estava no git volta com `git show 84bc779:<caminho>`.
 - **Guardados:** `tools/art/prep_photos.py` (fotos das transições) e `tools/art/title_alive/parts2.py`, `parts3.py` (imagens da tela de título).
 
 ## 31. Hórus, o Marionetista, entra na lista (criador, 2026-12-23)
@@ -1201,7 +1201,7 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   - No loading, os desenhos dela são preparados também dentro do grupo de opacidade (`IN_GROUP` em `scripts/transitions/warmup.gd`).
   - Ao continuar com o anúncio, ela não desce de novo enquanto as fileiras salvas estouram (`hold` em `scripts/fx/tower_alarm.gd`).
   - Como as três foram feitas: `docs/receitas-visuais/`. O código dos Olhos e do Simum está ali; os protótipos saíram da
-    pasta e continuam no histórico do Git (`4f54430`).
+    pasta e continuam no histórico do Git (`809cd23`).
 - **Apep no jogo, aprovada (criador, 2026-12-24):** "de resto aprovo", sobre a página `docs/art-previews/aviso-apep-2026-12-24/index.html`.
 - **Retrato em perigo (criador, 2026-12-24):** "o personagem devia trocar pro icone de perigo durante esses momentos". Enquanto o aviso está ligado (3ª
   fileira, 2ª fileira, topo), o rosto de repouso do deus no HUD é o de perigo. As reações curtas (magia, vantagem, vitória) aparecem pelo tempo
@@ -1271,6 +1271,12 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   com o Blender MCP continuam no computador do criador; o resto passa para a nuvem, a partir do GitHub.
 - **Preparação:** `bash tools/cloud/setup.sh` põe o Godot e importa o projeto; as ferramentas de `tools/debug/` também funcionam em Linux
   (`docs/debug-tools.md`).
+- **Blender também na nuvem (criador, 2026-12-28):** "sim" para preparar o Blender, o Blender MCP e o Motion Lens. `bash tools/cloud/setup_blender.sh` instala o Blender 5.2.2 (o
+  mesmo do computador do criador), o add-on do MCP, o Motion Lens e a skill dele. `.mcp.json` liga o servidor `blender-nuvem` por `tools/cloud/blender/mcp.sh`, que abre o Blender numa tela virtual.
+  - **Motion Lens:** "Egistone público, com ele dentro". A cópia fica em `tools/cloud/blender/addons/`, sem as revisões e sem caminhos do computador do criador. O original continua no computador
+    dele: mudou lá, copiar de novo para cá.
+  - **Prova:** `python3 tools/cloud/blender/check.py --out foto.png` testa a cadeia inteira; o GitHub roda isso a cada mudança em `tools/cloud/` (`.github/workflows/nuvem.yml`).
+  - Os `.blend` e modelos de `docs/art-previews/` não estão no GitHub (§65): para mexer num deles na nuvem, o criador precisa mandar o arquivo.
 
 ## 42. Tela de pausa: Gravura, e Tinta com o Pente de tinta (criador, 2026-12-24)
 
@@ -1386,7 +1392,7 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 
 - **Pedido (criador, 2026-12-24):** "limpe os arquivos temporarios do projeto no geral, tudo que não foi aprovado".
 - **Saíram:** a corda e o céu (§47), as fissuras nos pilares reprovadas (§37, página `topo-da-torre-2026-12-24`), a versão A e o protótipo das
-  Curiosidades (§45), e as capturas velhas de `captures/debug`. O que estava no git volta com `git show 779c0cd:<caminho>`.
+  Curiosidades (§45), e as capturas velhas de `captures/debug`. O que estava no git volta com `git show deec5fe:<caminho>`.
 - **Ficaram:** o aprovado, o guardado a pedido (Cheia, os três kits de sons de Set, as receitas dos Olhos e do Simum) e o que ainda espera o criador.
 
 ## 49. Friso que quebra nos 2 segundos (criador, 2026-12-24)
@@ -1679,3 +1685,5 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Pedido:** "deletar as paginas imagens e videos de revisão, eles não devem ir pro github, é só pra ir o jogo com todas features que já existem".
 - `docs/art-previews/` está no `.gitignore`. As páginas, imagens, vídeos e áudios de revisão foram apagados; os caminhos citados neste arquivo e no GDD são só histórico. Os originais (Blender,
   modelos, scripts e as imagens de entrada) ficam só no computador do criador. Protótipos novos continuam nessa pasta, sem ir para o GitHub.
+- **Histórico (criador, 2026-12-28):** "sim" para apagar as revisões também dos commits antigos. As quatro branches foram reescritas sem `docs/art-previews/`; os outros arquivos e os 58 commits são
+  os mesmos, com números novos. Toda cópia baixada antes disso precisa ser baixada de novo; nunca enviar uma cópia antiga, que traria tudo de volta.

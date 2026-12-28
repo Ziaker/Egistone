@@ -1,0 +1,7 @@
+; Projeto minimo so para provar que ml_lancamento.gd faz as mesmas contas que throw/recipe.py. Nao e o jogo.
+config_version=5
+
+[application]
+
+config/name="Motion Lens: prova da receita"
+config/features=PackedStringArray("4.4")

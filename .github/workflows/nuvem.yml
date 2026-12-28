@@ -1,0 +1,45 @@
+name: Nuvem (Blender)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "tools/cloud/**"
+      - ".github/workflows/nuvem.yml"
+
+jobs:
+  nuvem:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Instalar Blender 5.2.2, MCP e Motion Lens
+        run: bash tools/cloud/setup_blender.sh
+
+      - name: Rodar a instalacao de novo (idempotente)
+        run: bash tools/cloud/setup_blender.sh
+
+      - name: Conferir a cadeia inteira
+        run: python3 tools/cloud/blender/check.py --out nuvem.png
+
+      - name: Copiar log do MCP
+        if: always()
+        run: |
+          if [ -f "$HOME/blender/mcp.log" ]; then
+            cp "$HOME/blender/mcp.log" mcp.log
+          else
+            echo "sem log do MCP" > mcp.log
+          fi
+
+      - name: Guardar imagem e log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuvem
+          path: |
+            nuvem.png
+            mcp.log
+          retention-days: 7

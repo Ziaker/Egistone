@@ -1,0 +1,33 @@
+{
+  "formato": "motion-lens.contrato",
+  "versao": 1,
+  "nome": "Giro",
+  "descricao": "O Giro do Magispelll de 22/12/2026, com a chegada Onda, nos tres slots; o Giro refeito em 23/12 nao o cumpre",
+  "eixo_vertical": "Y",
+  "fases": {
+    "passagem": [0.0, 0.05],
+    "voo": [0.05, 0.3467],
+    "mergulho": [0.05, 0.389],
+    "contato": [0.389, 0.389],
+    "assentamento": [0.389, 0.6198]
+  },
+  "deformacao": {
+    "smear": [0.0, 0.3467],
+    "squash": [0.389, 0.6198]
+  },
+  "limites": {
+    "handoff_direction_deg": 20,
+    "handoff_direction_window_s": 0.05,
+    "handoff_speed_min": 0.8,
+    "handoff_speed_max": 1.25,
+    "handoff_shape_per_frame": 0.03,
+    "spin_reverse_window_s": 0.08,
+    "final_position_m": 0.001,
+    "final_rotation_deg": 0.1
+  },
+  "pose_final": [
+    {"pos": [-1.42, 0.04, 0.94], "base": [-1, 0, 0, 0, 0, -1, 0, -1, 0]},
+    {"pos": [0.0, 0.04, 0.94], "base": [-1, 0, 0, 0, 0, -1, 0, -1, 0]},
+    {"pos": [1.42, 0.04, 0.94], "base": [-1, 0, 0, 0, 0, -1, 0, -1, 0]}
+  ]
+}

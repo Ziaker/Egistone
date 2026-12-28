@@ -1,0 +1,13 @@
+; Projeto minimo para provar ml_gravador.gd e o exemplo de docs/GRAVAR.md. Nao e o jogo.
+config_version=5
+
+[application]
+
+config/name="Motion Lens: prova do gravador"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.4")
+
+[display]
+
+window/size/viewport_width=720
+window/size/viewport_height=1280

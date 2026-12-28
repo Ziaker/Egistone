@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "blender-nuvem": {
+      "type": "stdio",
+      "command": "bash",
+      "args": [
+        "tools/cloud/blender/mcp.sh"
+      ]
+    }
+  }
+}
