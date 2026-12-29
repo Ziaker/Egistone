@@ -127,7 +127,7 @@ Base 720 × 1280. **`dy`** é a altura que sobra em tela comprida. Só fitas, co
 - **`perigo` e `derrota`: SEMPRE vermelho escuro rasgado, em todos os deuses** (criador, 2026-12-28).
 - `vantagem`, `magia` e `vitoria`: cor do personagem.
 - Todas as artes prontas cumprem a regra.
-- Tons de vermelho já usados: Anúbis `#751a18` e `#801e1b`; Rá `#a02a26` e `#a82d29`; Set `#b4322d` e `#c73b36`; Hórus `#962f2b`, o do Rá (escolha do criador, 2026-12-28). O tom de cada deus novo é escolha do criador. Para Sobek já está dito “o vermelho escuro rasgado” dos outros três ([decisions.md §53](decisions.md)); falta saber qual deles.
+- Tons de vermelho já usados: Anúbis `#751a18` e `#801e1b`; Rá `#a02a26` e `#a82d29`; Set `#b4322d` e `#c73b36`; Hórus `#962f2b`, o do Rá (escolha do criador, 2026-12-28). O tom de cada deus novo é escolha do criador. No Sobek também é o do Rá (escolha do criador, 2026-12-28; [decisions.md §53](decisions.md)).
 - **Rasgado** quer dizer laterais com recortes de cerca de 13 a 34 px no arquivo. As outras artes têm borda ondulada, até cerca de 6 px.
 - Tingir **só o fundo**. Em `anubis_perigo` e `anubis_derrota` o forro ameixa do capuz foi tingido junto.
 

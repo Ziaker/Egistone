@@ -360,7 +360,7 @@ the spell emblems and the cast gesture):**
 
 The gods with art are **Ra, Isis, Anubis, Set, Sobek and Horus** (`Data.GOD_IDS`). Isis, Sobek and Horus appear
 in the Gods screen as upcoming ("Coming in a future update"). Set is playable since 2026-12-25, with parts of §6.3 still missing (§13); the rules of
-Horus are in the code; Sobek has his kit decided, with nothing in the code yet; Isis has no kit (the creator has an idea of their own, 2026-12-25). **Thoth, Sekhmet and Bastet were removed from the game** (2D purge, 2026-12-20).
+Horus are in the code; the rules of Sobek's 4 spells and 4 curses are in the code too, without look or sound, and he cannot be played yet; Isis has no kit (the creator has an idea of their own, 2026-12-25). **Thoth, Sekhmet and Bastet were removed from the game** (2D purge, 2026-12-20).
 
 **Set, the drummer (creator, 2026-12-24) — in the game since 2026-12-25, playable (§6.1) and as a boss of Endless (§8.4).** Same charge, levels and
 upgrade rules as the other gods (§6.1). Rules in `scripts/spells/spell_controller.gd`, `scripts/board.gd` and `scripts/modes/rhythm_game.gd`, looks in
@@ -390,7 +390,7 @@ Same charge, levels and upgrade rules as the other gods (§6.1); Scarab and Lotu
 | 3 | **Set Puppet** (`set_puppet`) | Sun | Draw the puppet outline (2 strokes): 1 random plain resting block becomes a puppet block (keeps symbol) with 3 mimics. Every match elsewhere makes it break 1 orthogonal neighbour (prioritizing negatives). | 2 puppet blocks, 4 mimics. | 2 puppet blocks, 5 mimics; matching the puppet block itself breaks its 4 orthogonal neighbours and gives +150 extra points. |
 | 4 | **Taut String** (`taut_string`) | Eye | Tap 2 distinct non-negative blocks to tie 1 string. Matching either end snaps the string and clears every block along the line between them (including negatives / cracking stones), counting as a chain. | 2 strings. | 2 strings; snapping one cascades and snaps the other. |
 
-**Sobek, the Lord of the Nile (the creator's own kit, 2026-12-25) — decided, nothing in the code yet.** Same charge, levels and upgrade rules as the other gods (§6.1);
+**Sobek, the Lord of the Nile (the creator's own kit, 2026-12-25) — rules in the code (`scripts/spells/sobek_rules.gd`), look and sound missing.** Same charge, levels and upgrade rules as the other gods (§6.1);
 Pyramid and Eye are universal. The creator's words, the answers and what is still open: `decisions.md` §53.
 
 | # | Spell | Symbol | Lv.1 | Lv.2 | Lv.3 |
@@ -685,7 +685,7 @@ mallet leave with him; what a block gained or lost stays on it. Everything of hi
 | 3 | **Set Doll:** descends hung by 3 strings on 1 non-negative block (blocking drag). Every 3 s it shuffles the symbols of its 4 orthogonal plain neighbours without closing a match. 3 taps cut the strings (1 per tap), or an orthogonal match drops it at once. |
 | 4 | **Snare String:** stretches 1 string between 2 aligned non-negative ends spanning 2–3 plain blocks for 4 s. If time expires, the blocks in between turn into stones (`scale`). Matching either end before 4 s cuts the string, saves the blocks and awards +200 points. |
 
-**Curses of Sobek (the creator's own kit, 2026-12-25; decided, nothing in the code yet):** `tide_trade`, `riptide`, `ambush` and `underwater` (`decisions.md` §53).
+**Curses of Sobek (the creator's own kit, 2026-12-25; rules in the code, look and sound missing):** `tide_trade`, `riptide`, `ambush` and `underwater` (`decisions.md` §53).
 
 | # | Curse |
 |---|---|
@@ -876,7 +876,7 @@ the same delivery (rule at the top).
 
 - **Reward ribbons, the 15 new cards and the Altar with every relic open** (§7, §9): in the game; the creator has not judged how they look there (the ribbons were approved as a prototype). **Boss fight: new board and cutscene** (§8.4): in the game, the creator has not judged how it looks there. **Notice 5 s before a boss** (§8.4): in the game (option C, approved as a prototype), the creator has not judged how it looks there. Same for the notice on the pile before the ribbon (§7; look, sound D and dark approved as prototypes, faster flight asked for on 2026-12-28).
 1. **Set** (§3, §6.2, §6.3): **missing title screen art** (`bg_title_set`, `Nilo.TITLE_BG`, `title_alive.gd`, `title_ambience.gd`, `title_ribbons.gd`), **4 loading palettes** (`inks.gd`), **own pause colours** (`pause_base.gd`/`pause_ink.gd`), **own 3D pillar** (`GOD_PILLARS`), and his **Journey unlock** (campaign not defined yet; creator, 2026-12-25: "ignore por ora"). He was made playable before these by the creator's order (2026-12-25, `decisions.md` §55): the title shows Ra's painting and the loadings Ra's colours. His spells, curses, combat VFX, 29 SFX WAVs, `theme_set.mp3`, `boss_set.mp3`, voice `Set-Hehe.wav`, poster ribbon and `HUDB_GODS["set"]` are already in the game. Every character is finished before the campaign is reworked (creator, 2026-12-25).
-2. **Gods:** Isis and Sobek have art and appear in the gallery, but have no spells in the code, **title screen art**, theme music, spell/curse SFX, own pillar or voice and cannot be played. Isis's boss fight theme is already in the project; Sobek's is missing. Sobek's kit is decided (§6.2, §8.4); Isis's waits for the creator's idea. Horus has his 4 spells, 4 curses, loading palettes, UI/pause/poster colours, night cutouts, approved standardized icons and 4 Spell Vessel stones implemented (2026-12-25, §3, §6.2, §8.4), without **title screen art**, combat VFX, theme music, boss fight music theme, voice, spell/curse SFX, own pillar or unlock yet; he stays out of `ACTIVE_GOD_IDS` and the random Endless boss pool (`LIVE_BOSSES`) until then. The 192 achievements of the four non-playable gods stay out of the list until each can be played.
+2. **Gods:** Isis and Sobek have art and appear in the gallery, but have no **title screen art**, HUD portrait, reactions, theme music, spell/curse SFX, own pillar or voice and cannot be played. Isis's boss fight theme is already in the project; Sobek's is missing. The rules of Sobek's spells and curses are in the code (§6.2, §8.4), without combat VFX; Isis has no spells and waits for the creator's idea. Horus has his 4 spells, 4 curses, loading palettes, UI/pause/poster colours, night cutouts, approved standardized icons and 4 Spell Vessel stones implemented (2026-12-25, §3, §6.2, §8.4), without **title screen art**, combat VFX, theme music, boss fight music theme, voice, spell/curse SFX, own pillar or unlock yet; he stays out of `ACTIVE_GOD_IDS` and the random Endless boss pool (`LIVE_BOSSES`) until then. The 192 achievements of the four non-playable gods stay out of the list until each can be played.
 3. **Loading palettes:** Set, Isis and Sobek have their colours read from the art (§3), but which one goes to sky, sand, line or star is the
    creator's call (mandatory per §6.3). Horus's palette is in `scripts/transitions/inks.gd` (item 10 below).
    The boss fight themes of Ra, Anubis and Set are in the game (2026-12-28, §8.4).

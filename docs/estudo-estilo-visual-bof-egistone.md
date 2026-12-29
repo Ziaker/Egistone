@@ -408,7 +408,7 @@ Estas “leis” estavam na primeira versão como obrigatórias. **Não há deci
 9. Cor da túnica de Hórus: índigo acinzentado ou roxo vivo?
 10. Anúbis: unhas (figura) ou garras (`anubis_magia`)?
 11. Reações que repetem a pose de cabeça do retrato: ficam ou serão refeitas? `horus_vantagem` já está registrada no GDD §13 como à espera de uma arte nova do criador.
-12. Qual vermelho escuro usar em Ísis (em Hórus o criador escolheu o do Rá). Para Sobek o criador já disse “o vermelho escuro rasgado”, igual ao de Rá, Anúbis e Set ([decisions.md §53](decisions.md)); como os três diferem, falta saber qual.
+12. Qual vermelho escuro usar em Ísis (em Hórus e em Sobek o criador escolheu o do Rá).
 
 ---
 

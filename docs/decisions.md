@@ -1449,7 +1449,7 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 
 - **Ordem (criador):** "todos os personagens precisam estar finalizados antes de fazer o rework da campanha".
 - **Ísis:** as oito propostas do agente foram reprovadas: "desaprovo todos da isis, eu estou com uma ideia em mente". Esperar a ideia do criador, sem propor de novo.
-- **Estado do Sobek:** regras decididas, **nada no código ainda**.
+- **Estado do Sobek:** regras das 4 magias e das 4 maldições no código (`scripts/spells/sobek_rules.gd`), sem visual nem som; ele ainda não é jogável.
 - **Símbolos (criador: "Ok"):** 1 Lótus, 2 Ankh, 3 Escaravelho, 4 Sol. Pirâmide e Olho carregam todas.
 - **Nomes (criador: "Ok"):** os em português. Os em inglês são tradução do agente.
 - **4 magias (texto do criador e respostas dele):**
@@ -1481,6 +1481,7 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   Primeira rodada reprovada: "todos péssimos, todos usam a exata mesma pose ,eu pedi 3 opções DIFERENTES, nao iguais". A cota de imagem do Antigravity acabou e volta em 2026-12-30, 07:45.
   O criador mandou esperar ("QUE ESPERE ATÉ QUE ELA CONSIGA"), guardar os três esboços de pose do agente ("nao descarte") e usá-los "de referencia para as gerações". Os esboços não são arte aprovada.
   Referências e pedido de pintura: `docs/art-previews/sobek-gestos-2026-12-25/perigo-esbocos/`. **Fundo do quadrado nas reações (criador, 2026-12-26):** "o vermelho escuro rasgado" (igual ao de Rá, Anúbis e Set em `4-perigo-dos-outros-deuses.png`). Cota reconferida em 2026-12-26 (`generate_image` aceita no máximo 3 imagens de referência por chamada): `RESOURCE_EXHAUSTED` até 2026-12-30, 07:45 (-03:00).
+  **Tom do vermelho e poses (criador, 2026-12-28):** em `perigo` e `derrota` do Sobek, o vermelho é o do Rá. As poses de `vantagem`, `magia`, `vitoria` e `derrota` ficam livres para quem desenhar: 3 opções de cada, e o criador escolhe. As 3 de perigo seguem os esboços guardados.
 
 ## 54. Checklist de personagem novo, tela de título obrigatória e ícones de Hórus aprovados (criador, 2026-12-25)
 
