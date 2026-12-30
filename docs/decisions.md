@@ -1719,3 +1719,13 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Recorte na tempestade (criador: "veja como ainda há erros de recorte no desenho enquanto a areia passa"):** a máscara do Set tem borda gradual na linha de tinta, e o céu original é tirado desses pixels (`set_layers.py`, `title_set.gdshader`). Aprovado pelo criador em 2026-12-29.
 - **Som ambiente (criador: "Vento de deserto"; entre três, escolheu a "Opção B", "Uivo do deserto"):** `set_uivo.ogg` sempre, gemendo baixo, e `set_tempestade.ogg` só enquanto a tempestade sopra.
   Feitos por `tools/audio/set_title_ambience.py`; página das três opções: `docs/art-previews/som-ambiente-set-2026-12-29/index.html`.
+
+## 70. Mais 15 músicas da partida (criador, 2026-12-30)
+
+- **Pedido:** "adicione as músicas novas na pasta de downloads ao jogo, as que tem Night no nome são as com variação de noite, o resto pode tocar entre noite e dia".
+- **Só de noite:** Cosmic Phantasmagoria night, Nile Underworld night.
+- **De dia ou de noite:** Ancient Reed, Bamboo Grove, Cosmic Phantasmagoria, Hallucinogenic Nile, Layali El Hawa, Nile Underworld, Pharaoh's Cadence, Pharaonic Fury, Primal Rite,
+  Rainforest Rites, Ritual Chamber, Sands of Strife, Tropic Trance. As antigas continuam no sorteio: 17 músicas de dia e 18 de noite.
+- **Mesmas regras da §64:** originais sem alteração, cópia `_fast` a 1,35x no mesmo tom para a torre alta, 3 s de silêncio entre uma e outra, −9 dB.
+- **Arquivos:** `assets/audio/ambience/`. Código e testes do DeepSeek: `scripts/run_music.gd`, `tests/test_run_music.gd`.
+- **Downloads:** a pedido do criador, as músicas que já estão no jogo foram apagadas da pasta de downloads, depois de conferir que a cópia do jogo é idêntica.

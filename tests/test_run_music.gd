@@ -100,6 +100,7 @@ func _run() -> void:
 	settings.reset_to_defaults()
 	Engine.time_scale = 1.0
 	_test_files()
+	_test_periods()
 	await _test_normal_stream()
 	await _test_restart_night()
 	await _test_streams()
@@ -199,9 +200,42 @@ func _test_streams() -> void:
 	m.free()
 
 
+func _test_periods() -> void:
+	var RunMusic = load("res://scripts/run_music.gd")
+	var songs: Dictionary = RunMusic.SONGS
+	var day_pool: Array = RunMusic.DAY_POOL
+	var night_pool: Array = RunMusic.NIGHT_POOL
+	for raw in songs:
+		var song_id: String = String(raw)
+		var d: Dictionary = songs[song_id]
+		var period: String = String(d["period"])
+		check(period == "day" or period == "night" or period == "both", "%s: period is day, night or both" % song_id)
+		if period == "day":
+			check(song_id in day_pool, "%s: day song is in DAY_POOL" % song_id)
+			check(not (song_id in night_pool), "%s: day song is not in NIGHT_POOL" % song_id)
+		elif period == "night":
+			check(song_id in night_pool, "%s: night song is in NIGHT_POOL" % song_id)
+			check(not (song_id in day_pool), "%s: night song is not in DAY_POOL" % song_id)
+		else:
+			check((song_id in day_pool) and (song_id in night_pool), "%s: both song is in both pools" % song_id)
+		if song_id.ends_with("_night"):
+			check(period == "night", "%s: _night suffix means period night" % song_id)
+	for raw in day_pool:
+		var day_id: String = String(raw)
+		check(songs.has(day_id), "%s: DAY_POOL id is in SONGS" % day_id)
+		check(day_pool.count(day_id) == 1, "%s: DAY_POOL id appears once" % day_id)
+	for raw in night_pool:
+		var night_id: String = String(raw)
+		check(songs.has(night_id), "%s: NIGHT_POOL id is in SONGS" % night_id)
+		check(night_pool.count(night_id) == 1, "%s: NIGHT_POOL id appears once" % night_id)
+	check(day_pool.size() == 17, "DAY_POOL has 17 ids")
+	check(night_pool.size() == 18, "NIGHT_POOL has 18 ids")
+
+
 func _test_pools() -> void:
 	var RunMusic = load("res://scripts/run_music.gd")
 	var m = _run_music()
+	m._rng.seed = 1
 	var seen := {"day": {}, "night": {}}
 	var last_same := {"day": "", "night": ""}
 	var prev := ""

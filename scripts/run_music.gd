@@ -32,14 +32,101 @@ const SONGS := {
 		"fast": "res://assets/audio/ambience/submerged_trial_fast.mp3",
 		"sound": [0.0, 222.8], "period": "both",
 	},
+	"ancient_reed": {
+		"file": "res://assets/audio/ambience/ancient_reed.mp3",
+		"fast": "res://assets/audio/ambience/ancient_reed_fast.mp3",
+		"sound": [0.05, 193.93], "period": "both",
+	},
+	"bamboo_grove": {
+		"file": "res://assets/audio/ambience/bamboo_grove.mp3",
+		"fast": "res://assets/audio/ambience/bamboo_grove_fast.mp3",
+		"sound": [0.25, 120.06], "period": "both",
+	},
+	"cosmic_phantasmagoria": {
+		"file": "res://assets/audio/ambience/cosmic_phantasmagoria.mp3",
+		"fast": "res://assets/audio/ambience/cosmic_phantasmagoria_fast.mp3",
+		"sound": [0.27, 299.16], "period": "both",
+	},
+	"cosmic_phantasmagoria_night": {
+		"file": "res://assets/audio/ambience/cosmic_phantasmagoria_night.mp3",
+		"fast": "res://assets/audio/ambience/cosmic_phantasmagoria_night_fast.mp3",
+		"sound": [2.05, 271.69], "period": "night",
+	},
+	"hallucinogenic_nile": {
+		"file": "res://assets/audio/ambience/hallucinogenic_nile.mp3",
+		"fast": "res://assets/audio/ambience/hallucinogenic_nile_fast.mp3",
+		"sound": [0.1, 175.97], "period": "both",
+	},
+	"layali_el_hawa": {
+		"file": "res://assets/audio/ambience/layali_el_hawa.mp3",
+		"fast": "res://assets/audio/ambience/layali_el_hawa_fast.mp3",
+		"sound": [0.26, 192.35], "period": "both",
+	},
+	"nile_underworld": {
+		"file": "res://assets/audio/ambience/nile_underworld.mp3",
+		"fast": "res://assets/audio/ambience/nile_underworld_fast.mp3",
+		"sound": [0.41, 227.93], "period": "both",
+	},
+	"nile_underworld_night": {
+		"file": "res://assets/audio/ambience/nile_underworld_night.mp3",
+		"fast": "res://assets/audio/ambience/nile_underworld_night_fast.mp3",
+		"sound": [0.0, 228.35], "period": "night",
+	},
+	"pharaohs_cadence": {
+		"file": "res://assets/audio/ambience/pharaohs_cadence.mp3",
+		"fast": "res://assets/audio/ambience/pharaohs_cadence_fast.mp3",
+		"sound": [0.62, 228.66], "period": "both",
+	},
+	"pharaonic_fury": {
+		"file": "res://assets/audio/ambience/pharaonic_fury.mp3",
+		"fast": "res://assets/audio/ambience/pharaonic_fury_fast.mp3",
+		"sound": [2.92, 278.09], "period": "both",
+	},
+	"primal_rite": {
+		"file": "res://assets/audio/ambience/primal_rite.mp3",
+		"fast": "res://assets/audio/ambience/primal_rite_fast.mp3",
+		"sound": [0.0, 200.58], "period": "both",
+	},
+	"rainforest_rites": {
+		"file": "res://assets/audio/ambience/rainforest_rites.mp3",
+		"fast": "res://assets/audio/ambience/rainforest_rites_fast.mp3",
+		"sound": [1.01, 194.1], "period": "both",
+	},
+	"ritual_chamber": {
+		"file": "res://assets/audio/ambience/ritual_chamber.mp3",
+		"fast": "res://assets/audio/ambience/ritual_chamber_fast.mp3",
+		"sound": [0.17, 210.92], "period": "both",
+	},
+	"sands_of_strife": {
+		"file": "res://assets/audio/ambience/sands_of_strife.mp3",
+		"fast": "res://assets/audio/ambience/sands_of_strife_fast.mp3",
+		"sound": [0.0, 238.91], "period": "both",
+	},
+	"tropic_trance": {
+		"file": "res://assets/audio/ambience/tropic_trance.mp3",
+		"fast": "res://assets/audio/ambience/tropic_trance_fast.mp3",
+		"sound": [0.08, 142.67], "period": "both",
+	},
 	"calm": {
 		"file": "res://assets/audio/duat/music_calm.wav",
 		"fast": "res://assets/audio/duat/music_calm_fast.wav",
 		"sound": [0.0, 160.0], "period": "day",
 	},
 }
-const DAY_POOL := ["waters_day", "mirage_day", "submerged", "calm"]
-const NIGHT_POOL := ["waters_night", "nightfall", "submerged"]
+const DAY_POOL := [
+	"waters_day", "mirage_day", "submerged", "calm",
+	"ancient_reed", "bamboo_grove", "cosmic_phantasmagoria", "hallucinogenic_nile",
+	"layali_el_hawa", "nile_underworld", "pharaohs_cadence", "pharaonic_fury",
+	"primal_rite", "rainforest_rites", "ritual_chamber", "sands_of_strife",
+	"tropic_trance",
+]
+const NIGHT_POOL := [
+	"waters_night", "nightfall", "submerged",
+	"ancient_reed", "bamboo_grove", "cosmic_phantasmagoria", "cosmic_phantasmagoria_night",
+	"hallucinogenic_nile", "layali_el_hawa", "nile_underworld", "nile_underworld_night",
+	"pharaohs_cadence", "pharaonic_fury", "primal_rite", "rainforest_rites",
+	"ritual_chamber", "sands_of_strife", "tropic_trance",
+]
 const GAP := 3.0
 const FAST := 1.35
 const VOLUME := -9.0

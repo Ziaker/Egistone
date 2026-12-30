@@ -809,6 +809,9 @@ one of the arguments below; a player never sees it.
 - **Music of a run (creator, 2026-12-28; sound and day/night change approved):** songs drawn at random, and the music makes day and night.
   - **Day pool:** Nile Waters, Nile Mirage, Submerged Trial and the old calm bed (`assets/audio/duat/music_calm.wav`, 7 turns = 160 s).
     **Night pool:** Nile Waters night, Nile Nightfall, Submerged Trial. The song that has just played is never drawn again right away.
+    **Added 2026-12-30 (creator), 15 songs.** Both pools: Ancient Reed, Bamboo Grove, Cosmic Phantasmagoria, Hallucinogenic Nile, Layali El Hawa,
+    Nile Underworld, Pharaoh's Cadence, Pharaonic Fury, Primal Rite, Rainforest Rites, Ritual Chamber, Sands of Strife, Tropic Trance. Night only:
+    Cosmic Phantasmagoria night, Nile Underworld night. Today: 17 songs in the day pool, 18 in the night pool.
   - 3 s after a day song ends, a night song starts and the sky turns to night with it (2.5 s); 3 s after the night song ends, the sky dawns
     with another day song. The phase no longer moves the sky.
   - **Tall tower:** the song plays 1.35x faster at the same pitch (a second, stretched file: `*_fast`) and 4 dB lower under the heartbeat.
@@ -816,7 +819,7 @@ one of the arguments below; a player never sees it.
   - **Boss fight:** the boss theme takes over and the sky stays; after it, another song of the same period. A continued run comes back in the
     period it was saved in, with a new song.
   - Files in `assets/audio/ambience`, rules in `scripts/run_music.gd`, −9 dB, sliders "Run music" and "Calm music";
-    `test_run_music` and the scene `musica_dia_noite`; [decisions.md §64](decisions.md).
+    `test_run_music` and the scene `musica_dia_noite`; decisions.md [§64 and §70](decisions.md).
 - **Character-selection themes (Gods screen, creator 2026-12-20):** Ra, Anubis and Set play their themes
   (`assets/audio/themes/theme_ra.mp3` 1:17 / `theme_anubis.mp3` 1:21 / `theme_set.mp3` 1:20; pack files unmodified, 192 kbps stereo
   48 kHz, loudness-matched at −11.3 to −11.7 LUFS) while highlighted on the Gods screen. Switching the highlighted

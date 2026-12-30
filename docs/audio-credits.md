@@ -126,4 +126,8 @@ CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ — both credits are in 
 - Files: `assets/audio/ambience/nile_waters_day.mp3`, `nile_waters_night.mp3` ("Nile Waters"), `nile_mirage_day.mp3` ("Nile Mirage"),
   `nile_nightfall_night.mp3` ("Nile Nightfall") and `submerged_trial.mp3` ("Submerged Trial"), sent by the creator and kept unmodified.
   The artist tag of the files is `galaxybanjo5`.
+- Added 2026-12-30, also sent by the creator and kept unmodified: `ancient_reed`, `bamboo_grove`, `cosmic_phantasmagoria`, `cosmic_phantasmagoria_night`,
+  `hallucinogenic_nile`, `layali_el_hawa`, `nile_underworld`, `nile_underworld_night`, `pharaohs_cadence`, `pharaonic_fury`, `primal_rite`,
+  `rainforest_rites`, `sands_of_strife`, `tropic_trance` (artist tag `galaxybanjo5`) and `ritual_chamber` (artist tag `glamorousenergy0813`,
+  comment "made with suno").
 - `*_fast.mp3` and `assets/audio/duat/music_calm_fast.wav`: the same songs at 1.35x, same pitch (ffmpeg `atempo`), for the tall tower.
