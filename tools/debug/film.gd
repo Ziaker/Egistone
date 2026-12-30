@@ -63,7 +63,7 @@ func _film(j: Dictionary) -> void:
 	if extra != null:
 		extra.opt = j.get("opt", "")
 	print(await kit.run(j.get("set", "")))
-	while _game() == null or not _game().board.running:
+	while not j.get("menu", false) and (_game() == null or not _game().board.running):       # "menu": a film of the menus, without a match
 		await process_frame
 	for i in 12 + int(60.0 * float(j.get("wait", 0.0))):
 		await process_frame

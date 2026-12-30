@@ -5,6 +5,7 @@ extends Node
 ## Explicit paths on purpose: listing folders fails in the exported game.
 
 const DIR := "res://assets/audio/title/"
+const DRUM := "res://assets/audio/set/tambor_batida.wav"
 ## [file, base dB, swell depth dB, swell period s, gust gain dB (added at full gust), silent when calm]
 const LOOPS := {
 	"ra": [
@@ -18,6 +19,10 @@ const LOOPS := {
 		["areia.ogg", -10.0, 0.0, 19.0, 0.0, true],
 		["an_chama.ogg", -15.0, 1.5, 13.0, 0.0, false],
 	],
+	"set": [                   # creator's pick B (2026-12-29): the desert's howl, and the storm while it blows
+		["set_uivo.ogg", 0.0, 1.5, 27.0, 0.0, false],
+		["set_tempestade.ogg", 6.0, 0.0, 31.0, 0.0, true],
+	],
 }
 ## [files, dB range, min gap s, max gap s]
 const CALLS := {
@@ -28,6 +33,7 @@ const CALLS := {
 var god := ""
 var gust := 0.0
 var reduced := false
+var strikes := 0        # Set's blows on the drum so far
 var rng := RandomNumberGenerator.new()
 var _sets := {}        # god -> {gain, tween, loops: [{p, def, phase}], call: AudioStreamPlayer, wait}
 var _t := 0.0
@@ -72,7 +78,7 @@ func leave(fade: float) -> void:
 
 
 func _make(g: String) -> Dictionary:
-	var s := {"gain": 0.0, "tween": null, "loops": [], "call": null, "wait": 3.0}
+	var s := {"gain": 0.0, "tween": null, "loops": [], "call": null, "wait": 3.0, "voices": [], "turn": 0}
 	for def in LOOPS[g]:
 		var st: AudioStreamOggVorbis = load(DIR + String(def[0]))
 		st.loop = true
@@ -86,6 +92,14 @@ func _make(g: String) -> Dictionary:
 	c.bus = _bus()
 	add_child(c)
 	s.call = c
+	if g == "set":
+		var drum: AudioStream = load(DRUM)
+		for i in 2:
+			var v := AudioStreamPlayer.new()
+			v.stream = drum
+			v.bus = _bus()
+			add_child(v)
+			s.voices.append(v)
 	return s
 
 
@@ -96,11 +110,34 @@ func _fade(g: String, to: float, dur: float) -> void:
 	var tw := create_tween().set_ignore_time_scale(true)
 	tw.tween_method(func(v: float): s.gain = v, float(s.gain), to, maxf(0.01, dur))
 	if to <= 0.0:
-		tw.tween_callback(func():
-			for l in s.loops:
-				(l.p as AudioStreamPlayer).stop()
-			(s.call as AudioStreamPlayer).stop())
+		tw.tween_callback(_silence.bind(s))
 	s.tween = tw
+
+
+func _silence(s: Dictionary) -> void:
+	for l in s.loops:
+		(l.p as AudioStreamPlayer).stop()
+	(s.call as AudioStreamPlayer).stop()
+	for v in s.voices:
+		(v as AudioStreamPlayer).stop()
+
+
+## One blow of Set's hand on the drum: amp 1.0 is the game's own level, else linear_to_db(amp).
+func strike(amp: float) -> void:
+	if god != "set":
+		return
+	var s: Dictionary = _sets["set"]
+	var pool: Array = s.voices
+	if pool.is_empty():
+		return
+	var turn: int = int(s.turn) % pool.size()
+	s.turn = (turn + 1) % pool.size()
+	var p: AudioStreamPlayer = pool[turn]
+	var db: float = 0.0 if amp >= 1.0 else linear_to_db(amp)
+	p.set_meta("db", db)
+	p.volume_db = linear_to_db(maxf(0.0001, db_to_linear(db) * float(s.gain)))
+	p.play()
+	strikes += 1
 
 
 func _process(dt: float) -> void:
@@ -119,7 +156,7 @@ func _process(dt: float) -> void:
 		var c: AudioStreamPlayer = s.call
 		if g == god:
 			s.wait = float(s.wait) - dt
-			if float(s.wait) <= 0.0 and not c.playing:
+			if CALLS.has(g) and float(s.wait) <= 0.0 and not c.playing:
 				var def: Array = CALLS[g]
 				c.stream = load(DIR + String(def[0][rng.randi() % def[0].size()]))
 				c.pitch_scale = rng.randf_range(0.94, 1.05)
@@ -128,3 +165,7 @@ func _process(dt: float) -> void:
 				s.wait = rng.randf_range(float(def[2]), float(def[3]))
 		if c.playing:
 			c.volume_db = linear_to_db(maxf(0.0001, db_to_linear(float(c.get_meta("db", -10.0))) * gain))
+		for v in s.voices:
+			var sp: AudioStreamPlayer = v
+			if sp.playing:
+				sp.volume_db = linear_to_db(maxf(0.0001, db_to_linear(float(sp.get_meta("db", 0.0))) * gain))

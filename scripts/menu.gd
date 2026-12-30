@@ -595,6 +595,18 @@ func _build_title() -> Control:
 	logo.size = Vector2(W, 160)
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	r.add_child(logo)
+	var is_set := selected == "set"
+	if is_set:
+		# Set's own EGISTONE, cut from his painting (creator, 2026-12-28)
+		logo.visible = false
+		var own := TextureRect.new()
+		own.texture = Nilo.tex("logo_title_set.png")
+		own.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		own.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		own.position = Vector2(95, 24)
+		own.size = Vector2(530, 126)
+		own.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		r.add_child(own)
 	var who := Button.new()
 	who.flat = true
 	for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
@@ -637,8 +649,13 @@ func _build_title() -> Control:
 	for i in modes.size():
 		var first: bool = modes[i][0] == "MENU_JOURNEY"
 		var sz := Vector2(547, 103) if first else Vector2(483, 87)
+		if is_set:
+			sz.x = 438.0 if first else 386.0                       # shorter and to the left: his drum is on the right
 		var b := Nilo.ribbon(StoneUi.sentence(tr(modes[i][0])), modes[i][1], sz, 52 if first else 43, modes[i][2])
 		b.position = Vector2((W - sz.x) * 0.5 + slide, ys[i])
+		if is_set:
+			b.position.x = 0.0 if first else 25.0
+			Nilo.shrink_label(b, sz.x - (52 if first else 43) * 0.95 - 16.0 - 30.0)
 		if slide > 0.0 and (first or modes[i][0] == "MENU_RESUME"):
 			Nilo.nudge_label(b, 20.0 if first else 34.0)                # clear of the burnt end
 		b.pressed.connect(modes[i][3])
@@ -653,12 +670,16 @@ func _build_title() -> Control:
 	clock.autostart = true
 	clock.timeout.connect(func():
 		daily_hint.text = _daily_hint_text()
-		StoneUi.fit(daily_hint, 520))
+		StoneUi.fit(daily_hint, 386 if selected == "set" else 520))
 	daily_hint.add_child(clock)
 	daily_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	daily_hint.position = Vector2(100 + slide, 1106 + dy)
 	daily_hint.size = Vector2(520, 34)
 	StoneUi.fit(daily_hint, 520)
+	if is_set:
+		daily_hint.position.x = 25.0
+		daily_hint.size.x = 386.0
+		StoneUi.fit(daily_hint, 386)
 	r.add_child(daily_hint)
 	# footer (.bottom): night blue, a gold hairline, four pictograms with Barlow labels
 	var foot := ColorRect.new()

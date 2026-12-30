@@ -117,6 +117,8 @@ CC0 recordings (the originals need a login). All were cut, filtered, levelled an
 | `an_brisa.ogg` | cold low breeze | "Wind__Artic__Cold.wav", cobratronik — https://freesound.org/s/117136/ | CC0 1.0 |
 | `an_grilo_0`, `_1`, `_2.ogg` | sparse crickets | "Single Cricket (insect)", unfa — https://freesound.org/s/162324/ | CC0 1.0 |
 | `an_grilo_3.ogg` | sparse cricket | "Night Cricket (single)", Nakhas — https://freesound.org/s/523540/ | CC0 1.0 |
+| `set_uivo.ogg` | Set: low howl of the desert wind | "Sandstorm Looping", gbayles — https://freesound.org/s/632771/ | CC0 1.0 |
+| `set_tempestade.ogg` | Set: howling wind while the storm blows | "G56-30-Wind Storm.wav" — https://freesound.org/s/438885/ and "G56-22-Sandstorm.wav" — https://freesound.org/s/438877/, both craigsmith, + "SAND POUR.wav", nicoproson — https://freesound.org/s/627070/ (built by `tools/audio/set_title_ambience.py`) | CC0 1.0 (all) |
 | `an_chama.ogg` | hum of the blue flame | original, synthesized by the script above (no recording) | original |
 CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ — both credits are in Settings > Credits (`CREDITS_SOUNDS`).
 

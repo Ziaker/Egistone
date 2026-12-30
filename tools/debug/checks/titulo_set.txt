@@ -1,0 +1,17 @@
+# Set's living title: his own painting and his drum beating on the menu ribbons (creator, 2026-12-29).
+go title; until menu != null and menu.stack.is_empty() and not main.transition_host.is_busy() 8; wait 0.4
+get Save.clear_all_runs()
+get menu.set('selected','set'); get menu._apply_god(); get menu._show(menu._build_title(), false)
+wait 0.2
+expect menu.alive.god == "set"
+expect menu.alive.visible and !menu.bg.visible
+set menu.alive.beats 0
+set menu.alive.ambience.strikes 0
+get menu.alive.start_beat()
+until menu.alive.beats >= 2 8
+expect menu.alive.ambience.strikes >= 2
+expect menu._title_ribbons.size() == 3
+expect menu._title_ribbons[0].size.x == 438.0 and menu._title_ribbons[1].size.x == 386.0 and menu._title_ribbons[2].size.x == 386.0
+get menu.alive.start_gust()
+until menu.alive.gust > 0.9 4
+expect menu._title_ribbons[0].material.get_shader_parameter("wind_on")

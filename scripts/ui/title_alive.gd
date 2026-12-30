@@ -4,6 +4,7 @@ extends Control
 ## Follows Settings.reduce_motion() (only the halo breathes, weaker) and Settings gfx_quality.
 
 const BG_SHADER := preload("res://scripts/fx/title_bg.gdshader")
+const SET_SHADER := preload("res://scripts/fx/title_set.gdshader")
 const SAND_SHADER := preload("res://scripts/fx/title_sand.gdshader")
 const Ambience := preload("res://scripts/ui/title_ambience.gd")
 const ART := "res://assets/ui/nilo/alive/"
@@ -20,6 +21,11 @@ const GODS := {
 		"repaint": true, "pad": Vector2(32, 64),
 		"sand": [Color("d9c3a4"), Color("bfa9b4"), Color("e6d6bd"), Color("a58d9d")],
 	},
+	# his own shader (title_set.gdshader): the drum; layers made by tools/art/title_alive/set_layers.py
+	"set": {
+		"mask": "set_mask.png", "drum": true, "gusts": Vector2(5.5, 8.5), "grains": 2.0,     # sandstorms, one after the other
+		"sand": [Color("b8692e"), Color("d08a45"), Color("a4502a"), Color("e8b776")],
+	},
 }
 ## Clouds, in art pixels per second (the painting is 941-1125 px wide).
 const FAR_SPEED := 6.0
@@ -33,6 +39,12 @@ const GUST_MAX := 20.0
 const HEAT_MIN := 9.0
 const HEAT_MAX := 14.0
 const HEAT_LEN := 5.5
+## Set strikes his drum: a phrase of two blows, start-to-start interval, when each falls, how strong, and the hand's rise.
+const BEAT_MIN := 5.5
+const BEAT_MAX := 8.5
+const BEAT_AT := [0.55, 1.30]
+const BEAT_AMP := [0.72, 1.0]
+const BEAT_RISE := 0.42
 const GRAINS := {"high": 640, "medium": 360, "low": 150}
 
 var god := ""
@@ -58,6 +70,14 @@ var _next_gust := 5.0
 var pulse := 0.0
 var _heat_age := 100.0
 var _next_heat := 3.0
+## Set's drum: seconds since the last two blows (x the newest), their strength, and how far up the hand is.
+var beat_age := Vector2(100, 100)
+var beat_amp := Vector2.ZERO
+var beats := 0                # blows so far: the ribbons throw their dust when it changes
+var lift := 0.0
+var _phrase := 100.0          # seconds into the current phrase
+var _struck := 2
+var _next_phrase := 1.6
 
 
 func _init() -> void:
@@ -96,6 +116,12 @@ func set_god(g: String, fade := 0.8) -> void:
 		_far = 0.0
 		_near = 0.0
 		_cycle = 0.5
+		beat_age = Vector2(100, 100)
+		beat_amp = Vector2.ZERO
+		lift = 0.0
+		_phrase = 100.0
+		_struck = BEAT_AT.size()
+		_next_phrase = 1.6
 		refresh()
 	ambience.set_god(g, fade)
 
@@ -108,6 +134,19 @@ func leave(fade := 0.35) -> void:
 ## The clocks the menu ribbons follow (scripts/ui/title_ribbons.gd).
 func clock() -> float:
 	return _t
+
+
+func gust_age() -> float:
+	return _gust_age
+
+
+func travel() -> float:
+	return _travel
+
+
+## The wind-blown grains' material: whoever draws more of them shares its clock.
+func sand_material() -> ShaderMaterial:
+	return _sm
 
 
 func pulse_age() -> float:
@@ -126,6 +165,25 @@ func refresh() -> void:
 	var d: Dictionary = GODS[god]
 	var art := Nilo.title_bg(god)
 	var moving := effects and not reduced
+	var drum: bool = d.get("drum", false)
+	_bm.shader = SET_SHADER if drum else BG_SHADER
+	if drum:
+		var own := {
+			"art": art, "mask": load(ART + String(d.mask)), "art_size": art.get_size(), "sky_tex": load(ART + "set_sky.webp"),
+			"hand_tex": load(ART + "set_hand.png"), "skin_tex": load(ART + "set_skin.png"), "noise_tex": load(ART + "noise.png"), "dust_tex": load(ART + "set_dust.png"),
+			"rect_size": size, "clouds_on": moving and quality != "low", "heat_on": moving and quality == "high", "beat_on": moving, "storm_on": moving and quality != "low",
+			"halo_amt": 0.0 if not effects else (0.55 if reduced else 1.0),
+		}
+		for k in own:
+			_bm.set_shader_parameter(k, own[k])
+		_sm.set_shader_parameter("mask", own.mask)
+		_sm.set_shader_parameter("art_size", own.art_size)
+		_sand.visible = moving
+		if moving:
+			_fill_sand(d.sand)
+		ambience.set_reduced(reduced)
+		_push()
+		return
 	var clouds := moving and quality != "low"
 	var far: Texture2D = load(ART + String(d.far)) if clouds else null
 	var near: Texture2D = load(ART + String(d.near)) if clouds else null
@@ -171,7 +229,7 @@ func _fill_sand(cols: Array) -> void:
 	mm.use_colors = true
 	mm.use_custom_data = true
 	mm.mesh = q
-	mm.instance_count = int(GRAINS[quality])
+	mm.instance_count = int(GRAINS[quality] * float(GODS[god].get("grains", 1.0)))
 	for i in mm.instance_count:
 		mm.set_instance_transform_2d(i, Transform2D.IDENTITY)
 		var c: Color = cols[r.randi() % cols.size()]
@@ -189,12 +247,41 @@ func _fit() -> void:
 
 func start_gust() -> void:
 	_gust_age = 0.0
-	_next_gust = rng.randf_range(GUST_MIN, GUST_MAX)
+	var every: Vector2 = GODS.get(god, {}).get("gusts", Vector2(GUST_MIN, GUST_MAX))
+	_next_gust = rng.randf_range(every.x, every.y)
 
 
 func start_heat() -> void:
 	_heat_age = 0.0
 	_next_heat = rng.randf_range(HEAT_MIN, HEAT_MAX)
+
+
+func start_beat() -> void:
+	_phrase = 0.0
+	_struck = 0
+	_next_phrase = rng.randf_range(BEAT_MIN, BEAT_MAX)
+
+
+func _drum(dt: float) -> void:
+	_next_phrase -= dt
+	_phrase += dt
+	beat_age += Vector2(dt, dt)
+	if _next_phrase <= 0.0:
+		start_beat()
+	while _struck < BEAT_AT.size() and _phrase >= float(BEAT_AT[_struck]):
+		beat_age = Vector2(_phrase - float(BEAT_AT[_struck]), beat_age.x)
+		beat_amp = Vector2(float(BEAT_AMP[_struck]), beat_amp.x)
+		ambience.strike(float(BEAT_AMP[_struck]))
+		_struck += 1
+		beats += 1
+	if _struck < BEAT_AT.size():
+		# up slowly, then down hard: on the skin exactly when the blow sounds
+		var left: float = float(BEAT_AT[_struck]) - _phrase
+		lift = smoothstep(BEAT_RISE, 0.14, left) * (1.0 - pow(1.0 - clampf(left / 0.075, 0.0, 1.0), 2.0)) * lerpf(0.7, 1.0, float(BEAT_AMP[_struck]))
+	else:
+		lift = 0.0
+	if lift < 0.02 and beat_age.x < 0.34:
+		lift = beat_amp.x * (-0.16 * exp(-beat_age.x * 30.0) + 0.13 * sin(clampf((beat_age.x - 0.05) / 0.29, 0.0, 1.0) * PI))      # it sinks in and springs back
 
 
 static func heat_envelope(a: float) -> float:
@@ -224,21 +311,32 @@ func _process(dt: float) -> void:
 		if _next_heat <= 0.0:
 			start_heat()
 		pulse = heat_envelope(_heat_age) if god == "ra" else 0.0
+		if god == "set":
+			_drum(dt)
 	else:
 		gust = 0.0
 		pulse = 0.0
+		beat_age = Vector2(100, 100)
+		lift = 0.0
 	ambience.set_gust(gust)
 	_push()
 
 
 func _push() -> void:
 	_bm.set_shader_parameter("t", _t)
-	_bm.set_shader_parameter("far_off", _far)
-	_bm.set_shader_parameter("near_off", _near)
-	_bm.set_shader_parameter("cycle", _cycle)
 	_sm.set_shader_parameter("t", _t)
 	_sm.set_shader_parameter("travel", _travel)
 	_sm.set_shader_parameter("gust_age", _gust_age)
 	_bm.set_shader_parameter("gust", gust)
+	_bm.set_shader_parameter("cycle", _cycle)
+	if god == "set":
+		_bm.set_shader_parameter("beat_age", beat_age)
+		_bm.set_shader_parameter("beat_amp", beat_amp)
+		_bm.set_shader_parameter("lift", lift)
+		_bm.set_shader_parameter("travel", _travel)
+		_bm.set_shader_parameter("gust_age", _gust_age)
+		return
+	_bm.set_shader_parameter("far_off", _far)
+	_bm.set_shader_parameter("near_off", _near)
 	_bm.set_shader_parameter("pulse", pulse)
 	_bm.set_shader_parameter("pulse_age", _heat_age)

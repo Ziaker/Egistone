@@ -25,6 +25,7 @@ const ART_IDS := ["ra", "anubis", "set", "isis", "sobek", "horus"]
 const TITLE_BG := {
 	"ra": "bg_title.webp",
 	"anubis": "bg_title_anubis.jpg",
+	"set": "bg_title_set.webp",
 }
 
 static var _tex := {}
@@ -158,6 +159,15 @@ static func ribbon(text: String, kind := "lapis", size := Vector2(483, 87), font
 		# the icon is part of the elastic surface (scripts/ui/elastic_button.gd), so it no longer bobs on its own:
 		# a cancelled drag (release outside) skips Button's button_up and would leave it 3 px low forever
 	return b
+
+
+## Makes the label of a ribbon smaller until it fits `room` px (large text setting on a short ribbon).
+static func shrink_label(b: Button, room: float) -> void:
+	var f: Font = b.get_theme_font("font")
+	var fs := b.get_theme_font_size("font_size")
+	while fs > 20 and f.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+		fs -= 1
+	b.add_theme_font_size_override("font_size", fs)
 
 
 ## Moves the label of a ribbon and its pictogram to the right together.

@@ -1700,3 +1700,22 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Hórus corrigido (criador, 2026-12-28):** `horus_perigo` e `horus_derrota` tinham fundo coral vivo e borda sem rasgo. Entre os vermelhos de Rá, Anúbis e Set, o criador escolheu o "vermelho de rá"
   (`#962f2b`). Só o fundo e a borda mudaram; a pintura é a mesma. Gerador: `tools/art/horus_red_ground.py --game --red ra`. Nenhuma arte pronta está fora da regra.
 - `set_derrota` já cumpre: o fundo é vermelho rasgado (`#ca3d37`), quase todo coberto pelo corpo.
+
+## 69. Tela de título do Set: pintura e posição das fitas (criador, 2026-12-29)
+
+- **Pintura:** a versão limpa enviada pelo criador em 2026-12-29 (`docs/art-previews/titulo-set-2026-12-28/v2_original.png`). A limpeza por remendo da primeira versão está descartada.
+- **Posição (criador: "acho que as huds inferiores poderiam ficar mais pra esquerda não cobrindo o pandeiro"; escolheu a opção "3"):** pintura 96 px de arte mais baixa (`v2_abaixada.png`),
+  para o nome do deus e o botão Curiosidades não taparem a baqueta; fitas do menu encostadas à esquerda e 20% mais curtas (386 px, Jornada 438 px), com o texto do mesmo tamanho. Só no Set.
+- **Logo:** no Set, a palavra EGISTONE recortada da primeira arte (`logo_title_set.png`); o nome e o título do deus continuam desenhados pelo jogo.
+- **Animação (criador: "faz o pandeiro tremer as fitas"):** a cada 5,5 a 8,5 s ele bate duas vezes com a mão. A pele vibra em anéis, salta areia e o tranco chega às fitas uma depois da outra.
+  Nuvens, calor do sol e areia ao vento também se movem. "Reduzir movimento" desliga as batidas. Feita com efeitos do próprio Godot, como Rá e Anúbis.
+- **Versão 2 (criador: "mais tempestades de areia e correções na mão e na batida dela"):** a cada 5,5 a 8,5 s (antes 12 a 20 s) uma parede de areia entra pela direita, passa atrás e na frente dele e some;
+  a mão descola da pele, cresce, deixa sombra, afunda no golpe e volta; anéis e riscos a tinta correm pela pele. A tempestade fica desligada na qualidade baixa e em "Reduzir movimento".
+- **Visual aprovado pelo criador em 2026-12-29 ("eu aprovo", sobre a versão 4: tempestade nas faixas). No jogo:** `title_alive.gd`, `title_ribbons.gd`, `title_set.gdshader`, `title_drum.gdshader`, `menu.gd`; arte por `tools/art/title_alive/set_layers.py`.
+  Página: `docs/art-previews/titulo-set-2026-12-28/index.html`. Testes: `test_title_alive`, `test_title_bg_by_god`, cena `titulo_set`.
+- **Som da batida (criador: "pode usar a batida de tambor do kit B"):** `assets/audio/set/tambor_batida.wav`, no instante de cada golpe, pelo volume dos efeitos. "Reduzir movimento" não tem golpe nem som.
+- **A tempestade nas faixas (criador: "eu queria que as faixas fossem afetadas pela tempestade de areia"; escolheu "Vento e areia" e "Só as do menu"):** Jornada, Infinito, Desafio diário e Retomar partida ondulam no vento;
+  a poeira passa na frente, a areia junta na borda de cima e escorre no fim. Missões e Curiosidades não mudam. "Reduzir movimento" desliga tudo; a qualidade baixa tira só a poeira da frente (`title_drum.gdshader`, `title_storm.gdshaderinc`).
+- **Recorte na tempestade (criador: "veja como ainda há erros de recorte no desenho enquanto a areia passa"):** a máscara do Set tem borda gradual na linha de tinta, e o céu original é tirado desses pixels (`set_layers.py`, `title_set.gdshader`). Aprovado pelo criador em 2026-12-29.
+- **Som ambiente (criador: "Vento de deserto"; entre três, escolheu a "Opção B", "Uivo do deserto"):** `set_uivo.ogg` sempre, gemendo baixo, e `set_tempestade.ogg` só enquanto a tempestade sopra.
+  Feitos por `tools/audio/set_title_ambience.py`; página das três opções: `docs/art-previews/som-ambiente-set-2026-12-29/index.html`.
