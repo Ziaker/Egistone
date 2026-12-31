@@ -456,7 +456,7 @@ func _run_stars() -> void:
 	# a normal event is not a boss day: the free god must not be given by the fight's level
 	save.reset_progress()
 	save.record_run(6000, 3, "ra", 1, int(_boss_event().id), true)
-	check(save.best_level <= 1 and not save.is_god_unlocked("anubis"), "the board level of the fight unlocks nothing")
+	check(save.best_level <= 1 and not save.is_god_unlocked("anubis") and not save.is_god_unlocked("set"), "the board level of the fight unlocks no god")
 
 
 func _buttons(n: Node) -> Array:
@@ -925,7 +925,8 @@ func _taps() -> void:
 		m.continue_pressed.connect(func(_d): resumed.append(true))
 		root.add_child(m)
 		await _wait(0.5)
-		var at := _mid(m._title_ribbons[-1])
+		var daily: Button = m.screen.find_child("Mode_DAILY", true, false) as Button
+		var at: Vector2 = _mid(daily)
 		await _tap(at)
 		await _wait(gap)
 		await _tap(at)

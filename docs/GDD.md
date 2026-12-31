@@ -306,9 +306,9 @@ curves live in `scripts/data.gd` (`*_wave_active`, `*_interval_for_phase`, `*_co
 
 ### 6.1 Playable gods
 
-**Ra**, **Anubis** and **Set** are playable today (`Data.ACTIVE_GOD_IDS`). Ra starts unlocked; Anubis unlocks by
-reaching **phase 3** in Endless or by clearing the previous region's Trial in the Journey; **Set is free from the start**
-(creator, 2026-12-25: "Libera o Set") until the Journey frees him. Ra is the fallback for any unknown god id.
+**Ra**, **Anubis** and **Set** are playable today (`Data.ACTIVE_GOD_IDS`). Ra starts unlocked; **Anubis costs
+1,000 gold and Set 5,000** (`Data.GOD_PRICE`, bought on the Gods screen; creator, 2026-12-31), and nothing else opens them while the Journey is closed. A profile that already
+had them keeps them (`Save.unlocked_gods`), also when the Journey returns and the rule changes again. Ra is the fallback for any unknown god id.
 `Data.STORY_GOD_IDS` (Ra, Anubis) are the gods the Journey already tells: the Codex follows that list. Set does not enter the
 Belly of Apep, and a new player who picks him has the first lesson with Ra.
 
@@ -373,7 +373,7 @@ upgrade rules as the other gods (§6.1). Rules in `scripts/spells/spell_controll
 | 3 | **Drum block** | Scarab | Draw 3 circles: 1 random block becomes a drum and keeps its symbol and colour. Look: the **War Barrel** (creator, 2026-12-24). One tap only: its beat destroys the negative blocks among its 8 neighbours and the skin tears. A match with the drum, whole or torn, gives 50 extra points. | 2 blocks, 100 points. | 3 blocks, 150 points. |
 | 4 | **Rhythm** | Eye | The board stops and 3 blocks light up, each to be tapped at the right time. A block hit in time turns musical: the match it is in scores 20 % more. A miss loses only that block. Look (approved 2026-12-24, "Salto"): the block jumps, the right time is its landing, and a musical block becomes a tambourine. | 4 blocks, 35 %. | 5 blocks, 50 %. |
 
-The names are working names. **Unlock:** in the Journey (creator), not by a phase of Endless; how and where is decided later.
+The names are working names. **Unlock:** 5,000 gold while the Journey is closed (creator, 2026-12-31); in the Journey when it returns, how and where is decided later.
 **Still missing for Set (checked against code, 2026-12-29):** **4 loading palettes** in `scripts/transitions/inks.gd`, **own pause colours** (`pause_base.gd` `own` and `pause_ink.gd`; poster ribbon and `HUDB_GODS["set"]` already exist), **own 3D pillar** (`GOD_PILLARS`), and Journey unlock. (His theme music `theme_set.mp3`, voice `Set-Hehe.wav`, 29 spell/curse SFX WAVs and 4 Spell Vessel stones are already in the game.)
 
 **Horus, The Puppeteer (creator, 2026-12-23; spells & curses approved & base built 2026-12-25 — no combat VFX yet):** a falcon in a tall crown and a starred cloak, working a red puppet with strings.
@@ -598,6 +598,10 @@ About 5 more modifiers are proposed to the creator in conversation; they enter t
 
 ### 8.3 Journey
 
+> **Closed for now, "coming soon" (creator, 2026-12-31):** Endless and the Daily Run are the main modes. `Data.JOURNEY_OPEN = false`: on the title Endless is the main ribbon and the
+> Journey the last one, dimmed; its 24 achievements are hidden (one already earned stays), the weekly mission "Win Journey stages" gives its place to another, and a suspended
+> stage waits on the disk. The rules below stay in the code for its return.
+
 - **Trials are boss fights (creator, 2026-12-21):** the Trial that closes each region is a boss fight (§8.4) instead of
   "survive N seconds" (`Journey.boss_trials`, on).
 - **Design (creator, 2026-12-20): the Journey covers Ra, Anubis and the Duat only** — **9 stages**:
@@ -754,9 +758,9 @@ the hand is let go and the cutscene opens as soon as the stones are at rest. The
   turn of the day or week, with a notice.
 - **Where:** a green flag under the gold on the title, with the count of rewards waiting; the board is a papyrus mural, day and night (the game's half moon).
 - **First steps (creator, 2026-12-31):** ten missions for new players, once in a lifetime, 1,000 gold each (10,000 in all), open from the start and with no deadline:
-  Sequence ×6; Trial of Ra; phase 6 in Endless; 1,000 matches; 20 mummies; Trial of Anubis; chain ×5; 20 perfect drawings; 6 stars in the Daily Run; a boss beaten in
-  Endless. Half of them should be done after some 3 hours. Progress comes from the lifetime profile, so what was already done counts; only the claims are saved
-  (`Save.missions.first`). They have their own page on the board, beside "Day and week", which leaves once the ten are collected.
+  Sequence ×6; unlock Anubis; phase 6 in Endless; 1,000 matches; 20 mummies; chain ×4; 12 perfect drawings; 3 stars in the Daily Run; 800 spells; 50 mummies.
+  Half of them should be done after some 3 hours and all after some 6. Progress comes from the lifetime profile, so what was already done counts; only the claims are saved
+  (`Save.missions.first`). They have their own ribbon on the title and their own board, both in lapis blue (creator, 2026-12-31); the ribbon leaves once the ten are collected.
 - Rules in `scripts/modes/missions.gd`, look in `scripts/ui/missions_*.gd`.
 
 ### 8.6 Livestream (auto-play; creator, 2026-12-25)
@@ -920,7 +924,7 @@ the same delivery (rule at the top).
 10. **Livestream panels** (§8.6): the panels over the game cover the score, the phase and the blocks of the bottom left corner, and the text box speaks in
     coordinates ("Troca em (10,4)"). Needs a new layout chosen by the creator.
 11. **Livestream with real gifts** (§8.6): the bridge was tested with a simulated TikTok; it still has to be seen on a live that is on air.
-12. **First steps** (§8.5): the page of the ten one-time missions (`docs/art-previews/missoes-iniciais-2026-12-31/index.html`).
+12. **First steps, closed Journey and gods for sale** (§6.1, §8.3, §8.5): title ribbons, board and Gods screen (`docs/art-previews/campanha-em-breve-2026-12-31/index.html`).
 
 ## 14. Out of scope for this version
 

@@ -1,0 +1,12 @@
+# Deuses comprados com ouro (criador, 2026-12-31): Anubis 1000, Set 5000; Ra é grátis e a regra antiga não abre mais nenhum.
+# Regras só pelo Save, sem toques na tela dos deuses (a tela está sendo refeita por outro).
+profile new
+expect Save.unlocked_gods.is_empty() and Save.is_god_unlocked("ra") and not Save.is_god_unlocked("anubis") and not Save.is_god_unlocked("set")
+coins 1000
+expect Save.buy_god("anubis")
+expect Save.coins == 0 and Save.is_god_unlocked("anubis") and not Save.is_god_unlocked("set")
+expect not Save.buy_god("set") and Save.coins == 0 and not Save.is_god_unlocked("set")
+coins 5000
+expect Save.buy_god("set")
+expect Save.coins == 0 and Save.is_god_unlocked("set")
+expect not Save.buy_god("anubis") and not Save.buy_god("set") and Save.coins == 0

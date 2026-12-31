@@ -70,7 +70,7 @@ func _test_table() -> void:
 			wrong.append("%s %d" % [f, by.get(f, 0)])
 	check(wrong.is_empty() and by.size() == TABLE.size(), "every family has the count of the table %s" % str(wrong))
 	check(ach.defs.size() == 926 and ach.TOTAL == 926, "926 in all (%d)" % ach.defs.size())
-	check(idle == 144 and ach.available_defs().size() == 782, "144 wait for the three gods nobody can play yet")
+	check(idle == 144 and ach.available_defs().size() == 758, "144 wait for the three gods nobody can play yet and 24 Journey ones wait for the Journey")
 	var ids := {}
 	var names := {}
 	var twice := []
@@ -125,7 +125,7 @@ func _test_each_family() -> void:
 		ach.check()
 		if not ach.is_unlocked(d.id):
 			stuck.append(d.id)
-	check(stuck.is_empty(), "each of the 782 opens when its stat gets there %s" % str(stuck.slice(0, 5)))
+	check(stuck.is_empty(), "each of the %d listed opens when its stat gets there %s" % [ach.available_defs().size(), str(stuck.slice(0, 5))])
 	check(early.is_empty(), "and not one step before %s" % str(early.slice(0, 5)))
 	_blank()
 
@@ -326,7 +326,8 @@ func _test_list() -> void:
 			for i in range(top, end):
 				if not rows.defs[i] in seen:
 					bad = "row %d missing at %d" % [i, at]
-		check(rows.defs.size() > 0 and bad == "", "filter %s: %d rows, always drawn where the scroll is %s" % [f[0], rows.defs.size(), bad])
+		var empty_ok: bool = rows.defs.is_empty() and f[0] == "journey"
+		check((rows.defs.size() > 0 or empty_ok) and bad == "", "filter %s: %d rows, always drawn where the scroll is %s" % [f[0], rows.defs.size(), bad])
 	check(listed == ach.available_defs().size(), "the filters add up to the counter (%d)" % listed)
 	print("     slowest filter: %.1f ms" % (slowest / 1000.0))
 	check(slowest < 250000, "a filter opens at once")

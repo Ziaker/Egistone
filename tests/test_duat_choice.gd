@@ -165,10 +165,11 @@ func _test_duat_locked_and_unlocked() -> void:
 
 	# Unlocked Anubis
 	save.journey = {"ra_trial": 1, "anubis_trial": 1}
+	save.unlocked_gods = ["anubis"]
 	var dc2: Control = DuatChoice.new().setup(1600.0, 40.0, 20.0)
 	root.add_child(dc2)
 	await process_frame
-	check(dc2.can_enter("anubis"), "Anubis unlocked after ra_trial")
+	check(dc2.can_enter("anubis"), "Anubis bought with gold can enter the Duat")
 	check(dc2._card("paper", 0) == dc2._cards.get("card_paper_0"), "the emblem cards keep their pictures (a freed one shows as a white square)")
 	var r: Vector4 = dc2._leaf["anubis"].material.get_shader_parameter("region")
 	check(r.y * 2000.0 >= dc2.ART.anubis.sky - 1.0 and r.y + r.w <= 1.001, "a tall leaf never shows the bare paper over Anubis")
@@ -189,6 +190,7 @@ func _test_menu_flow_keeps_selected() -> void:
 	var settings = root.get_node("Settings")
 	settings.values["reduce_motion"] = true
 	save.selected_god = "ra"
+	save.unlocked_gods = ["anubis"]
 	save.journey = {"ra_1": 3, "ra_2": 3, "ra_3": 3, "ra_trial": 1, "anubis_1": 1, "anubis_2": 1, "anubis_3": 1, "anubis_trial": 1}
 	var menu = load("res://scripts/menu.gd").new()
 	root.add_child(menu)
@@ -265,6 +267,8 @@ func _test_stage_keeps_god() -> void:
 		if (b as Button).text.to_lower() == TranslationServer.translate("STAGE_RETRY").to_lower():
 			b.pressed.emit()
 	check(again == [["duat_belly", "anubis"]], "retry keeps the god of the gate %s" % str(again))
+	var data_node: Node = root.get_node("Data")
+	data_node.JOURNEY_OPEN = true
 	save.save_run(load("res://scripts/run_state.gd").serialize(game))
 	game.free()
 	var data: Dictionary = save.load_run()
@@ -277,4 +281,5 @@ func _test_stage_keeps_god() -> void:
 	check(main.current.get("god_id") == "anubis" and String(main.current.stage.id) == "duat_belly", "resumed with the god of the gate")
 	check(save.selected_god == "ra", "and the god of Endless is still Ra")
 	main.free()
+	data_node.JOURNEY_OPEN = false
 	save.clear_all_runs()

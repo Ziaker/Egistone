@@ -42,25 +42,26 @@ func _set_source(id: String, v: int) -> void:
 	match id:
 		"seq":
 			save.stats["seq_best"] = v
-		"ra":
-			save.journey["ra_trial"] = v
+		"god":
+			save.unlocked_gods = [] if v <= 0 else ["anubis"]
 		"phase":
 			save.stats["phase_best_ra"] = v
 		"matches":
 			save.stats["matches"] = v
-		"mummies":
+		"mummies", "mummies2":
 			save.stats["blocks_mummy"] = v
 			save.stats["blocks_mummyblue"] = 0
-		"anubis":
-			save.journey["anubis_trial"] = v
 		"chain":
 			save.stats["chain_best_sobek"] = v
 		"perfect":
 			save.stats["drawings_perfect"] = v
 		"daily":
 			save.stats["daily_stars"] = v
-		"boss":
-			save.stats["boss_wins_endless"] = v
+		"spells":
+			var old_spells: Array = save.stats.keys().filter(func(k): return String(k).begins_with("spell_cast_"))
+			for k in old_spells:
+				save.stats.erase(k)
+			save.stats["spell_cast_line_cut"] = v
 
 
 func _run() -> void:
@@ -146,6 +147,15 @@ func _progress() -> void:
 	save.reset_progress()
 	save.stats["phase_best_anubis"] = 6
 	check(bool(_mission("phase").done), "the phase mission takes the best Endless phase of any god")
+	save.reset_progress()
+	save.unlocked_gods = ["set"]
+	check(not bool(_mission("god").done), "the god mission is not done by Set alone")
+	save.unlocked_gods.append("anubis")
+	check(bool(_mission("god").done), "the god mission is done when Anubis is unlocked")
+	save.reset_progress()
+	save.stats["spell_cast_sun_beam"] = 500
+	save.stats["spell_cast_mummy_path"] = 300
+	check(int(_mission("spells").progress) == 800 and bool(_mission("spells").done), "the spells mission sums every spell_cast stat")
 
 
 func _claim() -> void:
@@ -200,14 +210,14 @@ func _persist() -> void:
 	for step in M.FIRST_STEPS:
 		_set_source(String(step.id), int(step.goal))
 	M.claim("first", 0)
-	M.claim("first", 6)
+	M.claim("first", 5)
 	save.save_data()
 	var coins_before: int = save.coins
 	save._reset_fields()
 	save.load_data()
 	check(save.missions.has("first") and save.missions["first"].get("c", []) == ["seq", "chain"],
 		"the starter claims survive save and load")
-	check(bool(M.list("first")[0].claimed) and bool(M.list("first")[6].claimed) and not bool(M.list("first")[1].claimed),
+	check(bool(M.list("first")[0].claimed) and bool(M.list("first")[5].claimed) and not bool(M.list("first")[1].claimed),
 		"the loaded profile shows the same claims")
 	check(M.claim("first", 0) == 0 and save.coins == coins_before, "the loaded claims pay nothing again")
 	check(M.first_open() and not bool(_mission("matches").claimed), "the missing ones stay open after loading")
@@ -217,8 +227,8 @@ func _damaged() -> void:
 	save.reset_progress()
 	var clean: Dictionary = save._clean_missions({})
 	check(not clean.has("first"), "no first record is written when there is none")
-	clean = save._clean_missions({"first": {"c": ["seq", 7, "", null, "nope", "seq", "boss"]}})
-	check(clean.get("first", {}).get("c", []) == ["seq", "boss"], "damaged claim lists keep only unique known ids")
+	clean = save._clean_missions({"first": {"c": ["seq", 7, "", null, "nope", "seq", "boss", "ra", "anubis", "spells"]}})
+	check(clean.get("first", {}).get("c", []) == ["seq", "spells"], "damaged claim lists keep only unique current ids and drop the removed ones")
 	for raw in [["bad", 1], "x", 12, null]:
 		var c2: Dictionary = save._clean_missions({"first": raw})
 		check(c2.has("first") and c2["first"].get("c", []) == [], "a damaged first record of another type becomes an empty list")
@@ -272,6 +282,8 @@ func _others() -> void:
 		M.report(String(m.metric), int(m.goal), "endless")
 	check(M.list("daily").all(func(m): return bool(m.done)), "daily missions still fill with report")
 	check(M.claimable() == 3, "claimable counts the three daily missions when no starter mission is done")
+	check(M.claimable([M.DAILY]) == 3 and M.claimable([M.WEEKLY]) == 0 and M.claimable([M.FIRST]) == 0,
+		"claimable counts only the kinds asked for")
 	var gold: int = save.coins
 	var paid: int = 0
 	for i in 3:

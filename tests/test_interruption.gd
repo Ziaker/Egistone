@@ -84,6 +84,7 @@ func _run() -> void:
 	await _test_stage()
 	await _test_choice()
 	_test_close_suspended()
+	_test_journey_closed()
 	save.clear_all_runs()
 	print("RESULT: %d ok, %d failures" % [passes, fails])
 	quit(1 if fails > 0 else 0)
@@ -255,6 +256,8 @@ func _test_stage() -> void:
 	free._save_run()
 	free.free()
 	await _wait(0.02)
+	var data_node: Node = root.get_node("Data")
+	data_node.JOURNEY_OPEN = true
 	var g = _game({}, "ra_2")
 	g.stage_symbols = 7
 	g.time = 33.0
@@ -302,6 +305,7 @@ func _test_stage() -> void:
 	check(int(save.load_run().get("score", 0)) == 5000, "a stage that no longer exists is ignored")
 	save.clear_run()
 	check(not save.has_run(), "nothing else to resume")
+	data_node.JOURNEY_OPEN = false
 
 
 func Data_coins() -> int:
@@ -358,9 +362,12 @@ func _test_close_suspended() -> void:
 	save.close_suspended(false)
 	check(save.runs == 1, "closing twice pays once")
 	save.save_run({"stage": "ra_1", "saved_at": 1.0, "score": 900, "counters": {"run_coins": 3}})
+	var data_node: Node = root.get_node("Data")
+	data_node.JOURNEY_OPEN = true
 	var c: int = save.coins
 	save.close_suspended(true)
 	check(save.coins == c and save.stat("runs") == 2 and not save.has_run(), "a suspended stage ends without a prize")
+	data_node.JOURNEY_OPEN = false
 	# a daily started yesterday and closed today counts for yesterday
 	save._reset_fields()
 	var today := int(root.get_node("Data").daily_run().seed)
@@ -373,3 +380,29 @@ func _test_close_suspended() -> void:
 	check(save.daily_last_day == today and save.daily_streak == 5, "today's daily still counts after it")
 	save.record_run(100, 1, "ra", 1, yday, true)
 	check(save.daily_last_day == today and save.daily_streak == 5, "an older daily closed later changes nothing")
+
+
+## While the Journey is closed a suspended stage stays on disk, unseen; opening it finds the stage again.
+func _test_journey_closed() -> void:
+	save.clear_all_runs()
+	save._reset_fields()
+	var data_node: Node = root.get_node("Data")
+	data_node.JOURNEY_OPEN = false
+	var stage_file: String = save.stage_run_path()
+	save.save_run({"stage": "ra_1", "saved_at": 2.0, "score": 900, "counters": {"run_coins": 3}})
+	check(save.load_run().is_empty() and not save.has_run(), "a suspended stage is ignored while the Journey is closed")
+	save.save_run({"saved_at": 1.0, "score": 5000})
+	var d: Dictionary = save.load_run()
+	check(int(d.get("score", 0)) == 5000 and save.has_run(), "a free run beside the ignored stage is still returned")
+	var coins0: int = save.coins
+	var stats0: Dictionary = save.stats.duplicate(true)
+	var hist0: Array = save.history.duplicate(true)
+	save.close_suspended(true)
+	check(not save.read_json(stage_file).is_empty(), "closing a suspended stage while the Journey is closed leaves its file")
+	check(save.coins == coins0 and save.stats == stats0 and save.history == hist0, "and records nothing")
+	data_node.JOURNEY_OPEN = true
+	d = save.load_run()
+	check(String(d.get("stage", "")) == "ra_1" and int(d.get("score", 0)) == 900 and save.has_run(),
+		"opening the Journey again finds the suspended stage")
+	data_node.JOURNEY_OPEN = false
+	save.clear_all_runs()

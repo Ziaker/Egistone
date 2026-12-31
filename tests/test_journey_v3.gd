@@ -56,15 +56,16 @@ func _run() -> void:
 	check(Journey.is_open("duat_belly", {"anubis_trial": 1}) and not Journey.is_open("duat_belly", {"anubis_3": 1}), "the Duat opens with 1 star on Anubis's Trial")
 	check(Journey.is_open("anubis_1", {"ra_trial": 1}) and not Journey.is_open("anubis_1", {"ra_3": 3}), "Anubis 1 opens with Ra's Trial")
 
-	# god unlock: Ra's Trial frees Anubis (or phase 3 in Endless)
+	# god unlock: Anubis and Set are bought with gold now; the old rule (Ra's Trial, phase 3) opens nothing
+	save.reset_progress()
 	save.best_level = 0
 	save.journey = {}
-	check(not save.is_god_unlocked("anubis"), "Anubis locked from zero")
+	check(not save.is_god_unlocked("anubis") and not save.is_god_unlocked("set"), "Anubis and Set locked from zero")
 	save.journey = {"ra_trial": 1}
-	check(save.is_god_unlocked("anubis"), "Ra's Trial frees Anubis")
+	check(not save.is_god_unlocked("anubis"), "Ra's Trial no longer frees Anubis")
 	save.journey = {}
 	save.best_level = 3
-	check(save.is_god_unlocked("anubis"), "phase 3 in Endless still frees Anubis")
+	check(not save.is_god_unlocked("anubis") and not save.is_god_unlocked("set"), "phase 3 in Endless opens neither Anubis nor Set")
 	save.best_level = 0
 
 	# achievements recalculated: stars per region 6 / 6 / 3 and stages 1-9
@@ -95,7 +96,7 @@ func _run() -> void:
 	check(save.stat("runs") == 9 and save.stat("scales_cracked") == 40, "migration keeps the other stats")
 	check(not save.achievements.has("stars_ra_1") and not save.achievements.has("stars_isis_2") and not save.achievements.has("stages_3"), "migration drops the Journey achievements for recalculation")
 	check(save.achievements.has("runs_1"), "migration keeps the other achievements")
-	check(save.VERSION == 3, "save version is 3")
+	check(save.VERSION == 4, "save version is 4")
 
 	# loading a version-2 file migrates it
 	var f := FileAccess.open("user://test_save.json", FileAccess.WRITE)
@@ -105,16 +106,24 @@ func _run() -> void:
 	save._reset_fields()
 	save.load_data()
 	check(save.journey.is_empty() and not save.achievements.has("stars_ra_1") and save.achievements.has("runs_1") and save.coins == 200, "loading a v2 file migrates it and keeps gold")
+	check(save.unlocked_gods == ["set"] and save.is_god_unlocked("set") and not save.is_god_unlocked("anubis"),
+		"the v2 migration keeps Set only (the old rule opens no Anubis)")
 	var g = FileAccess.open("user://test_save.json", FileAccess.READ)
 	var d2 = JSON.parse_string(g.get_as_text())
 	g.close()
-	check(int(d2.get("version", 0)) == 3, "the migrated file is written back as version 3")
-	# a v3 file is not migrated again
-	save.journey = {"ra_1": 2}
+	check(int(d2.get("version", 0)) == 4, "the migrated file is written back as version 4")
+	# a v3 file keeps its Journey stars and only migrates the gods
+	var f3 := FileAccess.open("user://test_save.json", FileAccess.WRITE)
+	f3.store_string(JSON.stringify({"version": 3, "coins": 50, "journey": {"ra_1": 2}, "selected_god": "ra", "runs": 1}))
+	f3.close()
+	save._reset_fields()
+	save.load_data()
+	check(int(save.journey.get("ra_1", 0)) == 2 and save.unlocked_gods == ["set"] and not save.is_god_unlocked("anubis"),
+		"a v3 file keeps its Journey stars and only migrates the gods")
 	save.save_data()
 	save._reset_fields()
 	save.load_data()
-	check(int(save.journey.get("ra_1", 0)) == 2, "a v3 file keeps its Journey stars")
+	check(int(save.journey.get("ra_1", 0)) == 2 and save.unlocked_gods == ["set"], "a v4 file is not migrated again")
 
 	print("RESULT: %d ok, %d failures" % [passes, fails])
 	quit(1 if fails > 0 else 0)

@@ -44,7 +44,8 @@ func _frames(n: int) -> void:
 
 func _title_buttons(m) -> Array:
 	var out := []
-	# locate buttons by text on the live title screen
+	# locate buttons by text on the live title screen; the closed Journey ribbon ends with " · " + MENU_SOON
+	var soon: String = String(TranslationServer.translate("MENU_SOON"))
 	var want := [
 		TranslationServer.translate("MENU_JOURNEY"), TranslationServer.translate("MENU_ENDLESS"),
 		TranslationServer.translate("MENU_DAILY"), TranslationServer.translate("MENU_GODS"),
@@ -54,9 +55,11 @@ func _title_buttons(m) -> Array:
 	var all := []
 	_collect_buttons(m, all)
 	for b in all:
-		var bt := b as Button
+		var bt: Button = b as Button
+		var label: String = bt.text.strip_edges().to_upper()
 		for w in want:
-			if bt.text.to_upper().begins_with(String(w).to_upper()):
+			var word: String = String(w).to_upper()
+			if label == word or label == word + " · " + soon.to_upper():
 				out.append(bt)
 				break
 		if bt.tooltip_text == TranslationServer.translate("MENU_GODS") and bt.flat and bt.text == "":
@@ -114,6 +117,9 @@ func _test_mode(mode: String, reduced: bool, settings) -> void:
 	var buttons := _title_buttons(menu)
 	# the god chip (flat empty button with the MENU_GODS tooltip) is one of them
 	check(buttons.size() == 8, "%s: 8 title buttons wired/found (%d)" % [tag, buttons.size()])
+	var soon_upper: String = String(TranslationServer.translate("MENU_SOON")).to_upper()
+	var closed: Array = buttons.filter(func(b): return (b as Button).text.to_upper().ends_with(" · " + soon_upper))
+	check(closed.size() == 1 and (closed[0] as Button).disabled, "%s: the closed Journey ribbon says coming soon and is disabled" % tag)
 	var wired := 0
 	for b in buttons:
 		if (b as Button).has_meta("uim_wired"):

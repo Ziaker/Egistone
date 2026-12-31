@@ -1,6 +1,6 @@
 extends SceneTree
-## The missions on the menu: the ribbon of the title and its tag, the change of screen, the board in every size and language,
-## collecting a reward once, midnight with the board open, reduced motion.
+## The missions on the menu: the two ribbons of the title and their tags, the change of screen, the boards in every size,
+## language and day or night, collecting a reward once, midnight with the board open, reduced motion.
 ## Run: godot --headless --path . -s res://tests/test_missions_menu.gd -- --fresh
 
 var M
@@ -120,53 +120,97 @@ func _run() -> void:
 
 
 func _title() -> void:
-	_fill(1, 2)
 	for look in ["day", "night"]:
-		var m = load("res://scripts/menu.gd").new()
+		_fill(1, 2)
+		save.stats["seq_best"] = 6
+		save.stats["matches"] = 1000
 		settings.values.night_mode = look == "night"
+		var m = load("res://scripts/menu.gd").new()
 		root.add_child(m)
 		await _until(func():
-			var btn: Button = m.screen.find_child("Missions", true, false)
-			return btn != null and btn.scale.is_equal_approx(Vector2.ONE))
-		var b: Button = m.screen.find_child("Missions", true, false)
-		check(b != null and int(b.tag.get_meta("missions_tag")) == 3, "look %s: the tag counts the rewards that wait" % look)
-		check(b.size.x >= 88.0 and b.size.y >= 88.0, "look %s: room for a finger" % look)
-		check(b.position.y >= 236.0 and b.position.x + b.size.x <= 721.0, "look %s: under the gold, inside the screen" % look)
-		b.pressed.emit()
-		b.pressed.emit()
-		check(m.stack == ["missions"], "look %s: a double tap opens the board once" % look)
-		await _until(func(): return _has_board(m) and not m.has_node("Sweep"))
-		check(_board(m) != null and not m.has_node("Sweep"), "look %s: the cloth passes and the board stays" % look)
-		m.back()
-		await _until(func(): return m.stack.is_empty() and m.screen.find_child("Missions", true, false) != null and not m.has_node("Sweep"))
-		check(m.stack.is_empty() and m.screen.find_child("Missions", true, false) != null and not m.has_node("Sweep"), "look %s: Back returns to the title" % look)
+			var a: Button = m.screen.find_child("Missions", true, false) as Button
+			var b: Button = m.screen.find_child("FirstSteps", true, false) as Button
+			return a != null and b != null and a.scale.is_equal_approx(Vector2.ONE) and b.scale.is_equal_approx(Vector2.ONE))
+		var missions_btn: Button = m.screen.find_child("Missions", true, false) as Button
+		var first_btn: Button = m.screen.find_child("FirstSteps", true, false) as Button
+		check(missions_btn != null and first_btn != null, "look %s: both mission ribbons are on the title" % look)
+		check(int(missions_btn.tag.get_meta("missions_tag")) == 3, "look %s: the Missions tag counts only the day and the week" % look)
+		check(int(first_btn.tag.get_meta("missions_tag")) == 2, "look %s: the First steps tag counts only its own rewards" % look)
+		for b in [missions_btn, first_btn]:
+			var btn: Button = b as Button
+			check(btn.size.x >= 88.0 and btn.size.y >= 88.0, "look %s: room for a finger on %s" % [look, btn.name])
+			check(btn.position.y >= 236.0 and btn.position.x + btn.size.x <= 721.0, "look %s: %s is under the gold, inside the screen" % [look, btn.name])
+		await _opens(m, missions_btn, "missions", ["daily0", "daily1", "daily2", "weekly0", "weekly1", "weekly2", "weekly3", "weekly4", "weekly5", "weekly6", "weekly7"], "look %s missions" % look)
+		await _opens(m, m.screen.find_child("FirstSteps", true, false) as Button, "first_steps", ["first0", "first1", "first2", "first3", "first4", "first5", "first6", "first7", "first8", "first9"], "look %s first steps" % look)
 		m.free()
+	settings.values.night_mode = false
 	_fill(0, 0)
 	var m2 = await _menu()
-	check(m2.screen.find_child("Missions", true, false).tag == null, "nothing to collect: no tag")
+	var mission_ribbon: Button = m2.screen.find_child("Missions", true, false) as Button
+	var first_ribbon: Button = m2.screen.find_child("FirstSteps", true, false) as Button
+	var quiet: bool = mission_ribbon != null and first_ribbon != null and mission_ribbon.tag == null and first_ribbon.tag == null
+	check(quiet, "nothing to collect: no tag on either ribbon")
 	m2.free()
+
+## Taps a title ribbon twice: its own screen opens once, with the rows of that board; Back returns to the title.
+func _opens(m, b: Button, target: String, want: Array, what: String) -> void:
+	if b == null:
+		check(false, "%s: the ribbon is not on the title" % what)
+		return
+	b.pressed.emit()
+	b.pressed.emit()
+	check(m.stack == [target], "%s: a double tap opens the board once" % what)
+	await _until(func(): return _has_board(m) and not m.has_node("Sweep"))
+	var board: Control = _board(m) if _has_board(m) else null
+	check(board != null and not m.has_node("Sweep"), "%s: the cloth passes and the board stays" % what)
+	var rows_ok: bool = board != null and board.rows.size() == want.size() and board.find_child("Tab_first", true, false) == null and board.find_child("Tab_period", true, false) == null
+	if board != null:
+		for k in want:
+			var key: String = String(k)
+			if not board.rows.has(key):
+				rows_ok = false
+	check(rows_ok, "%s: its own rows are on the board, and no plaques" % what)
+	m.back()
+	await _until(func():
+		return m.stack.is_empty() and m.screen.find_child("Missions", true, false) != null and m.screen.find_child("FirstSteps", true, false) != null and not m.has_node("Sweep"))
+	var back_ok: bool = m.stack.is_empty() and m.screen.find_child("Missions", true, false) != null and m.screen.find_child("FirstSteps", true, false) != null and not m.has_node("Sweep")
+	check(back_ok, "%s: Back returns to the title" % what)
 
 
 func _sizes() -> void:
 	for day in ["2026-12-23T18:40:00", "2026-12-28T00:00:10", "2027-01-05T09:00:00"]:
-		M.forced_now = _at(day)
-		for v in [[1280, "pt_BR", 0], [1280, "en", 2], [1600, "pt_BR", 2], [1280, "pt_BR", 2]]:
-			_fill(1, 2)
-			root.size = Vector2i(720, v[0])
-			root.get_node("Locale").apply(v[1])
-			settings.values["text_size"] = v[2]
-			var m = await _menu(["missions"])
-			await _until(func(): return _has_board(m))
-			m._show(m._build("missions"), false)
-			await process_frame
-			await process_frame
-			var what := "%s %s" % [day.left(10), v]
-			var ls: Array = m.screen.find_children("*", "Label", true, false)
-			var bad := _bad_lines(ls, int(v[0]))
-			check(ls.size() > 30 and bad == "", "%s: every line is whole and clear%s" % [what, bad])
-			check(_claims(m).size() == 3 and _board(m).rows.size() == 11, "%s: eleven missions, three to collect" % what)
-			m.free()
+		var moment: String = String(day)
+		M.forced_now = _at(moment)
+		for dark in [false, true]:
+			settings.values.night_mode = bool(dark)
+			for v in [[1280, "pt_BR", 0], [1280, "en", 2], [1600, "pt_BR", 2], [1280, "pt_BR", 2]]:
+				var height: int = int(v[0])
+				var lang: String = String(v[1])
+				var text_size: int = int(v[2])
+				_fill(1, 2)
+				save.stats["seq_best"] = 6
+				save.stats["matches"] = 1000
+				root.size = Vector2i(720, height)
+				root.get_node("Locale").apply(lang)
+				settings.values["text_size"] = text_size
+				for screen in ["missions", "first_steps"]:
+					var screen_name: String = String(screen)
+					var m = await _menu([screen_name])
+					await _until(func(): return _has_board(m))
+					m._show(m._build(screen_name), false)
+					await process_frame
+					await process_frame
+					var what: String = "%s %s %s night=%s" % [moment.left(10), screen_name, v, str(dark)]
+					var ls: Array = m.screen.find_children("*", "Label", true, false)
+					var bad: String = _bad_lines(ls, height)
+					check(ls.size() > 30 and bad == "", "%s: every line is whole and clear%s" % [what, bad])
+					if screen_name == "missions":
+						check(_claims(m).size() == 3 and _board(m).rows.size() == 11, "%s: eleven missions, three to collect" % what)
+					else:
+						check(_claims(m).size() == 2 and _board(m).rows.size() == 10, "%s: ten first steps, two to collect" % what)
+					m.free()
 	M.forced_now = _at("2026-12-23T18:40:00")
+	settings.values.night_mode = false
 	settings.values["text_size"] = 0
 	root.size = Vector2i(720, 1280)
 	root.get_node("Locale").apply("pt_BR")
@@ -232,101 +276,58 @@ func _midnight() -> void:
 
 
 func _first_steps() -> void:
-	var B = load("res://scripts/ui/missions_board.gd")
 	M.forced_now = _at("2026-12-23T18:40:00")
-	B.page = ""
 	save.reset_progress()
-	var m = await _menu(["missions"])
-	await _until(func(): return _has_board(m))
-	m._show(m._build("missions"), false)
-	await process_frame
-	await process_frame
-	var b = _board(m)
-	var ten := true
+	var m = await _menu()
+	await _until(func(): return m.screen.find_child("FirstSteps", true, false) != null)
+	var ribbon: Button = m.screen.find_child("FirstSteps", true, false) as Button
+	check(ribbon != null and ribbon.tag == null, "a new profile: the first steps ribbon is there, with nothing to collect")
+	ribbon.pressed.emit()
+	await _until(func(): return _has_board(m) and not m.has_node("Sweep"))
+	check(m.stack == ["first_steps"] and _has_board(m), "the first steps ribbon opens its own screen")
+	var b: Control = _board(m)
+	var ten: bool = b != null and b.rows.size() == 10
 	for i in 10:
-		if not b.rows.has("first%d" % i):
+		if b == null or not b.rows.has("first%d" % i):
 			ten = false
-	check(ten and b.rows.size() == 10, "nothing finished: the board opens on the ten first steps")
-	check(B.page == "first" and b.find_child("Tab_first", true, false) != null and b.find_child("Tab_period", true, false) != null,
-		"nothing finished: the first and the period tabs are on the board")
-	var tab_period = b.find_child("Tab_period", true, false)
-	tab_period.pressed.emit()
-	await process_frame
-	await process_frame
+	var alone: bool = ten and b != null and not b.rows.has("daily0") and not b.rows.has("weekly7") and b.find_child("Tab_first", true, false) == null and b.find_child("Tab_period", true, false) == null
+	check(alone, "the first steps screen has the ten first steps alone, with no plaques")
+	m.back()
+	await _until(func(): return m.stack.is_empty() and m.screen.find_child("FirstSteps", true, false) != null and not m.has_node("Sweep"))
+	m.open("missions")
+	await _until(func(): return _has_board(m) and not m.has_node("Sweep"))
 	b = _board(m)
-	check(B.page == "period" and b.rows.size() == 11 and b.rows.has("daily0") and b.rows.has("weekly7") and not b.rows.has("first0"),
-		"Tab_period changes the rows to the day and the week")
-	var tab_first = b.find_child("Tab_first", true, false)
-	tab_first.pressed.emit()
-	await process_frame
-	await process_frame
-	b = _board(m)
-	check(B.page == "first" and b.rows.size() == 10 and b.rows.has("first0") and b.rows.has("first9") and not b.rows.has("daily0"),
-		"Tab_first changes the rows back to the first steps")
+	var period_ok: bool = b != null and b.rows.size() == 11 and b.rows.has("daily0") and b.rows.has("weekly7") and not b.rows.has("first0") and b.find_child("Tab_first", true, false) == null and b.find_child("Tab_period", true, false) == null
+	check(period_ok, "the missions screen has the day and the week alone, with no plaques")
 	m.free()
-	B.page = ""
 	save.reset_progress()
-	_fill(1, 0)
-	m = await _menu(["missions"])
-	await _until(func(): return _has_board(m))
-	m._show(m._build("missions"), false)
-	await process_frame
-	await process_frame
-	b = _board(m)
-	check(B.page == "period" and b.rows.size() == 11 and b.rows.has("daily0") and b.rows.has("weekly7"),
-		"an empty page with only a daily reward waiting opens on the period")
+	var ids: Array = []
+	for step in M.FIRST_STEPS:
+		var step_dict: Dictionary = step
+		var sid: String = String(step_dict.get("id", ""))
+		ids.append(sid)
+	save.missions["first"] = {"c": ids}
+	m = await _menu()
+	await _until(func(): return m.screen.find_child("Missions", true, false) != null and m.screen.find_child("FirstSteps", true, false) == null)
+	check(not M.first_open(), "all ten steps collected: the first steps are closed")
+	check(m.screen.find_child("FirstSteps", true, false) == null, "all ten steps collected: no first steps ribbon")
+	check(m.screen.find_child("Missions", true, false) != null, "all ten steps collected: the Missions ribbon stays")
 	m.free()
-	for v in [[1280, "pt_BR", 0], [1280, "en", 2], [1600, "pt_BR", 2], [1280, "pt_BR", 2]]:
-		B.page = ""
-		save.reset_progress()
-		root.size = Vector2i(720, int(v[0]))
-		root.get_node("Locale").apply(v[1])
-		settings.values["text_size"] = int(v[2])
-		m = await _menu(["missions"])
-		await _until(func(): return _has_board(m))
-		m._show(m._build("missions"), false)
-		await process_frame
-		await process_frame
-		var ls: Array = m.screen.find_children("*", "Label", true, false)
-		var bad := _bad_lines(ls, int(v[0]))
-		check(B.page == "first" and _board(m).rows.size() == 10 and ls.size() > 30 and bad == "",
-			"first page %s: every line is whole and clear%s" % [str(v), bad])
-		m.free()
-	B.page = ""
 	save.reset_progress()
 	save.stats["seq_best"] = 6
 	save.stats["matches"] = 1000
-	m = await _menu(["missions"])
+	m = await _menu(["first_steps"])
 	await _until(func(): return _has_board(m))
-	m._show(m._build("missions"), false)
+	m._show(m._build("first_steps"), false)
 	await process_frame
 	await process_frame
-	b = _board(m)
-	check(_claims(m).size() == 2 and B.page == "first", "two finished steps: two claim buttons on the first page")
+	check(_claims(m).size() == 2, "two finished steps: two claim buttons")
 	var before: int = save.coins
-	var btn = _claims(m)[0]
+	var btn: Button = _claims(m)[0] as Button
 	btn.pressed.emit()
 	btn.pressed.emit()
 	check(save.coins == before + 1000 and M.claimable() == 1, "a finished step pays 1000 once even on a second press")
 	m.free()
-	B.page = ""
-	save.reset_progress()
-	var ids: Array = []
-	for step in M.FIRST_STEPS:
-		ids.append(String(step.id))
-	save.missions["first"] = {"c": ids}
-	m = await _menu(["missions"])
-	await _until(func(): return _has_board(m))
-	m._show(m._build("missions"), false)
-	await process_frame
-	await process_frame
-	b = _board(m)
-	check(b.find_child("Tab_first", true, false) == null and b.find_child("Tab_period", true, false) == null,
-		"all ten steps claimed: no tab buttons")
-	check(b.rows.size() == 11 and b.rows.has("daily0") and b.rows.has("weekly7") and not b.rows.has("first0"),
-		"all ten steps claimed: the eleven day and week rows are shown")
-	m.free()
-	B.page = ""
 	root.size = Vector2i(720, 1280)
 	settings.values["text_size"] = 0
 	root.get_node("Locale").apply("pt_BR")

@@ -6,7 +6,7 @@ const Cli = preload("res://scripts/util/cli.gd")
 signal stats_changed
 signal mission_done(kind: String, index: int)
 
-const VERSION := 3
+const VERSION := 4
 ## Revision of the achievements list: an older profile is caught up once, silently (Achievements.check).
 const ACH_REV := 888
 const INK_FILTER_ID := "ink_papyrus"
@@ -61,6 +61,7 @@ var enabled_bases: Array = ["desert"]
 const PILLAR_IDS := ["rock", "papiro", "pilone", "djed", "nilometro", "naos", "canopos", "anubis", "ra"]
 const PILLAR_UNLOCK_COST := 2000
 var unlocked_pillars: Array = ["rock"]
+var unlocked_gods: Array = []
 
 
 func _ready() -> void:
@@ -111,6 +112,7 @@ func _reset_fields() -> void:
 	fixed_base = "desert"
 	enabled_bases = ["desert"]
 	unlocked_pillars = ["rock"]
+	unlocked_gods = []
 
 
 func load_data() -> void:
@@ -150,8 +152,6 @@ func load_data() -> void:
 	if j is Dictionary:
 		journey = j
 	selected_god = String(d.get("selected_god", "ra"))
-	if not (selected_god in Data.ACTIVE_GOD_IDS):
-		selected_god = Data.ACTIVE_GOD_IDS[0]
 	var uf = d.get("unlocked_filters", [])
 	if uf is Array:
 		unlocked_filters = []
@@ -205,6 +205,15 @@ func load_data() -> void:
 			var ps := String(pid)
 			if ps in PILLAR_IDS and not (ps in unlocked_pillars):
 				unlocked_pillars.append(ps)
+	unlocked_gods = []
+	var ug = d.get("unlocked_gods", [])
+	if ug is Array:
+		for gid in ug:
+			if not (gid is String):
+				continue
+			var gs: String = String(gid)
+			if Data.GOD_PRICE.has(gs) and not (gs in unlocked_gods):
+				unlocked_gods.append(gs)
 	# v1 profiles had no stats: seed the lifetime counters that v1 already tracked
 	if int(d.get("version", 1)) < 2:
 		stat_max("runs", runs)
@@ -212,12 +221,17 @@ func load_data() -> void:
 	# v2 profiles come from the 33-stage Journey: the new Ra + Anubis + Duat Journey starts from zero (creator, 2026-12-21)
 	if int(d.get("version", 1)) < 3:
 		migrate_journey_v3()
+	# profiles from before the gods were bought with gold keep what the old rule had opened for them (creator, 2026-12-31)
+	if int(d.get("version", 1)) < 4:
+		migrate_gods_v4()
+	if not (selected_god in Data.ACTIVE_GOD_IDS) or not is_god_unlocked(selected_god):
+		selected_god = Data.ACTIVE_GOD_IDS[0]
 	_seed_statistics()
 
 
 ## Journey rework (Ra + Anubis + Duat, 9 stages; creator, 2026-12-21): the stars saved from the old map are zeroed,
-## god unlocks are re-earned only by the new rules (Ra's Trial, or reaching phase 3 in Endless) and the Journey
-## achievements (stars per region, stages cleared) are recalculated. Gold already paid for them is kept.
+## the Journey achievements (stars per region, stages cleared) are recalculated and the old god unlocks are left to
+## the v4 migration. Gold already paid for them is kept.
 func migrate_journey_v3() -> void:
 	journey = {}
 	for k in stats.keys():
@@ -226,9 +240,27 @@ func migrate_journey_v3() -> void:
 	for id in achievements.keys():
 		if String(id).begins_with("stars_") or String(id).begins_with("stages_"):
 			achievements.erase(id)
-	if not is_god_unlocked(selected_god):
-		selected_god = Data.ACTIVE_GOD_IDS[0]
 	save_data()
+
+
+## Gods bought with gold (creator, 2026-12-31): a profile from an older version keeps every god of GOD_PRICE that the
+## OLD rule (phase reached in Endless or the previous region's Trial won) had opened for it. Runs once, after the v3
+## migration, and is written to disk.
+func migrate_gods_v4() -> void:
+	for gid in Data.GOD_PRICE:
+		var id := String(gid)
+		if _old_god_rule(id) and not (id in unlocked_gods):
+			unlocked_gods.append(id)
+	save_data()
+
+
+## The OLD unlock rule, kept only for the save migration: free from the start (GOD_UNLOCK 0), the previous region's
+## Trial won, or the god's phase reached in Endless.
+func _old_god_rule(god_id: String) -> bool:
+	if best_level >= int(Data.GOD_UNLOCK.get(god_id, 0)):
+		return true
+	var i := Journey.REGIONS.find(god_id)
+	return i > 0 and int(journey.get(Journey.REGIONS[i - 1] + "_trial", 0)) > 0
 
 
 ## Best phase ever reached in Endless, with any god.
@@ -331,7 +363,7 @@ func to_dict() -> Dictionary:
 		"seen_curiosities": seen_curiosities,
 		"unlocked_bases": unlocked_bases, "base_mode": base_mode,
 		"fixed_base": fixed_base, "enabled_bases": enabled_bases,
-		"unlocked_pillars": unlocked_pillars}
+		"unlocked_pillars": unlocked_pillars, "unlocked_gods": unlocked_gods}
 
 
 func has_filter(id: String) -> bool:
@@ -403,6 +435,21 @@ func buy_pillar(id: String, cost: int = PILLAR_UNLOCK_COST) -> bool:
 	coins -= cost
 	stat_add("gold_spent", cost)
 	unlocked_pillars.append(id)
+	save_data()
+	stats_changed.emit()
+	return true
+
+
+## Buys a god with gold (creator, 2026-12-31): Anubis 1000, Set 5000; Ra is free. Not while the first lesson is played.
+func buy_god(id: String) -> bool:
+	if not Data.GOD_PRICE.has(id) or is_god_unlocked(id) or lesson != null:
+		return false
+	var cost: int = int(Data.GOD_PRICE[id])
+	if coins < cost:
+		return false
+	coins -= cost
+	stat_add("gold_spent", cost)
+	unlocked_gods.append(id)
 	save_data()
 	stats_changed.emit()
 	return true
@@ -645,12 +692,12 @@ func journey_record(stage_id: String, stars: int) -> bool:
 	return improved
 
 
-## A god is free from the start (Ra), after the previous region's Trial, or by reaching its phase in Endless.
+## A god is free from the start (Ra), bought with gold (GOD_PRICE) or kept from an old profile (unlocked_gods). The
+## OLD phase/Trial rule survives only in the v4 migration (_old_god_rule).
 func is_god_unlocked(god_id: String) -> bool:
-	if best_level >= int(Data.GOD_UNLOCK.get(god_id, 0)):
+	if not Data.GOD_PRICE.has(god_id) and int(Data.GOD_UNLOCK.get(god_id, 0)) == 0:
 		return true
-	var i := Journey.REGIONS.find(god_id)
-	return i > 0 and int(journey.get(Journey.REGIONS[i - 1] + "_trial", 0)) > 0
+	return god_id in unlocked_gods
 
 
 func _previous_day(yyyymmdd: int) -> int:
@@ -678,9 +725,12 @@ func save_run(data: Dictionary) -> void:
 	write_atomic(stage_run_path() if String(data.get("stage", "")) != "" else run_path, JSON.stringify(data))
 
 
-## The most recent run in progress, free or Journey stage; {} when there is none.
+## The most recent run in progress, free or Journey stage; {} when there is none. While the Journey is closed the suspended
+## stage stays on the disk, untouched, for when the campaign returns.
 func load_run() -> Dictionary:
 	var free_run := read_json(run_path)
+	if not Data.JOURNEY_OPEN:
+		return free_run
 	var stage_run := read_json(stage_run_path())
 	if not stage_run.is_empty() and Journey.stage(String(stage_run.get("stage", ""))).is_empty():
 		stage_run = {}   # a stage that no longer exists
@@ -699,9 +749,10 @@ func clear_run(is_stage: bool = false) -> void:
 
 
 ## Another run of the same kind starts while one is suspended: the suspended one ends there and is paid once, with
-## the same sums as game_3d.gd _finalize_run(). A suspended stage ends as a stage that was not cleared.
+## the same sums as game_3d.gd _finalize_run(). A suspended stage ends as a stage that was not cleared; while the Journey
+## is closed it stays on the disk, untouched.
 func close_suspended(is_stage: bool) -> void:
-	if read_only:
+	if read_only or (is_stage and not Data.JOURNEY_OPEN):
 		return
 	var d := read_json(stage_run_path() if is_stage else run_path)
 	if d.is_empty():

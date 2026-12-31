@@ -1,6 +1,6 @@
 # Set is playable (creator, 2026-12-25): free from the start, drawn by the daily event and by modifier 3.
 screen phone; wait 0.2
-profile new
+profile new; gods unlock set
 expect Save.is_god_unlocked("set") and "set" in Data.ACTIVE_GOD_IDS
 go gods; until menu != null and menu.stack.size() == 1 and menu.stack[0] == "gods" and not main.transition_host.is_busy() 8; wait 0.4
 set menu.gods_view "set"; get menu._show(menu._build_gods(), false); wait 0.2

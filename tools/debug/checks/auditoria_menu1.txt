@@ -12,7 +12,7 @@ expect menu.screen.get_meta("of", "") == ""
 
 # BUG 32: a double tap on Choose on the Gods screen does not start a run; after the blind window the Play ribbon works.
 go gods; until menu != null and menu.stack.size() == 1 and menu.stack[0] == "gods" and not main.transition_host.is_busy() 8; wait 0.4
-set Save.best_level 3; set Save.selected_god "ra"; get Save.clear_all_runs()
+gods unlock anubis; set Save.best_level 3; set Save.selected_god "ra"; get Save.clear_all_runs()
 set menu.selected "ra"; set menu.gods_view "anubis"
 get menu._show(menu._build_gods(), false)
 wait 0.2

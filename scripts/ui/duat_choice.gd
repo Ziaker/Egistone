@@ -289,7 +289,7 @@ func _build_side(g: String, i: int, y: float) -> void:
 		var why := _text("", 21, "body", Nilo.HUD_LABEL, Rect2(26, 58, W * 0.5 - 52, 106), box)
 		why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		why.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		why.text = tr("GODS_LOCKED") % [Data.god_name("ra"), int(Data.GOD_UNLOCK.get(g, 0))]
+		why.text = tr("GODS_LOCKED") % [Data.god_name(g), StoneUi.group(int(Data.GOD_PRICE.get(g, 0)))]
 		var f: Font = why.get_theme_font("font")
 		var px := why.get_theme_font_size("font_size")
 		while px > 16 and f.get_multiline_string_size(why.text, HORIZONTAL_ALIGNMENT_CENTER, why.size.x, px).y > why.size.y:

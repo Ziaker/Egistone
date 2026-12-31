@@ -356,18 +356,22 @@ func _modes() -> void:
 	check(sat_score_i == -1 or M._int(M._peek("daily", 20261226).p[sat_score_i]) == 100, "Saturday's daily keeps Saturday's score")
 	save.reset_progress()
 	M.forced_now = _at(2026, 12, 27, 13)
+	var bad_stages := 0
+	var bad_weeks := 0
 	for i in 300:
 		var wid: int = M.week_id(_at(2026, 12, 27) + 7 * 86400 * i)
 		var wm: Array = M.missions("weekly", wid)
-		if wm.any(func(m): return String(m.tpl) == "STAGES"):
-			M.forced_now = _at(int(wid / 10000), int((wid / 100) % 100), int(wid % 100), 13)
-			var w0: Array = M.missions("weekly", wid)
-			var si: int = w0.find(w0.filter(func(m): return String(m.tpl) == "STAGES")[0])
-			save.record_stage("test_stage", 1, 0, 1, "ra", 1, 1, {}, false)
-			check(int(M.list("weekly")[si].progress) == 1, "a stage won on Sunday counts in the new week")
-			save.record_stage("test_stage", 0, 0, 1, "ra", 1, 1, {}, false)
-			check(int(M.list("weekly")[si].progress) == 1, "a lost stage counts nothing")
-			break
+		var uniq := {}
+		for m in wm:
+			uniq[String(m.tpl)] = true
+			if String(m.tpl) == "STAGES":
+				bad_stages += 1
+		if wm.size() != 8 or uniq.size() != 8:
+			bad_weeks += 1
+	check(bad_stages == 0, "the Journey being closed, no week draws STAGES")
+	check(bad_weeks == 0, "300 weeks: still eight different templates")
+	save.record_stage("test_stage", 1, 0, 1, "ra", 1, 1, {}, false)
+	check(M.list("weekly").all(func(m): return String(m.tpl) != "STAGES") and M.list("weekly").all(func(m): return int(m.progress) == 0), "a stage win does not count in the weekly list while the Journey is closed")
 	save.reset_progress()
 	M.forced_now = _at(2026, 12, 24, 13)
 	var dm: Array = M.missions("daily")
@@ -429,27 +433,27 @@ func _lesson() -> void:
 	var old_w: int = 20261220
 	var st: int = _missions_i("weekly", old_w, "score")
 	check(st >= 0 and M._int(M._peek("weekly", old_w).p[st]) == 100, "a run crossing midnight keeps Saturday's score in the old week")
-	var cover: bool = false
+	var forced_week := false
 	for i in 6:
-		M.forced_now = _at(2026, 12, 27, 13)
 		var wid2: int = M.week_id(_at(2026, 12, 27) + 7 * 86400 + i * 7 * 86400)
-		if M.missions("weekly", wid2).any(func(m): return String(m.tpl) == "STAGES"):
-			M.forced_now = _at(int(wid2 / 10000), int((wid2 / 100) % 100), int(wid2 % 100), 13)
-			save.reset_progress()
-			var wm2: Array = M.missions("weekly", wid2)
-			var si2: int = wm2.find(wm2.filter(func(m): return String(m.tpl) == "STAGES")[0])
-			fg.pending_run = {"score": 500}
-			fg.score = 500
-			fg.run_tally._process(0.016)
-			fg.pending_run = {}
-			fg.run_tally._process(0.016)
-			fg.score = 600
-			fg.run_tally._process(0.016)
-			save.record_stage("test_stage", 2, 600, 1, "ra", 1, 1, {}, true)
-			check(int(M.list("weekly")[si2].progress) == 1, "a run suspended on Saturday and won on Sunday counts the win once")
-			cover = true
-			break
-	check(cover, "a week with STAGES exists")
+		var si2: int = _missions_i("weekly", wid2, "score")
+		if si2 < 0:
+			continue
+		M.forced_now = _at(int(wid2 / 10000), int((wid2 / 100) % 100), int(wid2 % 100), 13)
+		save.reset_progress()
+		fg.pending_run = {"score": 500}
+		fg.score = 500
+		fg.run_tally._process(0.016)
+		fg.pending_run = {}
+		fg.run_tally._process(0.016)
+		fg.score = 600
+		fg.run_tally._process(0.016)
+		check(int(M.list("weekly")[si2].progress) == 100, "a run resumed on Sunday counts only its new 100 points in the week")
+		save.record_stage("test_stage", 2, 600, 1, "ra", 1, 1, {}, true)
+		check(M.list("weekly").all(func(m): return String(m.tpl) != "STAGES"), "a stage won with the Journey closed adds nothing to the weekly list")
+		forced_week = true
+		break
+	check(forced_week, "a weekly score mission exists")
 	save.reset_progress()
 	fg.queue_free()
 	# the first lesson through the real hooks

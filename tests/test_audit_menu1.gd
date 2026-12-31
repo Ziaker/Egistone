@@ -62,6 +62,8 @@ func _run() -> void:
 	save.run_path = "user://test_audit_menu1_run.json"
 	save._reset_fields()
 	save.best_level = 3
+	save.coins = 1000
+	check(save.buy_god("anubis"), "setup: Anubis is bought with 1000 gold")
 	save.selected_god = "anubis"
 	save.tutorial_done = true
 	check(save.is_god_unlocked("anubis"), "setup: Anubis is unlocked")

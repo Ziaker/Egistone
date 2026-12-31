@@ -114,17 +114,20 @@ func test_achievements(ach, loc, data) -> void:
 		if int(d.reward) <= 0:
 			rewards_ok = false
 	check(rewards_ok, "every achievement gives gold")
-	# those of gods nobody can play yet wait out of sight, by rule (2026-12-22)
+	# those of gods nobody can play yet wait out of sight, by rule (2026-12-22), and so do the Journey ones while it is closed
 	var save = root.get_node("Save")
 	var shown: Array = ach.available_defs()
 	var wrong := []
 	var away := 0
+	var closed := 0
 	for d in ach.defs:
 		var idle: bool = d.god != "" and not (d.god in data.ACTIVE_GOD_IDS)
+		var journey: bool = (String(d.family) == "stars" or String(d.family) == "stages") and not bool(data.JOURNEY_OPEN)
 		away += int(idle)
-		if idle == (d in shown):
+		closed += int(journey)
+		if (idle or journey) == (d in shown):
 			wrong.append(d.id)
-	check(wrong.is_empty() and away == 144, "only what a playable god can earn is listed: %d of %d %s" % [shown.size(), ach.defs.size(), wrong.slice(0, 5)])
+	check(wrong.is_empty() and away == 144 and closed == 24, "only what can be earned today is listed: %d of %d %s" % [shown.size(), ach.defs.size(), wrong.slice(0, 5)])
 	check(shown.filter(func(d): return d.family == "ascension").size() == 12, "the 12 of Ascension stay listed")
 	var isis: Dictionary = ach.defs.filter(func(d): return d.god == "isis")[0]
 	save.stats[isis.stat] = int(isis.target)

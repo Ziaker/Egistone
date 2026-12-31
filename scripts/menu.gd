@@ -201,8 +201,8 @@ func _build(name: String) -> Control:
 			return _build_gods()
 		"event":
 			return _build_event()
-		"missions":
-			return _build_missions()
+		"missions", "first_steps":
+			return _build_missions(name == "first_steps")
 		"journey":
 			return _build_journey()
 		"duat":
@@ -236,9 +236,9 @@ func open(name: String) -> void:
 	archive_tab = "achievements"
 	if name != "title" and name != "gods":
 		_theme_leave(THEME_LEAVE_FADE)
-	if name == "missions" and not Settings.reduce_motion():
-		MissionsBoard.warm()
-		_sweep(_swap_in.bind(name), false, name)
+	if MissionsRibbon.LOOKS.has(name) and not Settings.reduce_motion():
+		MissionsBoard.warm(name == "first_steps")
+		_sweep(_swap_in.bind(name), false, name, name)
 		return
 	_cut(_swap_in.bind(name), "forward", name)
 
@@ -267,8 +267,8 @@ func back() -> bool:
 		_theme_set_god(selected, THEME_CROSSFADE)
 	elif name != "gods":
 		_theme_leave(THEME_LEAVE_FADE)
-	if left == "missions" and not Settings.reduce_motion():
-		_sweep(func(): _show(_build(name)), true)
+	if MissionsRibbon.LOOKS.has(left) and not Settings.reduce_motion():
+		_sweep(func(): _show(_build(name)), true, left)
 		return true
 	_cut(func(): _show(_build(name)), "back")
 	return true
@@ -293,7 +293,7 @@ func _show(c: Control, animate: bool = true) -> void:
 			StoneUi.engrave_all(n)
 	if not stack.is_empty():
 		screen.set_meta("of", stack.back())
-		if stack.back() != "missions":         # the board paints its own night
+		if not MissionsRibbon.LOOKS.has(stack.back()):         # the board paints its own night
 			Night.dress(c)
 	move_child(wipe, -1)
 	if not animate:
@@ -628,12 +628,17 @@ func _build_title() -> Control:
 		open("curiosities"))
 	r.add_child(cur_btn)
 	_missions_ribbon(r)
-	var modes := [["MENU_JOURNEY", "carnelian", "mountains", func(): open("journey")],
-		["MENU_ENDLESS", "lapis", "infinity", func():
+	var modes := [["MENU_ENDLESS", "lapis", "infinity", func():
 			_ask_suspended(false, func():
 				_theme_leave(THEME_CONFIRM_FADE)
 				play_pressed.emit(selected, false))],
 		["MENU_DAILY", "sand", "calendar", func(): open("event")]]
+	# the Journey is closed for now: Endless is the main ribbon and it waits at the end (creator, 2026-12-31)
+	if Data.JOURNEY_OPEN:
+		modes.push_front(["MENU_JOURNEY", "carnelian", "mountains", func(): open("journey")])
+	else:
+		modes.append(["MENU_JOURNEY", "granite", "mountains", Callable()])
+	var main_mode := "MENU_JOURNEY" if Data.JOURNEY_OPEN else "MENU_ENDLESS"
 	if Save.has_run():
 		modes.push_front(["MENU_RESUME", "gold", "next", func():
 			_theme_leave(THEME_CONFIRM_FADE)
@@ -641,24 +646,34 @@ func _build_title() -> Control:
 	var ys := [800.0, 917.0, 1012.0]
 	if modes.size() == 4:
 		ys = [690.0, 800.0, 917.0, 1012.0]
+	if not Data.JOURNEY_OPEN:              # the hint of the daily event goes between its ribbon and the closed one
+		ys = [784.0, 899.0, 1040.0] if modes.size() == 3 else [676.0, 784.0, 899.0, 1040.0]
 	var dy := H - 1280.0   # the ribbons and the footer keep to the bottom edge, near the thumb
 	ys = ys.map(func(v): return v + dy)
 	var ribbon_infos := []
 	_title_ribbons = []
 	var slide := TitleRibbons.SHIFT if selected == "anubis" else 0.0      # his lantern hangs on the left
 	for i in modes.size():
-		var first: bool = modes[i][0] == "MENU_JOURNEY"
+		var first: bool = modes[i][0] == main_mode
+		var closed: bool = modes[i][0] == "MENU_JOURNEY" and not Data.JOURNEY_OPEN
 		var sz := Vector2(547, 103) if first else Vector2(483, 87)
 		if is_set:
 			sz.x = 438.0 if first else 386.0                       # shorter and to the left: his drum is on the right
-		var b := Nilo.ribbon(StoneUi.sentence(tr(modes[i][0])), modes[i][1], sz, 52 if first else 43, modes[i][2])
+		var word := StoneUi.sentence(tr(modes[i][0]))
+		var b := Nilo.ribbon(word + " · " + tr("MENU_SOON") if closed else word, modes[i][1], sz, 52 if first else (34 if closed else 43), modes[i][2])
+		b.name = "Mode_" + String(modes[i][0]).trim_prefix("MENU_")
 		b.position = Vector2((W - sz.x) * 0.5 + slide, ys[i])
 		if is_set:
 			b.position.x = 0.0 if first else 25.0
-			Nilo.shrink_label(b, sz.x - (52 if first else 43) * 0.95 - 16.0 - 30.0)
+			Nilo.shrink_label(b, sz.x - (52 if first else (34 if closed else 43)) * 0.95 - 16.0 - 30.0)
+		elif closed:
+			Nilo.shrink_label(b, sz.x - 34 * 0.95 - 16.0 - 40.0)
 		if slide > 0.0 and (first or modes[i][0] == "MENU_RESUME"):
 			Nilo.nudge_label(b, 20.0 if first else 34.0)                # clear of the burnt end
-		b.pressed.connect(modes[i][3])
+		if closed:
+			b.disabled = true
+		else:
+			b.pressed.connect(modes[i][3])
 		r.add_child(b)
 		ribbon_infos.append({"b": b, "kind": modes[i][1]})
 		_title_ribbons.append(b)
@@ -673,7 +688,7 @@ func _build_title() -> Control:
 		StoneUi.fit(daily_hint, 386 if selected == "set" else 520))
 	daily_hint.add_child(clock)
 	daily_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	daily_hint.position = Vector2(100 + slide, 1106 + dy)
+	daily_hint.position = Vector2(100 + slide, (1106 if Data.JOURNEY_OPEN else 993) + dy)
 	daily_hint.size = Vector2(520, 34)
 	StoneUi.fit(daily_hint, 520)
 	if is_set:
@@ -718,10 +733,13 @@ func _build_title() -> Control:
 ## The living ribbon under the gold that leads to the missions.
 func _missions_ribbon(r: Control) -> void:
 	_missions_sync()
-	var b := MissionsRibbon.new()
-	b.name = "Missions"
-	b.setup(self, Missions.claimable())
-	r.add_child(b)
+	for k in ["missions", "first_steps"]:
+		if k == "first_steps" and not Missions.first_open():
+			continue
+		var b := MissionsRibbon.new()
+		b.name = "Missions" if k == "missions" else "FirstSteps"
+		b.setup(self, k)
+		r.add_child(b)
 
 
 ## What was finished and not collected before its day or week ended is paid here, and told.
@@ -731,23 +749,23 @@ func _missions_sync() -> void:
 		_toast.call_deferred(tr("MISSIONS_AUTO_PAID") % StoneUi.group(paid))
 
 
-func _build_missions() -> Control:
+func _build_missions(first := false) -> Control:
 	_missions_sync()                       # midnight may have passed on the title
 	var r := _root()
 	var s: Control = MissionsBoard.new()
 	r.add_child(s)
-	s.setup(self)
+	s.setup(self, first)
 	return r
 
 
 ## Title <-> missions: the cloth of the ribbon crosses the whole screen, and the board is behind it.
-func _sweep(swap: Callable, coming_back: bool, pending := "") -> void:
+func _sweep(swap: Callable, coming_back: bool, of: String, pending := "") -> void:
 	if _pending_push != "" and _pending_push != pending:
 		_pending_push = ""
 	_cancel_cut()
 	if pending != "":
 		_pending_push = pending
-	var d: Dictionary = MissionsRibbon.LOOK
+	var d: Dictionary = MissionsRibbon.LOOKS[of]
 	var c := ColorRect.new()
 	c.name = "Sweep"
 	c.size = Vector2(W, H + safe_top + safe_bottom)
@@ -758,8 +776,8 @@ func _sweep(swap: Callable, coming_back: bool, pending := "") -> void:
 	for k in ["dye", "deep", "thread"]:
 		m.set_shader_parameter(k, d[k])
 	var dark := 1 if Night.on() else 0
-	m.set_shader_parameter("dye", MissionsRibbon.SWEEP_DYE[dark])
-	m.set_shader_parameter("deep", MissionsRibbon.SWEEP_DEEP[dark])
+	m.set_shader_parameter("dye", d.sweep[dark])
+	m.set_shader_parameter("deep", d.sweep_deep[dark])
 	m.set_shader_parameter("size", c.size)
 	m.set_shader_parameter("flip", coming_back)
 	c.material = m
@@ -948,16 +966,31 @@ func _build_gods() -> Control:
 			Save.ascension = n
 			Save.save_data())
 	var label := ""
-	if not unlocked:
+	var price := int(Data.GOD_PRICE.get(g, 0)) if g in Data.ACTIVE_GOD_IDS and not unlocked else 0
+	if price > 0:
+		label = tr("BASE_BUY") % StoneUi.group(price)
+	elif not unlocked:
 		label = tr("GODS_LOCKED_SHORT") if tr("GODS_LOCKED_SHORT") != "GODS_LOCKED_SHORT" else "🔒"
 	elif g == selected:
 		label = tr("GODS_PLAY_WITH") % Data.god_name(g)
 	else:
 		label = tr("GODS_SELECT")
-	var act := Nilo.ribbon(label, "carnelian" if unlocked else "granite", Vector2(483, 87), 40)
+	var act := Nilo.ribbon(label, "carnelian" if unlocked else ("gold" if price > 0 and Save.coins >= price else "granite"), Vector2(483, 87), 40, "sun" if price > 0 else "")
 	act.position = Vector2((W - 483) * 0.5, 1162 + dy)
-	act.disabled = not unlocked
+	act.name = "GodAction"
+	if price > 0:                                # the price in figures of full height: the old-style 0 reads as an "o"
+		var tall := FontVariation.new()
+		tall.base_font = Ui.font("head")
+		tall.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("lnum"): 1}
+		act.add_theme_font_override("font", tall)
+	act.disabled = not unlocked and (price == 0 or Save.coins < price)
 	act.pressed.connect(func():
+		if price > 0:
+			if Save.buy_god(g):
+				Settings.haptic(30, 0.5)
+				_show(_build_gods(), false)
+				_toast(tr("PILLAR_UNLOCKED_MSG") % Data.god_name(g))
+			return
 		if g == selected:
 			_ask_suspended(false, func():
 				_theme_leave(THEME_CONFIRM_FADE)
@@ -982,7 +1015,10 @@ func _build_gods() -> Control:
 func _unlock_hint(g: String) -> String:
 	if not (g in Data.ACTIVE_GOD_IDS):
 		return tr("GODS_SOON")
-	return tr("GODS_LOCKED") % [Data.god_name("ra"), int(Data.GOD_UNLOCK.get(g, 0))]
+	var price := int(Data.GOD_PRICE.get(g, 0))
+	if Save.coins < price:
+		return tr("GODS_SHORT") % [Data.god_name(g), StoneUi.group(price), StoneUi.group(price - Save.coins)]
+	return tr("GODS_LOCKED") % [Data.god_name(g), StoneUi.group(price)]
 
 
 # ---------------- journey ----------------
@@ -1772,7 +1808,14 @@ func _toast(text: String) -> void:
 	box.add_child(l)
 	add_child(box)
 	box.reset_size()
-	box.position = Vector2((W - box.size.x) * 0.5, safe_top + H - TOAST_FOOT - box.size.y)
+	var foot := TOAST_FOOT
+	if stack.is_empty() and not Data.JOURNEY_OPEN:      # over the closed Journey ribbon; a taller one covers the hint of the event too
+		foot = 153.0
+		if box.size.y > 104.0:
+			box.custom_minimum_size.y = 138.0
+			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			box.reset_size()
+	box.position = Vector2((W - box.size.x) * 0.5, safe_top + H - foot - box.size.y)
 	Ui.enter(box, 0.0, Vector2(0, 80))
 	var tw := box.create_tween()
 	tw.tween_interval(maxf(2.3, 0.4 + 0.05 * text.length()))   # time to read it

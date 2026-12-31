@@ -13,15 +13,15 @@ const FIRST_REWARD := 1000
 ## The ten one-time starter missions ("first steps"): all open from the start, any order, one reward each, no period.
 const FIRST_STEPS := [
 	{"id": "seq", "tpl": "FIRST_SEQ", "metric": "seq", "goal": 6},
-	{"id": "ra", "tpl": "FIRST_RA", "metric": "stages", "goal": 1},
+	{"id": "god", "tpl": "FIRST_GOD", "metric": "god", "goal": 1},
 	{"id": "phase", "tpl": "FIRST_PHASE", "metric": "phase", "goal": 6},
 	{"id": "matches", "tpl": "FIRST_MATCHES", "metric": "matches", "goal": 1000},
 	{"id": "mummies", "tpl": "FIRST_MUMMIES", "metric": "mummies", "goal": 20},
-	{"id": "anubis", "tpl": "FIRST_ANUBIS", "metric": "stages", "goal": 1},
-	{"id": "chain", "tpl": "FIRST_CHAIN", "metric": "chain", "goal": 5},
-	{"id": "perfect", "tpl": "FIRST_PERFECT", "metric": "perfect", "goal": 20},
-	{"id": "daily", "tpl": "FIRST_DAILY", "metric": "daily_stars", "goal": 6},
-	{"id": "boss", "tpl": "FIRST_BOSS", "metric": "boss", "goal": 1},
+	{"id": "chain", "tpl": "FIRST_CHAIN", "metric": "chain", "goal": 4},
+	{"id": "perfect", "tpl": "FIRST_PERFECT", "metric": "perfect", "goal": 12},
+	{"id": "daily", "tpl": "FIRST_DAILY", "metric": "daily_stars", "goal": 3},
+	{"id": "spells", "tpl": "FIRST_SPELLS", "metric": "spells", "goal": 800},
+	{"id": "mummies2", "tpl": "FIRST_MUMMIES", "metric": "mummies", "goal": 50},
 ]
 const KEEP := {"daily": 10, "weekly": 4}
 const DAY := 86400
@@ -154,16 +154,14 @@ static func _first_value(id: String) -> int:
 	match id:
 		"seq":
 			return Save.stat("seq_best")
-		"ra":
-			return 1 if int(Save.journey.get("ra_trial", 0)) > 0 else 0
+		"god":
+			return 1 if Save.is_god_unlocked("anubis") else 0
 		"phase":
 			return Save.best_endless_phase()
 		"matches":
 			return Save.stat("matches")
-		"mummies":
+		"mummies", "mummies2":
 			return Save.stat("blocks_mummy") + Save.stat("blocks_mummyblue")
-		"anubis":
-			return 1 if int(Save.journey.get("anubis_trial", 0)) > 0 else 0
 		"chain":
 			var n := 0
 			for g in Data.GOD_IDS:
@@ -173,8 +171,12 @@ static func _first_value(id: String) -> int:
 			return Save.stat("drawings_perfect")
 		"daily":
 			return Save.stat("daily_stars")
-		"boss":
-			return Save.stat("boss_wins_endless")
+		"spells":
+			var total: int = 0
+			for k in Save.stats:
+				if String(k).begins_with("spell_cast_"):
+					total += Save.stat(String(k))
+			return total
 	return 0
 
 
@@ -256,11 +258,12 @@ static func claim(kind: String, index: int) -> int:
 	return reward
 
 
-## How many missions of the current day, the current week and the starter ten are done and still unclaimed.
-static func claimable() -> int:
+## How many missions of the given kinds (day, week and starter ten by default) are done and still unclaimed.
+static func claimable(kinds: Array = [DAILY, WEEKLY, FIRST]) -> int:
 	var n := 0
-	for kind in [DAILY, WEEKLY, FIRST]:
-		for m in list(kind):
+	for kind in kinds:
+		var k := String(kind)
+		for m in list(k):
 			if bool(m.done) and not bool(m.claimed):
 				n += 1
 	return n
@@ -557,19 +560,45 @@ static func _weekly(wday: int) -> Array:
 	while chosen.size() < 8 and not pool.is_empty():
 		chosen.append(pool.pop_at(pick_rng.randi_range(0, pool.size() - 1)))
 	var tpls: Array = WEEKLY_ORDER.filter(func(t): return t in chosen)
+	var replacement := ""
+	if not Data.JOURNEY_OPEN and "STAGES" in tpls:
+		for t in WEEKLY_POOL:
+			var cand: String = String(t)
+			if cand == "STAGES" or cand in chosen:
+				continue
+			if cand == "SYMBOL2" and not ("SYMBOL" in chosen):
+				continue
+			replacement = cand
+			break
+		if replacement != "":
+			var si: int = tpls.find("STAGES")
+			tpls[si] = replacement
 	var sym_rng := _rng(week, "weekly_sym")
 	var syms: Array = []
+	var sym_for := {}
+	for t in tpls:
+		var tname: String = String(t)
+		if not (tname == "SYMBOL" or tname == "SYMBOL2") or tname == replacement:
+			continue
+		var sym_pool: Array = Data.SYMBOLS.filter(func(s): return not (s in syms))
+		var picked: String = String(sym_pool[sym_rng.randi_range(0, sym_pool.size() - 1)])
+		syms.append(picked)
+		sym_for[tname] = picked
 	var out := []
-	for tpl in tpls:
-		var def: Dictionary = TEMPLATES[tpl]
+	for t in tpls:
+		var tname: String = String(t)
+		var def: Dictionary = TEMPLATES[tname]
 		var arg := ""
 		var metric := String(def.metric)
-		if tpl == "SYMBOL" or tpl == "SYMBOL2":
-			var sym_pool: Array = Data.SYMBOLS.filter(func(s): return not (s in syms))
-			arg = String(sym_pool[sym_rng.randi_range(0, sym_pool.size() - 1)])
-			syms.append(arg)
+		if tname == "SYMBOL" or tname == "SYMBOL2":
+			if sym_for.has(tname):
+				arg = String(sym_for[tname])
+			else:
+				var sym_pool: Array = Data.SYMBOLS.filter(func(s): return not (s in syms))
+				arg = String(sym_pool[sym_rng.randi_range(0, sym_pool.size() - 1)])
+				syms.append(arg)
 			metric = "sym_" + arg
-		out.append({"tpl": tpl, "metric": metric, "goal": int(def.weekly), "reward": 0, "level": int(def.weight) - 1, "arg": arg})
+		out.append({"tpl": tname, "metric": metric, "goal": int(def.weekly), "reward": 0, "level": int(def.weight) - 1, "arg": arg})
 	# Weekly gold: total 1000 + 100 x randi(1..5), split by each mission's weight in 5-gold units, exact sum.
 	var reward_rng := _rng(week, "weekly_reward")
 	var total_gold := 1000 + 100 * reward_rng.randi_range(1, 5)

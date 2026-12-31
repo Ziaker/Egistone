@@ -1,5 +1,5 @@
 """Mural, papyri, roll and seal of the missions board. SVG layers -> Edge -> numpy (stone, pigment, chisel) -> webp.
-python tools/art/missions_board.py [folder] [day|night] [wall foot sheets roll seal]. Units: the 720-wide layout of the game; K px per unit."""
+python tools/art/missions_board.py [folder] [day|night|day_blue|night_blue] [wall foot sheets roll seal]. Units: the 720-wide layout of the game; K px per unit."""
 import subprocess, math, sys
 from pathlib import Path
 import numpy as np, cv2
@@ -9,11 +9,15 @@ EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 K = 1.5
 THEMES = {   # line, paint, half tone, pale paint, plaster, wall, lintel, signs on the wall, papyrus, its rim
     "day": ("#0a2a21", "#17543f", "#4f9474", "#a3c4a4", "#d3dcc0", "#2c6a53", "#174b3a", "#79b392", (.800, .838, .705), (.05, .20, .15)),
-    "night": ("#030d0a", "#0f3a2d", "#1f5c48", "#3f8068", "#7fae92", "#0a2019", "#071812", "#b99a4e", (.100, .222, .182), (.42, .66, .53))}
+    "night": ("#030d0a", "#0f3a2d", "#1f5c48", "#3f8068", "#7fae92", "#0a2019", "#071812", "#b99a4e", (.100, .222, .182), (.42, .66, .53)),
+    # the board of the first steps, in lapis (creator, 2026-12-31)
+    "day_blue": ("#0b1a3e", "#1d3f86", "#5479c2", "#a9bee0", "#dadfee", "#2d4f96", "#183370", "#86a3dc", (.765, .815, .895), (.06, .12, .30)),
+    "night_blue": ("#04081a", "#14295c", "#284684", "#4a6cb0", "#8fa6d6", "#0b1533", "#080f26", "#b99a4e", (.105, .155, .290), (.45, .56, .85))}
 TH = next((a for a in sys.argv[2:] if a in THEMES), "day")
 TMP = TMP/TH; TMP.mkdir(exist_ok=True)
 DEEP, MAL, JADE, PALE, WHITE, WALL, LINTEL, SIGN, SHEET, RIM = THEMES[TH]
-SHAFT = WHITE if TH == "day" else "#1c4a3b"          # the columns of the night stay in the shade
+BLUE, NIGHT = TH.endswith("_blue"), TH.startswith("night")
+SHAFT = WHITE if not NIGHT else ("#1f3767" if BLUE else "#1c4a3b")          # the columns of the night stay in the shade
 
 def svg(body, w, h, name, bg="none"):
     f = TMP / (name + ".html")
@@ -83,9 +87,9 @@ def wall():
         o += f'<path d="M{x} 210V{h}" stroke="{JADE}" stroke-width="2"/>'; y = 250
         while y < h-40:
             g = GLYPHS[rng.integers(len(GLYPHS))].replace("{G}", G)
-            if TH == "night":              # the ceiling of a tomb: rows of five-pointed stars
+            if NIGHT:                      # the ceiling of a tomb: rows of five-pointed stars
                 k = .8+.35*rng.random(); g = "".join(f'<path transform="rotate({a}) scale({k:.2f})" d="M0 0L-2.6 -3L0 -15L2.6 -3Z" fill="{SIGN}"/>' for a in range(int(rng.integers(-12, 12)), 350, 72))
-            o += f'<g transform="translate({x+25},{y})" opacity="{.5 if TH == "day" else .3+.6*rng.random():.2f}">' + g + "</g>"; y += 56
+            o += f'<g transform="translate({x+25},{y})" opacity="{.5 if not NIGHT else .3+.6*rng.random():.2f}">' + g + "</g>"; y += 56
         x += 50
     o += f'<path d="M{x} 210V{h}" stroke="{JADE}" stroke-width="2"/>'
     for cx in (16, 704): o += column(cx, 182, h, 54)
@@ -145,18 +149,18 @@ def sheet(w, h, seed, name, pad=14, torn=5.0, tone=None):
     rgb = np.array(tone, np.float32)*v[..., None]; rgb[..., 0] *= 1-.012*np.clip(blot, 0, 2)-.05*np.exp(-np.maximum(d, 0)/(10*K)); rgb[..., 2] *= 1-.03*np.clip(-blot, 0, 2)
     rim = np.clip(1.9-np.abs(d-1.0), 0, 1); rgb = rgb*(1-rim[..., None])+np.array(RIM)*rim[..., None]
     sh = gaussian_filter(np.roll(a, (round(5*K), round(2*K)), (0, 1)), 4.2*K)*.42
-    A = a+sh*(1-a); col = (rgb*a[..., None]+np.array([.05, .16, .12])*(sh*(1-a))[..., None])/np.maximum(A, 1e-4)[..., None]
+    A = a+sh*(1-a); col = (rgb*a[..., None]+np.array([.05, .09, .20] if BLUE else [.05, .16, .12])*(sh*(1-a))[..., None])/np.maximum(A, 1e-4)[..., None]
     save(name, col, A)
 
 TAU = math.tau
 def roll(w, r, name):
-    """The rolled end of the papyrus: a cylinder with a green cap each side."""
+    """The rolled end of the papyrus: a cylinder with a painted cap each side."""
     pad = 12; W, H = round((w+2*pad)*K), round((2*r+2*pad)*K); yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); cy, R = H/2, r*K
     t = np.clip((yy-cy)/R, -1, 1); nz = np.sqrt(1-t*t); cap = 13*K; x0 = pad*K; x1 = W-x0
     body = (xx > x0+cap) & (xx < x1-cap) & (abs(yy-cy) < R); knob = (((xx > x0) & (xx <= x0+cap)) | ((xx >= x1-cap) & (xx < x1))) & (abs(yy-cy) < R*.62)
     fib = .5*noise(H, W, 60, 71, .8)+.4*noise(H, W, .8, 72, 20)
     light = .60+.44*np.clip(nz*.75-t*.52, 0, 1)
-    rgb = np.where(body[..., None], np.array(SHEET)*1.04*(light*(1+.018*fib))[..., None], np.array([.12, .50, .38])*(light*1.05)[..., None])
+    rgb = np.where(body[..., None], np.array(SHEET)*1.04*(light*(1+.018*fib))[..., None], np.array([.15, .33, .72] if BLUE else [.12, .50, .38])*(light*1.05)[..., None])
     for k in (-.35, .2, .62): rgb *= 1-.28*(np.exp(-((t-k-.02*noise(1, W, 40, 9)[0])/.03)**2)*body)[..., None]
     a = gaussian_filter((body | knob).astype(np.float32), .6); edge = a-cv2.erode(a, np.ones((3, 3))); rgb = rgb*(1-.8*edge[..., None])
     sh = gaussian_filter(np.roll(a, round(7*K), 0), 4*K)*.45; A = a+sh*(1-a)
@@ -166,7 +170,7 @@ def seal():
     s = 120; o = f'<g transform="translate(60,60)"><circle r="54" fill="none" stroke="{MAL}" stroke-width="5"/><circle r="45" fill="{MAL}"/>'
     o += "".join(f'<path transform="rotate({i*15})" d="M0 -49.5v1" stroke="{MAL}" stroke-width="3"/>' for i in range(24)) + '</g>'
     o += lotus(60, 80, 50, WHITE, PALE) + water(28, 90, 90, 3, 6, WHITE, 2.4)
-    if TH == "night": o = o.replace(MAL, "#2f8a6a")
+    if NIGHT: o = o.replace(MAL, "#3f74d6" if BLUE else "#2f8a6a")
     im = svg(o, s, s, "seal"); h, w = im.shape[:2]
     worn = np.clip(1.15-np.clip(noise(h, w, 1.6, 31)*.5+noise(h, w, 9, 32)*.5-.55, 0, 1)*1.1, 0, 1)
     save("seal.webp", im[..., :3], im[..., 3]*worn)

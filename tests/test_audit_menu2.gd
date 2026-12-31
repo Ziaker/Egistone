@@ -27,6 +27,8 @@ func _run() -> void:
 	var save = root.get_node("Save")
 	var menu_script: GDScript = load("res://scripts/menu.gd")
 	save.reset_progress()
+	var data_node: Node = root.get_node("Data")
+	data_node.JOURNEY_OPEN = true
 	var stage_file: String = save.stage_run_path()
 	var stale := {"stage": "ghost_stage", "god": "ra", "score": 1234, "phase": 2, "saved_at": 1.0, "counters": {}}
 	save.write_atomic(stage_file, JSON.stringify(stale))
@@ -45,6 +47,7 @@ func _run() -> void:
 	check(save.read_json(stage_file).is_empty(), "bug36: o arquivo da fase que não existe mais é apagado")
 	check(save.stat("runs") == runs0 and save.stat("runs_journey") == journey0, "bug36: nenhuma partida fantasma é contada")
 	check(save.history.size() == hist0, "bug36: nenhuma entrada fantasma no histórico")
+	data_node.JOURNEY_OPEN = false
 	m.free()
 	save.reset_progress()
 	print("RESULT: %d ok, %d failures" % [passes, fails])

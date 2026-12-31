@@ -267,9 +267,19 @@ func value(stat: String) -> int:
 
 
 ## Whether the player can meet this achievement today: those of a god nobody can play yet wait, out of the list, the filters and
-## the counters, until the god enters Data.ACTIVE_GOD_IDS. One already earned always shows.
+## the counters, until the god enters Data.ACTIVE_GOD_IDS; the Journey deeds (stars per region and stages cleared) wait the
+## same way while Data.JOURNEY_OPEN is false. One already earned always shows.
 func available(d: Dictionary) -> bool:
-	return String(d.god) == "" or d.god in Data.ACTIVE_GOD_IDS or is_unlocked(d.id)
+	if is_unlocked(d.id):
+		return true
+	if _journey_deed(d) and not Data.JOURNEY_OPEN:
+		return false
+	return String(d.god) == "" or String(d.god) in Data.ACTIVE_GOD_IDS
+
+
+## Achievements of the Journey (stars per region and stages cleared), hidden while the Journey is closed.
+func _journey_deed(d: Dictionary) -> bool:
+	return String(d.mode) == "journey" and (String(d.family) == "stars" or String(d.family) == "stages")
 
 
 func available_defs() -> Array:

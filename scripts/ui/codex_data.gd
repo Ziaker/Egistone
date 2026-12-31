@@ -164,7 +164,7 @@ static func _god(g: String) -> Dictionary:
 	var hint := what
 	if g in Data.STORY_GOD_IDS:
 		what = _tr("CODEX_GOD_WHAT") % ", ".join(Data.spell_order(g).map(func(s): return Data.spell_name(s)))
-		hint = _tr("GODS_LOCKED") % [Data.god_name("ra"), int(Data.GOD_UNLOCK.get(g, 0))]
+		hint = _tr("GODS_LOCKED") % [Data.god_name(g), StoneUi.group(int(Data.GOD_PRICE.get(g, 0)))]
 	return _entry("gods", g, Data.god_name(g), Data.god_title(g), what, _lore("god_" + g), god_met(g), hint, {"kind": "god", "id": g})
 
 

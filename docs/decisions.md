@@ -1750,6 +1750,7 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 
 - **Pedido:** "10 quests iniciais para jogadores novos de conclusão única, cada uma da 1000 Gold, sigo todas suas recomendações, mas n devem ser tão fáceis, em 3 horas de jogo já deve
   ser possível ter concluído metade".
+- **Mudou no mesmo dia:** as dez de hoje e a faixa própria estão na §75.
 - **As dez:** sequência ×6; Desafio de Rá; fase 6 no Infinito; 1.000 matches; 20 múmias (as cinco das primeiras 3 horas); Desafio de Anúbis; chain ×5; 20 desenhos perfeitos; 6 estrelas no
   Desafio Diário; um chefe vencido no Infinito.
 - **Metas:** matches, múmias e desenhos vêm do perfil do criador (13 h 27 de jogo: 8.427 matches, 165 múmias, 63 perfeitos), supondo que um novato renda 70% desse ritmo. As outras são estimativa,
@@ -1760,3 +1761,18 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Quem fez:** regras, salvamento, debug e testes, DeepSeek Flash; tela, textos, vídeo e página, Claude.
 - **Arquivos:** `scripts/modes/missions.gd`, `scripts/save.gd`, `scripts/ui/missions_board.gd`. Debug: `missions fill first`, `missions claim first N`. Teste `test_missions_first`, cena
   `missoes_iniciais`. Página: `docs/art-previews/missoes-iniciais-2026-12-31/index.html`.
+
+## 75. Campanha "em breve", Anúbis e Set compráveis, missões iniciais mais leves com faixa própria (criador, 2026-12-31)
+
+- **Pedido:** "algumas tão dificeis demais"; "to pensando em deixar a campanha como um EM BREVE, com o modo infinito e os diarios sendo os principais agora"; "Set por 5 mil ouros, Anubis por
+  1000"; "elas são diferentes das missões normais então tem uma faixa própria de outra cor na tela de titulo".
+- **Título:** Infinito é a faixa principal, Diário em seguida, e a Jornada por último, apagada, com "Em breve".
+- **Cor das missões iniciais:** "faixa azul e layout azul das 10 missões": faixa, tecido da passagem e quadro inteiro em lápis-lazúli, de dia e de noite (`day_blue` e `night_blue` em
+  `tools/art/missions_board.py`). As missões do dia e da semana seguem verdes.
+- **Deuses:** Anúbis 1.000 e Set 5.000 de ouro, na tela Deuses; a fase 3 e o Desafio de Rá não abrem mais ninguém. Quem já tinha os dois fica com eles, "o mesmo para quando a campanha vir e mudar
+  a lógica de desbloqueio dos dois que vão ser da campanha". Vale no lugar da regra da §6.1 de antes ("Libera o Set").
+- **As dez missões:** sequência ×6; libere Anúbis; fase 6 no Infinito; 1.000 matches; 20 múmias; chain ×4; 12 desenhos perfeitos; 3 estrelas no Desafio Diário; 800 magias; 50 múmias.
+- **Conquistas da Jornada (24):** escondidas até a campanha voltar; a que já foi ganha continua. A missão semanal da Jornada dá lugar a outra. Uma fase suspensa fica guardada no disco.
+- **Para reabrir a campanha:** `Data.JOURNEY_OPEN`.
+- **Quem fez:** regras, salvamento (versão 4), debug e testes, DeepSeek Flash; telas, textos, vídeo e página, Claude.
+- **Testes:** `test_gods_price`, `test_missions_first`, `test_missions_menu`; cena `deuses_compraveis`; comando `gods unlock|lock`. Página: `docs/art-previews/campanha-em-breve-2026-12-31/index.html`.

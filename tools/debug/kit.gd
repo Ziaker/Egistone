@@ -15,7 +15,7 @@ const Facts = preload("res://scripts/transitions/facts_data.gd")
 
 ## name: [group, arguments, what it does]
 const HELP := {
-	"go": ["Ir para", "TELA", "abre uma tela do menu: title missions gods event journey duat achievements altar settings settings_sound credits curiosities"],
+	"go": ["Ir para", "TELA", "abre uma tela do menu: title missions first_steps gods event journey duat achievements altar settings settings_sound credits curiosities"],
 	"run": ["Ir para", "[ra|anubis|set] [FASE]", "partida infinita, já no tabuleiro"],
 	"stage": ["Ir para", "ID [deus]", "fase da Jornada (ra_1 ... anubis_trial, duat_belly)"],
 	"boss": ["Ir para", "[ra|anubis|set] [deus]", "a luta do deus contra o outro (set: contra o Set, com o próprio Set ou com o deus pedido)"],
@@ -92,6 +92,7 @@ const HELP := {
 	"load": ["Estado", "[nome]", "volta à partida guardada (nome ou arquivo)"],
 	"rewind": ["Estado", "[S]", "volta S segundos na partida (padrão 5)"],
 	"profile": ["Estado", "new|mid|max|mine", "perfil do jogador: novo, meio do jogo, tudo aberto, ou uma cópia do seu"],
+	"gods": ["Estado", "unlock ID|all | lock ID|all", "o que está aberto no perfil; abre ou fecha deuses comprados (anubis, set)"],
 	"missions": ["Missões", "fill daily|weekly|first|all [0-100] | claim daily|weekly|first N | new", "as missões do dia, da semana e as iniciais: lista, preenche, recebe ou apaga o progresso"],
 	"state": ["Ver", "", "resumo da partida"],
 	"get": ["Ver", "EXPR", "valor de qualquer coisa: game.score, board.types, spells.get_level(\"sun_beam\")"],
@@ -318,7 +319,7 @@ func _eval(text: String) -> Variant:
 
 func c_go(a: Array) -> String:
 	var s: String = a[0] if not a.is_empty() else "title"
-	if not s in ["title", "missions", "gods", "event", "journey", "duat", "achievements", "altar", "settings", "settings_sound", "credits", "curiosities"]:
+	if not s in ["title", "missions", "first_steps", "gods", "event", "journey", "duat", "achievements", "altar", "settings", "settings_sound", "credits", "curiosities"]:
 		return fail("tela desconhecida: " + s)
 	var way := {"title": [], "duat": ["journey", "duat"], "settings_sound": ["settings", "settings_sound"], "credits": ["settings", "credits"]}
 	normal()
@@ -1785,6 +1786,7 @@ func c_profile(a: Array) -> String:
 			Save.unlocked_filters = [Save.INK_FILTER_ID]
 			Save.unlocked_transitions = ["desert", "grains", "marble", "suns"]
 			Save.unlocked_bases = Save.BASE_IDS.duplicate()
+			Save.unlocked_gods = Data.GOD_PRICE.keys()
 			for s in Journey.stages():
 				Save.journey[s.id] = 3
 			for d in Achievements.defs:
@@ -1795,6 +1797,36 @@ func c_profile(a: Array) -> String:
 	if menu != null:
 		return await c_go(["title"])
 	return ""
+
+
+func c_gods(a: Array) -> String:
+	var what := String(a[0]).to_lower() if not a.is_empty() else ""
+	if what in ["unlock", "lock"]:
+		if a.size() < 2:
+			return fail("gods unlock ID|all | lock ID|all")
+		var ids: Array = []
+		var target := String(a[1]).to_lower()
+		if target == "all":
+			ids = Data.GOD_PRICE.keys()
+		elif Data.GOD_PRICE.has(target):
+			ids = [target]
+		else:
+			return fail("deuses comprados: " + ", ".join(Data.GOD_PRICE.keys()))
+		for gid in ids:
+			var id := String(gid)
+			if what == "unlock":
+				if not (id in Save.unlocked_gods):
+					Save.unlocked_gods.append(id)
+			else:
+				Save.unlocked_gods.erase(id)
+		Save.save_data()
+	elif what != "":
+		return fail("gods [unlock ID|all | lock ID|all]")
+	var lines: Array = []
+	for g in Data.ACTIVE_GOD_IDS:
+		var gid := String(g)
+		lines.append("   %s %s" % [gid, "aberto" if Save.is_god_unlocked(gid) else "fechado"])
+	return "\n" + "\n".join(lines)
 
 
 func c_missions(a: Array) -> String:
@@ -1858,19 +1890,16 @@ func _fill_first(id: String, v: int) -> void:
 	match id:
 		"seq":
 			Save.stat_max("seq_best", v)
-		"ra":
-			if int(Save.journey.get("ra_trial", 0)) < v:
-				Save.journey["ra_trial"] = v
+		"god":
+			if v >= 1 and not ("anubis" in Save.unlocked_gods):
+				Save.unlocked_gods.append("anubis")
 		"phase":
 			Save.stat_max("phase_best_ra", v)
 		"matches":
 			Save.stat_max("matches", v)
-		"mummies":
+		"mummies", "mummies2":
 			if Save.stat("blocks_mummy") + Save.stat("blocks_mummyblue") < v:
 				Save.stat_max("blocks_mummy", maxi(0, v - Save.stat("blocks_mummyblue")))
-		"anubis":
-			if int(Save.journey.get("anubis_trial", 0)) < v:
-				Save.journey["anubis_trial"] = v
 		"chain":
 			var best := 0
 			for g in Data.GOD_IDS:
@@ -1881,8 +1910,16 @@ func _fill_first(id: String, v: int) -> void:
 			Save.stat_max("drawings_perfect", v)
 		"daily":
 			Save.stat_max("daily_stars", v)
-		"boss":
-			Save.stat_max("boss_wins_endless", v)
+		"spells":
+			var total := 0
+			for k in Save.stats:
+				if String(k).begins_with("spell_cast_"):
+					total += Save.stat(String(k))
+			if total < v:
+				var keys: Array = Save.stats.keys().filter(func(k): return String(k).begins_with("spell_cast_"))
+				keys.sort()
+				var key: String = "spell_cast_line_cut" if keys.is_empty() else String(keys[0])
+				Save.stat_max(key, Save.stat(key) + (v - total))
 
 
 # =====================================================================================================

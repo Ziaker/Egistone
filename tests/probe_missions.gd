@@ -1,7 +1,8 @@
 extends SceneTree
-## Film and stills of the missions: --night --god=ra|anubis --state=mix|new --stills=NAME:SEC,... --out=DIR --only=title|board|first --lang=en --large --reduced
+## Film and stills of the missions, of their two ribbons and of the gods for sale: --night --god=ra|anubis|set --resume --coins=N --cloth=DYE,DEEP --state=mix|new --stills=NAME:SEC,... --out=DIR --only=title|board|first|gods --view=GOD --lang=en --large --reduced
 var a := {}
 var menu
+var tint: PackedStringArray = []
 
 func _initialize() -> void:
 	for s in OS.get_cmdline_user_args():
@@ -22,22 +23,31 @@ func _run() -> void:
 	if a.has("large"): st.values["text_size"] = st.TEXT_SCALES.size() - 1
 	root.get_node("Locale").apply(a.get("lang", "pt_BR"))
 	var save = root.get_node("Save")
-	save.coins = 2480
+	save.coins = int(a.get("coins", "2480"))
 	save.selected_god = a.get("god", "ra")
 	save.best_level = 60
+	if a.get("god", "ra") != "ra": save.unlocked_gods = [a.god]
 	seed_state(save)
 	st.values["night_mode"] = a.has("night")
+	if a.has("resume"): save.save_run({"god": "ra", "score": 5200, "phase": 3, "board_seed": 7, "saved_at": 1.0, "counters": {}})
+	if a.has("cloth"):                       # another colour of the ribbon of the first steps, to compare
+		tint = String(a.cloth).split(",")
 	menu = load("res://scripts/menu.gd").new()
 	root.add_child(menu)
 	if a.get("only", "") in ["board", "first"]:
-		load("res://scripts/ui/missions_board.gd").page = "period" if a.only == "board" else "first"
-		menu.open("missions")
+		menu.open("missions" if a.only == "board" else "first_steps")
+	if a.get("only", "") == "gods":
+		menu.gods_view = a.get("view", "anubis")
+		menu.open("gods")
+	if not tint.is_empty() and menu.screen.has_node("FirstSteps"):
+		var m: ShaderMaterial = menu.screen.get_node("FirstSteps").mat
+		m.set_shader_parameter("dye", Color(tint[0]))
+		m.set_shader_parameter("deep", Color(tint[1]))
 	if a.has("stills"):
 		var t := 0.0
 		for kv in String(a.stills).split(","):
 			var p := kv.split(":")
 			if p[0] == "open": menu.open("missions"); continue
-			if p[0] == "period" or p[0] == "first": press(board().find_child("Tab_" + p[0], true, false)); continue
 			if p[0].begins_with("tap"): tap(p[0].trim_prefix("tap")); continue
 			while t < float(p[1]):
 				t += await wait_frame()
@@ -47,16 +57,23 @@ func _run() -> void:
 		var only: String = a.get("only", "")
 		if a.has("tour"):                    # the title, the first steps, two rewards, the other page and back
 			await sec(2.5)
-			await press(menu.screen.find_child("Missions", true, false))
+			await press(menu.screen.find_child("FirstSteps", true, false))
 			await sec(3.4)
-			for k in ["first1", "first3"]:
-				tap(k); await sec(2.5)
-			await press(board().find_child("Tab_period", true, false))
-			await sec(2.8)
-			await press(board().find_child("Tab_first", true, false))
-			await sec(2.4)
+			tap("first3"); await sec(2.5)
+			menu.back()
+			await sec(2.0)
+			await press(menu.screen.find_child("Missions", true, false))
+			await sec(2.6)
 			menu.back()
 			await sec(1.8)
+			menu.gods_view = "set"            # not enough gold for him
+			menu.open("gods")
+			await sec(2.4)
+			menu.gods_view = "anubis"
+			menu._show(menu._build_gods(), false)
+			await sec(1.8)
+			await press(menu.screen.find_child("GodAction", true, false))
+			await sec(2.6)
 			quit(); return
 		if only != "board":
 			await sec(float(a.get("title", "7")))
@@ -76,9 +93,8 @@ func seed_state(save) -> void:
 	M.forced_now = int(Time.get_unix_time_from_datetime_string(a.get("date", "2026-12-23T18:40:00")))
 	if a.get("state", "mix") != "mix": return
 	for kv in [["seq_best", 6], ["phase_best_ra", 4], ["matches", 1000], ["blocks_mummy", 13], ["chain_best_ra", 3], ["drawings_perfect", 7],
-			["daily_stars", 2]]:
+			["daily_stars", 2], ["spell_cast_line_cut", 310]]:
 		save.stats[kv[0]] = kv[1]
-	save.journey["ra_trial"] = 2
 	save.missions["first"] = {"c": ["seq"]}
 	for k in ["daily", "weekly"]:
 		var ms: Array = M.list(k)

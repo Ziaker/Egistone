@@ -183,8 +183,13 @@ var GODS := [
 	{"id": "horus", "accent": Color("fce4c6"), "region": "horus"},   # the ivory of his feathers: no other god has it
 ]
 
-## Phase (Endless) the player must have reached once to unlock each god, until the Journey frees them.
-## Set is free from the start until the Journey frees him.
+## Whether the Journey (campaign) is open: closed for now ("coming soon"); Endless and the Daily event are the main modes.
+## Its code stays; turning this on brings the Journey back (screens, missions and achievements read it); a var only so that the tests can open the Journey.
+var JOURNEY_OPEN := false
+## Gods bought with gold (creator, 2026-12-31): Anubis 1000, Set 5000. Ra is free; no other way opens them.
+const GOD_PRICE := {"anubis": 1000, "set": 5000}
+## The OLD unlock rule (phase reached in Endless or the previous region's Trial won by the Journey); kept only so the
+## save migration of old profiles can tell which gods they had opened. No current rule reads it.
 const GOD_UNLOCK := {"ra": 0, "isis": 2, "anubis": 3, "set": 0}
 
 

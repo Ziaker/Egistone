@@ -161,6 +161,7 @@ STAGE_RETRY,Try again,Tentar de novo
 STAGE_PROGRESS,Progress: %s,Progresso: %s
 MENU_GOLD,%s gold,%s de ouro
 MENU_JOURNEY,JOURNEY,JORNADA
+MENU_SOON,Coming soon,Em breve
 MENU_ENDLESS,ENDLESS,INFINITO
 MENU_DAILY,DAILY RUN,DESAFIO DIÁRIO
 MENU_RESUME,RESUME RUN,RETOMAR PARTIDA
@@ -170,7 +171,8 @@ MENU_ACHIEVEMENTS,ACHIEVEMENTS,CONQUISTAS
 MENU_ALTAR,ALTAR,ALTAR
 MENU_SETTINGS,SETTINGS,AJUSTES
 GODS_SELECT,Choose,Escolher
-GODS_LOCKED,"Locked. Clear the Trial of %s in the Journey, or reach phase %d in Endless.",Bloqueado. Vença o Desafio de %s na Jornada ou chegue à fase %d no Infinito.
+GODS_LOCKED,Unlock %s for %s gold.,Libere %s por %s de ouro.
+GODS_SHORT,Unlock %s for %s gold. You are %s short.,Libere %s por %s de ouro. Faltam %s.
 REGION_TITLE_RA,Horizon of Ra,Horizonte de Rá
 REGION_TITLE_ANUBIS,Necropolis of Anubis,Necrópole de Anúbis
 REGION_TITLE_DUAT,The Duat · Belly of Apep,O Duat · Ventre de Apep
@@ -614,7 +616,7 @@ CODEX_HINT_BLOCK_SPELL,Cast %s.,Lance %s.
 CODEX_HINT_BLOCK_BOSS,%s calls it during a fight.,%s o chama durante uma luta.
 CODEX_HINT_BLOCK_SHOP,Buy its card in the Nile market.,Compre a carta dele na Feira do Nilo.
 CODEX_HINT_APEP,Stirs in Endless from phase %d.,Desperta no Infinito a partir da fase %d.
-CODEX_HINT_BOSS,Waits at the end of a region of the Journey and every %d phases of Endless.,Espera no fim de uma região da Jornada e a cada %d fases do Infinito.
+CODEX_HINT_BOSS,Waits every %d phases of Endless.,Espera a cada %d fases do Infinito.
 CODEX_GOD_WHAT,Spells: %s.,Magias: %s.
 CODEX_LORE_GOD_RA,It was said that he crossed the sky by boat during the day and the Duat during the night.,Dizia-se que ele cruzava o céu de barca durante o dia e o Duat durante a noite.
 CODEX_LORE_GOD_ISIS,She gathered the body of Osiris and raised Horus hidden in the marshes of the Delta.,Reuniu o corpo de Osíris e criou Hórus escondida nos pântanos do Delta.
@@ -1065,18 +1067,16 @@ MISSION_COINS_ONE,Break a coin block,Quebre 1 bloco de moeda
 MISSION_PERFECT_ONE,Draw a perfect stroke,Acerte 1 desenho perfeito
 MISSION_RELICS_ONE,Pick a relic,Escolha 1 relíquia
 MISSIONS_FIRST,First steps,Primeiros passos
-MISSIONS_PERIOD,Day and week,Dia e semana
 MISSIONS_ONCE,Only once,Uma vez só
 MISSION_FIRST_SEQ,Make a ×%s sequence,Faça uma sequência ×%s
-MISSION_FIRST_RA,Win Ra's Trial in the Journey,Vença o Desafio de Rá na Jornada
+MISSION_FIRST_GOD,Unlock Anubis,Libere Anúbis
 MISSION_FIRST_PHASE,Reach phase %s in Endless,Chegue à fase %s no Infinito
 MISSION_FIRST_MATCHES,Make %s matches,Faça %s matches
 MISSION_FIRST_MUMMIES,Destroy %s mummies,Destrua %s múmias
-MISSION_FIRST_ANUBIS,Win Anubis's Trial in the Journey,Vença o Desafio de Anúbis na Jornada
+MISSION_FIRST_SPELLS,Cast %s spells,Lance %s magias
 MISSION_FIRST_CHAIN,Make a ×%s chain,Faça uma chain ×%s
 MISSION_FIRST_PERFECT,Draw %s perfect strokes,Acerte %s desenhos perfeitos
 MISSION_FIRST_DAILY,Earn %s stars in the Daily Run,Ganhe %s estrelas no Desafio Diário
-MISSION_FIRST_BOSS,Beat a boss in Endless,Vença um chefe no Infinito
 SPELL_PULL_STRINGS_NAME,Pull the Strings,Puxar os Fios
 SPELL_FREE_STRINGS_NAME,Free Strings,Fios Livres
 SPELL_SET_PUPPET_NAME,Set Puppet,Boneco de Set

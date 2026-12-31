@@ -1,7 +1,7 @@
 extends Control
 ## Board of the missions: a painted wall of malachite, three slips of papyrus for the day and one long sheet, unrolled on its
 ## rod, for the week. In night mode (night.gd, the half moon) the wall is the starred ceiling of a tomb and the papyrus is dark. Art: tools/art/missions_board.py. Rules and gold: scripts/modes/missions.gd.
-## While one of the ten first steps is still to be collected there are two pages, changed by the plaques under the lotus chain.
+## The ten first steps have a board of their own ("first_steps"), behind their own ribbon on the title.
 
 const Missions := preload("res://scripts/modes/missions.gd")
 const WATER := preload("res://scripts/ui/missions_water.gdshader")
@@ -18,7 +18,14 @@ const THEMES := {
 		"water": Color("1f7a5a"), "crest": Color("a9d6b6"), "bed": Color("a9b896")},
 	"night": {"ink": Color("c4dfca"), "paint": Color("1f5c48"), "soft": Color("37705a"), "pale": Color("d6ead7"), "gold": Color("eabf63"),
 		"head": Color("c4dfca"), "purse": Color("eabf63"), "plaque": Color("10291f"), "edge": Color("4d8a70"), "paid": 0.45,
-		"water": Color("2f8a6a"), "crest": Color("8fcfae"), "bed": Color("0a1b15")}}
+		"water": Color("2f8a6a"), "crest": Color("8fcfae"), "bed": Color("0a1b15")},
+	# the first steps in lapis, like their ribbon (creator, 2026-12-31)
+	"day_blue": {"ink": Color("10234f"), "paint": Color("1d3f86"), "soft": Color("5479c2"), "pale": Color("e6eaf5"), "gold": Color("7a3f0c"),
+		"head": Color("e6eaf5"), "purse": Color("f3cf7c"), "plaque": Color("bccae6"), "edge": Color("0b1a3e"), "paid": 0.55,
+		"water": Color("2a5fc0"), "crest": Color("b4cbf2"), "bed": Color("a3b4d6")},
+	"night_blue": {"ink": Color("c8d6f2"), "paint": Color("284684"), "soft": Color("3c5a9c"), "pale": Color("dbe5fa"), "gold": Color("eabf63"),
+		"head": Color("c8d6f2"), "purse": Color("eabf63"), "plaque": Color("101d40"), "edge": Color("5a7cc4"), "paid": 0.45,
+		"water": Color("3f74d6"), "crest": Color("9dbcf0"), "bed": Color("0a1430")}}
 const X := 40.0                            # the papyri, 640 wide
 const SW := 640.0
 const PAD := 14.0                          # air of the pictures round their papyrus (tools/art/missions_board.py)
@@ -30,18 +37,15 @@ const SHADE := 0.8                          # a mission already collected is 20%
 const ICONS := {"matches": "tiles", "blocks": "crack", "score": "star", "phase": "stairs", "phases": "stairs", "chain": "chain", "seq": "flame",
 	"spells": "wand", "perfect": "brush", "coins": "coin", "relics": "cup", "stages": "mountains", "dailies_done": "calendar",
 	"mummies": "wide_eye", "daily_stars": "calendar", "boss": "trophy"}
-const TABS := 58.0                         # the two plaques, only while the first steps last
-
-static var page := ""                      # "first" or "period": the page seen last, "" at the start
 
 var night := false                        # which of the two is drawn
+var first := false                        # the first steps, not the day and the week
 
 var T: Dictionary                          # the colours in use
 var menu
 var clock := 0.0
 var clocks := []                           # materials that move
 var renew := {}                            # kind -> Label
-var badges := []                           # [kinds, Control, Label] of each plaque that has rewards waiting
 var paid_lbl: Label                        # "3 / 10" of the first steps
 var ids := []
 var rows := {}                             # "daily0" -> row
@@ -55,10 +59,11 @@ var _calm := false
 var _still := false
 
 
-func setup(p_menu) -> void:
+func setup(p_menu, p_first := false) -> void:
 	menu = p_menu
+	first = p_first
 	night = Night.on()
-	T = THEMES["night" if night else "day"]
+	T = THEMES[_look(night, first)]
 	_calm = Settings.reduce_motion()
 	_still = StoneUi.still
 	ids = [Missions.day_id(), Missions.week_id()]
@@ -71,15 +76,10 @@ func setup(p_menu) -> void:
 	var slip := 86.0 + spare * 0.05
 	var gap := 9.0 + spare * 0.03
 	var y := TOP + spare * 0.05
-	var first := Missions.first_open()
 	if first:
-		_choose_page()
-		_tabs(y)
-		y += TABS + 10.0 + spare * 0.02
-	if first and page == "first":
 		_heading(Missions.FIRST, y)
 		y += HEAD + 8.0
-		_sheet(Missions.list(Missions.FIRST), Rect2(X - 4.0, y, SW + 8.0, minf(h - 34.0 - spare * 0.36, y + 1010.0) - y))
+		_sheet(Missions.list(Missions.FIRST), Rect2(X - 4.0, y, SW + 8.0, minf(h - 34.0 - spare * 0.36, y + 1080.0) - y))
 	else:
 		_period(y, h, spare, slip, gap)
 	fx = Control.new()
@@ -91,16 +91,6 @@ func setup(p_menu) -> void:
 	t.autostart = true
 	t.timeout.connect(_tick)
 	add_child(t)
-
-
-## Opens where a reward waits; otherwise on the page seen last, the first steps for who has not chosen yet.
-func _choose_page() -> void:
-	if page != "":
-		return
-	var waits := func(kind: String) -> bool: return Missions.list(kind).any(func(m): return m.done and not m.claimed)
-	page = "first"
-	if not waits.call(Missions.FIRST) and (waits.call(Missions.DAILY) or waits.call(Missions.WEEKLY)):
-		page = "period"
 
 
 ## The missions of the day and of the week.
@@ -117,76 +107,15 @@ func _period(y: float, h: float, spare: float, slip: float, gap: float) -> void:
 	_sheet(Missions.list(Missions.WEEKLY), Rect2(X - 4.0, y, SW + 8.0, minf(h - 34.0 - spare * 0.36, y + 760.0) - y))
 
 
-## Two plaques of the same stone as the headings: the page in use is painted, the other is bare and carries its count of rewards.
-func _tabs(y: float) -> void:
-	var w := (SW + 16.0 - 12.0) * 0.5
-	var i := 0
-	for k in [["first", "MISSIONS_FIRST", [Missions.FIRST]], ["period", "MISSIONS_PERIOD", [Missions.DAILY, Missions.WEEKLY]]]:
-		var on: bool = page == k[0]
-		var b := Button.new()
-		b.name = "Tab_" + String(k[0])
-		b.flat = true
-		b.focus_mode = FOCUS_NONE
-		for st in ["normal", "hover", "pressed", "disabled", "focus"]:
-			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
-		b.position = Vector2(X - 8.0 + (w + 12.0) * i, y)
-		b.size = Vector2(w, TABS)
-		b.pivot_offset = b.size * 0.5
-		b.draw.connect(func():
-			b.draw_rect(Rect2(3, 5, w, TABS), Color(0, 0.05, 0.03, 0.35))
-			b.draw_rect(Rect2(0, 0, w, TABS), T.paint if on else T.plaque)
-			b.draw_rect(Rect2(0, 0, w, TABS), T.edge, false, 2.0)
-			b.draw_rect(Rect2(5, 5, w - 10.0, TABS - 10.0), Color(T.pale, 0.75) if on else T.soft, false, 1.5))
-		Nilo.touch_area(self, b, Vector2(w + 10.0, 88.0))
-		add_child(b)
-		var due := _due(k[2])
-		var room := 46.0 if due > 0 else 0.0
-		_text(b, tr(k[1]), 30, "head", T.pale if on else T.ink, Rect2(14, 0, w - 28.0 - room, TABS), HORIZONTAL_ALIGNMENT_CENTER)
-		if due > 0:
-			var dot := Control.new()
-			dot.mouse_filter = MOUSE_FILTER_IGNORE
-			dot.position = Vector2(w - 34.0, TABS * 0.5)
-			dot.draw.connect(func():
-				dot.draw_circle(Vector2.ZERO, 18.0, T.edge, true, -1.0, true)
-				dot.draw_circle(Vector2.ZERO, 16.0, T.purse, true, -1.0, true))
-			b.add_child(dot)
-			var n := _text(dot, str(due), 21, "num", Color("0d3328"), Rect2(-18, -18, 36, 36), HORIZONTAL_ALIGNMENT_CENTER)
-			badges.append([k[2], dot, n])
-		if not on:
-			b.pressed.connect(_turn.bind(String(k[0])))
-		StoneUi.drop(b, 0.04 + 0.05 * i)
-		i += 1
-
-
-## Rewards that wait in these kinds.
-func _due(kinds: Array) -> int:
-	var due := 0
-	for kind in kinds:
-		due += Missions.list(kind).filter(func(m): return m.done and not m.claimed).size()
-	return due
-
-
 func _paid_text() -> String:
 	var ms := Missions.list(Missions.FIRST)
 	return "%d / %d" % [ms.filter(func(m): return m.claimed).size(), ms.size()]
 
 
-## A reward was collected: the counts of the plaques follow it.
+## A reward was collected: the count of the heading follows it.
 func _recount() -> void:
-	for b in badges:
-		var due := _due(b[0])
-		b[1].visible = due > 0
-		b[2].text = str(due)
 	if paid_lbl != null:
 		paid_lbl.text = _paid_text()
-
-
-func _turn(to: String) -> void:
-	if page == to:
-		return
-	page = to
-	Settings.haptic(12, 0.3)
-	menu._show(menu._build("missions"))
 
 
 func _process(delta: float) -> void:
@@ -200,7 +129,7 @@ func _process(delta: float) -> void:
 ## Midnight passes with the board open: the new missions take their place, and what was not collected is paid.
 func _tick() -> void:
 	if ids != [Missions.day_id(), Missions.week_id()]:
-		menu._show(menu._build("missions"))
+		menu._show(menu._build("first_steps" if first else "missions"))
 		return
 	for k in renew:
 		renew[k].text = _renew_text(k)
@@ -218,20 +147,25 @@ func _renew_text(kind: String) -> String:
 
 # ---------------- the wall ----------------
 
+## The folder of the art and the colours: green for the day and the week, blue for the first steps.
+static func _look(p_night: bool, p_first: bool) -> String:
+	return ("night" if p_night else "day") + ("_blue" if p_first else "")
+
+
 static var _warm := {}                     # art on its way from the disk
 
 
 ## Called when the cloth starts to cross: the art loads behind it, so the board is there when the cloth leaves.
-static func warm() -> void:
+static func warm(p_first := false) -> void:
 	for name in ["wall", "foot", "slip_0", "slip_1", "slip_2", "sheet", "roll", "seal"]:
-		var path := DIR + ("night/" if Night.on() else "day/") + String(name) + ".webp"
+		var path := DIR + _look(Night.on(), p_first) + "/" + String(name) + ".webp"
 		if not _warm.has(path) and not ResourceLoader.has_cached(path) and ResourceLoader.load_threaded_request(path) == OK:
 			_warm[path] = true
 
 
 func _pic(name: String, r: Rect2, parent: Control = self) -> TextureRect:
 	var t := TextureRect.new()
-	var path := DIR + ("night/" if night else "day/") + name + ".webp"
+	var path := DIR + _look(night, first) + "/" + name + ".webp"
 	t.texture = ResourceLoader.load_threaded_get(path) if _warm.has(path) else load(path)
 	_warm.erase(path)
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -244,7 +178,7 @@ func _pic(name: String, r: Rect2, parent: Control = self) -> TextureRect:
 
 func _wall() -> void:
 	var over := ColorRect.new()            # beside the camera, over the cornice
-	over.color = Color("0a2a21") if not night else Color("030d0a")
+	over.color = Color("0b1a3e" if first else "0a2a21") if not night else Color("04081a" if first else "030d0a")
 	over.position = Vector2(0, -menu.safe_top)
 	over.size = Vector2(W, menu.safe_top + 1.0)
 	over.mouse_filter = MOUSE_FILTER_IGNORE
@@ -310,7 +244,7 @@ func _header() -> void:
 	back.pressed.connect(func(): menu.back())
 	Nilo.touch_area(self, back, Vector2(96, 96))
 	add_child(back)
-	var t := _text(self, StoneUi.sentence(tr("MENU_MISSIONS")), 62, "head", T.head, Rect2(120, 46, 380, 90), HORIZONTAL_ALIGNMENT_CENTER)
+	var t := _text(self, StoneUi.sentence(tr("MISSIONS_FIRST" if first else "MENU_MISSIONS")), 62, "head", T.head, Rect2(120, 46, 380, 90), HORIZONTAL_ALIGNMENT_CENTER)
 	var moon := Night.hang_moon(self, func():      # moves the title over
 		Settings.haptic(12, 0.3)
 		Settings.set_value("night_mode", not Night.on()))
@@ -331,7 +265,6 @@ func _heading(kind: String, y: float) -> void:
 	p.size = Vector2(SW + 16.0, HEAD)
 	p.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(p)
-	var first := kind == Missions.FIRST
 	var title := tr("MISSIONS_ONCE" if first else ("MISSIONS_DAILY" if day else "MISSIONS_WEEKLY"))
 	var name_w := Ui.font("head").get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(33)).x + 44.0
 	p.draw.connect(func():

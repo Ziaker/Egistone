@@ -118,8 +118,8 @@ func test_kit_and_symbols() -> void:
 	check(rhythm_targets == [3, 4, 5] and bonus_ok, "rhythm definition has targets [3,4,5] and bonus [0.20,0.35,0.50]")
 	check(DataScript.spell_list("set") == DataScript.SET_SPELLS and DataScript.spell_order("set") == DataScript.SET_SPELL_ORDER,
 		"data selectors return Set's spell list and order")
-	check("set" in DataScript.ACTIVE_GOD_IDS and int(DataScript.GOD_UNLOCK["set"]) == 0 and not ("set" in DataScript.STORY_GOD_IDS),
-		"Set is playable from the start, and the story does not tell him yet")
+	check("set" in DataScript.ACTIVE_GOD_IDS and int(DataScript.GOD_UNLOCK["set"]) == 0 and int(DataScript.GOD_PRICE["set"]) == 5000
+		and not ("set" in DataScript.STORY_GOD_IDS), "Set is playable and bought with 5000 gold (the old unlock table stays for the migration)")
 	var ra = SpellCtrl.new()
 	check(ra.order == ["line_cut", "sun_beam", "divine_light", "light_burst"], "default SpellCtrl is still Ra")
 	var an = SpellCtrl.new("anubis")
