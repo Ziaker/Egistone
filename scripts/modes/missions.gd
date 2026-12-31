@@ -8,6 +8,21 @@ const DailyEvent = preload("res://scripts/modes/daily_event.gd")
 
 const DAILY := "daily"
 const WEEKLY := "weekly"
+const FIRST := "first"
+const FIRST_REWARD := 1000
+## The ten one-time starter missions ("first steps"): all open from the start, any order, one reward each, no period.
+const FIRST_STEPS := [
+	{"id": "seq", "tpl": "FIRST_SEQ", "metric": "seq", "goal": 6},
+	{"id": "ra", "tpl": "FIRST_RA", "metric": "stages", "goal": 1},
+	{"id": "phase", "tpl": "FIRST_PHASE", "metric": "phase", "goal": 6},
+	{"id": "matches", "tpl": "FIRST_MATCHES", "metric": "matches", "goal": 1000},
+	{"id": "mummies", "tpl": "FIRST_MUMMIES", "metric": "mummies", "goal": 20},
+	{"id": "anubis", "tpl": "FIRST_ANUBIS", "metric": "stages", "goal": 1},
+	{"id": "chain", "tpl": "FIRST_CHAIN", "metric": "chain", "goal": 5},
+	{"id": "perfect", "tpl": "FIRST_PERFECT", "metric": "perfect", "goal": 20},
+	{"id": "daily", "tpl": "FIRST_DAILY", "metric": "daily_stars", "goal": 6},
+	{"id": "boss", "tpl": "FIRST_BOSS", "metric": "boss", "goal": 1},
+]
 const KEEP := {"daily": 10, "weekly": 4}
 const DAY := 86400
 const SALT := "egistone missions"
@@ -72,6 +87,8 @@ static func week_id(unix_local := -1) -> int:
 
 ## Mission definitions of a period: pure, from the date only. Each carries {tpl, metric, goal, reward, level, arg}.
 static func missions(kind: String, id := -1) -> Array:
+	if kind == FIRST:
+		return _first()
 	if kind == DAILY:
 		return _daily(_day_of(day_id() if id < 0 else id))
 	if kind == WEEKLY:
@@ -81,6 +98,8 @@ static func missions(kind: String, id := -1) -> Array:
 
 ## The current missions of `kind` with what the player has done: the same fields plus kind, index, progress, done, claimed.
 static func list(kind: String) -> Array:
+	if kind == FIRST:
+		return _first_list()
 	var id := _current_id(kind)
 	if id <= 0:
 		return []
@@ -102,10 +121,96 @@ static func list(kind: String) -> Array:
 	return out
 
 
+## The ten starter missions as pure definitions: {tpl, metric, goal, reward, level, arg}, never from the date.
+static func _first() -> Array:
+	var out := []
+	for step in FIRST_STEPS:
+		out.append({"tpl": String(step.tpl), "metric": String(step.metric), "goal": int(step.goal),
+			"reward": FIRST_REWARD, "level": 0, "arg": ""})
+	return out
+
+
+## The starter missions with the progress derived from the lifetime profile and the saved claims.
+static func _first_list() -> Array:
+	var ms := _first()
+	var claimed := _first_claimed()
+	var out := []
+	for i in ms.size():
+		var id := String(FIRST_STEPS[i].id)
+		var m: Dictionary = ms[i]
+		var goal := int(m.goal)
+		var prog := clampi(_first_value(id), 0, goal)
+		m["kind"] = FIRST
+		m["index"] = i
+		m["progress"] = prog
+		m["done"] = prog >= goal
+		m["claimed"] = id in claimed
+		out.append(m)
+	return out
+
+
+## What the lifetime profile already tells about one starter mission's metric.
+static func _first_value(id: String) -> int:
+	match id:
+		"seq":
+			return Save.stat("seq_best")
+		"ra":
+			return 1 if int(Save.journey.get("ra_trial", 0)) > 0 else 0
+		"phase":
+			return Save.best_endless_phase()
+		"matches":
+			return Save.stat("matches")
+		"mummies":
+			return Save.stat("blocks_mummy") + Save.stat("blocks_mummyblue")
+		"anubis":
+			return 1 if int(Save.journey.get("anubis_trial", 0)) > 0 else 0
+		"chain":
+			var n := 0
+			for g in Data.GOD_IDS:
+				n = maxi(n, Save.stat("chain_best_" + String(g)))
+			return n
+		"perfect":
+			return Save.stat("drawings_perfect")
+		"daily":
+			return Save.stat("daily_stars")
+		"boss":
+			return Save.stat("boss_wins_endless")
+	return 0
+
+
+## Ids of the starter missions already claimed, read safely from Save.missions["first"].
+static func _first_claimed() -> Array:
+	if not Save.missions.has(FIRST) or not (Save.missions[FIRST] is Dictionary):
+		return []
+	var raw = Save.missions[FIRST].get("c", [])
+	if not (raw is Array):
+		return []
+	var known: Array = []
+	for step in FIRST_STEPS:
+		known.append(String(step.id))
+	var out: Array = []
+	for v in raw:
+		if v is String and v != "" and (v in known) and not (v in out):
+			out.append(v)
+	return out
+
+
+## The saved starter record, created when missing and cleaned of unreadable carriers.
+static func _first_record() -> Dictionary:
+	if not Save.missions.has(FIRST) or not (Save.missions[FIRST] is Dictionary):
+		Save.missions[FIRST] = {"c": []}
+	var rec: Dictionary = Save.missions[FIRST]
+	rec["c"] = _first_claimed()
+	return rec
+
+
 ## The sentence of a mission in the current language, with the goal grouped like the rest of the UI ("1.000" / "1,000").
 static func text(m: Dictionary) -> String:
-	var key := "MISSION_" + String(m.get("tpl", ""))
-	if int(m.get("goal", 0)) == 1 and String(m.get("tpl", "")) in SINGULAR:
+	var tpl := String(m.get("tpl", ""))
+	var key := "MISSION_" + tpl
+	if tpl.begins_with("FIRST_") and int(m.get("goal", 0)) == 1:
+		return TranslationServer.translate(key)
+	if int(m.get("goal", 0)) == 1 and tpl in SINGULAR:
 		return TranslationServer.translate(key + "_ONE")
 	var s := String(TranslationServer.translate(key))
 	var goal := StoneUi.group(int(m.get("goal", 0)))
@@ -119,6 +224,19 @@ static func text(m: Dictionary) -> String:
 static func claim(kind: String, index: int) -> int:
 	if Save.lesson != null:
 		return 0
+	if kind == FIRST:
+		var fm := _first()
+		if index < 0 or index >= fm.size():
+			return 0
+		var fid := String(FIRST_STEPS[index].id)
+		if _first_value(fid) < int(fm[index].goal) or (fid in _first_claimed()):
+			return 0
+		var frec := _first_record()
+		var ids: Array = frec["c"]
+		ids.append(fid)
+		Save.add_gold(FIRST_REWARD)
+		Save.save_data()
+		return FIRST_REWARD
 	var id := _current_id(kind)
 	if id <= 0:
 		return 0
@@ -138,14 +256,23 @@ static func claim(kind: String, index: int) -> int:
 	return reward
 
 
-## How many missions of the current day and week are done and still unclaimed.
+## How many missions of the current day, the current week and the starter ten are done and still unclaimed.
 static func claimable() -> int:
 	var n := 0
-	for kind in [DAILY, WEEKLY]:
+	for kind in [DAILY, WEEKLY, FIRST]:
 		for m in list(kind):
 			if bool(m.done) and not bool(m.claimed):
 				n += 1
 	return n
+
+
+## True while any of the ten starter missions is still unclaimed.
+static func first_open() -> bool:
+	var claimed := _first_claimed()
+	for step in FIRST_STEPS:
+		if not (String(step.id) in claimed):
+			return true
+	return false
 
 
 ## Seconds until the missions of `kind` renew (next local midnight, or next Sunday 00:00).

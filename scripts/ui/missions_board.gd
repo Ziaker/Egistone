@@ -1,6 +1,7 @@
 extends Control
 ## Board of the missions: a painted wall of malachite, three slips of papyrus for the day and one long sheet, unrolled on its
 ## rod, for the week. In night mode (night.gd, the half moon) the wall is the starred ceiling of a tomb and the papyrus is dark. Art: tools/art/missions_board.py. Rules and gold: scripts/modes/missions.gd.
+## While one of the ten first steps is still to be collected there are two pages, changed by the plaques under the lotus chain.
 
 const Missions := preload("res://scripts/modes/missions.gd")
 const WATER := preload("res://scripts/ui/missions_water.gdshader")
@@ -27,7 +28,11 @@ const TEXT_X := 84.0
 const RIGHT := 172.0                       # reward column
 const SHADE := 0.8                          # a mission already collected is 20% darker (creator, 2026-12-24)
 const ICONS := {"matches": "tiles", "blocks": "crack", "score": "star", "phase": "stairs", "phases": "stairs", "chain": "chain", "seq": "flame",
-	"spells": "wand", "perfect": "brush", "coins": "coin", "relics": "cup", "stages": "mountains", "dailies_done": "calendar"}
+	"spells": "wand", "perfect": "brush", "coins": "coin", "relics": "cup", "stages": "mountains", "dailies_done": "calendar",
+	"mummies": "wide_eye", "daily_stars": "calendar", "boss": "trophy"}
+const TABS := 58.0                         # the two plaques, only while the first steps last
+
+static var page := ""                      # "first" or "period": the page seen last, "" at the start
 
 var night := false                        # which of the two is drawn
 
@@ -36,6 +41,8 @@ var menu
 var clock := 0.0
 var clocks := []                           # materials that move
 var renew := {}                            # kind -> Label
+var badges := []                           # [kinds, Control, Label] of each plaque that has rewards waiting
+var paid_lbl: Label                        # "3 / 10" of the first steps
 var ids := []
 var rows := {}                             # "daily0" -> row
 var coin_lbl: Label
@@ -64,6 +71,40 @@ func setup(p_menu) -> void:
 	var slip := 86.0 + spare * 0.05
 	var gap := 9.0 + spare * 0.03
 	var y := TOP + spare * 0.05
+	var first := Missions.first_open()
+	if first:
+		_choose_page()
+		_tabs(y)
+		y += TABS + 10.0 + spare * 0.02
+	if first and page == "first":
+		_heading(Missions.FIRST, y)
+		y += HEAD + 8.0
+		_sheet(Missions.list(Missions.FIRST), Rect2(X - 4.0, y, SW + 8.0, minf(h - 34.0 - spare * 0.36, y + 1010.0) - y))
+	else:
+		_period(y, h, spare, slip, gap)
+	fx = Control.new()
+	fx.mouse_filter = MOUSE_FILTER_IGNORE
+	fx.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(fx)
+	var t := Timer.new()
+	t.wait_time = 5.0
+	t.autostart = true
+	t.timeout.connect(_tick)
+	add_child(t)
+
+
+## Opens where a reward waits; otherwise on the page seen last, the first steps for who has not chosen yet.
+func _choose_page() -> void:
+	if page != "":
+		return
+	var waits := func(kind: String) -> bool: return Missions.list(kind).any(func(m): return m.done and not m.claimed)
+	page = "first"
+	if not waits.call(Missions.FIRST) and (waits.call(Missions.DAILY) or waits.call(Missions.WEEKLY)):
+		page = "period"
+
+
+## The missions of the day and of the week.
+func _period(y: float, h: float, spare: float, slip: float, gap: float) -> void:
 	_heading(Missions.DAILY, y)
 	y += HEAD + 8.0
 	var day := Missions.list(Missions.DAILY)
@@ -74,15 +115,78 @@ func setup(p_menu) -> void:
 	_heading(Missions.WEEKLY, y)
 	y += HEAD + 8.0
 	_sheet(Missions.list(Missions.WEEKLY), Rect2(X - 4.0, y, SW + 8.0, minf(h - 34.0 - spare * 0.36, y + 760.0) - y))
-	fx = Control.new()
-	fx.mouse_filter = MOUSE_FILTER_IGNORE
-	fx.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	add_child(fx)
-	var t := Timer.new()
-	t.wait_time = 5.0
-	t.autostart = true
-	t.timeout.connect(_tick)
-	add_child(t)
+
+
+## Two plaques of the same stone as the headings: the page in use is painted, the other is bare and carries its count of rewards.
+func _tabs(y: float) -> void:
+	var w := (SW + 16.0 - 12.0) * 0.5
+	var i := 0
+	for k in [["first", "MISSIONS_FIRST", [Missions.FIRST]], ["period", "MISSIONS_PERIOD", [Missions.DAILY, Missions.WEEKLY]]]:
+		var on: bool = page == k[0]
+		var b := Button.new()
+		b.name = "Tab_" + String(k[0])
+		b.flat = true
+		b.focus_mode = FOCUS_NONE
+		for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		b.position = Vector2(X - 8.0 + (w + 12.0) * i, y)
+		b.size = Vector2(w, TABS)
+		b.pivot_offset = b.size * 0.5
+		b.draw.connect(func():
+			b.draw_rect(Rect2(3, 5, w, TABS), Color(0, 0.05, 0.03, 0.35))
+			b.draw_rect(Rect2(0, 0, w, TABS), T.paint if on else T.plaque)
+			b.draw_rect(Rect2(0, 0, w, TABS), T.edge, false, 2.0)
+			b.draw_rect(Rect2(5, 5, w - 10.0, TABS - 10.0), Color(T.pale, 0.75) if on else T.soft, false, 1.5))
+		Nilo.touch_area(self, b, Vector2(w + 10.0, 88.0))
+		add_child(b)
+		var due := _due(k[2])
+		var room := 46.0 if due > 0 else 0.0
+		_text(b, tr(k[1]), 30, "head", T.pale if on else T.ink, Rect2(14, 0, w - 28.0 - room, TABS), HORIZONTAL_ALIGNMENT_CENTER)
+		if due > 0:
+			var dot := Control.new()
+			dot.mouse_filter = MOUSE_FILTER_IGNORE
+			dot.position = Vector2(w - 34.0, TABS * 0.5)
+			dot.draw.connect(func():
+				dot.draw_circle(Vector2.ZERO, 18.0, T.edge, true, -1.0, true)
+				dot.draw_circle(Vector2.ZERO, 16.0, T.purse, true, -1.0, true))
+			b.add_child(dot)
+			var n := _text(dot, str(due), 21, "num", Color("0d3328"), Rect2(-18, -18, 36, 36), HORIZONTAL_ALIGNMENT_CENTER)
+			badges.append([k[2], dot, n])
+		if not on:
+			b.pressed.connect(_turn.bind(String(k[0])))
+		StoneUi.drop(b, 0.04 + 0.05 * i)
+		i += 1
+
+
+## Rewards that wait in these kinds.
+func _due(kinds: Array) -> int:
+	var due := 0
+	for kind in kinds:
+		due += Missions.list(kind).filter(func(m): return m.done and not m.claimed).size()
+	return due
+
+
+func _paid_text() -> String:
+	var ms := Missions.list(Missions.FIRST)
+	return "%d / %d" % [ms.filter(func(m): return m.claimed).size(), ms.size()]
+
+
+## A reward was collected: the counts of the plaques follow it.
+func _recount() -> void:
+	for b in badges:
+		var due := _due(b[0])
+		b[1].visible = due > 0
+		b[2].text = str(due)
+	if paid_lbl != null:
+		paid_lbl.text = _paid_text()
+
+
+func _turn(to: String) -> void:
+	if page == to:
+		return
+	page = to
+	Settings.haptic(12, 0.3)
+	menu._show(menu._build("missions"))
 
 
 func _process(delta: float) -> void:
@@ -227,7 +331,9 @@ func _heading(kind: String, y: float) -> void:
 	p.size = Vector2(SW + 16.0, HEAD)
 	p.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(p)
-	var name_w := Ui.font("head").get_string_size(tr("MISSIONS_DAILY" if day else "MISSIONS_WEEKLY"), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(33)).x + 44.0
+	var first := kind == Missions.FIRST
+	var title := tr("MISSIONS_ONCE" if first else ("MISSIONS_DAILY" if day else "MISSIONS_WEEKLY"))
+	var name_w := Ui.font("head").get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs(33)).x + 44.0
 	p.draw.connect(func():
 		p.draw_rect(Rect2(3, 5, p.size.x, HEAD), Color(0, 0.05, 0.03, 0.35))
 		p.draw_rect(Rect2(0, 0, p.size.x, HEAD), T.plaque)
@@ -237,10 +343,14 @@ func _heading(kind: String, y: float) -> void:
 		p.draw_colored_polygon(pts, T.paint)
 		p.draw_polyline(pts, T.edge, 2.0, true)
 		p.draw_polyline(PackedVector2Array([Vector2(5, 5), Vector2(name_w - 3.0, 5), Vector2(name_w + 9.0, HEAD * 0.5), Vector2(name_w - 3.0, HEAD - 5.0), Vector2(5, HEAD - 5.0), Vector2(5, 5)]), Color(T.pale, 0.75), 1.5, true))
-	_text(p, tr("MISSIONS_DAILY" if day else "MISSIONS_WEEKLY"), 33, "head", T.pale, Rect2(20, -2, name_w - 34.0, HEAD))
+	_text(p, title, 33, "head", T.pale, Rect2(20, -2, name_w - 34.0, HEAD))
 	var x := name_w + 30.0
-	var rw := 236.0
-	renew[kind] = _text(p, _renew_text(kind), 24, "num", T.ink, Rect2(p.size.x - rw - 14.0, 0, rw, HEAD), HORIZONTAL_ALIGNMENT_RIGHT)
+	var rw := 110.0 if first else 236.0
+	var side := Rect2(p.size.x - rw - 14.0, 0, rw, HEAD)
+	if first:
+		paid_lbl = _text(p, _paid_text(), 24, "num", T.ink, side, HORIZONTAL_ALIGNMENT_RIGHT)
+	else:
+		renew[kind] = _text(p, _renew_text(kind), 24, "num", T.ink, side, HORIZONTAL_ALIGNMENT_RIGHT)
 	var room := p.size.x - rw - 30.0 - x
 	if day:
 		_text(p, tr("MISSIONS_WHERE"), 24, "num", T.ink, Rect2(x, 0, room, HEAD))
@@ -441,6 +551,7 @@ func _claim(m: Dictionary, c: Control, body: Control, b: Button, r: Rect2) -> vo
 	if got <= 0:
 		b.queue_free()
 		return
+	_recount()
 	Settings.haptic(35, 0.7)
 	var from: Vector2 = get_global_transform().affine_inverse() * (b.get_global_transform() * (b.size * 0.5))
 	if _calm:

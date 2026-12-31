@@ -269,8 +269,8 @@ func _safe_int(v) -> int:
 	return 0
 
 
-## Missions from disk: only daily/weekly, numeric ids and records with p/c arrays of the right size; extra slots padded,
-## negative or unreadable progress clamped to zero, claimed is 0 or 1.
+## Missions from disk: daily/weekly records, numeric ids and p/c arrays of the right size, plus the starter claims;
+## extra slots padded, negative or unreadable progress clamped to zero, claimed is 0 or 1.
 func _clean_missions(raw) -> Dictionary:
 	if not raw is Dictionary:
 		return {}
@@ -302,6 +302,19 @@ func _clean_missions(raw) -> Dictionary:
 				c.append(clampi(_safe_int(cv), 0, 1))
 			clean[ks] = {"p": p, "c": c}
 		out[kind] = clean
+	if raw.has("first"):
+		var known: Array = []
+		for step in load("res://scripts/modes/missions.gd").FIRST_STEPS:
+			known.append(String(step.id))
+		var fc: Array = []
+		var ff = raw["first"]
+		if ff is Dictionary:
+			var fclaims = ff.get("c", [])
+			if fclaims is Array:
+				for v in fclaims:
+					if v is String and v != "" and (v in known) and not (v in fc):
+						fc.append(v)
+		out["first"] = {"c": fc}
 	return out
 
 

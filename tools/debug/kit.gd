@@ -92,7 +92,7 @@ const HELP := {
 	"load": ["Estado", "[nome]", "volta à partida guardada (nome ou arquivo)"],
 	"rewind": ["Estado", "[S]", "volta S segundos na partida (padrão 5)"],
 	"profile": ["Estado", "new|mid|max|mine", "perfil do jogador: novo, meio do jogo, tudo aberto, ou uma cópia do seu"],
-	"missions": ["Missões", "fill daily|weekly|all [0-100] | claim daily|weekly N | new", "as missões do dia e da semana: lista, preenche, recebe ou apaga o progresso"],
+	"missions": ["Missões", "fill daily|weekly|first|all [0-100] | claim daily|weekly|first N | new", "as missões do dia, da semana e as iniciais: lista, preenche, recebe ou apaga o progresso"],
 	"state": ["Ver", "", "resumo da partida"],
 	"get": ["Ver", "EXPR", "valor de qualquer coisa: game.score, board.types, spells.get_level(\"sun_beam\")"],
 	"expect": ["Ver", "EXPR", "confere; se for falso, a execução termina com erro"],
@@ -1804,31 +1804,36 @@ func c_missions(a: Array) -> String:
 		Save.save_data()
 		return "progresso apagado"
 	if sub == "fill":
-		if a.size() < 2 or not (String(a[1]).to_lower() in ["daily", "weekly", "all"]):
-			return fail("missions fill daily|weekly|all [0-100]")
+		if a.size() < 2 or not (String(a[1]).to_lower() in [Missions.DAILY, Missions.WEEKLY, Missions.FIRST, "all"]):
+			return fail("missions fill daily|weekly|first|all [0-100]")
 		var kind := String(a[1]).to_lower()
 		var pct := 100
 		if a.size() > 2:
 			if not String(a[2]).is_valid_int():
-				return fail("missions fill daily|weekly|all [0-100]")
+				return fail("missions fill daily|weekly|first|all [0-100]")
 			pct = clampi(String(a[2]).to_int(), 0, 100)
-		var kinds: Array = [Missions.DAILY, Missions.WEEKLY] if kind == "all" else [kind]
-		for k in kinds:
-			var id: int = Missions._current_id(k)
-			var ms: Array = Missions.missions(k, id)
-			var rec: Dictionary = Missions._open(k, id, ms.size())
-			var p: Array = rec["p"]
-			for i in ms.size():
-				var goal := int(ms[i].goal)
-				p[i] = clampi(floori(float(goal) * pct / 100.0), 0, goal)
+		if kind == Missions.FIRST:
+			for step in Missions.FIRST_STEPS:
+				var goal := int(step.goal)
+				_fill_first(String(step.id), clampi(floori(float(goal) * pct / 100.0), 0, goal))
+		else:
+			var kinds: Array = [Missions.DAILY, Missions.WEEKLY] if kind == "all" else [kind]
+			for k in kinds:
+				var id: int = Missions._current_id(k)
+				var ms: Array = Missions.missions(k, id)
+				var rec: Dictionary = Missions._open(k, id, ms.size())
+				var p: Array = rec["p"]
+				for i in ms.size():
+					var goal := int(ms[i].goal)
+					p[i] = clampi(floori(float(goal) * pct / 100.0), 0, goal)
 		Save.save_data()
 		return "missões a %d%%" % pct
 	if sub == "claim":
-		if a.size() < 3 or not (String(a[1]).to_lower() in [Missions.DAILY, Missions.WEEKLY]):
-			return fail("missions claim daily|weekly N")
+		if a.size() < 3 or not (String(a[1]).to_lower() in [Missions.DAILY, Missions.WEEKLY, Missions.FIRST]):
+			return fail("missions claim daily|weekly|first N")
 		var kind := String(a[1]).to_lower()
 		if not String(a[2]).is_valid_int():
-			return fail("missions claim daily|weekly N")
+			return fail("missions claim daily|weekly|first N")
 		var idx := String(a[2]).to_int()
 		var ms: Array = Missions.missions(kind)
 		if idx < 0 or idx >= ms.size():
@@ -1836,16 +1841,48 @@ func c_missions(a: Array) -> String:
 		var paid: int = Missions.claim(kind, idx)
 		return ("%d de ouro" % paid) if paid > 0 else "nada a receber"
 	if sub != "list" and not a.is_empty():
-		return fail("missions [fill daily|weekly|all [0-100] | claim daily|weekly N | new]")
+		return fail("missions [fill daily|weekly|first|all [0-100] | claim daily|weekly|first N | new]")
 	var lines: Array = []
-	for k in [Missions.DAILY, Missions.WEEKLY]:
+	for k in [Missions.DAILY, Missions.WEEKLY, Missions.FIRST]:
 		var ms: Array = Missions.list(k)
-		var title := ("diárias" if k == Missions.DAILY else "semanais")
+		var title := "diárias" if k == Missions.DAILY else ("semanais" if k == Missions.WEEKLY else "iniciais")
 		lines.append("%s (%d):" % [title, ms.size()])
 		for m in ms:
 			lines.append("   %d  %d/%d  %d de ouro  %s, %s  %s" % [int(m.index), int(m.progress), int(m.goal), int(m.reward),
 				"feita" if bool(m.done) else "pendente", "paga" if bool(m.claimed) else "não paga", Missions.text(m)])
 	return "\n" + "\n".join(lines)
+
+
+## Raises the lifetime value behind a starter mission to at least `v`; never lowers one.
+func _fill_first(id: String, v: int) -> void:
+	match id:
+		"seq":
+			Save.stat_max("seq_best", v)
+		"ra":
+			if int(Save.journey.get("ra_trial", 0)) < v:
+				Save.journey["ra_trial"] = v
+		"phase":
+			Save.stat_max("phase_best_ra", v)
+		"matches":
+			Save.stat_max("matches", v)
+		"mummies":
+			if Save.stat("blocks_mummy") + Save.stat("blocks_mummyblue") < v:
+				Save.stat_max("blocks_mummy", maxi(0, v - Save.stat("blocks_mummyblue")))
+		"anubis":
+			if int(Save.journey.get("anubis_trial", 0)) < v:
+				Save.journey["anubis_trial"] = v
+		"chain":
+			var best := 0
+			for g in Data.GOD_IDS:
+				best = maxi(best, Save.stat("chain_best_" + String(g)))
+			if best < v:
+				Save.stat_max("chain_best_ra", v)
+		"perfect":
+			Save.stat_max("drawings_perfect", v)
+		"daily":
+			Save.stat_max("daily_stars", v)
+		"boss":
+			Save.stat_max("boss_wins_endless", v)
 
 
 # =====================================================================================================

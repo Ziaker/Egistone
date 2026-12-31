@@ -86,6 +86,19 @@ func _line(l: Label) -> Rect2:
 	return Rect2(l.global_position + Vector2(x, (l.size.y - h) * 0.5), Vector2(w, h))
 
 
+## Every label of `ls` is inside the safe width and the height, big enough, translated, and no two lines touch.
+func _bad_lines(ls: Array, h: int) -> String:
+	var bad := ""
+	for i in ls.size():
+		var a := _line(ls[i])
+		if a.position.x < 8.0 or a.end.x > 712.0 or a.end.y > h - 8.0 or ls[i].get_theme_font_size("font_size") < 17 or "MISSION" in ls[i].text:
+			bad += " [%s] out, tiny or untranslated" % ls[i].text
+		for k in range(i + 1, ls.size()):
+			if a.intersects(_line(ls[k])):
+				bad += " [%s] over [%s]" % [ls[i].text, ls[k].text]
+	return bad
+
+
 func _run() -> void:
 	await process_frame
 	M = load("res://scripts/modes/missions.gd")
@@ -98,6 +111,7 @@ func _run() -> void:
 	await _sizes()
 	await _collect()
 	await _midnight()
+	await _first_steps()
 	await _calm()
 	M.forced_now = -1
 	save.reset_progress()
@@ -147,15 +161,8 @@ func _sizes() -> void:
 			await process_frame
 			await process_frame
 			var what := "%s %s" % [day.left(10), v]
-			var bad := ""
 			var ls: Array = m.screen.find_children("*", "Label", true, false)
-			for i in ls.size():
-				var a := _line(ls[i])
-				if a.position.x < 8.0 or a.end.x > 712.0 or a.end.y > v[0] - 8.0 or ls[i].get_theme_font_size("font_size") < 17 or "MISSION" in ls[i].text:
-					bad += " [%s] out, tiny or untranslated" % ls[i].text
-				for k in range(i + 1, ls.size()):
-					if a.intersects(_line(ls[k])):
-						bad += " [%s] over [%s]" % [ls[i].text, ls[k].text]
+			var bad := _bad_lines(ls, int(v[0]))
 			check(ls.size() > 30 and bad == "", "%s: every line is whole and clear%s" % [what, bad])
 			check(_claims(m).size() == 3 and _board(m).rows.size() == 11, "%s: eleven missions, three to collect" % what)
 			m.free()
@@ -222,6 +229,107 @@ func _midnight() -> void:
 	await _until(func(): return _has_board(m) and not m.has_node("Sweep"))
 	check(save.coins == before + r, "Sunday arrives with the title open: the board pays the week that ended")
 	m.free()
+
+
+func _first_steps() -> void:
+	var B = load("res://scripts/ui/missions_board.gd")
+	M.forced_now = _at("2026-12-23T18:40:00")
+	B.page = ""
+	save.reset_progress()
+	var m = await _menu(["missions"])
+	await _until(func(): return _has_board(m))
+	m._show(m._build("missions"), false)
+	await process_frame
+	await process_frame
+	var b = _board(m)
+	var ten := true
+	for i in 10:
+		if not b.rows.has("first%d" % i):
+			ten = false
+	check(ten and b.rows.size() == 10, "nothing finished: the board opens on the ten first steps")
+	check(B.page == "first" and b.find_child("Tab_first", true, false) != null and b.find_child("Tab_period", true, false) != null,
+		"nothing finished: the first and the period tabs are on the board")
+	var tab_period = b.find_child("Tab_period", true, false)
+	tab_period.pressed.emit()
+	await process_frame
+	await process_frame
+	b = _board(m)
+	check(B.page == "period" and b.rows.size() == 11 and b.rows.has("daily0") and b.rows.has("weekly7") and not b.rows.has("first0"),
+		"Tab_period changes the rows to the day and the week")
+	var tab_first = b.find_child("Tab_first", true, false)
+	tab_first.pressed.emit()
+	await process_frame
+	await process_frame
+	b = _board(m)
+	check(B.page == "first" and b.rows.size() == 10 and b.rows.has("first0") and b.rows.has("first9") and not b.rows.has("daily0"),
+		"Tab_first changes the rows back to the first steps")
+	m.free()
+	B.page = ""
+	save.reset_progress()
+	_fill(1, 0)
+	m = await _menu(["missions"])
+	await _until(func(): return _has_board(m))
+	m._show(m._build("missions"), false)
+	await process_frame
+	await process_frame
+	b = _board(m)
+	check(B.page == "period" and b.rows.size() == 11 and b.rows.has("daily0") and b.rows.has("weekly7"),
+		"an empty page with only a daily reward waiting opens on the period")
+	m.free()
+	for v in [[1280, "pt_BR", 0], [1280, "en", 2], [1600, "pt_BR", 2], [1280, "pt_BR", 2]]:
+		B.page = ""
+		save.reset_progress()
+		root.size = Vector2i(720, int(v[0]))
+		root.get_node("Locale").apply(v[1])
+		settings.values["text_size"] = int(v[2])
+		m = await _menu(["missions"])
+		await _until(func(): return _has_board(m))
+		m._show(m._build("missions"), false)
+		await process_frame
+		await process_frame
+		var ls: Array = m.screen.find_children("*", "Label", true, false)
+		var bad := _bad_lines(ls, int(v[0]))
+		check(B.page == "first" and _board(m).rows.size() == 10 and ls.size() > 30 and bad == "",
+			"first page %s: every line is whole and clear%s" % [str(v), bad])
+		m.free()
+	B.page = ""
+	save.reset_progress()
+	save.stats["seq_best"] = 6
+	save.stats["matches"] = 1000
+	m = await _menu(["missions"])
+	await _until(func(): return _has_board(m))
+	m._show(m._build("missions"), false)
+	await process_frame
+	await process_frame
+	b = _board(m)
+	check(_claims(m).size() == 2 and B.page == "first", "two finished steps: two claim buttons on the first page")
+	var before: int = save.coins
+	var btn = _claims(m)[0]
+	btn.pressed.emit()
+	btn.pressed.emit()
+	check(save.coins == before + 1000 and M.claimable() == 1, "a finished step pays 1000 once even on a second press")
+	m.free()
+	B.page = ""
+	save.reset_progress()
+	var ids: Array = []
+	for step in M.FIRST_STEPS:
+		ids.append(String(step.id))
+	save.missions["first"] = {"c": ids}
+	m = await _menu(["missions"])
+	await _until(func(): return _has_board(m))
+	m._show(m._build("missions"), false)
+	await process_frame
+	await process_frame
+	b = _board(m)
+	check(b.find_child("Tab_first", true, false) == null and b.find_child("Tab_period", true, false) == null,
+		"all ten steps claimed: no tab buttons")
+	check(b.rows.size() == 11 and b.rows.has("daily0") and b.rows.has("weekly7") and not b.rows.has("first0"),
+		"all ten steps claimed: the eleven day and week rows are shown")
+	m.free()
+	B.page = ""
+	root.size = Vector2i(720, 1280)
+	settings.values["text_size"] = 0
+	root.get_node("Locale").apply("pt_BR")
 
 
 func _calm() -> void:

@@ -1064,6 +1064,19 @@ MISSION_SYM_LOTUS,Lotus,Lótus
 MISSION_COINS_ONE,Break a coin block,Quebre 1 bloco de moeda
 MISSION_PERFECT_ONE,Draw a perfect stroke,Acerte 1 desenho perfeito
 MISSION_RELICS_ONE,Pick a relic,Escolha 1 relíquia
+MISSIONS_FIRST,First steps,Primeiros passos
+MISSIONS_PERIOD,Day and week,Dia e semana
+MISSIONS_ONCE,Only once,Uma vez só
+MISSION_FIRST_SEQ,Make a ×%s sequence,Faça uma sequência ×%s
+MISSION_FIRST_RA,Win Ra's Trial in the Journey,Vença o Desafio de Rá na Jornada
+MISSION_FIRST_PHASE,Reach phase %s in Endless,Chegue à fase %s no Infinito
+MISSION_FIRST_MATCHES,Make %s matches,Faça %s matches
+MISSION_FIRST_MUMMIES,Destroy %s mummies,Destrua %s múmias
+MISSION_FIRST_ANUBIS,Win Anubis's Trial in the Journey,Vença o Desafio de Anúbis na Jornada
+MISSION_FIRST_CHAIN,Make a ×%s chain,Faça uma chain ×%s
+MISSION_FIRST_PERFECT,Draw %s perfect strokes,Acerte %s desenhos perfeitos
+MISSION_FIRST_DAILY,Earn %s stars in the Daily Run,Ganhe %s estrelas no Desafio Diário
+MISSION_FIRST_BOSS,Beat a boss in Endless,Vença um chefe no Infinito
 SPELL_PULL_STRINGS_NAME,Pull the Strings,Puxar os Fios
 SPELL_FREE_STRINGS_NAME,Free Strings,Fios Livres
 SPELL_SET_PUPPET_NAME,Set Puppet,Boneco de Set

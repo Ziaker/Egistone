@@ -1,0 +1,35 @@
+# Missões iniciais (primeiros passos): preencher não paga, as dez ficam prontas e receber paga 1000 uma vez.
+go missions; until menu != null and menu.stack.has("missions") 3; expect menu.stack.back() == "missions"
+
+# Preencher os primeiros passos não muda o ouro. Conquistas podem pagar ouro quando os números do perfil mudam,
+# então o ouro é zerado depois de esperar e só o recebimento é comparado.
+date 2026-12-24 13:00; missions new; coins 0; missions fill first
+wait 1
+coins 0
+expect Save.coins == 0
+expect Missions.list("first").size() == 10
+expect Missions.list("first")[0].done and Missions.list("first")[9].done
+expect Missions.list("first")[0].progress == Missions.list("first")[0].goal
+expect Missions.claimable() == 10
+expect Missions.first_open()
+missions claim first 0
+expect Save.coins == 1000
+expect Missions.list("first")[0].claimed
+expect Missions.claimable() == 9
+expect Missions.first_open()
+missions claim first 0
+expect Save.coins == 1000
+expect Missions.claimable() == 9
+missions claim first 1
+missions claim first 2
+missions claim first 3
+missions claim first 4
+missions claim first 5
+missions claim first 6
+missions claim first 7
+missions claim first 8
+missions claim first 9
+expect Save.coins == 10000
+expect Missions.claimable() == 0
+expect not Missions.first_open()
+date now

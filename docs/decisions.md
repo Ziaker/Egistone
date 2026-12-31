@@ -1745,3 +1745,18 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   - Depois (intacto): 180 quadros, média 16.7 ms, 95% até 17.1, 99% até 17.2, pior 17.9; 0 acima de 20 ms, 0 acima de 33 ms; até 349 desenhos e 137602 triângulos; vídeo 313 MB.
   - Depois (6 blocos rachados + FX ativos): 180 quadros, média 16.7 ms, 95% até 17.1, 99% até 17.2, pior 17.2; 0 acima de 20 ms, 0 acima de 33 ms; até 350 desenhos e 172650 triângulos; vídeo 313 MB.
 - **Verificação:** 12 suítes de teste passando (`test_board`, `test_board_input`, `test_mummy`, `test_seal_block`, `test_tap_fracture`, `test_sound_mix`, `test_seal_audio`, `test_mummy_audio`, `test_relics_new`, `test_shop_effects`, `test_pause`, `test_pause_text`) e cenas `cinzel_pedreiro` e `toques_pedra_mumia`. Página de revisão no jogo: `docs/art-previews/toques-pedra-mumia-2026-12-29/ingame.html` (`ingame.mp4`, `ingame_01..05.png`). Aguardando julgamento do criador (sem commit).
+
+## 74. Missões iniciais "Primeiros passos" (criador, 2026-12-31) — no jogo, visual aguardando julgamento
+
+- **Pedido:** "10 quests iniciais para jogadores novos de conclusão única, cada uma da 1000 Gold, sigo todas suas recomendações, mas n devem ser tão fáceis, em 3 horas de jogo já deve
+  ser possível ter concluído metade".
+- **As dez:** sequência ×6; Desafio de Rá; fase 6 no Infinito; 1.000 matches; 20 múmias (as cinco das primeiras 3 horas); Desafio de Anúbis; chain ×5; 20 desenhos perfeitos; 6 estrelas no
+  Desafio Diário; um chefe vencido no Infinito.
+- **Metas:** matches, múmias e desenhos vêm do perfil do criador (13 h 27 de jogo: 8.427 matches, 165 múmias, 63 perfeitos), supondo que um novato renda 70% desse ritmo. As outras são estimativa,
+  ainda sem medida com jogador novo.
+- **Regras:** todas abertas desde o início, sem prazo; o progresso sai dos números do perfil, então o que já foi feito conta; só o recebimento é gravado (`Save.missions.first`), pago uma vez.
+- **Visual:** página própria no quadro de Missões, trocada por duas placas ("Primeiros passos" e "Dia e semana") com a conta do que há a receber. Abre onde há prêmio esperando; sem prêmio, na última
+  página vista. As placas somem depois da décima recebida.
+- **Quem fez:** regras, salvamento, debug e testes, DeepSeek Flash; tela, textos, vídeo e página, Claude.
+- **Arquivos:** `scripts/modes/missions.gd`, `scripts/save.gd`, `scripts/ui/missions_board.gd`. Debug: `missions fill first`, `missions claim first N`. Teste `test_missions_first`, cena
+  `missoes_iniciais`. Página: `docs/art-previews/missoes-iniciais-2026-12-31/index.html`.

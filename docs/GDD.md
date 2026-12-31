@@ -753,6 +753,10 @@ the hand is let go and the cutscene opens as soon as the stones are at rest. The
 - **Collecting:** a touch on the plaque; the lotus seal stamps the row and the gold flies to the purse. Finished and uncollected missions are paid at the
   turn of the day or week, with a notice.
 - **Where:** a green flag under the gold on the title, with the count of rewards waiting; the board is a papyrus mural, day and night (the game's half moon).
+- **First steps (creator, 2026-12-31):** ten missions for new players, once in a lifetime, 1,000 gold each (10,000 in all), open from the start and with no deadline:
+  Sequence ×6; Trial of Ra; phase 6 in Endless; 1,000 matches; 20 mummies; Trial of Anubis; chain ×5; 20 perfect drawings; 6 stars in the Daily Run; a boss beaten in
+  Endless. Half of them should be done after some 3 hours. Progress comes from the lifetime profile, so what was already done counts; only the claims are saved
+  (`Save.missions.first`). They have their own page on the board, beside "Day and week", which leaves once the ten are collected.
 - Rules in `scripts/modes/missions.gd`, look in `scripts/ui/missions_*.gd`.
 
 ### 8.6 Livestream (auto-play; creator, 2026-12-25)
@@ -916,6 +920,7 @@ the same delivery (rule at the top).
 10. **Livestream panels** (§8.6): the panels over the game cover the score, the phase and the blocks of the bottom left corner, and the text box speaks in
     coordinates ("Troca em (10,4)"). Needs a new layout chosen by the creator.
 11. **Livestream with real gifts** (§8.6): the bridge was tested with a simulated TikTok; it still has to be seen on a live that is on air.
+12. **First steps** (§8.5): the page of the ten one-time missions (`docs/art-previews/missoes-iniciais-2026-12-31/index.html`).
 
 ## 14. Out of scope for this version
 
