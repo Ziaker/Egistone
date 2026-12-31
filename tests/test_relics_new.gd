@@ -107,9 +107,11 @@ func _test_data() -> void:
 	check(sw.get("rarity", "") == "common" and bool(sw.get("stack", false))
 		and is_equal_approx(float(sw.get("mods", {}).get("stop_time", 0.0)), 0.25),
 		"still_water: common, stackable, +25% stop time")
-	check(mc.get("rarity", "") == "legendary" and not bool(mc.get("stack", false))
-		and int(mc.get("mods", {}).get("rock_hits", 0)) == 6,
-		"masons_chisel: legendary, non-stackable, rock breaks in 6 taps")
+	check(mc.get("rarity", "") == "common" and not bool(mc.get("stack", false))
+		and int(mc.get("mods", {}).get("rock_hits", 0)) == 6
+		and int(mc.get("mods", {}).get("mummy_hits", 0)) == 3
+		and int(mc.get("mods", {}).get("seal_hits", 0)) == 4,
+		"masons_chisel: common, non-stackable, rock 6, mummy 3, seal 4 taps")
 	check(es.get("rarity", "") == "legendary" and not bool(es.get("stack", false))
 		and bool(es.get("mods", {}).get("echo_sistrum", false)),
 		"echo_sistrum: legendary, non-stackable, one wrong swap forgiven per Sequence")
@@ -144,7 +146,8 @@ func _test_still_water() -> void:
 
 func _test_masons_chisel() -> void:
 	_set_relic("masons_chisel")
-	check(game.board.rock_hits == 6, "masons_chisel sets Apep rock to 6 taps")
+	check(game.board.rock_hits == 6 and game.board.mummy_hits == 3 and game.board.seal_hits == 4,
+		"masons_chisel sets Apep rock to 6 taps, mummy to 3 and seal to 4")
 	var b = _make_board()
 	b.rock_hits = game.board.rock_hits
 	b.grid[11][0] = b.new_block(1)
@@ -154,6 +157,43 @@ func _test_masons_chisel() -> void:
 	check(b.grid[11][0] != null and b.grid[11][0].hits == 5, "rock survives the first 5 taps")
 	b.tap_rock(Vector2i(0, 11))
 	check(b.grid[11][0] == null, "6th tap breaks the rock")
+	# red mummy: 2 taps do not break it, the 3rd does
+	b.mummy_hits = game.board.mummy_hits
+	b.grid[11][1] = b.new_block(1)
+	b.grid[11][1].sp = "mummy"
+	for i in 2:
+		b.tap_mummy(Vector2i(1, 11))
+	check(b.grid[11][1] != null and int(b.grid[11][1].hits) == 2, "masons_chisel: mummy survives 2 taps")
+	b.tap_mummy(Vector2i(1, 11))
+	check(b.grid[11][1] == null, "masons_chisel: 3rd tap breaks the mummy")
+	# seal: 3 taps do not break it, the 4th does
+	b.seal_hits = game.board.seal_hits
+	b.grid[11][2] = b.new_block(1)
+	b.grid[11][2].sp = "seal"
+	for i in 3:
+		b.tap_seal(Vector2i(2, 11))
+	check(b.grid[11][2] != null and int(b.grid[11][2].hits) == 3, "masons_chisel: seal survives 3 taps")
+	b.tap_seal(Vector2i(2, 11))
+	check(b.grid[11][2] == null, "masons_chisel: 4th tap breaks the seal")
+	b.free()
+	# without the relic: 4 taps do not break the mummy, 5 do; 5 do not break the seal, 6 do
+	_set_relic("")
+	check(game.board.mummy_hits == 5 and game.board.seal_hits == 6, "without the relic: mummy 5 taps, seal 6 taps")
+	b = _make_board()
+	b.grid[11][1] = b.new_block(1)
+	b.grid[11][1].sp = "mummy"
+	for i in 4:
+		b.tap_mummy(Vector2i(1, 11))
+	check(b.grid[11][1] != null and int(b.grid[11][1].hits) == 4, "mummy survives 4 taps without the relic")
+	b.tap_mummy(Vector2i(1, 11))
+	check(b.grid[11][1] == null, "5th tap breaks the mummy without the relic")
+	b.grid[11][2] = b.new_block(1)
+	b.grid[11][2].sp = "seal"
+	for i in 5:
+		b.tap_seal(Vector2i(2, 11))
+	check(b.grid[11][2] != null and int(b.grid[11][2].hits) == 5, "seal survives 5 taps without the relic")
+	b.tap_seal(Vector2i(2, 11))
+	check(b.grid[11][2] == null, "6th tap breaks the seal without the relic")
 	b.free()
 
 

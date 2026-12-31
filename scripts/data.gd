@@ -267,7 +267,7 @@ var RELICS := [
 	{"id": "heavy_heart", "rarity": "legendary", "stack": false, "mods": {"free_retry": 1}},
 	{"id": "double_crown", "rarity": "legendary", "stack": false, "mods": {"double_power": true}},
 	{"id": "book_of_the_dead", "rarity": "legendary", "stack": false, "mods": {"coin_mult": 1.0, "score_mult": 0.2}},
-	{"id": "masons_chisel", "rarity": "legendary", "stack": false, "mods": {"rock_hits": 6}},
+	{"id": "masons_chisel", "rarity": "common", "stack": false, "mods": {"rock_hits": 6, "mummy_hits": 3, "seal_hits": 4}},
 	{"id": "echo_sistrum", "rarity": "legendary", "stack": false, "mods": {"echo_sistrum": true}},
 ]
 

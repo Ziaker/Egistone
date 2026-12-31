@@ -32,7 +32,7 @@ const DEFAULTS := {
 	"snd_gameover": 1.0,
 	"snd_transition": 1.0, "snd_countdown": 1.0,
 	# gameplay and accessibility
-	"shake": 1.0, "reduce_motion": "auto", "reduce_flashes": false, "flash_mode": "normal", "haptics": true, "colorblind": false,
+	"shake": 1.0, "reduce_motion": "auto", "reduce_flashes": false, "flash_mode": "normal", "haptics": false, "colorblind": false,
 	"text_size": 0, "infinite_loading": false,
 	# night mode of the paper screens (scripts/ui/night.gd): the half moon of the header, and its colour (purple | blue | brown)
 	"night_mode": false, "night_color": "purple",

@@ -1729,3 +1729,19 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Mesmas regras da §64:** originais sem alteração, cópia `_fast` a 1,35x no mesmo tom para a torre alta, 3 s de silêncio entre uma e outra, −9 dB.
 - **Arquivos:** `assets/audio/ambience/`. Código e testes do DeepSeek: `scripts/run_music.gd`, `tests/test_run_music.gd`.
 - **Downloads:** a pedido do criador, as músicas que já estão no jogo foram apagadas da pasta de downloads, depois de conferir que a cópia do jogo é idêntica.
+
+## 73. Toques na pedra e na múmia: Mosaico Radial, chamas azuis e impacto do cinzel (criador, 2026-12-30/31) — no jogo, aprovado ("aprovo, coloque no jogo e commita")
+
+- **Escolha:** entre as 3 opções em `docs/art-previews/toques-pedra-mumia-2026-12-29/index.html` (A Cunha de Pedreira, B Lascamento de Borda, C Mosaico Radial), o criador escolheu a **Opção C** ("Mosaico Radial" + "Percussão de Rocha e Tambor Oco" + micro-tremor radial crescente).
+- **Decisões do criador:**
+  - **Múmia azul (`mummy_fire`):** mesmos toques e sons da vermelha, mas no último toque **se desintegra em chamas azuis 3D** (`mummy_blue_break.wav`).
+  - **Tremor e vibração:** tremor de tela passa ao tremor radial crescente da Opção C (mais tranco em 2 tempos na quebra), ajustado para **"Leve"** (~25% do protótipo inicial, sem empilhar toques rápidos: ~0,4 px no 1º toque → ~2,2 px perto da quebra → ~4,5 px na quebra final); **vibração do celular desligada por padrão** (`settings.gd`: `"haptics": false`, mantendo a opção nos Ajustes).
+  - **Combinação ao lado:** rachadura da pedra (`b.crack_t`) e limpeza da múmia **permanecem iguais** (visual e som).
+  - **Impacto do cinzel:** mesmo efeito visual (corte cruzado dourado/obsidiana + estilhaços) e som (`chisel_hit_0..3.wav`) para Cinzel do Pedreiro e Cinzel de Obsidiana, disparado em pedra, múmia vermelha, múmia azul e selo sempre que o número de toques for reduzido.
+- **Visual e som (agente):** `assets/art/stones/rock_radial.glb` e `assets/art/stones/mummy_radial.glb` (`tools/art/export_radial_stones.py`), `prototypes/egistone/radial_fracture.gdshaderinc`, `stone_common.gdshaderinc` (0 novos instance uniforms: reusa `wrap_anim = -4.0`, `wrap_white` e `sand_wear`), `ink_outline.gdshader`, `scripts/fx/tap_fracture_fx.gd`, ligação mínima em `scripts/game_3d.gd` e 23 WAVs sintetizados em `assets/audio/duat/` (`tools/audio/toques_pedra_mumia_game_sfx.py`).
+- **Regras, som e testes (DeepSeek Flash):** `scripts/settings.gd` (`"haptics": false`), `scripts/board.gd` (`chisel_active_for`), `scripts/sound_mix.gd` (mapeados para `"shatter"`), `tests/test_tap_fracture.gd` (75 asserções) e `tools/debug/checks/toques_pedra_mumia.txt`.
+- **Desempenho (`perf 3`, 12 pedras/múmias na tela):**
+  - Antes (intacto): 180 quadros, média 16.7 ms, 95% até 16.7, 99% até 16.8, pior 16.8; 0 acima de 20 ms, 0 acima de 33 ms; até 349 desenhos e 137602 triângulos; vídeo 313 MB.
+  - Depois (intacto): 180 quadros, média 16.7 ms, 95% até 17.1, 99% até 17.2, pior 17.9; 0 acima de 20 ms, 0 acima de 33 ms; até 349 desenhos e 137602 triângulos; vídeo 313 MB.
+  - Depois (6 blocos rachados + FX ativos): 180 quadros, média 16.7 ms, 95% até 17.1, 99% até 17.2, pior 17.2; 0 acima de 20 ms, 0 acima de 33 ms; até 350 desenhos e 172650 triângulos; vídeo 313 MB.
+- **Verificação:** 12 suítes de teste passando (`test_board`, `test_board_input`, `test_mummy`, `test_seal_block`, `test_tap_fracture`, `test_sound_mix`, `test_seal_audio`, `test_mummy_audio`, `test_relics_new`, `test_shop_effects`, `test_pause`, `test_pause_text`) e cenas `cinzel_pedreiro` e `toques_pedra_mumia`. Página de revisão no jogo: `docs/art-previews/toques-pedra-mumia-2026-12-29/ingame.html` (`ingame.mp4`, `ingame_01..05.png`). Aguardando julgamento do criador (sem commit).

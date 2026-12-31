@@ -479,6 +479,10 @@ func _test_numbers() -> void:
 	g.relics = ["masons_chisel"]
 	g._recompute_relic_mods()
 	check(b.rock_hits == 2, "with the relic Mason's Chisel: 6 - 4 = 2")
+	check(b.mummy_hits == 1 and b.seal_hits == 4, "Mason's Chisel + 2 Obsidian Chisel copies: mummy 3 - 4 -> 1 and seal stays 4")
+	g.shop.gain("chisel", 1)
+	check(b.rock_hits == 4 and b.mummy_hits == 1, "Mason's Chisel + 1 copy: rock 6 - 2 = 4 and mummy 3 - 2 = 1")
+	g.shop.gain("chisel", 2)
 	check(g.shop.coins_paid(5) == 5, "a coin block pays 5")
 	g.shop.gain("offering", 1)
 	check(g.shop.coins_paid(5) == 8 and g.shop.coins_paid(2) == 3 and g.shop.coins_paid(15) == 23, "Nile Offering: +50%, rounded up")

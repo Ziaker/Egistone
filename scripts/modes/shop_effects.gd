@@ -76,11 +76,13 @@ func every(id: String) -> int:
 
 
 ## Numbers of the run changed by the owned cards. Called by game_3d at the end of _recompute_relic_mods, which resets them.
+## setup() calls it too, outside a recompute: it starts from the relic's value so the taps are never taken twice.
 func apply() -> void:
 	var taps := CHISEL_TAPS * level("chisel")
-	if taps > 0:
-		board.rock_hits = maxi(1, int(board.rock_hits) - taps)
-	board.mummy_hits = maxi(1, Board.MUMMY_HITS - taps)
+	var rock: int = int(game.relic_mods.get("rock_hits", 0))
+	var mummy: int = int(game.relic_mods.get("mummy_hits", 0))
+	board.rock_hits = maxi(1, (rock if rock > 0 else Board.ROCK_HITS) - taps)
+	board.mummy_hits = maxi(1, (mummy if mummy > 0 else Board.MUMMY_HITS) - taps)
 	board.radiant_rate = Board.RADIANT_RATE * (BLESSING_MULT if level("ra_blessing") > 0 else 1.0)
 	game.apply_shop_radiant_heart(level("radiant_heart"))
 

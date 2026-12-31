@@ -26,6 +26,7 @@ const FairDraw = preload("res://scripts/modes/fair_draw.gd")
 const WallCarving = preload("res://scripts/ui/wall_carving.gd")
 const SeqReflection = preload("res://scripts/ui/seq_reflection.gd")
 const MetalFx = preload("res://scripts/fx/metal_fx.gd")
+const TapFractureFx = preload("res://scripts/fx/tap_fracture_fx.gd")
 const ChameleonFx = preload("res://scripts/fx/chameleon_fx.gd")
 const ChameleonBanner = preload("res://scripts/fx/chameleon_banner.gd")
 const ChoiceBoard = preload("res://scripts/ui/choice_board.gd")
@@ -329,6 +330,7 @@ var run_coins := 0              # coins paid by coin blocks this run (free run: 
 var coin_shown := 0             # what the counter shows: climbs one coin per landed ribbon
 var coin_fx: CoinFx
 var metal_fx: MetalFx
+var tap_fx: TapFractureFx
 var chameleon_fx: ChameleonFx
 var set_sounds = null             # the sounds of Set (scripts/fx/set_sounds.gd), built with set_fx
 var set_fx = null                 # effects of Set (scripts/fx/set_fx.gd): in a run with him, and from the first fight against him on
@@ -1314,6 +1316,9 @@ func _build_world() -> void:
 	# negative seal block (creator's pick C "Bulla de Argila", 2026-12-19): custom Blender mesh (3 grey stone pieces
 	# + clay bulla + crossed ropes + stamped seal; part ids in vertex colors) drawn by the seal branch of stone_common
 	meshes["seal"] = _glb_mesh("res://assets/art/stones/seal.glb")
+	# Option C ("Mosaico Radial"): fractured stone & mummy meshes with piece role/direction encoded in vertex colours
+	meshes["scale_radial"] = _glb_mesh("res://assets/art/stones/rock_radial.glb")
+	meshes["mummy_radial"] = _glb_mesh("res://assets/art/stones/mummy_radial.glb")
 	var seal_mat := ShaderMaterial.new()
 	seal_mat.shader = PIECE_SHADER
 	seal_mat.set_shader_parameter("albedo_tex", load("res://assets/art/stones/stone_sun_albedo.png"))
@@ -1417,6 +1422,10 @@ func _build_world() -> void:
 	world.add_child(metal_fx)
 	metal_fx.setup(self)
 	metal_fx.crush_style = metal_crush_style
+	await _breathe()
+	tap_fx = TapFractureFx.new()
+	world.add_child(tap_fx)
+	tap_fx.setup(self)
 	await _breathe()
 	chameleon_fx = ChameleonFx.new()
 	world.add_child(chameleon_fx)
@@ -2313,6 +2322,9 @@ func _on_seal_hit(cell: Vector2i, hits: int, broken: bool) -> void:
 	var at := Vector3(p2.x / PX, -p2.y / PX, Z_PIECE + 0.28)
 	_seal_burst(at, 5 + hits * 2, 0.7 + 0.12 * hits)
 	Settings.haptic(7 + hits * 2, 0.18 + 0.04 * hits)
+	if board.chisel_active_for("seal") and tap_fx != null:
+		tap_fx.chisel_strike(at + Vector3(0, 0, 0.08), "seal")
+		_sfx("chisel_hit_%d" % tap_fx.next_var(), 1.0, -5.0)
 	if broken:
 		_shake(0.26)
 	else:
@@ -2596,13 +2608,18 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 	_ip(mi, "gilded", 1.0 if (b.sp == "gold" or (is_divine_lit and dl_gilded)) else 0.0)
 	_ip(mi, "wild", 1.0 if (b.sp == "wild" and int(b.get("walk", 0)) != 2) else 0.0)
 	var wrap_to := int(b.get("wrap_to", 0))
+	var is_radial: bool = (b.sp == "scale" or b.sp == "mummy") and int(b.get("hits", 0)) > 0
+	if b.sp == "scale" or b.sp == "mummy":
+		var want_mesh: Mesh = meshes["mummy_radial" if b.sp == "mummy" else "scale_radial"] if (is_radial and meshes.has("scale_radial")) else meshes[key]
+		if mi.mesh != want_mesh:
+			mi.mesh = want_mesh
 	if wrap_to != 0:
 		_ip(mi, "wrap_anim", _wrap_anim_val(clampf(1.0 - float(b.get("wrap_t", 0.0)) / Board.WRAP_TIME, 0.0, 1.0)))
 		_ip(mi, "wrap_white", float(maxi(0, wrap_to - 1)))   # 0 own colour, 1 pale (white mummy), 2 crimson (red mummy)
 	elif b.sp == "seal":
 		# negative seal block: wrap_anim = -1 selects the seal branch of stone_common; wrap_white = hits / SEAL_HITS
 		_ip(mi, "wrap_anim", -1.0)
-		_ip(mi, "wrap_white", clampf(float(int(b.get("hits", 0))) / float(Board.SEAL_HITS), 0.0, 1.0))
+		_ip(mi, "wrap_white", clampf(float(int(b.get("hits", 0))) / float(board.seal_hits), 0.0, 1.0))
 	elif b.sp == "ink":
 		# special ink block: wrap_anim = -2 selects the ink branch; wrap_white = charge 0..1 before the 8 s pulse
 		_ip(mi, "wrap_anim", -2.0)
@@ -2611,6 +2628,11 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 		# boss curse: wrap_anim = -3 selects the burning branch; wrap_white = 0..1 of the 2 s before it becomes metal
 		_ip(mi, "wrap_anim", -3.0)
 		_ip(mi, "wrap_white", 1.0 - float(b.scorch) / Board.SCORCH_TIME)
+	elif is_radial:
+		# Option C radial fracture: wrap_anim = -4, wrap_white = hits / max_hits
+		var rmax: int = board.rock_hits if b.sp == "scale" else board.mummy_hits
+		_ip(mi, "wrap_anim", -4.0)
+		_ip(mi, "wrap_white", clampf(float(int(b.get("hits", 0))) / float(maxi(1, rmax)), 0.0, 1.0))
 	else:
 		_ip(mi, "wrap_anim", 0.0)
 		_ip(mi, "wrap_white", 0.0)
@@ -2620,6 +2642,9 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 		sand_wear = clampf(float(b.get("sand_moves", 0)) / float(Board.SAND_MOVES), 0.0, 1.0)
 		_ip(mi, "sand_film", 1.0)
 		_ip(mi, "sand_wear", sand_wear)
+	elif is_radial:
+		_ip(mi, "sand_film", 0.0)
+		_ip(mi, "sand_wear", tap_fx.kick_val(int(b.uid)) if tap_fx != null else 0.0)
 	else:
 		_ip(mi, "sand_film", 0.0)
 		_ip(mi, "sand_wear", 0.0)
@@ -2841,8 +2866,7 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 		sc.x *= 1.0 + 0.24 * k * k
 		sc.y *= 1.0 - 0.18 * k * k
 	if b.sp == "scale":
-		# cracks grow with each tap on the rock
-		_ip(mi, "crack", 0.15 + 0.75 * float(b.get("hits", 0)) / float(board.rock_hits) if int(b.get("hits", 0)) > 0 else 0.0)
+		_ip(mi, "crack", 0.0)   # radial 3D fracture replaces the old pale-spot shader crack
 	elif b.crack_t > 0.0:
 		_ip(mi, "crack", clampf(1.0 - b.crack_t / Board.CRACK_TIME, 0.0, 1.0))
 	else:
@@ -3058,43 +3082,57 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 	mi.scale = sc
 
 
-## A tap on Apep's rock: grit flies, the camera knocks a little harder each time; the last one breaks it (the
-## piece leaves the board and _piece_gone shatters it).
+## A tap on a stone: Option C radial fracture opens on the block itself, solid chips fly, escalating radial
+## camera shake and percussive rock audio with 4 variations; chisel adds a gold slash + strike sound.
 func _on_rock_hit(cell: Vector2i, hits: int, broken: bool) -> void:
 	var p2 := Vector2(cell.x * Board.CELL + 40.0, cell.y * Board.CELL + 40.0 - board.rise_offset)
 	var at := Vector3(p2.x / PX, -p2.y / PX, Z_PIECE)
-	for i in 3 + hits / 3:
-		var a := randf() * TAU
-		_spark(at + Vector3(cos(a), sin(a), 0.0) * 0.3 + Vector3(0, 0, 0.25), Color(0.62, 0.62, 0.6),
-			Vector3(cos(a), sin(a) + 0.6, 0.4) * randf_range(1.5, 3.0), 0.35, 0.07)
+	var hit_uid := -1
+	for uid in pieces:
+		if pieces[uid].get("cell") == cell:
+			hit_uid = int(uid)
+			break
+	var chisel: bool = board.chisel_active_for("scale")
+	var frac := clampf(float(hits) / float(maxi(1, board.rock_hits)), 0.0, 1.0)
+	var v: int = tap_fx.next_var() if tap_fx != null else (hits % 4)
+	if tap_fx != null:
+		tap_fx.on_tap(hit_uid, cell, at, "rock", hits, board.rock_hits, broken, chisel)
 	Settings.haptic(8 + hits * 2, 0.2 + 0.05 * hits)
 	if broken:
-		_shake(0.3)
-		_sfx("shatter", 0.8, -2.0)
+		_sfx("rock_break", 1.0, -1.0)
 		Save.stat_add("rocks_broken")
 	else:
-		_shake(0.04 + 0.012 * hits)
-		_sfx("shatter", 1.5 + 0.05 * hits, -14.0)
+		_sfx(("rock_tap_hi_%d" if frac >= 0.60 else "rock_tap_%d") % v, 1.0, -2.5)
+	if chisel:
+		_sfx("chisel_hit_%d" % v, 1.0, -4.5)
 
 
-## Tap feedback on a red mummy: red grit, haptic and a small camera knock; the fifth tap removes the block and
-## _piece_gone breaks it into red chunks with the normal shatter sound.
+## Tap feedback on a red or blue mummy: Option C radial fracture, solid chips, escalating radial shake and
+## hollow-vessel audio; the final tap breaks red mummies in chunks and blue mummies in rising 3D blue flames.
 func _on_mummy_hit(cell: Vector2i, hits: int, broken: bool) -> void:
 	var p2 := Vector2(cell.x * Board.CELL + 40.0, cell.y * Board.CELL + 40.0 - board.rise_offset)
 	var at := Vector3(p2.x / PX, -p2.y / PX, Z_PIECE)
 	var fire := false
-	for uid in pieces:   # the fifth tap already took the block off the grid, its piece is still here
-		if pieces[uid].get("cell") == cell and pieces[uid].key == "mummy_fire":
-			fire = true
-	for i in 2 + hits / 2:
-		var a := randf() * TAU
-		_spark(at + Vector3(cos(a), sin(a), 0.0) * 0.3 + Vector3(0, 0, 0.25), Color(0.3, 0.6, 1.0) if fire else Color(0.82, 0.2, 0.12),
-			Vector3(cos(a), sin(a) + 0.6, 0.4) * randf_range(1.5, 3.0), 0.35, 0.07)
+	var hit_uid := -1
+	for uid in pieces:   # the final tap already took the block off the grid, its piece is still here
+		if pieces[uid].get("cell") == cell:
+			hit_uid = int(uid)
+			if pieces[uid].key == "mummy_fire":
+				fire = true
+			break
+	var kind := "blue" if fire else "mummy"
+	var chisel: bool = board.chisel_active_for("mummy")
+	var frac := clampf(float(hits) / float(maxi(1, board.mummy_hits)), 0.0, 1.0)
+	var v: int = tap_fx.next_var() if tap_fx != null else (hits % 4)
+	if tap_fx != null:
+		tap_fx.on_tap(hit_uid, cell, at, kind, hits, board.mummy_hits, broken, chisel)
 	Settings.haptic(8 + hits * 2, 0.2 + 0.05 * hits)
 	if broken:
-		_shake(0.22)
+		_sfx("mummy_blue_break" if fire else "mummy_break", 1.0, -1.0)
 	else:
-		_shake(0.04 + 0.01 * hits)
+		_sfx(("mummy_tap_hi_%d" if frac >= 0.55 else "mummy_tap_%d") % v, 1.0, -2.5)
+	if chisel:
+		_sfx("chisel_hit_%d" % v, 1.0, -4.5)
 
 
 func _piece_gone(P: Dictionary, uid: int = -1) -> void:
@@ -3137,6 +3175,12 @@ func _piece_gone(P: Dictionary, uid: int = -1) -> void:
 		_break_stone(mi.transform, "scale", -1, plan)
 		_sfx("shatter", randf_range(0.9, 1.15), -9.0, 0.05)
 		return
+	var tap_kind := tap_fx.consume_tap_break(cell, String(P.key)) if tap_fx != null else ""
+	if tap_kind == "blue":
+		return   # blue mummy disintegrates into rising 3D blue flames (already spawned in _on_mummy_hit)
+	if tap_kind == "rock" or tap_kind == "mummy":
+		_break_stone(mi.transform, _chunk_kind(String(P.key)), int(plan.get("style", -1)), plan)
+		return   # own Option C break sound already played in _on_rock_hit / _on_mummy_hit
 	_break_stone(mi.transform, _chunk_kind(String(P.key)), int(plan.get("style", -1)), plan)
 	_sfx("shatter", randf_range(0.9, 1.15), -9.0, 0.05)
 
@@ -3921,7 +3965,7 @@ func _place_camera() -> void:
 	var zoom := 1.0 + (fov_kick + 6.0 * k) / FOV_H
 	cam.size = (vis.x / PX) * cam.near / CAM_D * zoom
 	cam.frustum_offset = Vector2(0.0, (centre_y - EYE_Y) * cam.near / CAM_D)
-	cam.position = Vector3(3.0, EYE_Y, Z_MAP + CAM_D) + cam_offset + shake + Vector3(0.0, 10.0, 5.0) * k
+	cam.position = Vector3(3.0, EYE_Y, Z_MAP + CAM_D) + cam_offset + shake + (tap_fx.shake_offset if tap_fx != null else Vector3.ZERO) + Vector3(0.0, 10.0, 5.0) * k
 	cam.rotation = Vector3(-0.06 * k, 0.0, noise.get_noise_2d(time * 15.0, 9.0) * 0.035 * s)
 
 
@@ -4404,7 +4448,7 @@ func _recompute_relic_mods() -> void:
 	relic_mods = {"score_mult": 0.0, "combo_mult": 0.0, "chain_mult": 0.0, "power_mult": 0.0, "rise_mult": 1.0,
 		"rise_curse": 0.0, "coin_chain": 0, "coin_mult": 0.0, "double_power": false,
 		"ink_bonus": 0.0, "sun_cols": 0, "seq_bonus": 0.0, "stop_time": 0.0, "chain_bonus_mult": 1.0,
-		"no_stop": false, "rock_hits": 0, "echo_sistrum": false, "coin_rate": 0, "grace_bonus": 0.0,
+		"no_stop": false, "rock_hits": 0, "mummy_hits": 0, "seal_hits": 0, "echo_sistrum": false, "coin_rate": 0, "grace_bonus": 0.0,
 		"wave_late": 0.0, "wave_early": 0.0, "hat": 0, "tithe": 0, "vault": 0, "corner": 0, "seq_cap": 0,
 		"scales": 0, "kyphi": 0, "neith": 0, "brush": 0, "net": 0, "barque": 0, "mask": 0, "boss_revive": 0,
 		"charge_x2": 0}
@@ -4414,7 +4458,7 @@ func _recompute_relic_mods() -> void:
 				relic_mods[k] *= float(m[k])
 			elif k == "double_power" or k == "no_stop" or k == "echo_sistrum":
 				relic_mods[k] = true
-			elif k == "rock_hits":
+			elif k == "rock_hits" or k == "mummy_hits" or k == "seal_hits":
 				relic_mods[k] = int(m[k]) if int(relic_mods[k]) <= 0 else mini(int(relic_mods[k]), int(m[k]))
 			elif relic_mods.has(k):
 				relic_mods[k] += m[k]
@@ -4434,6 +4478,8 @@ func _recompute_relic_mods() -> void:
 		board.freeze_mult = 1.0 + float(relic_mods.stop_time)
 		board.no_stop = bool(relic_mods.no_stop)
 		board.rock_hits = int(relic_mods.rock_hits) if int(relic_mods.rock_hits) > 0 else Board.ROCK_HITS
+		board.mummy_hits = int(relic_mods.mummy_hits) if int(relic_mods.mummy_hits) > 0 else Board.MUMMY_HITS
+		board.seal_hits = int(relic_mods.seal_hits) if int(relic_mods.seal_hits) > 0 else Board.SEAL_HITS
 		board.coin_every = COIN_EVERY[clampi(int(relic_mods.coin_rate), 0, COIN_EVERY.size() - 1)]
 		board.grace_time = Board.GRACE_TIME + float(relic_mods.grace_bonus)
 	if shop != null:
@@ -5556,7 +5602,7 @@ func _ankh_fx_apply_visual(mi: GeometryInstance3D, b) -> void:
 		mi.set_instance_shader_parameter("sand_wear", 0.0)
 	elif sp == "seal":
 		mi.set_instance_shader_parameter("wrap_anim", -1.0)
-		mi.set_instance_shader_parameter("wrap_white", clampf(float(int(b.get("hits", 0))) / float(Board.SEAL_HITS), 0.0, 1.0))
+		mi.set_instance_shader_parameter("wrap_white", clampf(float(int(b.get("hits", 0))) / (float(board.seal_hits) if board != null else float(Board.SEAL_HITS)), 0.0, 1.0))
 		mi.set_instance_shader_parameter("sand_film", 0.0)
 		mi.set_instance_shader_parameter("sand_wear", 0.0)
 	elif sp == "ink":
@@ -10362,6 +10408,8 @@ func _process(delta: float) -> void:
 	_threat_recoil_step(real_delta)
 
 	metal_fx.update(delta)
+	if tap_fx != null:
+		tap_fx.update(delta)
 	chameleon_fx.update(delta)
 	shop.blocks.tick(real_delta)
 	_update_fx(delta)
@@ -10595,6 +10643,8 @@ func demo_reset(seed_value := 7, height := 8) -> void:
 	metal_next_count = 0
 	if metal_fx != null:
 		metal_fx.clear()
+	if tap_fx != null:
+		tap_fx.clear()
 	chameleon_timer = 1e9
 	chameleon_interval = Data.CHAMELEON_FIRST_INTERVAL
 	chameleon_next_count = Data.CHAMELEON_FIRST_COUNT
@@ -12436,6 +12486,8 @@ func _drop_pieces() -> void:
 		mummy_fx.clear()
 	if metal_fx != null:
 		metal_fx.clear()
+	if tap_fx != null:
+		tap_fx.clear()
 	if chameleon_fx != null:
 		chameleon_fx.clear()
 	for uid in pieces:

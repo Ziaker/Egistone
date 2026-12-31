@@ -1,0 +1,5 @@
+# Mason's Chisel: a mummy breaks in 3 taps, a seal in 4 and a stone in 6 (creator, 2026-12-29).
+run ra 5; waves off; stops off; rise off; intro off; relic masons_chisel; wait 0.3
+expect board.rock_hits == 6; expect board.mummy_hits == 3; expect board.seal_hits == 4
+board r0 1 m2 3 l4 5; touch 0 11; touch 0 11; touch 0 11; touch 0 11; touch 0 11; touch 2 11; touch 2 11; touch 4 11; touch 4 11; touch 4 11; wait 0.2; expect board.grid[11][0].hits == 5; expect board.grid[11][2].hits == 2; expect board.grid[11][4].hits == 3
+touch 0 11; touch 2 11; touch 4 11; wait 0.3; expect board.grid[11][0] == null; expect board.grid[11][2] == null; expect board.grid[11][4] == null

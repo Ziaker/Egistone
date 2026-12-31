@@ -845,3 +845,18 @@ file is copied. Page: `docs/art-previews/marca-topo-2026-12-24/index.html`.
 
 - [Khekher frieze, Met](https://www.metmuseum.org/art/collection/search/565089) and
   [tomb of Rekhmara, Newberry](https://digi.ub.uni-heidelberg.de/diglit/newberry1900/0026): knotted bundles over a band of coloured rectangles.
+
+## Stone and mummy tap fractures — 3 options (2026-12-30)
+
+Shape and fracture-behavior references only; rendered on the game's own 3D meshes (`assets/art/stones/stone_scale.obj` and `stone_mummy.obj`).
+Page: `docs/art-previews/toques-pedra-mumia-2026-12-29/index.html`.
+
+- **Option A ("Cunha de Pedreira" / Quarry Wedge Splitting):** Mode I tensile cleavage along rift and grain planes used in quarry wedge splitting —
+  [Fracture (geology), Wikipedia](https://en.wikipedia.org/wiki/Fracture_(geology)) and
+  [Cleavage (geology), Wikipedia](https://en.wikipedia.org/wiki/Cleavage_(geology)).
+- **Option B ("Lascamento de Borda" / Edge Spalling & Flaking):** surface spalling/flaking of stone and painted limestone relief edges —
+  [Spalling, Wikipedia](https://en.wikipedia.org/wiki/Spalling) and broken Middle Kingdom Egyptian painted limestone relief fragments
+  from Lisht / Deir el-Bahri at the Metropolitan Museum of Art (objects `09.180.110` and `2009.235a, b`).
+- **Option C ("Mosaico Radial" / Percussion Shatter Web):** brittle subconchoidal/radial percussion fracture in fine-grained limestone —
+  [Conchoidal fracture, Wikipedia](https://en.wikipedia.org/wiki/Conchoidal_fracture) and
+  [Fracture (mineralogy), Wikipedia](https://en.wikipedia.org/wiki/Fracture_(mineralogy)).

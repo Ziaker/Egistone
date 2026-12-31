@@ -67,7 +67,7 @@ RELIC_CLEPSYDRA_DESC,Sequence window +1 s per copy (max 5 s).,Janela da Sequênc
 RELIC_STILL_WATER_NAME,Still Water,Água Parada
 RELIC_STILL_WATER_DESC,Combos and chains stop the rise 25% longer.,Combos e chains param a subida 25% mais tempo.
 RELIC_MASONS_CHISEL_NAME,Mason's Chisel,Cinzel do Pedreiro
-RELIC_MASONS_CHISEL_DESC,A stone breaks in 6 taps instead of 10.,A pedra quebra em 6 toques em vez de 10.
+RELIC_MASONS_CHISEL_DESC,"A stone breaks in 6 taps, a mummy in 3 and a seal in 4.","A pedra quebra em 6 toques, a múmia em 3 e o selo em 4."
 RELIC_ECHO_SISTRUM_NAME,Echo Sistrum,Sistrum do Eco
 RELIC_ECHO_SISTRUM_DESC,"Once per Sequence, a wrong swap does not end it.","Uma vez por Sequência, uma troca errada não a apaga."
 RELIC_RESTLESS_SANDS_NAME,Restless Sands,Areias Inquietas

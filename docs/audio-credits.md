@@ -101,6 +101,13 @@ the warm fourth batch in `tools/audio/divine_light_sfx.py` (`docs/art-previews/d
 ~530 Hz, nothing above 2.5 kHz). Played at the cast by `game_3d._cast_drawing_spell()` / `demo_divine_light()`;
 matches under Divine Light keep their own `sun_ding`.
 
+Stone, red mummy, blue fire mummy and chisel tap/break SFX are **Option C "Percussão de Rocha e Tambor Oco"**
+(chosen by the creator on 2026-12-30, plus the chisel impact strike): 23 WAVs generated from scratch (no external
+samples, 44.1 kHz 16-bit mono, HPF 85 Hz) by `tools/audio/toques_pedra_mumia_game_sfx.py`:
+`rock_tap_0..3.wav`, `rock_tap_hi_0..3.wav`, `rock_break.wav`, `mummy_tap_0..3.wav`, `mummy_tap_hi_0..3.wav`,
+`mummy_break.wav`, `mummy_blue_break.wav`, and `chisel_hit_0..3.wav`. Routed to `SoundMix` channel `"shatter"`.
+Review pages: `docs/art-previews/toques-pedra-mumia-2026-12-29/index.html` (3 options) and `ingame.html`.
+
 ## Title-screen ambience (2026-12-21)
 Files in `assets/audio/title/`, played by `scripts/ui/title_ambience.gd` on the SFX bus. Licences read on each source page on 2026-12-21. The Freesound files are the site's HQ MP3 previews of the
 CC0 recordings (the originals need a login). All were cut, filtered, levelled and cross-faded into loops by

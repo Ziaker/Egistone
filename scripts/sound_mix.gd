@@ -175,6 +175,9 @@ static func sfx_channel(n: String) -> String:
 		return "shatter"   # metal block (wave / crush) and ink block (wave / charge / paint / clear), same slider as sand and seal
 	if n.begins_with("chameleon_"):
 		return "shatter"   # chameleon block (wave / change / tap / end), same slider as the other block waves
+	if n.begins_with("rock_tap_") or n == "rock_break" or n.begins_with("mummy_tap_") \
+			or n == "mummy_break" or n == "mummy_blue_break" or n.begins_with("chisel_hit_"):
+		return "shatter"   # radial tap-fracture SFX, same slider as the other block taps and breaks
 	if n.begins_with("set_"):
 		# Set: what breaks or comes from the boss goes with the blocks, his own spells with the spells
 		return "shatter" if n.begins_with("set_boss_") or n.begins_with("set_quebra_") or n.begins_with("set_musical_") else "divine_light"

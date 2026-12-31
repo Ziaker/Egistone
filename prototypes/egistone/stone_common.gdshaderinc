@@ -136,6 +136,10 @@ vec3 steel_dents(vec2 p) {
 varying vec3 crk_nrm;
 #endif
 
+#ifndef GHOST
+#include "res://prototypes/egistone/radial_fracture.gdshaderinc"
+#endif
+
 // Shop blocks: the glyph mask blurred by its own mipmaps (four taps hide the texels of the small levels).
 float glyph_halo(vec2 uv, float lod) {
 	float d = exp2(lod) * 0.35 / 512.0;
@@ -170,7 +174,10 @@ void vertex() {
 	// Negative seal block (creator's pick C "Bulla de Argila", 2026-12-19): wrap_anim = -1 marks the seal material and
 	// wrap_white carries hits / 6 (0..1). The three stone pieces (vertex color r = piece id: 0 top, 0.25 bottom-left,
 	// 0.5 bottom-right) slide apart and tilt as the block cracks, leaving real gaps through the block.
-	if (wrap_anim < -0.5 && wrap_anim > -1.5) {
+	if (wrap_anim < -3.5) {
+		float rf_dead = 0.0;
+		VERTEX = radial_fracture_vertex(VERTEX, COLOR, wrap_white, sand_wear, rf_dead);
+	} else if (wrap_anim < -0.5 && wrap_anim > -1.5) {
 		float h = clamp(wrap_white, 0.0, 1.0) * 6.0;
 		float d = 0.030 * clamp(h, 0.0, 1.0) + 0.029 * clamp(h - 1.0, 0.0, 1.0)
 			+ 0.037 * clamp(h - 2.0, 0.0, 1.0) + 0.042 * clamp(h - 3.0, 0.0, 1.0)
@@ -552,13 +559,14 @@ void fragment() {
 	// still match it in time. A blue mummy on fire (blaze) burns all over, forever.
 	vec3 fire_e = vec3(0.0);
 #ifndef GHOST
-	float scorch_k = step(wrap_anim, -2.5) * clamp(wrap_white, 0.0, 1.0);
-	if (wrap_anim < -2.5 || blaze > 0.0) {
+	float scorch_on = step(wrap_anim, -2.5) * step(-3.5, wrap_anim);
+	float scorch_k = scorch_on * clamp(wrap_white, 0.0, 1.0);
+	if (scorch_on > 0.5 || blaze > 0.0) {
 		float rise = 1.0 - UV.y;
 		float f1 = vnoise(vec2(UV.x * 7.0 + seed, UV.y * 4.0 + TIME * 2.6));
 		float f2 = vnoise(vec2(UV.x * 15.0 - seed * 2.0, UV.y * 8.0 + TIME * 4.2));
 		float lick = f1 * 0.65 + f2 * 0.35;
-		if (wrap_anim < -2.5) {
+		if (scorch_on > 0.5) {
 			float inward = 1.0 - max(abs(UV.x - 0.5), abs(UV.y - 0.5)) * 2.0;   // 0 at the rim, 1 in the centre
 			float front = scorch_k * 1.25 - 0.10 - inward + (vnoise(UV * 6.0 + seed * 3.0) - 0.5) * 0.42;
 			float burnt = smoothstep(-0.02, 0.06, front);
@@ -568,8 +576,8 @@ void fragment() {
 			fire_e += vec3(0.06, 0.30, 1.0) * exp(-front * front * 260.0) * (0.9 + 1.1 * f2);
 			fire_e += mix(own_color, vec3(1.0, 0.86, 0.62), 0.45) * keep * (0.22 + 0.40 * scorch_k) * (0.75 + 0.25 * sin(TIME * (9.0 + 22.0 * scorch_k)));
 		}
-		float power = blaze * 0.9 + step(wrap_anim, -2.5) * (0.45 + 0.35 * scorch_k);
-		float tongue = smoothstep(0.58, 0.90, lick + (0.42 - rise) * 0.70) * clamp(power, 0.0, 1.0) * (1.0 - 0.7 * clamp(glyph, 0.0, 1.0) * step(wrap_anim, -2.5));
+		float power = blaze * 0.9 + scorch_on * (0.45 + 0.35 * scorch_k);
+		float tongue = smoothstep(0.58, 0.90, lick + (0.42 - rise) * 0.70) * clamp(power, 0.0, 1.0) * (1.0 - 0.7 * clamp(glyph, 0.0, 1.0) * scorch_on);
 		vec3 flame = mix(vec3(0.01, 0.06, 0.50), vec3(0.10, 0.42, 1.0), smoothstep(0.45, 1.0, tongue));
 		base = mix(base, flame * 0.5, tongue * 0.55);
 		fire_e += flame * tongue * 0.62;
@@ -673,6 +681,29 @@ void fragment() {
 	EMISSION += sk.light * (1.0 - dim * 0.7);
 #endif
 #ifndef GHOST
+	if (wrap_anim < -3.5) {
+		float rf_chisel = step(1.001, sand_wear);
+		float rf_kick = clamp(sand_wear - rf_chisel, 0.0, 1.0);
+		if (COLOR.a > 0.5) {
+			// Freshly split interior fracture face: high contrast inside radial cracks.
+			float fn = vnoise(obj_pos.xy * 18.0 + obj_pos.z * 9.0 + seed);
+			if (blaze > 0.5) {
+				ALBEDO = mix(vec3(0.08, 0.34, 0.92), vec3(0.38, 0.84, 1.0), fn);
+				EMISSION += vec3(0.14, 0.62, 1.0) * (1.8 + 2.8 * rf_kick);
+			} else if (own_color.r > own_color.g + 0.12) {
+				// Mummy: raw inner limestone + torn crimson linen
+				ALBEDO = mix(vec3(0.11, 0.028, 0.022), vec3(0.52, 0.28, 0.20), fn);
+			} else {
+				// Stone: rough split granite core
+				ALBEDO = mix(vec3(0.08, 0.08, 0.078), vec3(0.46, 0.45, 0.42), fn);
+			}
+			ROUGHNESS = 0.96;
+			EMISSION += vec3(1.0, 0.82, 0.36) * rf_chisel * rf_kick * 2.2;
+		} else if (rf_chisel > 0.5 && rf_kick > 0.01) {
+			float rf_rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.8);
+			EMISSION += vec3(1.0, 0.84, 0.42) * rf_rim * rf_kick * 1.4;
+		}
+	}
 	if (wrap_anim < -1.5 && wrap_anim > -2.5) {
 		// charging before the pulse: the whole face glows in its own splash colours
 		EMISSION += seal_col * clamp(wrap_white, 0.0, 1.0) * (0.55 + 0.35 * sin(TIME * 30.0));

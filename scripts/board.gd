@@ -36,8 +36,8 @@ signal mummy_throw_started(cell: Vector2i, target: Vector2i)
 signal sand_worn(cell: Vector2i, moves: int)
 signal sand_crumbled(cells: Array, reason: String)
 
-## Negative seal block (universal: no figure, no symbol colour): broken by 6 taps; while one is on the board the
-## player cannot cast any spell. `seal_hit` fires on every tap (broken = 6th), `seal_broken` when it leaves the board.
+## Negative seal block (universal: no figure, no symbol colour): broken by seal_hits taps; while one is on the board the
+## player cannot cast any spell. `seal_hit` fires on every tap (broken on the last), `seal_broken` when it leaves the board.
 signal seal_hit(cell: Vector2i, hits: int, broken: bool)
 signal seal_broken(cells: Array, reason: String)
 ## Special ink block (universal: matches any symbol): every INK_PULSE s (one global clock) it paints its 8 neighbours.
@@ -238,8 +238,9 @@ var freeze_rise := false         # daily modifier 19: the stack never rises on i
 var rise_held := false           # the stack waits (a phase banner being read): no rise and no top-out clock
 var freeze_mult := 1.0           # Still Water relic: combos and chains freeze the rise longer
 var no_stop := false             # Restless Sands: combos and chains give no stop time
-var rock_hits := ROCK_HITS       # taps that break Apep's rock (Mason's Chisel sets 6)
-var mummy_hits := MUMMY_HITS     # taps that break a red mummy (the shop's Obsidian Chisel lowers both)
+var rock_hits := ROCK_HITS       # taps that break Apep's rock (Mason's Chisel sets 6; the shop's Obsidian Chisel lowers it)
+var mummy_hits := MUMMY_HITS     # taps that break a red mummy (Mason's Chisel sets 3; the shop's Obsidian Chisel lowers it)
+var seal_hits := SEAL_HITS       # taps that break a seal block (Mason's Chisel sets 4)
 var hang_time := HANG_TIME
 var grace_time := GRACE_TIME
 var running := true
@@ -2190,6 +2191,17 @@ func tap_rock(cell: Vector2i) -> bool:
 	return true
 
 
+## True when a chisel (Mason's Chisel and/or Obsidian Chisel) reduced the tap count required for this block type.
+func chisel_active_for(sp: String) -> bool:
+	if sp == "scale":
+		return rock_hits < ROCK_HITS
+	if sp == "mummy":
+		return mummy_hits < MUMMY_HITS
+	if sp == "seal":
+		return seal_hits < SEAL_HITS
+	return false
+
+
 func scale_count() -> int:
 	var n := 0
 	for r in ROWS:
@@ -3485,18 +3497,18 @@ func _ink_apply(cell: Vector2i, to_t: int) -> void:
 	ink_painted.emit(cell, from_t, from_sp, to_t)
 
 
-## Taps a seal block (only while idle and settled). Each tap emits seal_hit(cell, hits, false); the sixth tap removes
-## it from the grid, emits seal_hit(cell, 6, true) and seal_broken([cell], "tap"), and the blocks above fall.
+## Taps a seal block (only while idle and settled). Each tap emits seal_hit(cell, hits, false); the last tap (seal_hits)
+## removes it from the grid, emits seal_hit(cell, hits, true) and seal_broken([cell], "tap"), and the blocks above fall.
 func tap_seal(cell: Vector2i) -> bool:
 	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS:
 		return false
 	var b = grid[cell.y][cell.x]
 	if b == null or b.sp != "seal" or b.s != S.IDLE or b.fy < 0.0:
 		return false
-	_shield_spend(cell, b, SEAL_HITS)
+	_shield_spend(cell, b, seal_hits)
 	b.hits = int(b.get("hits", 0)) + 1
 	b.pop = POP_TIME * 0.7
-	if b.hits >= SEAL_HITS:
+	if b.hits >= seal_hits:
 		_remember_destroyed(b)
 		grid[cell.y][cell.x] = null
 		b.pop = 0.0
@@ -3507,7 +3519,7 @@ func tap_seal(cell: Vector2i) -> bool:
 	return true
 
 
-## Taps a red mummy: only while idle. The fifth tap removes it from the grid (`grid[r][c] = null`), the blocks
+## Taps a red mummy: only while idle. The last tap (mummy_hits) removes it from the grid (`grid[r][c] = null`), the blocks
 ## above fall, and both mummy_hit and mummies_removed ("tap") are emitted.
 func tap_mummy(cell: Vector2i) -> bool:
 	if cell.x < 0 or cell.x >= COLS or cell.y < 0 or cell.y >= ROWS:
