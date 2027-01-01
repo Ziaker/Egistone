@@ -1,0 +1,17 @@
+# Presente da expansao paga: perfil novo nao tem nada; o primeiro grant paga 1 de cada moeda e 1000 de ouro; o segundo nao paga
+profile new
+expect Save.expansion == false
+expect Save.modifier_coin("troca") == 0
+expect Save.modifier_coin("escolha") == 0
+expect Save.modifier_coin("acrescimo") == 0
+coins 250
+expect Save.grant_expansion()
+expect Save.coins == 1250
+expect Save.modifier_coin("troca") == 1
+expect Save.modifier_coin("escolha") == 1
+expect Save.modifier_coin("acrescimo") == 1
+expect Save.grant_expansion() == false
+expect Save.coins == 1250
+expect Save.modifier_coin("troca") == 1
+expect Save.modifier_coin("escolha") == 1
+expect Save.modifier_coin("acrescimo") == 1

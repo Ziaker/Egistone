@@ -832,7 +832,7 @@ one of the arguments below; a player never sees it.
   the Feira do Nilo; **+1 attempt** at the daily challenge (§8.2).
 - The real SDK + consent flow (UMP), age gate and privacy placeholders arrive with the Android/iOS export.
 
-- **Khepri expansion (creator, 2026-12-31; planned only, `decisions.md` §72):** 10 dollars for Khepri as a playable god, his pillar, his sand, one extra daily challenge and 10 new cards.
+- **Khepri expansion (creator, 2026-12-31; planned only, `decisions.md` §72, except the purchase gift: `Save.grant_expansion()` gives 1 of each modifier coin and 1000 gold once per profile, and no store calls it yet):** 10 dollars for Khepri as a playable god, his pillar, his sand, one extra daily challenge and 10 new cards.
   - **Without paying:** Khepri for 20,000 gold, his pillar for 10,000 and his sand for 10,000. Anyone can also play him free when a daily challenge draws him.
   - **Only in the purchase:** the extra daily challenge and the 10 cards.
   - **The 10 cards are different, not stronger** (creator, 2026-12-31), so "no purchasable power" above still holds: same strength as the normal cards of their rarity. All 10 have their rules; the names are open (`decisions.md` §72).

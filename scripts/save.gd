@@ -62,6 +62,12 @@ const PILLAR_IDS := ["rock", "papiro", "pilone", "djed", "nilometro", "naos", "c
 const PILLAR_UNLOCK_COST := 2000
 var unlocked_pillars: Array = ["rock"]
 var unlocked_gods: Array = []
+const MODIFIER_COINS := ["troca", "escolha", "acrescimo"]
+const EXPANSION_GIFT_GOLD := 1000
+# Paid Khepri expansion owned
+var expansion := false
+# Modifier coins held, id -> units
+var modifier_coins := {}
 
 
 func _ready() -> void:
@@ -113,6 +119,8 @@ func _reset_fields() -> void:
 	enabled_bases = ["desert"]
 	unlocked_pillars = ["rock"]
 	unlocked_gods = []
+	expansion = false
+	modifier_coins = {}
 
 
 func load_data() -> void:
@@ -214,6 +222,16 @@ func load_data() -> void:
 			var gs: String = String(gid)
 			if Data.GOD_PRICE.has(gs) and not (gs in unlocked_gods):
 				unlocked_gods.append(gs)
+	# Khepri expansion gift: real bool true only, plus known modifier coins
+	var exp_v: Variant = d.get("expansion")
+	expansion = typeof(exp_v) == TYPE_BOOL and exp_v == true
+	modifier_coins = {}
+	var mc_v: Variant = d.get("modifier_coins")
+	if typeof(mc_v) == TYPE_DICTIONARY:
+		for id in MODIFIER_COINS:
+			var units: int = clampi(_safe_int(mc_v.get(id, 0)), 0, 1000000000)
+			if units > 0:
+				modifier_coins[id] = units
 	# v1 profiles had no stats: seed the lifetime counters that v1 already tracked
 	if int(d.get("version", 1)) < 2:
 		stat_max("runs", runs)
@@ -363,7 +381,8 @@ func to_dict() -> Dictionary:
 		"seen_curiosities": seen_curiosities,
 		"unlocked_bases": unlocked_bases, "base_mode": base_mode,
 		"fixed_base": fixed_base, "enabled_bases": enabled_bases,
-		"unlocked_pillars": unlocked_pillars, "unlocked_gods": unlocked_gods}
+		"unlocked_pillars": unlocked_pillars, "unlocked_gods": unlocked_gods,
+		"expansion": expansion, "modifier_coins": modifier_coins}
 
 
 func has_filter(id: String) -> bool:
@@ -450,6 +469,26 @@ func buy_god(id: String) -> bool:
 	coins -= cost
 	stat_add("gold_spent", cost)
 	unlocked_gods.append(id)
+	save_data()
+	stats_changed.emit()
+	return true
+
+
+## Units held of a modifier coin, 0 when none.
+func modifier_coin(id: String) -> int:
+	return int(modifier_coins.get(id, 0))
+
+
+## Pays the paid expansion gift once; the store calls it when the purchase is
+## confirmed (creator 2027-01-01). Returns false if the expansion is already owned.
+func grant_expansion() -> bool:
+	if expansion:
+		return false
+	expansion = true
+	for id in MODIFIER_COINS:
+		modifier_coins[id] = int(modifier_coins.get(id, 0)) + 1
+	coins += EXPANSION_GIFT_GOLD
+	stat_add("gold_total", EXPANSION_GIFT_GOLD)
 	save_data()
 	stats_changed.emit()
 	return true

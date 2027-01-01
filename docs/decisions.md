@@ -1804,7 +1804,46 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
   - **Recusadas:** Espelho do Nilo e Metamorfose ("isso atrapalha o jogo"); Punho do Colosso, Gafanhotos e Obelisco ("desaprovo todas").
   - **Guardada para um futuro deus ("guarde esta para um futuro deus"):** **Grande Bola**: "Uma bola sobe com a pilha e cresce a cada match encostado nela. Deslize para rolá-la pela fileira, esmagando tudo."
 - **Desafio diário extra ("Opção A"): Desafio do Amanhecer.** Só da compra. Abre à meia-noite, 12 horas depois do comum; o deus é sorteado e as cartas da expansão aparecem mais. Recorde e sequência de dias
-  separados do desafio comum. Recompensas em aberto.
+  separados do desafio comum.
+  - **Recompensas (criador, 2027-01-01):** o ouro da partida, igual ao desafio comum, mais uma contagem de **estrelas** no lugar da sequência de dias: "na verdade é uma sequência de estrelas, ele diz quantas estrelas você conseguiu ao total com diárias dos dois tipos".
+  - **9 conquistas novas** pelo total de estrelas dos dois desafios: 10, 20, 30, 40, 50, 100, 150, 200 e 300. Pagam ouro, 100 a mais por conquista (100, 200, ... 900). A série Relógio Estelar fica ("deixa a antiga"). Nome da série (criador): **Colheita de Estrelas**.
+- **Moedas de modificador (pedido do criador, 2027-01-01; nada no código):** item consumível novo no Altar, "as moedas de troca de poderes"; também se compram direto na aba do desafio diário, sem limite de compra. O efeito delas fica até o fim do dia.
+  - **1.000 de ouro:** troca um modificador selecionado por outro aleatório.
+  - **5.000 de ouro:** troca um modificador por qualquer um que o jogador escolher.
+  - **2.000 de ouro:** adiciona um modificador novo, "tendo até um limite de 5 por diário".
+  - **Respostas (criador, 2027-01-01):** valem nos dois desafios; as combinações proibidas de modificadores não saem no sorteio nem aparecem para escolher; nomes pela função: **Moeda da Troca** (1.000), **Moeda da Escolha** (5.000) e **Moeda do Acréscimo** (2.000). "todas moedas tem suas cores próprias, você poderá prototipar isso".
+  - **Desenho escolhido (criador, 2027-01-01): opção C, Pedras em ouro** (`docs/art-previews/khepri-moedas-2027-01-01/`).
+  - **Sem a expansão (criador, 2027-01-01):** "como é um sistema novo específico da expansão, ficam com um cadeado encima que ao clicar mostra um tooltip que pede pra comprar a expansão". O tooltip diz "Compre a Expansão do Khepri para usar as moedas." e tem um botão que leva à compra; os preços em ouro ficam, apagados, e tocar neles mostra o mesmo tooltip. Vale no Altar e no desafio diário. Ajuste do criador no mesmo dia: "deixe escurecido as moedas embaixo, com mais destaque aos cadeados" (moeda bem escura, cadeado maior e mais claro; aguarda o julgamento dele). No desafio diário os preços "+1" **não aparecem** com as moedas bloqueadas (criador: "isso não precisa aparecer com eles bloqueados"); só aparecem para quem tem a expansão.
+  - **Lugar das moedas bloqueadas no desafio (criador, 2027-01-01):** "quanto estão bloqueadas, ocupam muito espaço da tela e podem assustar os jogadores que irão jogar o desafio diario, tem uma solução melhor?". Três opções filmadas; **escolhida (criador, 2027-01-01): "opção C"**, um botão só ao lado do Jogar, com as três moedas e um cadeado pequeno; o toque abre um aviso com as três explicadas. O tooltip passa a dizer o que a moeda faz, com o "Comprar expansão" intacto embaixo.
+  - **Presente da compra (criador, 2027-01-01):** "quando comprar a expansão, ganha 1 unidade das 3 moedas gratuitamente de imediato além de 1000 gold". **No código:** `Save.grant_expansion()` (uma vez por perfil), com `Save.expansion` e `Save.modifier_coins` no salvamento. Falta a compra que a chama; gastar as moedas também não existe ainda.
+- **17 modificadores novos da expansão (criador, 2027-01-01; nada no código):** pedido: "vamos criar 10 novos modificadores para a expansão, 5 positivos, 2 negativos, 3 que melhoram uma coisa e pioram outra"; depois, "adiciona mais 4 positivos". Nomes sugeridos pelo agente, sem veto. (c) = regra ditada ou mudada pelo criador; as outras são propostas do agente em que ele não mexeu.
+  - **Positivos (10):**
+    - **Raio do Deserto:** Cada sequência de 5 derruba um raio que destrói a coluna mais alta.
+    - **Semente de Lótus (c):** Match de 4 ou mais transforma um bloco aleatório em curinga.
+    - **Hora Dourada (c):** Nos primeiros 10 s de cada fase, os blocos normais viram moedas. O rendimento precisa de simulação.
+    - **Oferenda:** Match de 5 ou mais enche uma magia na hora.
+    - **Tributo (c):** A cada 10 fases, ganhe uma moeda aleatória: Troca, Escolha ou Acréscimo.
+    - **Mão Invisível (c):** Cada match feito pelo jogador ("sem influencia das mumias ou efeitos") faz outro bloco andar sozinho até um match, "mesmo sistema das mumias".
+    - **Purificação (c):** Cada magia usada detona um bloco negativo aleatório.
+    - **Cruz de Ankh:** Match em L, T ou cruz explode os blocos em volta.
+    - **Magia Generosa (c):** A primeira magia usada em cada fase não descarrega. Na luta de sábado, uma vez na luta inteira.
+    - **Último Fôlego (c):** Uma vez por fase, quando a pilha chega ao topo, a fileira do topo é destruída. Na luta de sábado, uma vez na luta inteira.
+  - **Negativos (3):**
+    - **Destino Cego (c):** As cartas são sorteadas, o jogador não escolhe: relíquias de cada fase e melhorias de magia ("ambos"). A pausa (Poderes) já lista as relíquias da partida.
+    - **Névoa do Nilo (c):** Ao anoitecer, uma névoa cobre uma fileira por 5 s, "sem counterplay"; ainda dá para fazer matches nela.
+    - **Símbolo Maldito:** A cada 20 s, um símbolo fica maldito: match com ele sobe a pilha.
+  - **Melhoram uma coisa e pioram outra (4):**
+    - **Três Faces (c):** Ao anoitecer, todos os blocos viram cópias de 3 blocos sorteados ("pode causar matches sem querer").
+    - **Pacto de Apófis (c no segundo extra):** Pontos em dobro e 1 s a mais antes da derrota, mas a linha de perigo fica 2 fileiras mais baixa.
+    - **Magia Faminta:** Magias carregam 2 vezes mais rápido, mas cada uma usada sobe a pilha.
+    - **Um a Menos (c nos 30%):** Um símbolo a menos no tabuleiro, mas a pilha sobe 30% mais rápido.
+  - **Anoitecer (criador):** "todos modificadores com relação com anoitecer mudam o timer pra 3 minutos, a musica termina com um fade out (sem terminar de verdade) e inicia a musica da noite".
+  - **Pendente:** duração da noite com esses modificadores; músicas de dia com menos de 3 minutos; Névoa e Três Faces na luta de sábado; em quais desafios os 17 saem; pares proibidos (propostos, sem resposta: Um a Menos com Pilha Parada, Símbolo Maldito com Cheia do Nilo).
+- **Ouro com dinheiro real no Altar (pedido do criador, 2027-01-01; nada no código):** "permita que no altar o jogador possa comprar ouro com dinheiro real, com bônus de 500 ouros para cada 10 dolares gastos (10 reais aqui no brasil, localizado), 1 dolar equivale a 100 ouro".
+- **Estrela de Nut (pedido do criador, 2027-01-01; nada no código):** estrela nova, roxa, ganha ao chegar na fase 20, "onde ocorre uma boss fight contra um personagem aleatório mas ele ativa duas magias a cada 12 segundos ao invés de uma só".
+  - **Respostas (criador, 2027-01-01):** vale nos dois desafios; vem ao **vencer** o chefe da fase 20, não ao chegar nela. As duas maldições a cada 12 s valem só nessa luta dos desafios; no Infinito o chefe da fase 20 não muda.
+  - **Sábado, no desafio comum:** "ao vencer o do dia, surge a versão da estrela de nut dele para derrotar logo após".
+  - Soma 1 na Colheita de Estrelas e tem **11 conquistas próprias, Filhas de Nut:** 1, 3, 6, 9, 15, 30, 50, 75, 100, 150 e 200 estrelas roxas. Pagam 500 a mais por conquista (500, 1.000, ... 5.500).
 - **Protótipos (criador, 2026-12-31):** "comece os trabalhos, eu não quero acordar sem todos protótipos de opções prontos".
   - **Página:** `docs/art-previews/khepri-expansao-2026-12-31/index.html`, com 21 itens e 3 opções cada (4 magias, 4 maldições, 10 cartas, pilar, areia e Desafio do Amanhecer), em vídeo e imagens.
     Julgados em 2026-12-31 (vereditos abaixo); nada entrou no jogo. Os sons dos vídeos são emprestados do jogo, só para marcar a hora de cada coisa.
@@ -1873,7 +1912,7 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Dito pelo agente e ainda sem resposta (confirmar antes de fazer):** "linha de perigo" = as 3 fileiras de cima; se a torre baixar, o escaravelho volta a empurrar com o que restava, mesmo cansado; no
   Enxame, o bloco onde o dedo começa escolhe a diagonal, swipe torto vai para a mais próxima, a diagonal acende antes de soltar e os 10 s param na câmera lenta; o desenho da carapaça é um arco com um risco no meio.
 - **Em aberto (perguntar):**
-  - Recompensas do Desafio do Amanhecer; das cartas, os nomes e quanto a chance do furacão aumenta com a torre alta.
+  - Das cartas, os nomes e quanto a chance do furacão aumenta com a torre alta.
   - Nomes finais, efeitos, sons e o restante da checklist do GDD §6.3. O tema de chefe `boss_khepri.mp3` já está no projeto.
 
 ## 73. Toques na pedra e na múmia: Mosaico Radial, chamas azuis e impacto do cinzel (criador, 2026-12-30/31) — no jogo, aprovado ("aprovo, coloque no jogo e commita")
