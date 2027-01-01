@@ -4,10 +4,10 @@ expect game.god_id == "sobek"
 expect game.spells.order == ["high_tide", "hungry_wave", "scaly_block", "open_jaws"]
 
 # high_tide: level 1 (2 rows, 100 each), level 3 (4 rows, 300 each) and the refusal at the card.
-board t0 t1 2 3 4 5/0 1 2 3 4 5; level all 1; score 0; charge high_tide; cast 1; score 0; wait 1
+board t0 t1 2 3 4 5/0 1 2 3 4 5; level all 1; score 0; charge high_tide; cast 1; score 0; wait 1.5
 expect game.score == 200
 expect board.grid[10][0] == null and board.grid[10][1] == null and board.grid[11][0] != null
-board t0 1 2 . 4 5/0 1 2 t3 4 5/1 2 3 4 5 0/2 3 4 5 0 1/3 4 5 0 1 2; level all 3; score 0; charge high_tide; cast 1; score 0; wait 1
+board t0 1 2 . 4 5/0 1 2 t3 4 5/1 2 3 4 5 0/2 3 4 5 0 1/3 4 5 0 1 2; level all 3; score 0; charge high_tide; cast 1; score 0; wait 1.5
 expect game.score == 300
 expect board.grid[8][3] == null and board.grid[7][0] != null and board.grid[7][0].get("sp", "") == "metal"
 board 012345/012345; level all 1; charge high_tide

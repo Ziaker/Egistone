@@ -336,6 +336,8 @@ var set_sounds = null             # the sounds of Set (scripts/fx/set_sounds.gd)
 var set_fx = null                 # effects of Set (scripts/fx/set_fx.gd): in a run with him, and from the first fight against him on
 var set_kit = null                # [set_fx, set_sounds] made ready while the run loads; they sleep until he comes
 var _set_kit_busy := false
+var sobek_fx = null               # the look of the curses of Sobek (scripts/fx/sobek_fx.gd) or of his spells (sobek_spell_fx.gd): made while the run loads, when he can come
+var sobek_sounds = null           # their sounds (scripts/fx/sobek_sounds.gd)
 var _set_fx_busy := false
 var coin_card: Control
 var coin_lbl: Label
@@ -1436,6 +1438,9 @@ func _build_world() -> void:
 	elif _may_fight("set"):
 		await _breathe()
 		await _make_set_kit()
+	if god_id == "sobek" or (_may_fight("sobek") and "sobek" in BossFight.LIVE_BOSSES):
+		await _breathe()
+		await _build_sobek_fx()
 
 
 ## True when the boss `id` can come in this run: the one of the stage, or any rival in Endless.
@@ -1443,6 +1448,19 @@ func _may_fight(id: String) -> bool:
 	if not stage.is_empty():
 		return stage.goal.type == "boss" and String(stage.goal.boss) == id
 	return tutorial == null and not daily and Journey.boss_trials and id in BossFight.rivals(god_id)
+
+
+## The look and the sounds of Sobek: his spells when he is the one who plays, his curses when he is the rival.
+func _build_sobek_fx() -> void:
+	if sobek_fx != null:
+		return
+	var fx = load("res://scripts/fx/sobek_spell_fx.gd" if god_id == "sobek" else "res://scripts/fx/sobek_fx.gd").new()
+	sobek_fx = fx
+	world.add_child(fx)
+	await fx.setup(self)
+	sobek_sounds = load("res://scripts/fx/sobek_sounds.gd").new()
+	add_child(sobek_sounds)
+	sobek_sounds.setup(self, fx)
 
 
 ## The effects and the sounds of Set, asleep. They take most of a second to read and make: that is spent under the picture of the loading,
@@ -2751,7 +2769,7 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 			if board.move_pending():
 				last_move = time - stall_time   # only the player's swap: a mummy moving by itself never delays the hint
 			hint_cells.clear()
-		if state == Board.S.SWAP and (b.sx0 < 0.0 or b.sy0 < 0.0):
+		if state == Board.S.SWAP and (b.sx0 < 0.0 or b.sy0 < 0.0) and (sobek_fx == null or not sobek_fx.rolls(int(b.uid))):
 			_sfx("swap", randf_range(0.95, 1.08), -4.0, 0.03)
 		if P.state == Board.S.SWAP and state == Board.S.IDLE:
 			P.settle = 0.2
@@ -3061,6 +3079,16 @@ func _pose_piece(P: Dictionary, b, r: int, c: int, delta: float, is_divine_lit: 
 			pos += sp[0]
 			rot += sp[1]
 			sc *= sp[2]
+	if sobek_fx != null:
+		var kp: Array = sobek_fx.pose(P, b, delta)   # the curses of Sobek: [offset, rotation, scale]
+		if kp.size() > 3:                            # the river has the stone: where it is, not how far from its place
+			pos = kp[0]
+			rot = kp[1]
+			sc = kp[2]
+		elif not kp.is_empty():
+			pos += kp[0]
+			rot += kp[1]
+			sc *= kp[2]
 	if P.born > 0.0:
 		var k: float = P.born / 0.3
 		sc *= 1.0 + 0.25 * sin((1.0 - k) * PI) - 0.6 * k * k
@@ -3152,6 +3180,8 @@ func _piece_gone(P: Dictionary, uid: int = -1) -> void:
 		return   # crushed by a metal block: metal_fx presses this same piece under it and returns the mesh to the pool
 	if set_fx != null and set_fx.take(uid, P):
 		return   # a spell of Set shows how it goes
+	if sobek_fx != null and sobek_fx.take(uid, P):
+		return   # a curse of Sobek shows how it goes
 	var plan: Dictionary = break_plan.get(cell, {})
 	break_plan.erase(cell)
 	mi.visible = false
@@ -12526,6 +12556,8 @@ func _start_boss(id: String, from_score: int, target: int) -> void:
 	CodexData.note_boss(id)
 	if id == "set" and set_fx == null:
 		_build_set_fx()
+	if id == "sobek" and sobek_fx == null:
+		_build_sobek_fx()
 	boss = BossFight.new()
 	add_child(boss)
 	boss.setup(self, id, from_score, target)

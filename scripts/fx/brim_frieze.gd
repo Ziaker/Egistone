@@ -20,17 +20,7 @@ var _rest := 0.0
 
 
 func setup(game) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in PROFILE.size() - 1:
-		var a := PROFILE[i]
-		var b := PROFILE[i + 1]
-		st.set_normal(Vector3(0.0, a.x - b.x, b.y - a.y).normalized())
-		for v: Vector2 in [Vector2(0, 0), Vector2(0, 1), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(1, 0)]:
-			var p := a.lerp(b, v.y)
-			st.set_uv(Vector2(v.x, 1.0 - p.y / PIC.size.y))
-			st.add_vertex(Vector3(PIC.position.x + PIC.size.x * v.x, p.y, p.x))
-	mesh = st.commit()
+	mesh = _bar([[0.0, 1.0]])
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = load("res://assets/art/well/brim_frieze.png")
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -53,3 +43,38 @@ func setup(game) -> void:
 	broken = load("res://scripts/fx/brim_break.gd").new()
 	add_child(broken)
 	broken.setup(game)
+
+
+## The bar between shares `a` and `b` of its length, for each pair; x0 = where the middle of the mesh stands in the bar.
+func _bar(spans: Array, x0 := 0.0) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for s in spans:
+		for i in PROFILE.size() - 1:
+			var a := PROFILE[i]
+			var b := PROFILE[i + 1]
+			st.set_normal(Vector3(0.0, a.x - b.x, b.y - a.y).normalized())
+			for v: Vector2 in [Vector2(0, 0), Vector2(0, 1), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(1, 0)]:
+				var p := a.lerp(b, v.y)
+				var u := lerpf(s[0], s[1], v.x)
+				st.set_uv(Vector2(u, 1.0 - p.y / PIC.size.y))
+				st.add_vertex(Vector3(PIC.position.x + PIC.size.x * u - x0, p.y, p.x))
+	return st.commit()
+
+
+## Sobek opens the bar over these columns (sobek_trade_fx.gd); [] closes it.
+func open(cols: Array) -> void:
+	var spans: Array = []
+	var from := 0.0
+	var sorted := cols.duplicate()
+	sorted.sort()
+	for c in sorted:
+		spans.append([from, (c - PIC.position.x) / PIC.size.x])
+		from = (c + 1.0 - PIC.position.x) / PIC.size.x
+	spans.append([from, 1.0])
+	mesh = _bar(spans)
+
+
+## The piece of the bar over a column, by itself, around the middle of the column.
+func slab(c: int) -> ArrayMesh:
+	return _bar([[(c - PIC.position.x) / PIC.size.x, (c + 1.0 - PIC.position.x) / PIC.size.x]], c + 0.5)

@@ -183,7 +183,7 @@ func _high_tide() -> void:
 	game.score = 0
 	game.seq_level = 4
 	game.seq_timer = 5.0
-	_tick(40)
+	_tick(55)
 	check(game.score == 300, "high_tide level 1 gives 100 per negative, never multiplied by an open Sequence (%d)" % game.score)
 	check(not _has_block(target_a) and not _has_block(target_b) and not _has_block(target_c) and _has_block(keep),
 		"high_tide takes the negatives in the last rows and leaves the rest")
@@ -199,7 +199,7 @@ func _high_tide() -> void:
 	game.score = 0
 	game.seq_level = 4
 	game.seq_timer = 5.0
-	_tick(40)
+	_tick(55)
 	check(game.score == 300, "high_tide level 3 gives 300 per negative and no Sequence multiplier (%d)" % game.score)
 	check(not _has_block(target_d) and _has_block(above), "high_tide level 3 reaches 4 rows and leaves the negative above")
 

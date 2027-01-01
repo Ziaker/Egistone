@@ -100,6 +100,9 @@ func steps_3d(run) -> Array:
 	if run.set_kit != null:
 		for p in run.set_kit[0].pairs():
 			_pair(out, seen, p[0], p[1] if p[1] is Array else [], p[1] if p[1] is Material else null)
+	if run.sobek_fx != null:
+		for p in run.sobek_fx.pairs():
+			_pair(out, seen, p[0], p[1] if p[1] is Array else [], p[1] if p[1] is Material else null)
 	for f in files():
 		var sh := load(f) as Shader
 		if sh != null and sh.get_mode() == Shader.MODE_SPATIAL:

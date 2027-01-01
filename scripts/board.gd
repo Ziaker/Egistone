@@ -2213,9 +2213,11 @@ func scale_count() -> int:
 
 
 ## Apep drops `count` scales on top of random columns (never on a full column). Returns how many fell.
-func drop_scales(count: int) -> int:
+func drop_scales(count: int, only: Array = []) -> int:
 	var cols := []
 	for c in COLS:
+		if not only.is_empty() and not only.has(c):
+			continue
 		if column_top(c) != 0:
 			cols.append(c)
 	var made := 0
@@ -3134,9 +3136,11 @@ func _mummy_burst_start(c: int) -> float:
 ## and settling by the normal gravity/visual path. Returns how many were created. `at`: columns drawn before with
 ## pick_mummy_cols (the boss's comets fly to them); those mummies come out of the burst, and a column that filled up
 ## meanwhile is drawn again.
-func drop_mummies(count: int, fire := false, at: Array = []) -> int:
+func drop_mummies(count: int, fire := false, at: Array = [], only: Array = []) -> int:
 	var cols := []
 	for c in COLS:
+		if not only.is_empty() and not only.has(c):
+			continue
 		if column_top(c) != 0:
 			cols.append(c)
 	var made := 0
@@ -3165,9 +3169,11 @@ func drop_mummies(count: int, fire := false, at: Array = []) -> int:
 ## `fy` like the mummies. They are swappable and match with their own symbol like normal blocks (creator's correction,
 ## 2026-12-20); each player swap wears them (3 swaps crumble them) and a falling block landing on one crushes it.
 ## Returns how many were created.
-func drop_sand(count: int) -> int:
+func drop_sand(count: int, only: Array = []) -> int:
 	var cols := []
 	for c in COLS:
+		if not only.is_empty() and not only.has(c):
+			continue
 		if column_top(c) != 0:
 			cols.append(c)
 	var made := 0
@@ -3200,9 +3206,11 @@ func sand_count() -> int:
 
 ## Drops negative seal blocks from the sky on top of random non-full columns (own wave): universal grey stone
 ## blocks with no figure and no symbol colour. They fall like any block and stay until tapped 6 times.
-func drop_seal(count: int) -> int:
+func drop_seal(count: int, only: Array = []) -> int:
 	var cols := []
 	for c in COLS:
+		if not only.is_empty() and not only.has(c):
+			continue
 		if column_top(c) != 0:
 			cols.append(c)
 	var made := 0
@@ -3269,9 +3277,11 @@ func ink_count() -> int:
 
 ## Drops negative metal blocks from the sky on top of random non-full columns (own wave). They come in FALLING, so each
 ## one crushes the block on top of its column when it arrives. Returns how many were created.
-func drop_metal(count: int) -> int:
+func drop_metal(count: int, only: Array = []) -> int:
 	var cols := []
 	for c in COLS:
+		if not only.is_empty() and not only.has(c):
+			continue
 		if column_top(c) != 0:
 			cols.append(c)
 	var made := 0

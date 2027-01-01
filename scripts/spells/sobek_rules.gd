@@ -2,10 +2,13 @@ extends RefCounted
 ## Board rules of Sobek's spells (creator): high_tide, hungry_wave, scaly_block and open_jaws.
 
 const TIDE_TIME := 0.5
+## Wait before the first column leaves: water rises, crocodile comes in.
+const TIDE_WAIT := 16.0 / 60.0
 const CROC_STEP := 0.18
 ## Curses of Sobek as a boss: times, water rows and the kinds of the two negative blocks of tide_trade.
 const TRADE_TIME := 0.6
 const RIPTIDE_TIME := 0.45
+const RIPTIDE_FLIGHT := 0.32
 const AMBUSH_TIME := 2.0
 const AMBUSH_BITE := 0.12
 const WATER_TIME := 8.0
@@ -30,6 +33,7 @@ signal croc_ended(cell: Vector2i, caught: bool)
 signal jaws_changed(on: bool)
 signal trade_started(cells: Array)
 signal trade_done(cells: Array, kinds: Array)
+signal riptide_thrown(row: int)
 signal riptide_started(row: int, moves: Array)
 signal ambush_started(side: int, cells: Array)
 signal ambush_jump(side: int)
@@ -62,6 +66,8 @@ var _trade_on := false
 var _trade_left := 0.0
 var _trade_blocks: Array = []
 var _trade_cells: Array = []
+## The two negative blocks drawn for the trade at the cast: each {"kind": String, "col": int}.
+var trade_falls: Array = []
 var _ambush_on := false
 var _ambush_left := 0.0
 var _ambush_side := 0
@@ -72,6 +78,10 @@ var _ambush_taken := 0
 var _ambush_jumping := false
 var _water_on := false
 var _water_left := 0.0
+var _rip_on := false
+var _rip_left := 0.0
+var _rip_row := -1
+var _rip_rows_in := 0
 
 
 func _init(b) -> void:
@@ -117,10 +127,12 @@ func to_dict() -> Dictionary:
 			slow_cells.append([sp.x, sp.y])
 	return {
 		"wave_col": _wave_col, "wave_bites": _wave_bites,
-		"tide": {"on": _trade_on, "left": _trade_left, "cells": tide_cells},
+		"tide": {"on": _trade_on, "left": _trade_left, "cells": tide_cells,
+			"falls": trade_falls.map(func(f) -> Array: return [String(f.get("kind", "")), int(f.get("col", -1))])},
 		"ambush": {"on": _ambush_on, "left": _ambush_left, "side": _ambush_side, "cells": amb_cells,
 			"pending": amb_pending, "bite_t": _ambush_bite_t, "taken": _ambush_taken, "jumping": _ambush_jumping},
 		"water": {"on": _water_on, "left": _water_left},
+		"riptide": {"on": _rip_on, "left": _rip_left, "row": riptide_row()},
 		"slow": slow_cells,
 	}
 
@@ -155,6 +167,18 @@ func from_dict(d) -> void:
 		_trade_left = float(tide.get("left", 0.0))
 		_trade_blocks = tide_blocks
 		_trade_cells = tide_cells
+		var falls = tide.get("falls", [])
+		if falls is Array:
+			for entry in falls:
+				if not (entry is Array) or entry.size() < 2:
+					continue
+				var fk: String = String(entry[0])
+				var fc: int = int(entry[1])
+				if not (fk in TRADE_KINDS):
+					continue
+				trade_falls.append({"kind": fk, "col": fc})
+		if trade_falls.size() != 2:
+			_pick_trade_falls()
 	var amb = d.get("ambush", {})
 	if amb is Dictionary:
 		var amb_left: float = float(amb.get("left", 0.0))
@@ -186,6 +210,14 @@ func from_dict(d) -> void:
 	if wat is Dictionary and bool(wat.get("on", false)) and float(wat.get("left", 0.0)) > 0.0:
 		_water_on = true
 		_water_left = float(wat.get("left", 0.0))
+	var rip = d.get("riptide", {})
+	if rip is Dictionary and bool(rip.get("on", false)) and float(rip.get("left", 0.0)) > 0.0:
+		var rip_row: int = int(rip.get("row", -1))
+		if rip_row >= 0 and rip_row < board.ROWS:
+			_rip_on = true
+			_rip_left = float(rip.get("left", 0.0))
+			_rip_row = rip_row
+			_rip_rows_in = board.rows_in
 	var sc = d.get("slow", [])
 	if sc is Array:
 		for entry in sc:
@@ -327,7 +359,7 @@ func start_tide(rows: int, points: int) -> void:
 	_tide_rows = mini(rows, board.ROWS)
 	_tide_points = points
 	_tide_active = true
-	_tide_elapsed = 0.0
+	_tide_elapsed = -TIDE_WAIT
 	_tide_next_col = 0
 	_tide_target_blocks.clear()
 	_tide_blocks.clear()
@@ -772,6 +804,37 @@ func _can_tide_trade() -> bool:
 	return false
 
 
+func _pick_trade_falls() -> void:
+	trade_falls.clear()
+	var free_cols: Array = []
+	for c in board.COLS:
+		if board.column_top(c) != 0:
+			free_cols.append(c)
+	for i in 2:
+		var kind: String = String(TRADE_KINDS[board.rng.randi_range(0, TRADE_KINDS.size() - 1)])
+		var col: int = -1
+		if free_cols.size() > 1:
+			col = int(free_cols.pop_at(board.rng.randi_range(0, free_cols.size() - 1)))
+		elif free_cols.size() == 1:
+			col = int(free_cols[0])
+		trade_falls.append({"kind": kind, "col": col})
+
+
+func _drop_trade_kind(kind: String, only: Array) -> int:
+	match kind:
+		"scale":
+			return board.drop_scales(1, only)
+		"mummy":
+			return board.drop_mummies(1, false, [], only)
+		"sand":
+			return board.drop_sand(1, only)
+		"seal":
+			return board.drop_seal(1, only)
+		"metal":
+			return board.drop_metal(1, only)
+	return 0
+
+
 func _cast_tide_trade() -> bool:
 	if not _can_tide_trade():
 		return false
@@ -809,6 +872,7 @@ func _cast_tide_trade() -> bool:
 		_trade_cells.append(pc)
 	_trade_on = true
 	_trade_left = TRADE_TIME
+	_pick_trade_falls()
 	trade_started.emit(_trade_cells.duplicate())
 	return true
 
@@ -843,23 +907,27 @@ func _step_trade(delta: float) -> void:
 	_trade_blocks.clear()
 	_trade_cells.clear()
 	var kinds: Array = []
-	for i in 2:
-		var kind: String = String(TRADE_KINDS[board.rng.randi_range(0, TRADE_KINDS.size() - 1)])
-		var made: int = 0
-		match kind:
-			"scale":
-				made = board.drop_scales(1)
-			"mummy":
-				made = board.drop_mummies(1)
-			"sand":
-				made = board.drop_sand(1)
-			"seal":
-				made = board.drop_seal(1)
-			"metal":
-				made = board.drop_metal(1)
+	for item in trade_falls:
+		var kind: String = String(item.get("kind", ""))
+		var col: int = int(item.get("col", -1))
+		var before: Array = []
+		for c in board.COLS:
+			before.append(board.column_top(c))
+		var made: int = _drop_trade_kind(kind, [col])
+		if made <= 0:
+			made = _drop_trade_kind(kind, [])
 		if made > 0:
+			var landed: int = -1
+			for c in board.COLS:
+				if board.column_top(c) != int(before[c]):
+					landed = c
+					break
+			item["col"] = landed
 			kinds.append(kind)
+		else:
+			item["col"] = -1
 	trade_done.emit(take_cells, kinds)
+	trade_falls.clear()
 
 
 # 2. riptide
@@ -875,6 +943,8 @@ func _resting_row(r: int) -> Array:
 
 
 func _can_riptide() -> bool:
+	if _rip_on:
+		return false
 	for r in board.ROWS:
 		if _resting_row(r).size() >= 2:
 			return true
@@ -926,17 +996,45 @@ func _cast_riptide() -> bool:
 	var row: int = _pick_riptide_row()
 	if row < 0:
 		return false
+	_rip_on = true
+	_rip_left = RIPTIDE_FLIGHT
+	_rip_row = row
+	_rip_rows_in = board.rows_in
+	riptide_thrown.emit(row)
+	return true
+
+
+func riptide_row() -> int:
+	if not _rip_on:
+		return -1
+	return maxi(0, _rip_row - (board.rows_in - _rip_rows_in))
+
+
+func _step_riptide(delta: float) -> void:
+	if not _rip_on:
+		return
+	_rip_left -= delta
+	if _rip_left <= 0.0:
+		var row: int = riptide_row()
+		_rip_on = false
+		_land_riptide(row)
+
+
+func _land_riptide(row: int) -> void:
 	var cells: Array = _resting_row(row)
 	if board.drag_active and board.drag_cell.y == row and cells.has(board.drag_cell):
 		board._drop_drag()
 		board._close_drag()
 	var n: int = cells.size()
+	var moves: Array = []
+	if n < 2:
+		riptide_started.emit(row, moves)
+		return
 	var perm: Array = _derangement(n)
 	var blocks: Array = []
 	for i1 in n:
 		var from1: Vector2i = cells[i1]
 		blocks.append(board.grid[from1.y][from1.x])
-	var moves: Array = []
 	for i2 in n:
 		var from2: Vector2i = cells[i2]
 		var to2: Vector2i = cells[int(perm[i2])]
@@ -958,7 +1056,6 @@ func _cast_riptide() -> bool:
 		b.sy0 = -board.CELL * dy
 		b.sy = b.sy0
 	riptide_started.emit(row, moves)
-	return true
 
 
 # 3. ambush
@@ -1181,9 +1278,14 @@ func clear_curses() -> void:
 	_trade_left = 0.0
 	_trade_blocks.clear()
 	_trade_cells.clear()
+	trade_falls.clear()
 	_ambush_reset()
 	_water_on = false
 	_water_left = 0.0
+	_rip_on = false
+	_rip_left = 0.0
+	_rip_row = -1
+	_rip_rows_in = 0
 	slow.clear()
 
 
@@ -1191,3 +1293,4 @@ func step_curses(delta: float) -> void:
 	_step_trade(delta)
 	_step_ambush(delta)
 	_step_water(delta)
+	_step_riptide(delta)

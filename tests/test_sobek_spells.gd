@@ -3,6 +3,7 @@ extends SceneTree
 ## Run through python tools/debug/dbg.py test sobek_spells.
 
 const BoardScript = preload("res://scripts/board.gd")
+const SobekRules = preload("res://scripts/spells/sobek_rules.gd")
 const DT := 1.0 / 60.0
 
 var passes := 0
@@ -210,7 +211,7 @@ func test_tide() -> void:
 		check(not targets.has(above) and targets.has(Vector2i(1, top_tide)), "rows %d: a negative above the rows is not a target" % rows)
 		sb.start_tide(rows, pts)
 		check(started == [rows], "rows %d: tide_started carries the rows" % rows)
-		_steps(b, 40)
+		_steps(b, 55)
 		check(ended == [total], "rows %d: tide_ended counts the %d blocks" % [rows, total])
 		check(taken_list.size() == total, "rows %d: tide takes every negative block in those rows" % rows)
 		var sum := 0
@@ -263,14 +264,13 @@ func test_tide_order() -> void:
 	b.grid[11][0].sp = "metal"
 	b.grid[11][5].sp = "metal"
 	sb.start_tide(2, 100)
-	_steps(b, 6)
-	var left_done := false
-	for cell in order:
-		if cell == Vector2i(0, 11):
-			left_done = true
-	check(left_done and b.grid[11][5] != null, "the left column goes before the right one")
+	var wait_frames: int = int(round(SobekRules.TIDE_WAIT / DT))
+	_steps(b, wait_frames - 1)
+	check(order.is_empty() and b.grid[11][0] != null and b.grid[11][5] != null, "no negative leaves before TIDE_WAIT")
+	_steps(b, 2)
+	check(order.size() == 1 and order[0] == Vector2i(0, 11) and b.grid[11][5] != null, "the left column leaves right after TIDE_WAIT, before the right one")
 	_steps(b, 30)
-	check(order.size() == 2 and order[0] == Vector2i(0, 11) and order[1] == Vector2i(5, 11), "the right column is taken later, left first")
+	check(order.size() == 2 and order[1] == Vector2i(5, 11), "the right column is taken later, left first")
 	check(ended == [2], "tide_ended counts two")
 	b.free()
 
@@ -294,7 +294,7 @@ func test_tide_rise() -> void:
 	check(is_same(b.grid[9][3], kept), "the rise lifts the kept block out of the tide rows")
 	check(not sb.tide_targets(2).has(Vector2i(3, 9)), "once risen the kept block is no longer in the tide rows")
 	b.grid[11][5].sp = "metal"
-	_steps(b, 40)
+	_steps(b, 55)
 	check(ended == [2], "tide_ended counts the kept and the late negative")
 	var cells: Array = []
 	for rec in taken_list:

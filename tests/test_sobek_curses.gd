@@ -93,11 +93,13 @@ func copy_into(src: Board, dst: Board) -> void:
 
 func _run() -> void:
 	_test_tide_trade()
+	_test_tide_falls()
 	_test_tide_replacement()
 	_test_tide_marked()
 	_test_riptide()
 	_test_riptide_rest()
 	_test_riptide_match()
+	_test_riptide_flight()
 	_test_ambush()
 	_test_ambush_order()
 	_test_ambush_used()
@@ -149,6 +151,102 @@ func _test_tide_trade() -> void:
 	check(kinds_ok, "tide_trade: the 2 kinds are stone, red mummy, sand, seal or metal")
 	check(bad.is_empty(), "tide_trade: nothing taken emits points, clears, coins or gold")
 	b.free()
+
+
+func _negs_in_col(b: Board, col: int) -> int:
+	var n := 0
+	for r in BoardScript.ROWS:
+		var blk = b.grid[r][col]
+		if blk != null and String(blk.get("sp", "")) in ["scale", "mummy", "sand", "seal", "metal"]:
+			n += 1
+	return n
+
+
+func _test_tide_falls() -> void:
+	var b: Board = make()
+	fill(b, ["0 0 2 3 4 5"])
+	var live_ok := [false]
+	var done_falls: Array = []
+	var done_kinds: Array = []
+	b.sobek.trade_done.connect(func(_cells: Array, kinds: Array) -> void:
+		live_ok[0] = b.sobek.trade_falls.size() == 2
+		done_falls.append(b.sobek.trade_falls.duplicate(true))
+		done_kinds.append(kinds.duplicate()))
+	check(b.sobek.cast("tide_trade"), "trade_falls: cast draws the 2 falls")
+	var falls: Array = b.sobek.trade_falls.duplicate(true)
+	var cast_ok: bool = falls.size() == 2
+	if cast_ok:
+		for item in falls:
+			cast_ok = cast_ok and String(item.get("kind", "")) in ["scale", "mummy", "sand", "seal", "metal"]
+			var ic: int = int(item.get("col", -1))
+			cast_ok = cast_ok and ic >= 0 and ic < 6 and b.column_top(ic) != 0
+		cast_ok = cast_ok and int(falls[0]["col"]) != int(falls[1]["col"])
+	check(cast_ok, "trade_falls: at the cast 2 valid kinds on 2 free columns, different columns")
+	var before: Array = []
+	for c in 6:
+		before.append(_negs_in_col(b, c))
+	run_for(b, 0.7)
+	var on_cols := true
+	var got_total := 0
+	for c in 6:
+		var got: int = _negs_in_col(b, c) - int(before[c])
+		got_total += got
+		var want := 0
+		for item in falls:
+			if int(item["col"]) == c:
+				want += 1
+		on_cols = on_cols and got == want
+	check(on_cols and got_total == 2, "trade_falls: the 2 new negatives are on the drawn columns")
+	var same: bool = done_falls.size() == 1 and done_falls[0].size() == 2
+	if same:
+		for i in 2:
+			same = same and String(done_falls[0][i]["kind"]) == String(falls[i]["kind"]) and int(done_falls[0][i]["col"]) == int(falls[i]["col"])
+	check(live_ok[0] and same, "trade_falls: readable during trade_done with the columns the blocks fell on")
+	check(done_kinds.size() == 1 and done_kinds[0].size() == 2, "trade_falls: the 2 drawn kinds fell")
+	check(b.sobek.trade_falls.is_empty(), "trade_falls: cleared right after trade_done")
+	b.free()
+	var f: Board = make()
+	fill(f, ["0 0 2 3 4 5"])
+	check(f.sobek.cast("tide_trade"), "trade_falls: cast to fill a drawn column")
+	var chosen: int = int(f.sobek.trade_falls[0]["col"])
+	for r in BoardScript.ROWS - 1:
+		f.grid[r][chosen] = f.new_block(r % 6)
+	var res: Array = []
+	f.sobek.trade_done.connect(func(_cells: Array, _kinds: Array) -> void: res.append(f.sobek.trade_falls.duplicate(true)))
+	run_for(f, 0.7)
+	var moved: bool = res.size() == 1 and res[0].size() == 2
+	var other: int = -1
+	if moved:
+		other = int(res[0][0]["col"])
+		moved = other >= 0 and other != chosen and other < 6 and _negs_in_col(f, other) >= 1
+	check(moved, "trade_falls: a drawn column filled meanwhile makes the block fall on another column")
+	f.free()
+	var s: Board = make()
+	fill(s, ["0 0 2 3 4 5"])
+	check(s.sobek.cast("tide_trade"), "trade_falls: cast to save in the middle")
+	run_for(s, 0.3)
+	var s_copy: Board = make()
+	copy_into(s, s_copy)
+	s_copy.sobek.from_dict(s.sobek.to_dict())
+	var kept: bool = s_copy.sobek._trade_on and s_copy.sobek.trade_falls.size() == 2
+	if kept:
+		for i in 2:
+			kept = kept and String(s_copy.sobek.trade_falls[i]["kind"]) == String(s.sobek.trade_falls[i]["kind"]) and int(s_copy.sobek.trade_falls[i]["col"]) == int(s.sobek.trade_falls[i]["col"])
+	check(kept, "trade_falls: save and load in the middle keeps the 2 falls")
+	var before_c: Array = []
+	for c in 6:
+		before_c.append(_negs_in_col(s_copy, c))
+	var out: Array = []
+	s_copy.sobek.trade_done.connect(func(_cells: Array, kinds: Array) -> void: out.append([kinds.duplicate(), s_copy.sobek.trade_falls.duplicate(true)]))
+	run_for(s_copy, 0.5)
+	var placed: bool = out.size() == 1 and out[0][1].size() == 2
+	if placed:
+		for item in out[0][1]:
+			var lc: int = int(item["col"])
+			placed = placed and lc >= 0 and lc < 6 and _negs_in_col(s_copy, lc) - int(before_c[lc]) >= 1
+	check(placed, "trade_falls: loaded trade drops the negatives on the kept columns")
+	s.free()
+	s_copy.free()
 
 
 func _test_tide_replacement() -> void:
@@ -227,9 +325,26 @@ func _test_riptide() -> void:
 	var rows: Array = []
 	var moves: Array = []
 	b.sobek.riptide_started.connect(func(row: int, mv: Array) -> void: rows.append([row, mv.duplicate(true)]))
+	var thrown: Array = []
+	var live_ok := [true]
+	b.sobek.riptide_thrown.connect(func(row: int) -> void: thrown.append(row))
+	b.sobek.riptide_started.connect(func(_r: int, _m: Array) -> void:
+		for i2 in 6:
+			var blk2 = b.grid[11][i2]
+			live_ok[0] = live_ok[0] and blk2 != null and blk2.s == BoardScript.S.SWAP and is_equal_approx(float(blk2.timer), 0.45)
+			live_ok[0] = live_ok[0] and is_equal_approx(float(blk2.sw_dur), 0.45) and is_equal_approx(float(blk2.sx), float(blk2.sx0)) and is_zero_approx(float(blk2.sy)))
 	var serial: int = b.move_serial
 	check(b.sobek.can_cast("riptide"), "riptide: castable with resting blocks in a row")
-	check(b.sobek.cast("riptide"), "riptide: cast shuffles the complete row")
+	check(b.sobek.cast("riptide"), "riptide: cast throws the ball at the complete row")
+	var still := true
+	for i0 in 6:
+		still = still and is_same(b.grid[11][i0], before[i0]) and before[i0].s == BoardScript.S.IDLE
+	check(still and thrown.size() == 1 and int(thrown[0]) == 11 and rows.is_empty() and b.sobek.riptide_row() == 11 and not b.sobek.can_cast("riptide"), "riptide: riptide_thrown comes once with the row 11 and the blocks have not moved")
+	var waited := 0.0
+	while rows.is_empty() and waited < 0.4:
+		b._process(DT)
+		waited += DT
+	check(rows.size() == 1 and waited >= 0.32 - 0.0001 and waited <= 0.32 + DT + 0.0001, "riptide: the shuffle waits RIPTIDE_FLIGHT (0.32 s) after the ball lands")
 	check(rows.size() == 1 and int(rows[0][0]) == 11, "riptide: picks the complete row")
 	check(rows.size() == 1 and rows[0][1].size() == 6, "riptide: riptide_started carries the 6 moves")
 	var moved := true
@@ -237,12 +352,6 @@ func _test_riptide() -> void:
 		var blk1 = before[i1]
 		var cell: Vector2i = b.set_block_cell(blk1)
 		moved = moved and cell.y == 11 and cell.x >= 0 and cell.x != i1
-	var swap_state := true
-	for i2 in 6:
-		var blk2 = b.grid[11][i2]
-		swap_state = swap_state and blk2 != null and blk2.s == BoardScript.S.SWAP \
-			and is_equal_approx(float(blk2.timer), 0.45) and is_equal_approx(float(blk2.sw_dur), 0.45) \
-			and is_equal_approx(float(blk2.sx), float(blk2.sx0)) and is_zero_approx(float(blk2.sy))
 	var perm_ok: bool = rows.size() == 1 and rows[0][1].size() == 6
 	if perm_ok:
 		var seen_from := [false, false, false, false, false, false]
@@ -256,7 +365,7 @@ func _test_riptide() -> void:
 				seen_from[f2.x] = true
 				seen_to[t2.x] = true
 	check(moved, "riptide: every resting block goes to another cell of the row")
-	check(swap_state, "riptide: they slide sideways with S.SWAP for RIPTIDE_TIME (0.45 s, sx0, timer, sw_dur)")
+	check(live_ok[0], "riptide: at the landing they slide sideways with S.SWAP for RIPTIDE_TIME (0.45 s, sx0, timer, sw_dur)")
 	check(perm_ok, "riptide: the moves are [from, to] cells of that row, none staying")
 	check(b.move_serial == serial and not b.move_pending(), "riptide: it is not a move of the player")
 	run_for(b, 0.5)
@@ -273,9 +382,13 @@ func _test_riptide_rest() -> void:
 	var fixed = b.grid[11][5]
 	fixed.s = BoardScript.S.FALL
 	var rows: Array = []
-	b.sobek.riptide_started.connect(func(row: int, mv: Array) -> void: rows.append(row))
+	var thrown: Array = []
+	b.sobek.riptide_thrown.connect(func(row: int) -> void: thrown.append(row))
+	b.sobek.riptide_started.connect(func(row: int, _mv: Array) -> void: rows.append(row))
 	check(b.sobek.can_cast("riptide"), "riptide: castable with a row of 5 resting blocks")
-	check(b.sobek.cast("riptide"), "riptide: shuffles the row with the most resting blocks when none is complete")
+	check(b.sobek.cast("riptide"), "riptide: throws at the row with the most resting blocks when none is complete")
+	check(thrown.size() == 1 and int(thrown[0]) == 11 and rows.is_empty(), "riptide: riptide_thrown comes once with the row 11 and nothing moved")
+	b.sobek.step_curses(0.4)
 	check(rows.size() == 1 and int(rows[0]) == 11, "riptide: the row with most resting blocks is chosen")
 	check(b.set_block_cell(fixed) == Vector2i(5, 11) and fixed.s == BoardScript.S.FALL, "riptide: a non-resting block is not moved")
 	var moved := true
@@ -299,6 +412,58 @@ func _test_riptide_match() -> void:
 	check(not cleared.is_empty() and int(cleared[0][0]) == 3 and not bool(cleared[0][2]), "riptide: the shuffle may close a match, by luck")
 	check(b.move_serial == serial, "riptide: the match closed by luck is not a move of the player")
 	b.free()
+
+
+func _test_riptide_flight() -> void:
+	var b: Board = make()
+	fill(b, ["3 . . . . .", "0 1 2 . . ."])
+	var brought = b.grid[10][0]
+	var out = b.grid[11][0]
+	check(b.sobek.cast("riptide") and not b.sobek.can_cast("riptide") and not b.sobek.cast("riptide"), "riptide: a second riptide cannot be cast while the ball flies")
+	check(b.try_swap_vertical(11, 0, -1), "riptide: the hand swaps a block of the target row during the flight")
+	run_for(b, 0.5)
+	check(b.set_block_cell(brought).y == 11 and b.set_block_cell(out) == Vector2i(0, 10), "riptide: the landing shuffles the blocks resting in the row then, decided by the hand swap")
+	b.free()
+	var r: Board = make()
+	fill(r, ["0 1 2 3 4 5"])
+	check(r.sobek.cast("riptide") and r.sobek.riptide_row() == 11, "riptide: the ball flies at row 11")
+	r._shift_up()
+	check(r.sobek.riptide_row() == 10, "riptide: a rise during the flight moves the target up one row")
+	run_for(r, 0.5)
+	check(r.sobek.riptide_row() == -1 and r.grid[10][0].s == BoardScript.S.SWAP and r.grid[11][0].s == BoardScript.S.IDLE, "riptide: the ball lands and shuffles the row that moved up")
+	r.free()
+	var m: Board = make()
+	fill(m, ["0 1 2 3 4 5"])
+	check(m.sobek.cast("riptide"), "clear_curses: cast riptide with the ball in the air")
+	run_for(m, 0.1)
+	m.sobek.clear_curses()
+	check(m.sobek.riptide_row() == -1 and m.sobek.can_cast("riptide"), "clear_curses: ends the flight and frees riptide")
+	run_for(m, 0.5)
+	check(m.grid[11][0].s == BoardScript.S.IDLE and m.sobek.riptide_row() == -1, "clear_curses: the ball never lands nor shuffles the row")
+	m.free()
+	var f: Board = make()
+	fill(f, ["0 1 . . . ."])
+	var few: Array = []
+	f.sobek.riptide_started.connect(func(row: int, mv: Array) -> void: few.append([row, mv.size()]))
+	var keep = f.grid[11][1]
+	f.sobek.cast("riptide")
+	f.sobek.take(Vector2i(0, 11), "player", false)
+	run_for(f, 0.4)
+	check(few.size() == 1 and int(few[0][0]) == 11 and int(few[0][1]) == 0 and f.set_block_cell(keep) == Vector2i(1, 11) and f.sobek.riptide_row() == -1, "riptide: fewer than 2 resting blocks at landing emit riptide_started with no moves and the block stays")
+	f.free()
+	var s: Board = make()
+	fill(s, ["0 1 2 3 4 5"])
+	check(s.sobek.cast("riptide"), "save: cast riptide before saving")
+	var c: Board = make()
+	copy_into(s, c)
+	c.sobek.from_dict(s.sobek.to_dict())
+	check(c.sobek._rip_on and c.sobek.riptide_row() == 11 and is_equal_approx(c.sobek._rip_left, s.sobek._rip_left), "save: the flight in the air comes back with its row and time")
+	run_for(c, 0.4)
+	check(c.sobek.riptide_row() == -1 and c.grid[11][0].s == BoardScript.S.SWAP, "save: the loaded ball lands and shuffles the row")
+	s.sobek.from_dict({"wave_col": -1})
+	check(not s.sobek._rip_on and s.sobek.riptide_row() == -1, "save: a save without the riptide key loads with no flight")
+	s.free()
+	c.free()
 
 
 func _test_ambush() -> void:
@@ -879,7 +1044,15 @@ func _test_other_draws() -> void:
 func _test_boss_wiring() -> void:
 	var BF = load("res://scripts/boss_fight.gd")
 	check(JourneyScript.CURSES.get("sobek", []) == ["tide_trade", "riptide", "ambush", "underwater"], "boss: Sobek has his 4 curses in the Journey")
-	check(not BF.LIVE_BOSSES.has("sobek"), "boss: Sobek stays out of the Endless draw for now")
+	check(BF.LIVE_BOSSES.has("sobek"), "boss: Sobek is in the Endless draw")
+	check(not BF.rivals("sobek").has("sobek"), "boss: Sobek is not his own rival")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20260101
+	var sobek_drawn: bool = false
+	for i in 300:
+		if BF.draw_rival("ra", rng) == "sobek":
+			sobek_drawn = true
+	check(sobek_drawn, "boss: Sobek comes out of the Endless draw")
 	check(BF.can_fight("sobek"), "boss: Sobek can fight")
 	check(BF.CURSE_WEIGHTS == {"riptide": 4}, "boss: riptide weighs 4")
 	var board: Board = make()
@@ -898,7 +1071,14 @@ func _test_boss_wiring() -> void:
 		for c in 6:
 			if board.grid[r][c] != null and board.grid[r][c].s == BoardScript.S.SWAP:
 				sw += 1
-	check(sw == 6, "boss: _release casts Sobek's curse straight into the board (riptide slides the row)")
+	check(board.sobek.riptide_row() >= 0 and sw == 0, "boss: _release throws the riptide ball and no block slides yet")
+	run_for(board, 0.5)
+	sw = 0
+	for r2 in [10, 11]:
+		for c2 in 6:
+			if board.grid[r2][c2] != null and board.grid[r2][c2].s == BoardScript.S.SWAP:
+				sw += 1
+	check(sw == 6, "boss: the ball lands and riptide slides the row")
 	bf.casting = "underwater"
 	bf._release()
 	check(board.sobek._water_on, "boss: _release casts the curse named in casting")

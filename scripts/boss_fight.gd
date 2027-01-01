@@ -19,7 +19,7 @@ const SCARE_SEQUENCE := 4        # "more than 3" consecutive matches put the bos
 const SCARE_TIME := 2.0          # s, the same as the player's advantage icon
 const ENDLESS_EVERY := 10        # a boss on phases 10, 20, 30...
 ## Gods that may enter the random Endless draw; Horus waits there until his combat VFX are built.
-const LIVE_BOSSES := ["anubis", "ra", "set"]
+const LIVE_BOSSES := ["anubis", "ra", "set", "sobek"]
 const SCORCH_COUNT := 2
 const BLUE_COUNT := 2
 const BLUE := Color("2f66e0")
@@ -428,7 +428,7 @@ func _release_horus() -> void:
 			b.cast_snare_string()
 
 
-## Curses of Sobek leave his hands straight into the board (scripts/spells/sobek_rules.gd); his look comes later.
+## Curses of Sobek leave his hands straight into the board (scripts/spells/sobek_rules.gd); his look is scripts/fx/sobek_fx.gd.
 func _release_sobek() -> void:
 	game.board.sobek.cast(casting)
 
