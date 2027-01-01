@@ -284,6 +284,8 @@ SET_GFX_LOW,Low (weak phones),Baixa (celulares fracos)
 SET_GFX_MEDIUM,Medium,Média
 SET_GFX_HIGH,High,Alta
 SET_GFX_CUSTOM,Custom,Personalizada
+GFX_ASK,Which graphics quality do you want?,Qual qualidade gráfica você quer?
+GFX_ASK_LATER,You can change it later in Settings.,Dá para mudar depois nas Configurações.
 SET_MODEL_DETAIL,Model detail,Detalhe dos modelos
 SET_DETAIL_LOW,Low,Baixo
 SET_PILLAR_STYLE,Pillars,Pilares

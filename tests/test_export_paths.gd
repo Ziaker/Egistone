@@ -6,12 +6,12 @@ extends SceneTree
 ## 2. No game script lists a res:// folder with DirAccess, reads a source image with Image.load_from_file or reads the
 ##    command line by itself (test switches must be off in an exported game: scripts/util/cli.gd).
 ##    Only what goes out counts: a file dropped by the exclude filter of the presets (a prototype) may do any of these.
-## 3. export_presets.cfg: three presets, no password, no prototype script goes out, and every res:// path written in a game
+## 3. export_presets.cfg: four presets, no password, no prototype script goes out, and every res:// path written in a game
 ##    script exists and stays in the pack.
 ## 4. Every shipped font has its OFL text beside it, in the pack and in the credits screen.
 ## The proof on a real pack is tests/pack_smoke.gd.
 
-const PRESETS := ["Windows Desktop", "Android", "Web"]
+const PRESETS := ["Windows Desktop", "Android", "Web", "Android Play"]
 
 var passes := 0
 var fails := 0
@@ -140,7 +140,7 @@ func _presets() -> Dictionary:
 func _test_presets() -> void:
 	var p := _presets()
 	check(p.keys() == PRESETS, "presets %s" % str(p.keys()))
-	if p.size() < 3:
+	if p.size() < PRESETS.size():
 		return
 	var cf: ConfigFile = p["Android"][0]
 	var opt: String = p["Android"][1] + ".options"
@@ -155,7 +155,7 @@ func _test_presets() -> void:
 	for n in PRESETS:
 		for k in ["include_filter", "exclude_filter", "export_filter"]:
 			same = same and p[n][0].get_value(p[n][1], k) == cf.get_value(p["Android"][1], k)
-	check(same, "the three presets carry the same files")
+	check(same, "the four presets carry the same files")
 	var protos: Array = []
 	_files("res://prototypes", ["gd", "tscn"], protos)
 	protos = protos.filter(_ships)

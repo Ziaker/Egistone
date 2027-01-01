@@ -384,6 +384,8 @@ func _notification(what: int) -> void:
 		var host = get_parent().get("transition_host") if get_parent() != null else null
 		if host != null and host.is_busy():
 			return
+		if has_node("GfxBox"):
+			return             # the question of the first opening waits for its answer
 		if has_node("RunBox"):
 			get_node("RunBox").queue_free()
 		elif not back():
@@ -679,7 +681,7 @@ func _build_title() -> Control:
 		b.position = Vector2((W - sz.x) * 0.5 + slide, ys[i])
 		if is_set:
 			b.position.x = 0.0 if first else 25.0
-			Nilo.shrink_label(b, sz.x - (52 if first else (34 if closed else 43)) * 0.95 - 16.0 - 30.0)
+			Nilo.shrink_label(b, sz.x - (52 if first else (34 if closed else 43)) * 0.95 - 16.0 - 32.0)
 		elif closed:
 			Nilo.shrink_label(b, sz.x - 34 * 0.95 - 16.0 - 40.0)
 		if slide > 0.0 and (first or modes[i][0] == "MENU_RESUME"):
@@ -1967,6 +1969,48 @@ func _ask_suspended(is_stage: bool, start: Callable, more := "") -> void:
 	Night.dress(sheet)
 	Ui.enter(sheet, 0.0, Vector2(0, 60))
 	go.call_deferred("grab_focus")
+
+
+## The very first opening asks which graphics the player wants (creator, 2026-12-31). The same sheet as the quit question; it only
+## leaves with an answer, and Settings changes it later. Settings.needs_graphics_question() says when (main.gd).
+func ask_graphics() -> void:
+	if has_node("GfxBox"):
+		return
+	var shade := ColorRect.new()
+	shade.name = "GfxBox"
+	shade.color = Color("160f23b9")
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(shade)
+	var behind := screen
+	if behind != null:
+		behind.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+		shade.tree_exited.connect(func():
+			if is_instance_valid(behind):
+				behind.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED)
+	var sheet := PanelContainer.new()
+	sheet.add_theme_stylebox_override("panel", Nilo.modal_style())
+	sheet.draw.connect(func(): Nilo.modal_frame(sheet))
+	sheet.position = Vector2(46, 340 + (H - 1280.0) * 0.5 + safe_top)
+	sheet.custom_minimum_size = Vector2(628, 0)
+	shade.add_child(sheet)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 22)
+	sheet.add_child(vb)
+	var q := Ui.label(tr("GFX_ASK"), 46, Nilo.BROWN, "head")
+	q.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(q)
+	for o in [["low", "SET_GFX_LOW", "lapis"], ["medium", "SET_GFX_MEDIUM", "lapis"], ["high", "SET_GFX_HIGH", "lapis"]]:
+		var b := Nilo.ribbon(tr(o[1]), o[2], Vector2(540, 87), 36)
+		b.pressed.connect(func():
+			Settings.set_value("gfx_quality", o[0])
+			Settings.set_value("gfx_asked", true)
+			shade.queue_free())
+		vb.add_child(b)
+	var later := Ui.label(tr("GFX_ASK_LATER"), 26, Nilo.BROWN)
+	later.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(later)
+	Night.dress(sheet)
+	Ui.enter(sheet, 0.0, Vector2(0, 60))
 
 
 func _quit_confirm() -> void:

@@ -125,6 +125,46 @@ jobs:
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/egistone-release.keystore"
           test -s "$RUNNER_TEMP/egistone-release.keystore" || { echo "::error::Chave decodificada vazia"; exit 1; }
 
+      - name: Instalar o template Android com as regras de backup
+        run: |
+          TEMPLATES="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p android/build/res/xml
+          unzip -q -o "$TEMPLATES/android_source.zip" -d android/build
+          touch android/build/.gdignore
+          chmod +x android/build/gradlew
+          printf '%s' "${GODOT_VERSION}.stable" > android/.build_version
+          cp tools/android/backup_rules.xml tools/android/data_extraction_rules.xml android/build/res/xml/
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, sys
+
+          path = Path("android/build/src/main/AndroidManifest.xml")
+          before = path.read_text(encoding="utf-8")
+          m = re.search(r"<application\b[^>]*>", before, re.S)
+          if not m:
+              print("::error::AndroidManifest.xml sem a tag <application>")
+              sys.exit(1)
+          tag = m.group(0)
+          if "android:fullBackupContent" in tag or "android:dataExtractionRules" in tag:
+              print("::error::AndroidManifest.xml ja tem as regras de backup")
+              sys.exit(1)
+          body = tag[:-1].rstrip()
+          add = ' android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules"'
+          if body.endswith("/"):
+              new_tag = body[:-1].rstrip() + add + " />"
+          else:
+              new_tag = body + add + ">"
+          after = before[:m.start()] + new_tag + before[m.end():]
+          path.write_text(after, encoding="utf-8")
+          page = path.read_text(encoding="utf-8")
+          m2 = re.search(r"<application\b[^>]*>", page, re.S)
+          ok = m2 is not None and 'android:fullBackupContent="@xml/backup_rules"' in m2.group(0) and 'android:dataExtractionRules="@xml/data_extraction_rules"' in m2.group(0)
+          if after == before or not ok:
+              print("::error::Nao consegui editar a tag <application> em src/main/AndroidManifest.xml")
+              sys.exit(1)
+          print("Manifesto principal:", m2.group(0))
+          PY
+
       - name: Exportar o AAB assinado
         env:
           GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ runner.temp }}/egistone-release.keystore
@@ -133,7 +173,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p build/android
-          ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path . --install-android-build-template --export-release "Android Play" build/android/Egistone.aab 2>&1 | tee export.log | tail -40
+          ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --path . --export-release "Android Play" build/android/Egistone.aab 2>&1 | tee export.log | tail -40
 
       - name: Apagar a chave de assinatura
         if: always()
@@ -143,6 +183,28 @@ jobs:
         run: |
           AAB=build/android/Egistone.aab
           test -f "$AAB" || { echo "::error::AAB nao foi gerado em $AAB"; exit 1; }
+          if [ ! -d android/build/build/intermediates ]; then
+            echo "::error::android/build/build/intermediates nao existe"
+            exit 1
+          fi
+          manifest=""
+          while IFS= read -r f; do
+            if grep -q 'android:allowBackup="true"' "$f" \
+              && grep -q 'android:fullBackupContent="@xml/backup_rules"' "$f" \
+              && grep -q 'android:dataExtractionRules="@xml/data_extraction_rules"' "$f"; then
+              manifest="$f"
+              break
+            fi
+          done < <(find android/build/build/intermediates -type f -name AndroidManifest.xml | sort)
+          if [ -z "$manifest" ]; then
+            echo "::error::Nenhum manifesto mesclado tem allowBackup=true com fullBackupContent e dataExtractionRules"
+            while IFS= read -r f; do
+              echo "--- $f"
+              grep -oE 'android:(allowBackup|fullBackupContent|dataExtractionRules)="[^"]*"' "$f" || true
+            done < <(find android/build/build/intermediates -type f -name AndroidManifest.xml | sort)
+            exit 1
+          fi
+          echo "Backup conferido em $manifest"
           jarsigner -verify "$AAB" 2>&1 | tee verify.log
           grep -q "jar verified" verify.log || { echo "::error::jarsigner nao confirmou a assinatura"; exit 1; }
           echo "Tamanho: $(stat -c '%s' "$AAB") bytes"

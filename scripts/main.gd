@@ -13,6 +13,7 @@ const TransitionHostScript = preload("res://scripts/transitions/transition_host.
 const Cli = preload("res://scripts/util/cli.gd")
 const DailyEvent = preload("res://scripts/modes/daily_event.gd")
 const DailyBook = preload("res://scripts/modes/daily_book.gd")
+const ScreenFit = preload("res://scripts/ui/screen_fit.gd")
 const FADE_IN := 0.22
 
 var current: Node
@@ -21,6 +22,8 @@ var transition_host: CanvasLayer
 
 
 func _ready() -> void:
+	fit_screen()
+	get_window().size_changed.connect(fit_screen)
 	GuardScript.install(get_tree())
 	transition_host = TransitionHostScript.new()
 	add_child(transition_host)
@@ -38,6 +41,15 @@ func _ready() -> void:
 		start_stage("ra_trial", "ra")
 		return
 	show_menu()
+
+
+## The whole 720 x 1280 screen on a window wider than 9:16 (a 4:3 tablet): smaller, centred, with a bar at each side;
+## narrower windows keep keep_width (project.godot). Only writes what changed, so the size_changed it causes stops here.
+func fit_screen() -> void:
+	var w := get_window()
+	var want := ScreenFit.aspect(Vector2(w.size))
+	if w.content_scale_aspect != want:
+		w.content_scale_aspect = want
 
 
 func _snapshot() -> Texture2D:
@@ -78,6 +90,18 @@ func _replace_current(n: Node) -> void:
 		add_child(n)
 
 
+## The first opening of a real player asks which graphics he wants (menu.gd ask_graphics, settings.gd gfx_asked). Never in a
+## test (headless), a movie, a tool game (tools/debug passes --fresh) or a --fresh run. A debug game opens it with:
+## get menu.ask_graphics()
+func asks_graphics() -> bool:
+	if DisplayServer.get_name() == "headless" or Engine.get_write_movie_path() != "":
+		return false
+	for a in Cli.user_args():
+		if a in ["--fresh", "--no-loading", "--no-countdown"]:
+			return false
+	return Settings.needs_graphics_question()
+
+
 ## `way` = the screens to open it on, from the title to the one shown ([] = the title).
 func show_menu(way: Array = []) -> void:
 	if transition_host != null and transition_host.is_busy():
@@ -91,6 +115,8 @@ func show_menu(way: Array = []) -> void:
 	if current == null:
 		# Initial app launch: straight to menu with a quick fade from dark (no loading wait, no curiosity).
 		_replace_current(m)
+		if asks_graphics():
+			m.ask_graphics()
 		var tin := create_tween().set_ignore_time_scale(true)
 		tin.tween_property(fade, "color:a", 0.0, FADE_IN)
 		return

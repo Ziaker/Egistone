@@ -1028,10 +1028,10 @@ func _test_leftovers() -> void:
 	rock.hits = 6
 	_go(g, 0.2)
 	var mi: GeometryInstance3D = g.pieces[int(rock.uid)].mi
-	check(float(mi.get_instance_shader_parameter("crack")) > 0.3, "a tapped rock shows its cracks")
+	check(float(mi.get_instance_shader_parameter("wrap_anim")) == -4.0 and float(mi.get_instance_shader_parameter("wrap_white")) > 0.3, "a tapped rock shows its cracks")
 	g.modifiers._plan(Vector2i(1, 11), "metal", 0.1, false)
 	_go(g, 1.0)
-	check(g.board.grid[11][1].sp == "metal" and float(mi.get_instance_shader_parameter("crack")) == 0.0, "5: the metal it becomes has none")
+	check(g.board.grid[11][1].sp == "metal" and float(mi.get_instance_shader_parameter("wrap_anim")) == 0.0 and float(mi.get_instance_shader_parameter("wrap_white")) == 0.0, "5: the metal it becomes has none")
 	g.free()
 	g = _game([4], 3)
 	_fill(g.board, STABLE)
@@ -1040,10 +1040,10 @@ func _test_leftovers() -> void:
 	rock.hits = 6
 	_go(g, 0.2)
 	mi = g.pieces[int(rock.uid)].mi
-	var cracked: bool = float(mi.get_instance_shader_parameter("crack")) > 0.3
+	var cracked: bool = float(mi.get_instance_shader_parameter("wrap_anim")) == -4.0 and float(mi.get_instance_shader_parameter("wrap_white")) > 0.3
 	g.modifiers._change(Vector2i(3, 11), rock, "any:sand", 1)
 	_go(g, 0.42)
-	check(cracked and g.modifiers.fx.turns.has(int(rock.uid)) and float(mi.get_instance_shader_parameter("crack")) == 0.0, "4: the new face comes up without the cracks of the rock")
+	check(cracked and g.modifiers.fx.turns.has(int(rock.uid)) and float(mi.get_instance_shader_parameter("wrap_anim")) == 0.0 and float(mi.get_instance_shader_parameter("wrap_white")) == 0.0, "4: the new face comes up without the cracks of the rock")
 	_go(g, 0.4)
 	g.spells.aiming_spell = "divine_light"
 	g.modifiers._change(Vector2i(2, 9), g.board.grid[9][2], "any:sand", 1)

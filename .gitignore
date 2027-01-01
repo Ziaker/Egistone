@@ -17,7 +17,7 @@ capture_log.txt
 import_log.txt
 import.log
 build/
-android/
+/android/
 override.cfg
 
 # Chaves de assinatura do Android

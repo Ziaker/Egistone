@@ -109,6 +109,10 @@ func _run() -> void:
 		loc.apply("pt_BR")
 	var save = root.get_node_or_null("Save")
 	var saved_coins = save.coins if save != null else 0
+	var data = root.get_node_or_null("Data")
+	var saved_journey = data.JOURNEY_OPEN if data != null else false
+	if data != null:
+		data.JOURNEY_OPEN = true
 
 	# ---------------- menu: title ----------------
 	var menu = load("res://scripts/menu.gd").new()
@@ -401,6 +405,8 @@ func _run() -> void:
 			st.values["language"] = saved_lang
 	if save != null:
 		save.coins = saved_coins
+	if data != null:
+		data.JOURNEY_OPEN = saved_journey
 	print("RESULT: %d ok, %d failures" % [passes, fails])
 	quit(1 if fails > 0 else 0)
 

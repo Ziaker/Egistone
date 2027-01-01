@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <include domain="file" path="save.json" />
+    <include domain="file" path="save.json.bak" />
+    <include domain="file" path="run.json" />
+    <include domain="file" path="run.json.bak" />
+    <include domain="file" path="run_stage.json" />
+    <include domain="file" path="run_stage.json.bak" />
+    <include domain="file" path="egistone_backup.json" />
+    <include domain="file" path="egistone_backup.json.bak" />
+    <include domain="file" path="settings.cfg" />
+    <include domain="file" path="settings.cfg.bak" />
+</full-backup-content>

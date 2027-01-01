@@ -40,6 +40,8 @@ const DEFAULTS := {
 	"fps": 60, "battery_saver": false, "keep_awake": true,
 	# graphics (creator: options that lower the game's load). The preset sets the individual switches below.
 	"gfx_quality": "high", "render_scale": 1.0, "gfx_shadows": true, "gfx_aa": true, "gfx_glow": true, "gfx_ambient": true,
+	# the graphics question of the very first opening: asked once, then never again
+	"gfx_asked": false,
 	# model detail (level of detail of the 3D pillars) and the pillar the player picked (creator, 2026-12-18; kept, 2026-12-22)
 	"gfx_detail": "high", "pillar_style": "rock", "map_style": "deserto",
 	# animated relic badges (creator: the relic icons are GIF loops, with an option to turn them off)
@@ -119,6 +121,12 @@ func reset_to_defaults() -> void:
 	apply_all()
 	save()
 	changed.emit("")
+
+
+## The graphics question of the very first opening (menu.gd ask_graphics): true only for a player who was never asked; a
+## settings file from before the key already counts as asked. reset_to_defaults() (delete all data) asks again next opening.
+func needs_graphics_question() -> bool:
+	return not bool(get_value("gfx_asked"))
 
 
 func apply_all() -> void:
@@ -260,6 +268,8 @@ func _load() -> void:
 	for k in DEFAULTS:
 		if cf.has_section_key("settings", k):
 			values[k] = cf.get_value("settings", k)
+	if not cf.has_section_key("settings", "gfx_asked"):
+		values["gfx_asked"] = true   # a file from before the question belongs to a player who already chose
 	if not cf.has_section_key("settings", "flash_mode") and bool(values.get("reduce_flashes", false)):
 		values["flash_mode"] = "reduced"
 	values["reduce_flashes"] = flash_mode() != "normal"

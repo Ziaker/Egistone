@@ -21,3 +21,9 @@ static func insets(vis: Vector2) -> Vector2:
 	var extra := maxf(0.0, vis.y - 1280.0)
 	top = minf(top, extra)
 	return Vector2(top, minf(bottom, extra - top))
+
+
+## The window is wider than the 9:16 layout (a 4:3 tablet): the whole 720 x 1280 screen shown smaller and centred with a bar
+## at each side; any other window keeps keep_width, so tall phones keep their extra height.
+static func aspect(size: Vector2) -> Window.ContentScaleAspect:
+	return Window.CONTENT_SCALE_ASPECT_KEEP if size.x * 1280.0 > size.y * 720.0 else Window.CONTENT_SCALE_ASPECT_KEEP_WIDTH

@@ -221,7 +221,7 @@ func _dial() -> void:
 		for lang in ["pt_BR", "en"]:
 			root.get_node("Locale").apply(lang)
 			for god in data.ACTIVE_GOD_IDS:
-				save.best_level = 6
+				save.unlocked_gods = data.GOD_PRICE.keys()
 				menu.gods_view = god
 				menu._show(menu._build_gods(), false)
 				await process_frame

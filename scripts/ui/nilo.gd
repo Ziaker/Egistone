@@ -168,6 +168,7 @@ static func shrink_label(b: Button, room: float) -> void:
 	while fs > 20 and f.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
 		fs -= 1
 	b.add_theme_font_size_override("font_size", fs)
+	b.size = b.custom_minimum_size
 
 
 ## Moves the label of a ribbon and its pictogram to the right together.
