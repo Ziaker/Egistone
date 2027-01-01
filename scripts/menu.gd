@@ -381,6 +381,9 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if Ads.busy:
 			return             # the ad is over everything; its reward comes back to this screen
+		var host = get_parent().get("transition_host") if get_parent() != null else null
+		if host != null and host.is_busy():
+			return
 		if has_node("RunBox"):
 			get_node("RunBox").queue_free()
 		elif not back():

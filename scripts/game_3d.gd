@@ -488,6 +488,9 @@ var reward_layer = null                  # the single screen of every reward of 
 var reward_meteors = null                # the notice of a reward on the board (scripts/ui/reward_meteors.gd)
 var reward_ribbon = null                 # the ribbon of rewards and of the fair (scripts/ui/reward_ribbon.gd)
 var results: Control
+var results_menu: Button
+var results_menu_act := Callable()
+var results_back_done := false
 var pylon_glow := 0.0
 var spell_pulse := [0.0, 0.0, 0.0, 0.0]
 var spell_ready_burst := [0.0, 0.0, 0.0, 0.0]   # 1 → 0: the ring that opens when a spell becomes ready
@@ -830,7 +833,12 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if shop.visiting():
 			shop.visit_ui.request_exit()
-		elif not game_over and not _in_choice() and not probe_lock:
+		elif game_over:
+			if results != null and results_menu != null and is_instance_valid(results_menu) and not results_back_done \
+					and results_menu.is_visible_in_tree() and not results_menu.disabled:
+				results_back_done = true
+				results_menu_act.call()
+		elif not _in_choice() and not probe_lock:
 			if pause_layer != null:
 				pause_layer.back()
 			else:
@@ -7660,6 +7668,9 @@ func _result_button(poster: ResultsBoard, text: String, kind: String, font_size:
 	b.size = r.size
 	_fit_button(b, r.size.x - 46.0)
 	b.pressed.connect(act)
+	if text == tr("OVER_MENU"):
+		results_menu = b
+		results_menu_act = act
 	results.add_child(b)
 	b.visible = false
 	poster.when(0.9, func():   # after the picture, or at once when the show is skipped; all together, or one falls over another
@@ -12824,6 +12835,9 @@ func _close_results() -> void:
 	if results != null:
 		results.queue_free()
 		results = null
+	results_menu = null
+	results_menu_act = Callable()
+	results_back_done = false
 
 
 ## Shrinks a button label until it fits `max_w` pixels (StoneUi.fit works on Labels only).
