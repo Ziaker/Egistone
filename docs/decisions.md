@@ -1730,6 +1730,123 @@ Decisões fechadas em conversa (valores propostos por mim a partir das fórmulas
 - **Arquivos:** `assets/audio/ambience/`. Código e testes do DeepSeek: `scripts/run_music.gd`, `tests/test_run_music.gd`.
 - **Downloads:** a pedido do criador, as músicas que já estão no jogo foram apagadas da pasta de downloads, depois de conferir que a cópia do jogo é idêntica.
 
+## 72. Expansão do Khepri (criador, 2026-12-31) — só planejado, nada no código
+
+- **Pedido:** "uma expansão que ao custo de 10 dolares, adiciona khepri como jogável (ainda é compravel gratuitamente com 20 mil ouros), seu pilar (10 mil ouros) e sua areia (10 mil ouro), além de
+  também adicionar um desafio diário extra (exclusivo da compra) para o jogador. Você ainda pode eventualmente jogar com ele de graça nos desafios diarios quando ele for sorteado. Também adiciona 10 cartas
+  novas (exclusivas da compra)". "No momento só estamos planejando".
+- **Símbolos ("sim"):** 1 Escaravelho, 2 Sol, 3 Olho, 4 Ankh. Pirâmide e Lótus carregam todas.
+- **Magia 1, Bloco Escaravelho (sem níveis):**
+  - "só pode ser posto nas extremidades esquerdas ou direitas com seu desenho virado pra direita/esquerda substituindo o bloco selecionado".
+  - Clicar "faz com que ele empurre a fileira", destruindo o bloco da ponta, "caso não de match com uma combinação na extrema esquerda/direita". **3 empurrões.**
+  - "ao chegar perto da linha de perigo ele se vira para cima e não permite mais ser usado nas direitas e esquerdas".
+  - No topo, "começa a se chacoalhar durante 2 segundos, estendendo o tempo máximo até o jogador perder"; vários escaravelhos somam. "fica cansado, só segura o topo uma vez".
+  - Combina "só depois de cansado, aí vira coringa"; arrastar, "só depois de cansado".
+- **Magia 2, Bloco de Sol (4 níveis):** desenho de "dois circulos um dentro do outro". "um círculo vermelho escaldante como um sol de verdade mesmo que pulsa que cai do céu".
+  - Clique: 1,5 s de câmera lenta para o swipe; vira bola de fogo e destrói 3/4/5/6 blocos. No último nível, também explode em 3x3.
+  - Sem clique em 8 s, ou ao chegar ao topo, detona sozinho em 3x3 em qualquer nível. Os 8 s aparecem "pela animação dos pulsos e da expansão".
+  - Clicou e não fez o swipe: "detona ali mesmo em 3x3". A explosão pode render mais que a bola de fogo nos níveis baixos: "deixa como está".
+- **Magia 3, Enxame (3 níveis = 1, 2 e 3 usos):** o enxame toma o lugar do ícone por 10 s, com a contagem no meio. Clicar nele liga a câmera lenta, e o swipe define a diagonal inteira a destruir.
+  Usos que sobram no fim dos 10 s se perdem, e a magia volta sem energia. O toque num bloco foi descartado ("trás de volta o desenho").
+- **Magia 4, Carapaça (4 níveis; proposta do agente, "sim, a Carapaça fica desse jeito"):** a casca fecha o topo do poço e barra 2/3/4/5 blocos negativos que caem do céu; no nível 4, cada um cai como coringa.
+  Sem tempo; racha a cada batida. O Bloco de Sol atravessa. Contra chefe, anula a próxima maldição e quebra, em qualquer nível.
+- **4 maldições como chefe ("aprovo"); regras no GDD §8.4:**
+  1. **Khepri no tabuleiro (ideia do criador):** "se move pelo tabuleiro por cima das peças e fica empurrando os blocos infinitamente, O jogador deve clicar nele pra deixar ele atordoado e depois clicar e
+     arrastar pra trás (como um estilingue) e soltar pra tirar ele do ambiente". Não lança outra maldição enquanto está ali. "Ele sempre busca desvirar os blocos que você já virou", e o jogador vira
+     "blocos distantes para que faça com que ele canse". **Visual:** em vez do chibi, um besouro 3D pequeno com o lenço vermelho e os olhos amarelos, patas movidas por código; atordoado, de barriga para cima.
+     Do agente, aprovado junto: troca que fechou match não tem volta; sem trocas a desfazer, empurra um bloco qualquer; cansa após umas 14 casas, descansa 3 s, atordoado 2,5 s.
+  2. **Sol Faminto**, 3. **Enxame Cego** e 4. **Carapaça do Chefe:** propostas do agente.
+- **As 10 cartas da compra: "diferentes, não mais fortes".** Uma primeira lista só de números caiu: "a maioria dessas não vale 10 dolares". Cada carta põe algo novo na tela. As 10 definidas:
+  - **Aprovadas como propostas:** **Tempo que Volta** (Lendária: "Uma vez por partida, volte o tabuleiro 10 segundos no tempo."), **Besouro de Estimação** (Lendária: "Um besouro mora no seu tabuleiro. A cada
+    20 s, ele carrega um bloco até fechar um match."), **Alma Emprestada** (Lendária: "A cada fase, receba uma magia de outro deus para usar uma vez."), **Mundo Invertido** (Amaldiçoada: "De noite, o
+    tabuleiro fica de cabeça para baixo, mas você ganha +80% de pontos.").
+  - **Estilingue (Rara), regra do criador:** "puxe um bloco negativo para uma direção e solte para que ele seja disparado na direção oposta, destruindo 3 blocos e se destruíndo no processo (não funciona com
+    metal), efeito visual de mira encima dos blocos negativos quando o efeito estiver usável (15s de cooldown)".
+  - **Chacal (Exótica; sem nome), regra do criador:** "Um jackal surge no topo do tabuleiro, realizar sequências que ele pensa (balão de pensamento com um número X) o impressiona, fazendo com que destrua todos
+    blocos negativos e os transforme em múmias positivas de anúbis". Entra no lugar do Ladrão de Tumbas.
+  - **Curingas no fundo (Rara; sem nome), regra do criador:** "o tabuleiro agora passa a gerar blocos curingas no fundo". Entra no lugar do Casulo. Parecida com o Arco-Íris da Feira: a diferença está em aberto.
+  - **Furacão (Exótica; sem nome), do criador:** "um bloco especial com efeito de furacao surge no fundo do tabuleiro de vez em quando, match com nele destroi todos blocos acima dele em sua coluna".
+  - **Cinco toques (Lendária; sem nome), do criador:** eram 3 e passou a "5 toques, ssem recarga". Pedido original: "Clicar 3 vezes em um bloco genérico faz com que ele pule na tela girando e se transforme em outro bloco especial positivo aleatório".
+  - **Noite de sono (Lendária; sem nome), do criador:** "A fila dorme durante a noite, ficando parada pelos primeiros 15 segundos toda vez que fica de noite".
+  - **Números (criador, 2026-12-31):** Furacão, "um a cada 10 mas tem mais chance de aparecer caso o jogador esteja passando sufoco em uma fileira muito alta, isso é mecanica escondida" (10 fileiras; a ajuda
+    não vai no texto da carta nem no Codex); tem a cor de um símbolo e combina com ela. Chacal, uma vez por fase, número de 4 a 8, vai embora depois de 30 s ("ok"). Curingas no fundo, a cada "15 segundos" um
+    bloco da fileira mais baixa vira coringa.
+  - **Nomes sugeridos pelo agente, sem resposta:** Vir a Ser (cinco toques), Sopro de Shu (furacão), Sono do Nilo (noite), Enigma do Chacal, Raízes de Lótus (curingas).
+  - **Recusadas:** Espelho do Nilo e Metamorfose ("isso atrapalha o jogo"); Punho do Colosso, Gafanhotos e Obelisco ("desaprovo todas").
+  - **Guardada para um futuro deus ("guarde esta para um futuro deus"):** **Grande Bola**: "Uma bola sobe com a pilha e cresce a cada match encostado nela. Deslize para rolá-la pela fileira, esmagando tudo."
+- **Desafio diário extra ("Opção A"): Desafio do Amanhecer.** Só da compra. Abre à meia-noite, 12 horas depois do comum; o deus é sorteado e as cartas da expansão aparecem mais. Recorde e sequência de dias
+  separados do desafio comum. Recompensas em aberto.
+- **Protótipos (criador, 2026-12-31):** "comece os trabalhos, eu não quero acordar sem todos protótipos de opções prontos".
+  - **Página:** `docs/art-previews/khepri-expansao-2026-12-31/index.html`, com 21 itens e 3 opções cada (4 magias, 4 maldições, 10 cartas, pilar, areia e Desafio do Amanhecer), em vídeo e imagens.
+    Julgados em 2026-12-31 (vereditos abaixo); nada entrou no jogo. Os sons dos vídeos são emprestados do jogo, só para marcar a hora de cada coisa.
+- **Vereditos do criador sobre os protótipos (2026-12-31); valem sobre as regras de cima.** Escolhas de visual; nada entrou no jogo, e as correções ainda não foram filmadas:
+  - **Bloco Escaravelho:** "Opção B mas o bloco não se move, ele sempre fica na extrema esquerda ou direita exceto se o jogador trocar o lugar dele". O empurrão move só os outros blocos da fileira.
+  - **Bloco de Sol:** "desaprovo todos, a ideia é que seja um design simples, está mt detalhado e a forma como a bola de fogo se dispara é mt mal feita".
+  - **Enxame:** opção C "com correções notáveis": o rastro roxo "devia ficar embaixo servindo como sombra não só do número como também das criaturas", e "provavelmente" são "criaturas demais" (o filme usou 64).
+  - **Carapaça:** "Aprovo opção B" (placas de joia).
+  - **Maldição 1, Khepri no tabuleiro:** opção A, "mas o efeito visual de estilingue seria um smear e não cordas".
+  - **Maldição 2, Sol Faminto:** opção A, "quase que o que almejo com a ideia do visual do sol vermelho", mas "os efeitos visuais não encaixam com o visual do jogo no geral, principalmente os shaders".
+  - **Maldição 3, Enxame Cego:** opção A "com o visual aprovado da magia equivalente" (Enxame C corrigido). **Regra mudada:** "vc precisa clicar nos bichos pra eles sairem pra vc conseguir mover o bloco, eles ainda atrapalham a visão". Antes o bloco coberto podia ser movido.
+  - **Maldição 4, Carapaça do Chefe:** opção A.
+  - **Tempo que Volta:** opção A, com "um ícone acima dos desenhos que é onde ficaria o icone da "magia" que seria esta carta".
+  - **Besouro de Estimação:** "as 3 opções são incriveis e eu quero escolher a B". Ele fica numa região própria, "tipo embaixo da scroll de subir ou abaixo do último desenho de magia".
+    Carrega só do topo de uma coluna para o topo de outra ("pode mas reduz o cooldown dele pra 8 segundos e remove a parte da carta nova"): **recarga de 8 s**, e a carta que reduzia a recarga **não existe mais**.
+  - **Alma Emprestada:** opção C, acima ou abaixo das magias se o espaço estiver limpo; "caso tenha 2 ou mais ocupando aqueles espaços, ele vai pra direita abaixo do scroll de subir".
+  - **Cinco toques:** opção B. **Noite de sono:** opção A.
+  - **Chacal:** opção A, "mas ele fica virado pra esquerda acima das magias, alem de ser 40% menor. sem cobrir o tabuleiro".
+  - **Furacão:** opção B "mas efeito visual de furacao giratorio de C, mas com 50% menos opacidade e exagero".
+  - **Estilingue:** opção C (quatro setas) "MAS sem explosão, só destruição de blocos, não quero que atrapalhe a visão".
+  - **Ícone de recarga (regra para todo efeito com recarga):** ícone "na região inferior direita abaixo do subir pra indicar o tempo de recarga e a prontidão do efeito"; "deve ser prototipado uma forma que
+    apareçam sem que deixa a tela convoluted. Talvez uma opção de ícones abaixo da arte do personagem também".
+  - **Curingas no fundo:** "desaprovo todos, precisa de uma abordagem melhor".
+  - **Mundo Invertido:** opção C (os símbolos viram junto com a paisagem).
+  - **Pilar e areia: REPROVADOS, os seis** ("q pilares são esses? Que areias lixos são essas?"; "tão mal posicionadas, mal planejadas, mal feitas"). Causa: foram desenhados sem ler o §27. O pilar repetiu a mesma coluna dos dois
+    lados, com enfeites cortados pelas cartas, pelo trilho e pela placa SUBIR; a areia era a do deserto recolorida, com besouros de brinquedo, e não uma base própria como as seis do §26. Refazer do zero pelos §26 e §27.
+  - **Desafio do Amanhecer:** "Opção A, dois cartazes".
+  - **Respostas do criador (2026-12-31, depois dos vereditos):**
+    - Bloco de Sol: o Sol Faminto A, "só que vermelho, como o ícone que fica encima do rá na arte dele".
+    - Enxame Cego: bloco coberto **não** combina. Tempo que Volta: os pontos ganhos nesses 10 s **não** voltam.
+    - Chacal: "no lado esquerdo", olhando para o tabuleiro. Carta Estilingue: as cordas ficam (não viram smear).
+    - Curingas no fundo: "dois a cada 15 segundos apartir de agora, o visual é problema também".
+    - Lugar do ícone do Tempo, do Chacal e da Alma quando houver mais de um: "é pra vc prototipar ideias".
+    - Trabalho: "não faça tudo ao mesmo tempo, vamos por fasees", com os sons das magias e maldições do Khepri junto. Blender liberado.
+  - **Fase 1 (2026-12-31), aprovada pelo criador:** `docs/art-previews/khepri-fase1-2026-12-31/index.html`. Enxame com sombra única e 26 ou 14 insetos (a escolher), Carapaça B com sons, Khepri no
+    tabuleiro com smear no lugar das cordas. 28 sons próprios (gravações CC0 mais síntese; gerador e fontes em `gerador/`). Nada entrou no jogo.
+    - **Criador:** "com smear eu digo esticar o modelo do boneco, squash stretch, aprovo os sons". Os 28 sons estão aprovados. No Khepri, o borrão pintado saiu: o próprio modelo estica
+      com o dedo, estica mais ao soltar, achata e volta (gaiola de deformação em `fbesouro.py`).
+    - **Criador, depois do vídeo novo:** "tudo aprovado". Vale para Enxame, Carapaça e Khepri no tabuleiro. **Enxame: 20 insetos** (resposta do criador: "20").
+    - **Marcador de usos do Enxame, a refazer (criador):** "não gosto desse visual, adicione 1 /2 /3 insetos pra indicar a quantidade de vezes que pode usar (sem remover o numero) e refaça esse visual"
+      (a bolha roxa com o número, que fica no lugar do ícone quando o enxame sai). **Escolha do criador: "opção A papel da magia, só centraliza melhor, não precisa mais de video"** (B insetos de verdade e C guias dourados ficaram de fora). Página: `docs/art-previews/khepri-marcador-coringa-2026-12-31/index.html`.
+  - **Bloco Escaravelho:** o jogador pode arrastá-lo desde o começo ("pode"). Isso substitui o "só depois de cansado" para arrastar; combinar continua só depois de cansado.
+  - **Bloco coringa, desenho novo (criador, 2026-12-31):** "faça uma mudança no design do bloco coringa pra ter todas as cores de blocos ao mesmo tempo pra ser menos confuso". Hoje ele é a pedra de um símbolo
+    qualquer com o desenho brilhando em arco-íris (`wild` em `stone_common.gdshaderinc`). Três opções filmadas na mesma página (`docs/art-previews/khepri-marcador-coringa-2026-12-31/index.html`), **escolha do criador: C, "seis simbolos"** (A fatias e B mosaico ficaram de fora). Nada mudou no jogo.
+  - **Fase 2 (2026-12-31):** `docs/art-previews/khepri-fase2-2026-12-31/index.html`. Bloco Escaravelho B com o bloco parado (o braço joga o sol contra a fileira; só os outros
+    blocos andam), arrastado pelo jogador, no topo e virando o coringa de seis símbolos; Bloco de Sol chapado em vermelho, disparo refeito, explosão em anel sem fumaça; marcador do Enxame centralizado.
+    24 sons próprios (`gerador/sons.py`, fontes em `gerador/fontes.txt`). Nada entrou no jogo.
+    - **Criador: "está tudo menos o sol aprovado, o sol precisa ser um círculo vermelho flat, sem efeitos ao redor, no máximo dentro".** Aprovados: Bloco Escaravelho, seus sons e o marcador do Enxame.
+      Bloco de Sol a refazer: só o círculo vermelho chapado, sem chamas, aro, contorno, sombra, faíscas nem tingimento dos vizinhos.
+    - **Disparo do sol (criador, depois do vídeo do círculo chapado):** "podia deixar um rastro de fogo flat vermelho que se dissipa com opacidade". Vale para o disparo; parado, o sol segue sem nada em volta.
+    - **Disparo como tiro (criador):** "eu queria que o disparo fosse mais como um de tiro". Escolheu **coice e clarão** (clarão vermelho chapado na saída e tranco para trás) e **som de tiro** (estampido seco no lugar do som de fogo). Velocidade e forma de bala não foram escolhidas: ficam como estavam. **Vídeo aprovado pelo criador em 2026-12-31 ("aprovado, pode ir pra próxima fase"): a fase 2 está fechada.**
+  - **Fase 3 (2026-12-31), aprovada pelo criador ("aprovo todos"; vídeos e sons):** `docs/art-previews/khepri-fase3-2026-12-31/index.html`. As três maldições que faltavam, com 20 sons próprios (`gerador/sons.py`, só gravações CC0 já usadas). Nada entrou no jogo.
+    - **Sol Faminto:** opção A no estilo chapado do Bloco de Sol aprovado (proposta do agente): disco preto, aro roxo fino, círculo roxo por dentro que marca os 6 s. Gotas chapadas saem das quatro magias e o sol se fecha num anel fino.
+    - **Enxame Cego:** visual aprovado do Enxame (20 insetos, sombra única que cobre símbolo e cor). O filme mostra a regra do criador: bloco coberto não se move nem combina até o toque.
+    - **Carapaça do Chefe:** o mesmo filme da opção A, só com sons novos.
+  - **Escaravelho fora da ponta (criador, 2026-12-31):** "Empurra mesmo assim": clicado fora da ponta, empurra os blocos à frente dele, do lugar onde estiver.
+  - **Fase 4 (escolha do criador):** cartas com recarga (Tempo que Volta, Besouro de Estimação, Alma Emprestada, Chacal, Estilingue), com sons, mais as ideias de onde ficam os ícones de recarga.
+    - **Lugar dos ícones (criador, 2027-01-01): opção A, "cada um no seu canto"** (`docs/art-previews/khepri-icones-recarga-2026-12-31/index.html`): Tempo que Volta acima das magias; Alma Emprestada abaixo delas; Estilingue e Besouro,
+      pequenos, abaixo do SUBIR. Quando o Chacal aparece acima das magias, o Tempo passa para baixo do SUBIR e volta depois. Cinza = recarregando, enche de baixo para cima; cheio, pula uma vez. Ícone em cima dos blocos do topo da torre é
+      "inaceitável". As outras ideias (sob o retrato, ao lado dele, dentro do friso e pilar da direita) foram descartadas e apagadas.
+    - **Filmes das cinco cartas (2027-01-01), aprovados pelo criador com duas mudanças:** `docs/art-previews/khepri-fase4-2027-01-01/index.html`, com as correções dos vereditos, os ícones nos lugares da opção A e 37 sons próprios
+      (gravações CC0 mais síntese; gerador e fontes em `gerador/`). Nada entrou no jogo.
+      - **Besouro de Estimação:** "o tempo que o besouro leva até levar o bloco no respectivo lugar é meio distrativo, ele poderia ser 60% mais rápido".
+      - **Alma Emprestada:** quando o jarro está prestes a sair, o jogo pausa por uns 3 segundos e o chacal da tampa mostra, num balão de pensamento com letras tremidas, o que a magia do aliado faz; depois o jarro vai embora e o jogo continua.
+      - As duas versões novas foram aprovadas pelo criador em 2027-01-01 ("perfeito"). **Fase 4 concluída;** o balão usa só a primeira frase da descrição da magia e tem sons próprios ao abrir e fechar.
+- **Dito pelo agente e ainda sem resposta (confirmar antes de fazer):** "linha de perigo" = as 3 fileiras de cima; se a torre baixar, o escaravelho volta a empurrar com o que restava, mesmo cansado; no
+  Enxame, o bloco onde o dedo começa escolhe a diagonal, swipe torto vai para a mais próxima, a diagonal acende antes de soltar e os 10 s param na câmera lenta; o desenho da carapaça é um arco com um risco no meio.
+- **Em aberto (perguntar):**
+  - Recompensas do Desafio do Amanhecer; das cartas, os nomes e quanto a chance do furacão aumenta com a torre alta.
+  - Nomes finais, efeitos, sons e o restante da checklist do GDD §6.3. O tema de chefe `boss_khepri.mp3` já está no projeto.
+
 ## 73. Toques na pedra e na múmia: Mosaico Radial, chamas azuis e impacto do cinzel (criador, 2026-12-30/31) — no jogo, aprovado ("aprovo, coloque no jogo e commita")
 
 - **Escolha:** entre as 3 opções em `docs/art-previews/toques-pedra-mumia-2026-12-29/index.html` (A Cunha de Pedreira, B Lascamento de Borda, C Mosaico Radial), o criador escolheu a **Opção C** ("Mosaico Radial" + "Percussão de Rocha e Tambor Oco" + micro-tremor radial crescente).

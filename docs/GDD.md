@@ -400,6 +400,18 @@ Pyramid and Eye are universal. The creator's words, the answers and what is stil
 | 3 | **Scaly Block** (`scaly_block`) | Scarab | Draw a simple crocodile, then tap a block (3 s with the game stopped, or the charge is lost; never a negative block): it becomes a living scaly block, universal. Matched, it runs to the nearest block of the symbol it matched with and destroys everything on its way, that block included, 100 points each. Time stops while it runs and the player can still move blocks, its prey too. If the prey is gone before it arrives, it goes after another at once; the run has no limit. | 250 points each. | 350 points each. |
 | 4 | **Open Jaws** (`open_jaws`) | Sun | Draw a V lying on its side: a crocodile's mouth opens at the top of the board for 7 s and devours every block that rises to the limit; a negative one gives 100 extra points. | 11 s, 200 extra points. | 15 s, 300 extra points. |
 
+**Khepri, the scarab (creator, 2026-12-31) — planned only: nothing in the code, and he is not in `Data.GOD_IDS`.** The god of the paid expansion (§10). Same charge and upgrade
+rules as the other gods (§6.1), but the spells have 1, 4, 3 and 4 levels: 8 upgrades in all, like the others. Pyramid and Lotus are universal. Words, answers and open points: `decisions.md` §72.
+
+| # | Spell | Symbol | Lv.1 | Lv.2 | Lv.3 | Lv.4 |
+|---|---|---|---|---|---|---|
+| 1 | **Scarab Block** | Scarab | Pick a block at the left or right edge: a scarab block takes its place, facing the board. Each tap pushes the rest of its row one cell and destroys the block at the far end, unless the push closes a match there; the scarab itself stays at the edge (creator, 2026-12-31). 3 pushes, then it leaves. Near the danger line it turns upwards and no longer pushes sideways. At the top it shakes and adds 2 s before the run is lost, once per scarab; several add up. The player can drag it from the start (creator, 2026-12-31). Active, it does not match; tired (after holding the top), it is a wildcard. | no levels | — | — |
+| 2 | **Sun Block** | Sun | Draw two circles, one inside the other: a scorching red sun falls from the sky and pulses and swells for 8 s. A tap gives 1.5 s of slow motion to swipe: it flies that way as a fireball and destroys 3 blocks. With no tap in 8 s, no swipe in the 1.5 s, or on reaching the top, it goes off where it is, 3×3, at any level. | 4 blocks. | 5 blocks. | 6 blocks, and it also explodes 3×3. |
+| 3 | **Swarm** | Eye | The swarm takes the place of the icon for 10 s, with the count in its middle. A tap on it slows time, and a swipe destroys a whole diagonal line. 1 use. Uses left when the 10 s end are lost, and the spell restarts with no charge. | 2 uses. | 3 uses. | — |
+| 4 | **Carapace** | Ankh | Draw a carapace: a shell closes the top of the well, and the next 2 negative blocks from the sky hit it and do not enter. No time limit; one more crack per hit. The Sun Block passes through. Against a boss it cancels the next curse and breaks, at any level. | 3 blocks. | 4 blocks. | 5 blocks, and each one that hits falls as a wildcard. |
+
+The names are working names. His curses as a boss are in §8.4. Look, sounds and the rest of §6.3 are not decided.
+
 ### 6.3 New character delivery checklist (creator, 2026-12-25)
 
 Mandatory checklist for every new or playable god before calling the character complete or adding them to `Data.ACTIVE_GOD_IDS` / `BossFight.LIVE_BOSSES`. Every visual/audio item follows `AGENTS.md` (ask every ambiguity; creator approves visuals and audio). Art specs, safe zones, dimensions and BoF III/IV style targets live in [estudo-estilo-visual-bof-egistone.md](estudo-estilo-visual-bof-egistone.md) and [guia-artes-titulo-icones-selecao.md](guia-artes-titulo-icones-selecao.md).
@@ -698,6 +710,15 @@ mallet leave with him; what a block gained or lost stays on it. Everything of hi
 | 3 | **Ambush:** a crocodile appears at one of the pillars and marks the special blocks (§4.2; coins, gold and those made by the player's spells included). 2 s later it jumps and devours all of them. |
 | 4 | **Underwater:** water covers the bottom 3 rows for 8 s; under it, a swap takes 1 s more. |
 
+**Curses of Khepri (creator, 2026-12-31; planned only, nothing in the code):** `decisions.md` §72. Working names, first numbers.
+
+| # | Curse |
+|---|---|
+| 1 | **Khepri on the board:** a small 3D beetle with Khepri's red scarf and yellow eyes runs over the blocks without end and undoes the player's swaps, the latest first; a swap that closed a match stays. With none to undo it pushes any block sideways. Running tires it (about 14 cells, then it rests 3 s), so swaps far apart make it easy to tap. A tap stuns it for 2.5 s, on its back; dragged back like a slingshot and let go, it flies off the board. Too late, and it gets up rested. While it is there the 8 s clock stands still and the boss casts nothing. |
+| 2 | **Hungry Sun:** a dark sun falls and swells for 6 s. If it goes off, it drains 25 % of the charge of each spell and harms no block. A match next to it puts it out. |
+| 3 | **Blind Swarm:** a diagonal shakes for 1.5 s, then insects hide the symbol and colour of its blocks (up to 6) for 5 s. A covered block neither matches nor can be moved until a tap clears its insects (creator, 2026-12-31; before, it could). |
+| 4 | **Boss's Carapace:** a shell covers his portrait: the next 3 matches score nothing and only crack it. A match of 4 cracks it twice, one of 5 or more breaks it. |
+
 **Icons (HUD).** The two portraits face each other, player against boss, **lower than in a normal run and far from each
 other, but no wider than the space between the score and goal cards, so that no icon covers them** (creator, 2026-12-22):
 centres at x 258 and 428, y 174, on the 720-wide layout. They react to the fight:
@@ -811,6 +832,11 @@ one of the arguments below; a player never sees it.
   the Feira do Nilo; **+1 attempt** at the daily challenge (§8.2).
 - The real SDK + consent flow (UMP), age gate and privacy placeholders arrive with the Android/iOS export.
 
+- **Khepri expansion (creator, 2026-12-31; planned only, `decisions.md` §72):** 10 dollars for Khepri as a playable god, his pillar, his sand, one extra daily challenge and 10 new cards.
+  - **Without paying:** Khepri for 20,000 gold, his pillar for 10,000 and his sand for 10,000. Anyone can also play him free when a daily challenge draws him.
+  - **Only in the purchase:** the extra daily challenge and the 10 cards.
+  - **The 10 cards are different, not stronger** (creator, 2026-12-31), so "no purchasable power" above still holds: same strength as the normal cards of their rarity. All 10 have their rules; the names are open (`decisions.md` §72).
+
 ## 11. Sound
 
 - **Buses:** Master (with a hard limiter at −0.8 dB) / Music / SFX; volumes in Settings; "Mute all".
@@ -910,6 +936,8 @@ the same delivery (rule at the top).
 - **Open, ask the creator:** whether the Gold Block card
   stacks; names of both cards; rarity of the gold gains card; whether its bonus also counts for coin blocks and Gold Block taps; which looks, sounds and icons.
 
+**Khepri expansion (creator, 2026-12-31), only planned:** kit in §6.2, offer in §10, open points in `decisions.md` §72. The creator judged the prototypes on 2026-12-31 (choices and corrections in §72): Sun Block, wildcards at the bottom, pillar and sand were refused and start again; the rest has a chosen option. His 4 spells and 4 curses are now filmed with their own sounds and approved (phases 1 to 3, `khepri-fase1`, `khepri-fase2` and `khepri-fase3-2026-12-31` in `docs/art-previews`); the cards without a recharge, pillar, sand and Dawn Challenge are still to film. First prototypes: `docs/art-previews/khepri-expansao-2026-12-31/index.html`. The five cards with a recharge (Tempo que Volta, Besouro de Estimação, Alma Emprestada, Chacal, Estilingue) and the place of their icons are filmed with sounds and approved too (phase 4, 2027-01-01).
+
 **In the game, waiting for the creator's judgment**
 
 6. **Daily event** (§8.2): how it looks (`docs/art-previews/evento-diario-2026-12-23/index.html`), and whether this stays: the relic cards come from the
@@ -928,7 +956,7 @@ the same delivery (rule at the top).
 
 ## 14. Out of scope for this version
 
-Android/iOS export with real ad SDK, consent, notifications and cloud save; multiplayer; purchases/IAP.
+Android/iOS export with real ad SDK, consent, notifications and cloud save; multiplayer; purchases/IAP (the Khepri expansion of §10 is planned and will need it).
 Each has a placeholder entry point where applicable so wiring it later does not change the UI.
 
 ## 15. Technical notes

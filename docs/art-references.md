@@ -860,3 +860,16 @@ Page: `docs/art-previews/toques-pedra-mumia-2026-12-29/index.html`.
 - **Option C ("Mosaico Radial" / Percussion Shatter Web):** brittle subconchoidal/radial percussion fracture in fine-grained limestone —
   [Conchoidal fracture, Wikipedia](https://en.wikipedia.org/wiki/Conchoidal_fracture) and
   [Fracture (mineralogy), Wikipedia](https://en.wikipedia.org/wiki/Fracture_(mineralogy)).
+
+## Khepri expansion: 21 prototypes with 3 options each (2026-12-31)
+
+Shape references only; no museum picture was copied. Everything was modelled in Blender over the game's own blocks and scenery. Khepri's portrait and body come from the
+creator's paintings. Nothing chosen yet. Page: `docs/art-previews/khepri-expansao-2026-12-31/index.html`.
+
+- **Scarab with the sun ball (jewel block, lapis pillar, shell plates):** [winged scarab pectoral of Tutankhamun](https://egypt-museum.com/tutankhamuns-winged-scarab-pectoral/) and the inlays of the
+  [pectoral of Sithathoryunet](https://www.thecollector.com/gallery/pectoral-of-sithathoryunet/).
+- **Beetle that rolls its ball, wing cases that open:** [Dung beetle](https://en.wikipedia.org/wiki/Dung_beetle) and [Scarabaeus sacer](https://en.wikipedia.org/wiki/Scarabaeus_sacer).
+- **Alma Emprestada:** [ba-bird, Brooklyn Museum 16.400](https://www.brooklynmuseum.org/opencollection/objects/9652) and
+  [canopic jar with the head of a jackal, Met 564555](https://www.metmuseum.org/art/collection/search/564555).
+- **Noite de sono, Nut with 15 stars:** [Book of Nut](https://en.wikipedia.org/wiki/Book_of_Nut).
+- **Chacal lying on the frieze:** [recumbent Anubis, Met 544075](https://www.metmuseum.org/art/collection/search/544075) and [Anubis Shrine](https://en.wikipedia.org/wiki/Anubis_shrine).
