@@ -179,7 +179,7 @@ func open_to(id: String) -> bool:
 
 ## The colour of the god of the run: its wash on the plate.
 func accent() -> Color:
-	var own := {"ra": Color("b8331f"), "anubis": Color("6d3350"), "horus": Color("744482")}
+	var own := {"ra": Color("b8331f"), "anubis": Color("6d3350"), "horus": Color("744482"), "set": Color("a8431f")}
 	return own.get(game.god_id, Color(game.HUDB_GODS.get(game.god_id, game.HUDB_GODS.ra).bg).darkened(0.35))
 
 

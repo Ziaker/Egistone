@@ -81,6 +81,13 @@ func _build_band(god: String) -> void:
 		accent = Color("fe684c") if warm else mark
 		trim = [Color("f0ad88"), Color("e6ac71"), Color("fe684c"), Color("fda842"), Color("feead0")][_kind]
 		lit = Color("f74b2b")
+	elif god == "set":
+		ground = Color("593d37")
+		ink = Color("fde3be")
+		mark = Color("fadab0")
+		accent = Color("f1946b") if warm else mark
+		trim = [Color("fadab0"), Color("c8795a"), Color("d35b3b"), Color("f1946b"), Color("fde3be")][_kind]
+		lit = Color("d35b3b")
 	_band_mat = ShaderMaterial.new()
 	_band_mat.shader = load("res://scripts/transitions/loading_band.gdshader")
 	_band_mat.set_shader_parameter("kind", _kind)

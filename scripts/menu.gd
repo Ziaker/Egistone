@@ -51,6 +51,17 @@ const THEME_CROSSFADE := 0.4       # crossfade between the old and the new god (
 const THEME_LEAVE_FADE := 0.35     # short fade-out on leaving the gods screen
 const THEME_CONFIRM_FADE := 0.2    # confirming a god emits play_pressed and the screen wipe lasts 0.24 s
 
+## Settings rows that do nothing yet (creator, 2026-12-31): false leaves them off the screen; true brings back the
+## "keep other music" switch, the Notifications group with the daily reminder and the export note.
+const SETTINGS_SHOW_PENDING := false
+## Addresses of the link buttons of Settings (creator, 2026-12-31): a button is only built when its address is set.
+const LINKS := {
+	"privacy": "",
+	"terms": "",
+	"rate": "",
+	"contact": "",
+}
+
 var selected := "ra"
 var accent := Ui.GOLD
 var bg: TextureRect
@@ -1456,7 +1467,8 @@ func _build_settings() -> Control:
 	_slider(vb, "SET_VOLUME_MUSIC", "volume_music")
 	_slider(vb, "SET_VOLUME_SFX", "volume_sfx")
 	_toggle(vb, "SET_MUTE", "mute")
-	_toggle(vb, "SET_KEEP_OTHER_MUSIC", "keep_other_music")
+	if SETTINGS_SHOW_PENDING:
+		_toggle(vb, "SET_KEEP_OTHER_MUSIC", "keep_other_music")
 	_action(vb, "SET_ADVANCED_SOUND", func(): open("settings_sound"))
 	_group(vb, "SET_GAMEPLAY")
 	_slider(vb, "SET_SHAKE", "shake")
@@ -1492,13 +1504,16 @@ func _build_settings() -> Control:
 	for l in Locale.SUPPORTED:
 		langs.append([l, "@" + Locale.NATIVE_NAMES[l]])
 	_option(vb, "SET_LANGUAGE", "language", langs)
-	_group(vb, "SET_NOTIFICATIONS")
-	_toggle(vb, "SET_DAILY_REMINDER", "daily_reminder")
-	_note(vb, "SET_PLACEHOLDER_EXPORT")
+	if SETTINGS_SHOW_PENDING:
+		_group(vb, "SET_NOTIFICATIONS")
+		_toggle(vb, "SET_DAILY_REMINDER", "daily_reminder")
+		_note(vb, "SET_PLACEHOLDER_EXPORT")
 	_group(vb, "SET_PRIVACY")
 	_toggle(vb, "SET_PERSONALIZED_ADS", "personalized_ads")
-	_action(vb, "SET_PRIVACY_POLICY", func(): OS.shell_open("https://egistone.example/privacy"))
-	_action(vb, "SET_TERMS", func(): OS.shell_open("https://egistone.example/terms"))
+	if LINKS["privacy"] != "":
+		_action(vb, "SET_PRIVACY_POLICY", func(): OS.shell_open(LINKS["privacy"]))
+	if LINKS["terms"] != "":
+		_action(vb, "SET_TERMS", func(): OS.shell_open(LINKS["terms"]))
 	_action(vb, "SET_BACKUP", func():
 		var p := Save.export_backup()
 		_toast(tr("SET_BACKUP_DONE") % p))
@@ -1522,8 +1537,10 @@ func _build_settings() -> Control:
 	_action(vb, "SET_REPLAY_TUTORIAL", func():
 		_theme_leave(THEME_CONFIRM_FADE)
 		lesson_pressed.emit(selected))
-	_action(vb, "SET_RATE", func(): OS.shell_open("https://egistone.example/store"))
-	_action(vb, "SET_CONTACT", func(): OS.shell_open("mailto:support@egistone.example"))
+	if LINKS["rate"] != "":
+		_action(vb, "SET_RATE", func(): OS.shell_open(LINKS["rate"]))
+	if LINKS["contact"] != "":
+		_action(vb, "SET_CONTACT", func(): OS.shell_open(LINKS["contact"]))
 	_action(vb, "SET_RESTORE_PURCHASES", func(): _toast(tr("SET_NO_PURCHASES")))
 	_action(vb, "SET_CREDITS", func(): open("credits"))
 	var ver := Ui.label(tr("SET_VERSION") % ProjectSettings.get_setting("application/config/version", "0"), 20, Ui.PAPYRUS_DIM, "num")

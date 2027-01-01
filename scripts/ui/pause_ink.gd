@@ -37,6 +37,9 @@ func build() -> void:
 	elif game.god_id == "horus":      # fold of the cloak, lit cloak, ground of the portrait
 		for q in [["night_ink", "3f1d44"], ["rim_b", "744482"], ["rim_c", "fe684c"]]:
 			m.set_shader_parameter(q[0], Color(q[1]))
+	elif game.god_id == "set":      # tip of the ear, shorts, sash (docs/decisions.md §23)
+		for q in [["night_ink", "593d37"], ["rim_b", "6f6795"], ["rim_c", "6fa698"]]:
+			m.set_shader_parameter(q[0], Color(q[1]))
 	veil(m)
 	hand = DrawBox.new(_hand, Vector2(W, H))
 	hand.modulate.a = 0.0
@@ -281,12 +284,16 @@ const ROD_EDGE := 25.0
 func strong() -> Color:
 	if game.god_id == "horus":
 		return Color("fda842")
+	if game.god_id == "set":
+		return Color("fadab0")
 	return GOLD if game.god_id != "anubis" else Color("7fd3cb")
 
 
 func rim() -> Array:                          # the inks of the drop, from the edge in
 	if game.god_id == "horus":
 		return [Color("fe684c"), Color("744482"), CREAM, Color("3f1d44")]
+	if game.god_id == "set":
+		return [Color("6fa698"), Color("6f6795"), CREAM, Color("593d37")]
 	return [GOLD, RED, CREAM, NIGHT] if game.god_id != "anubis" else [Color("48b7b0"), Color("6d3350"), CREAM, Color("1d1330")]
 
 
