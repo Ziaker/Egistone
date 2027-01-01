@@ -454,21 +454,22 @@ func _test_anubis_spells() -> void:
 		guard += 1
 	check(not g.board.destroyed_history.is_empty(), "destroyed blocks enter the Ankh history")
 	check(not g.board.destroyed_history.is_empty() and not g.board.any_clearing() and not g.board._board_settling(), "the board rests for the spells")
-	for sid in g.spells.order:
-		g.spells.spells[sid].charge = 100.0
-		g.spells.spells[sid].cooldown = 0.0
 	var ids: Array = ["mummy_path", "linen_wrap", "ankh_return", "duat_flames"]
-	var t := 0.0
-	while t < 45.0 and not (ids.all(func(s): return _action_count("cast", String(s)) >= 1)
-			and _action_count("ankh_pick") >= 1 and _action_count("ankh_place") >= 1):
-		_tick(g, bot, DT)
-		_keep_playing(g)
-		t += DT
-		if String(g.spells.ankh_phase) == "choose" and g.ankh_rects.is_empty():
-			var fguard := 0
-			while g.ankh_rects.is_empty() and fguard < 120:
-				await process_frame
-				fguard += 1
+	for sid in ids:
+		for other in g.spells.order:
+			g.spells.spells[other].charge = 100.0 if String(other) == String(sid) else 0.0
+			g.spells.spells[other].cooldown = 0.0
+		var t := 0.0
+		while t < 15.0 and not (_action_count("cast", String(sid)) >= 1
+				and (String(sid) != "ankh_return" or (_action_count("ankh_pick") >= 1 and _action_count("ankh_place") >= 1))):
+			_tick(g, bot, DT)
+			_keep_playing(g)
+			t += DT
+			if String(g.spells.ankh_phase) == "choose" and g.ankh_rects.is_empty():
+				var fguard := 0
+				while g.ankh_rects.is_empty() and fguard < 120:
+					await process_frame
+					fguard += 1
 	for sid in ids:
 		check(_action_count("cast", sid) >= 1, "Anubis spell cast by the bot: " + sid)
 	check(_action_count("ankh_pick") >= 1 and _action_count("ankh_place") >= 1, "the Ankh is chosen and placed by the bot")

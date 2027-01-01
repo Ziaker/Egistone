@@ -19,9 +19,11 @@ const FADE_IN := 0.22
 var current: Node
 var fade: ColorRect
 var transition_host: CanvasLayer
+var _kept_aspect: Window.ContentScaleAspect
 
 
 func _ready() -> void:
+	_kept_aspect = get_window().content_scale_aspect
 	fit_screen()
 	get_window().size_changed.connect(fit_screen)
 	GuardScript.install(get_tree())
@@ -50,6 +52,13 @@ func fit_screen() -> void:
 	var want := ScreenFit.aspect(Vector2(w.size))
 	if w.content_scale_aspect != want:
 		w.content_scale_aspect = want
+
+
+func _exit_tree() -> void:
+	var w := get_window()
+	if w.size_changed.is_connected(fit_screen):
+		w.size_changed.disconnect(fit_screen)
+	w.content_scale_aspect = _kept_aspect
 
 
 func _snapshot() -> Texture2D:
