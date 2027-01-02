@@ -84,3 +84,11 @@ Criador: "Devia já ser regra atualizar o gdd quando algo que ele diz não estar
 
 - Quem conclui algo que o `docs/GDD.md` dá como pendente, planejado ou não implementado **atualiza o GDD na mesma entrega**: a seção do assunto e a §13.
 - Quem encontra uma linha desatualizada confere no código e corrige na hora, sem precisar de pedido.
+
+# BLENDER: RUST PRIMEIRO, ANTIGO DE RESERVA (decisão do criador, 2027-01-01)
+
+- No PC, todo trabalho no Blender usa o MCP `rust-blender` (`mcp__rust-blender__*`).
+- O MCP antigo, `blender` (`mcp__blender__*`), fica só para o que o Rust não fizer: script que o modo protegido do Rust recusa (abrir arquivo, `sys`,
+  `subprocess`), Motion Lens quando não rodar pelo Rust, e geração de modelo, imagem ou vídeo por IA (que segue as regras de custo).
+- Não desligar a proteção do Rust (`--exec full`) nem remover o antigo sem o criador mandar.
+- Na nuvem continua o `blender-nuvem`.
